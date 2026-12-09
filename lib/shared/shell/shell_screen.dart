@@ -5,7 +5,6 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../features/guides/guide_service.dart';
 import '../../features/settings/app_settings_provider.dart';
 import '../../features/studio/studio_availability.dart';
 import '../widgets/glass_nav_bar.dart';
@@ -39,7 +38,6 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       retireActiveStudio(context, ref);
-      maybeShowGuide(context, AppGuide.tabs);
     });
   }
 

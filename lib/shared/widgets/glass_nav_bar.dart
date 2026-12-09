@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../features/guides/guide_anchor.dart';
 import '../shell/nav_height_provider.dart';
 import '../theme/app_colors.dart';
 import 'glass_surface.dart';
@@ -74,14 +73,11 @@ class _GlassNavBarState extends ConsumerState<GlassNavBar> {
         16,
         (isIosLikeTargetPlatform ? 6 : 16) + bottomPad,
       ),
-      child: GuideAnchor(
-        id: GuideIds.navBar,
-        child: GlassSurface(
-          enableRipple: true,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: context.cs.outlineVariant),
-          child: row,
-        ),
+      child: GlassSurface(
+        enableRipple: true,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: context.cs.outlineVariant),
+        child: row,
       ),
     );
   }
@@ -143,37 +139,34 @@ class GlassNavRail extends ConsumerWidget {
         (left ? 0 : padding.right) + kGlassNavRailMargin,
         padding.bottom + kGlassNavRailMargin,
       ),
-      child: GuideAnchor(
-        id: GuideIds.navBar,
-        child: GlassSurface(
-          enableRipple: true,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: context.cs.outlineVariant),
-          child: SizedBox(
-            width: kGlassNavRailWidth,
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final column = Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    children: buttons,
+      child: GlassSurface(
+        enableRipple: true,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: context.cs.outlineVariant),
+        child: SizedBox(
+          width: kGlassNavRailWidth,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final column = Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: buttons,
+                ),
+              );
+              // Normally the tabs spread over the whole height. On a screen
+              // too short for them (large font scale on a small phone) the
+              // column keeps its natural height and scrolls instead.
+              return SingleChildScrollView(
+                physics: const ClampingScrollPhysics(),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minHeight: constraints.maxHeight,
                   ),
-                );
-                // Normally the tabs spread over the whole height. On a screen
-                // too short for them (large font scale on a small phone) the
-                // column keeps its natural height and scrolls instead.
-                return SingleChildScrollView(
-                  physics: const ClampingScrollPhysics(),
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      minHeight: constraints.maxHeight,
-                    ),
-                    child: column,
-                  ),
-                );
-              },
-            ),
+                  child: column,
+                ),
+              );
+            },
           ),
         ),
       ),
@@ -201,8 +194,5 @@ List<Widget> _buttons(
       onTap: onTap,
     ),
   );
-  return GuideAnchor(
-    id: GuideIds.navTab(i),
-    child: expand ? SizedBox(width: double.infinity, child: button) : button,
-  );
+  return expand ? SizedBox(width: double.infinity, child: button) : button;
 });

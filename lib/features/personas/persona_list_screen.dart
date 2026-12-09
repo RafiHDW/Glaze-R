@@ -23,8 +23,6 @@ import '../../shared/widgets/glaze_sheet.dart';
 import '../../shared/widgets/glaze_spinner.dart';
 import '../../shared/widgets/glaze_toast.dart';
 import '../../shared/widgets/help_tip.dart';
-import '../guides/guide_anchor.dart';
-import '../guides/guide_service.dart';
 import 'persona_connections_sheet.dart';
 import 'persona_editor.dart';
 import 'persona_list_controls.dart';
@@ -71,14 +69,6 @@ class _PersonaListScreenState extends ConsumerState<PersonaListScreen> {
 
   /// Selected persona ids while multi-selecting. Empty = not selecting.
   final Set<String> _selected = {};
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) maybeShowGuide(context, AppGuide.personas);
-    });
-  }
 
   // ── Navigation ─────────────────────────────────────────────────────────────
 
@@ -207,8 +197,6 @@ class _PersonaListScreenState extends ConsumerState<PersonaListScreen> {
       onBack: _handleBack,
       addLabel: "${'create_new'.tr()} ${'tab_personas'.tr()}",
       onAdd: () => _showAddMenu(context),
-      decorateAdd: (child) =>
-          GuideAnchor(id: GuideIds.personasAdd, child: child),
       controls: GlazeListControls(
         filterCount: _filters.activeCount,
         onFilter: () => _showFilterSheet(context),
@@ -327,27 +315,24 @@ class _PersonaListScreenState extends ConsumerState<PersonaListScreen> {
       itemBuilder: (context, i) {
         final persona = list[i];
         final isActive = persona.id == activeId;
-        return GuideAnchor(
-          id: i == 0 ? GuideIds.personasRow : null,
-          child: _PersonaRow(
-            persona: persona,
-            isActive: isActive,
-            selecting: selecting,
-            selected: _selected.contains(persona.id),
-            onTap: selecting
-                ? () => _toggleSelected(persona.id)
-                : () => selectPersonaFor(
-                    ref,
-                    chatKey,
-                    isActive ? null : persona.id,
-                  ),
-            onLongPress: reordering || selecting
-                ? null
-                : () => _startSelection(persona.id),
-            onEdit: () => _openEditor(persona),
-            onMore: () => _showPersonaMenu(context, persona),
-            onConnections: () => showPersonaConnections(context, persona.id),
-          ),
+        return _PersonaRow(
+          persona: persona,
+          isActive: isActive,
+          selecting: selecting,
+          selected: _selected.contains(persona.id),
+          onTap: selecting
+              ? () => _toggleSelected(persona.id)
+              : () => selectPersonaFor(
+                  ref,
+                  chatKey,
+                  isActive ? null : persona.id,
+                ),
+          onLongPress: reordering || selecting
+              ? null
+              : () => _startSelection(persona.id),
+          onEdit: () => _openEditor(persona),
+          onMore: () => _showPersonaMenu(context, persona),
+          onConnections: () => showPersonaConnections(context, persona.id),
         );
       },
     );

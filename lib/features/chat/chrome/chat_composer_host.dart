@@ -18,7 +18,6 @@ import '../../../core/utils/error_format.dart';
 import '../../../shared/shell/desktop/desktop_layout_provider.dart';
 import '../../../shared/widgets/fullscreen_editor.dart';
 import '../../../shared/widgets/glaze_toast.dart';
-import '../../guides/guide_anchor.dart';
 import '../../translation/composer_translator.dart';
 import '../../translation/translation_service.dart';
 import '../chat_drawer_controller.dart' show ComposerFocus;
@@ -1092,30 +1091,14 @@ class _ChatComposerHostState extends ConsumerState<ChatComposerHost> {
     }
     final editing =
         isDesktopLayout(context) && ref.watch(chatDrawerEditingProvider);
+    if (!editing) return const SizedBox.shrink();
     final pins = ref.watch(composerPinsProvider).value ?? const <ComposerPin>[];
     return ValueListenableBuilder<ChromeLayoutReport>(
       valueListenable: _channel.layout,
       builder: (context, layout, _) {
         return Stack(
           fit: StackFit.expand,
-          children: [
-            // Guide tours point at the page's controls through these.
-            Positioned.fill(
-              child: IgnorePointer(
-                child: Stack(
-                  children: [
-                    chromeAnchor(GuideIds.chatComposer, layout.composer),
-                    chromeAnchor(GuideIds.chatSend, layout.send),
-                    for (final pin in layout.pins)
-                      chromeAnchor(GuideIds.chatPin(pin.key), pin.rect),
-                  ],
-                ),
-              ),
-            ),
-            // On desktop the drawer is the sidebar's, in Flutter: a card
-            // dragged out of it lands on the row through these.
-            if (editing) ..._desktopDropTargets(layout, pins),
-          ],
+          children: _desktopDropTargets(layout, pins),
         );
       },
     );
@@ -1165,16 +1148,6 @@ class _ChatComposerHostState extends ConsumerState<ChatComposerHost> {
         ),
     ];
   }
-}
-
-/// An invisible stand-in at [rect] for a guide tour to point at a control
-/// drawn in the page.
-Widget chromeAnchor(String id, Rect? rect) {
-  if (rect == null) return const SizedBox.shrink();
-  return Positioned.fromRect(
-    rect: rect,
-    child: GuideAnchor(id: id, child: const SizedBox.expand()),
-  );
 }
 
 class _ResolvedPin {

@@ -55,8 +55,6 @@ import '../translation/translation_service.dart';
 import '../../shared/widgets/banner_crop_sheet.dart';
 import '../../shared/widgets/image_viewer.dart';
 import '../character_list/character_detail_screen.dart';
-import '../guides/guide_anchor.dart';
-import '../guides/guide_service.dart';
 import '../image_gen/image_gen_provider.dart';
 import '../personas/persona_list_provider.dart';
 import '../personas/persona_list_screen.dart';
@@ -302,9 +300,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
           _search.search(q, messages);
         }
       },
-    });
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) maybeShowGuide(context, AppGuide.chat);
     });
     if (widget.forceNewSession || widget.initialSessionIndex != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -670,15 +665,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
         actions: _search.showSearch || isDesktopLayout(context)
             ? const []
             : [
-                GuideAnchor(
-                  id: GuideIds.chatSearch,
-                  child: IconButton(
-                    icon: const Icon(Icons.search),
-                    color: context.cs.primary,
-                    onPressed: () {
-                      _search.openSearch();
-                    },
-                  ),
+                IconButton(
+                  icon: const Icon(Icons.search),
+                  color: context.cs.primary,
+                  onPressed: () {
+                    _search.openSearch();
+                  },
                 ),
               ],
         body: body,
@@ -821,19 +813,16 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     required String sessionName,
     required int sessionIndex,
   }) {
-    Widget header({Widget? trailing}) => GuideAnchor(
-      id: GuideIds.chatHeader,
-      child: ChatHeader(
-        character: character,
-        sessionName: sessionName,
-        currentSessionIndex: sessionIndex,
-        trailing: trailing,
-        onTapInfo: () => _showCharacterCard(charId),
-        onTapAvatar:
-            (character.avatarPath != null && character.avatarPath!.isNotEmpty)
-            ? () => _showAvatarViewer(character.avatarPath!)
-            : null,
-      ),
+    Widget header({Widget? trailing}) => ChatHeader(
+      character: character,
+      sessionName: sessionName,
+      currentSessionIndex: sessionIndex,
+      trailing: trailing,
+      onTapInfo: () => _showCharacterCard(charId),
+      onTapAvatar:
+          (character.avatarPath != null && character.avatarPath!.isNotEmpty)
+          ? () => _showAvatarViewer(character.avatarPath!)
+          : null,
     );
     if (!isDesktopLayout(context)) return header();
     return DesktopChatHeaderSearch(
@@ -2746,20 +2735,6 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
                   onScrollToMessage: (id) => _scrollToTargetMessage(id),
                 ),
               ),
-            // Guide tours point at the header through these.
-            Positioned.fill(
-              child: IgnorePointer(
-                child: ValueListenableBuilder<ChromeLayoutReport>(
-                  valueListenable: widget.chrome.layout,
-                  builder: (context, layout, _) => Stack(
-                    children: [
-                      chromeAnchor(GuideIds.chatHeader, layout.headerBlock),
-                      chromeAnchor(GuideIds.chatSearch, layout.searchButton),
-                    ],
-                  ),
-                ),
-              ),
-            ),
           ],
         );
       },

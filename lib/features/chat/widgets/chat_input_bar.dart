@@ -35,7 +35,6 @@ import '../state/chat_drawer_editing_provider.dart';
 import 'action_glyph.dart';
 import 'chat_blur_region_tracker.dart';
 import 'magic_drawer_catalog.dart';
-import '../../guides/guide_anchor.dart';
 import '../../translation/composer_translator.dart';
 import '../../translation/translation_service.dart';
 import 'magic_drawer_widgets.dart';
@@ -874,9 +873,7 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar> {
       final button = _buildPinnedButton(pins[index], editing);
       if (button == null) continue;
       if (buttons.isNotEmpty) buttons.add(const SizedBox(width: 8));
-      buttons.add(
-        GuideAnchor(id: GuideIds.chatPin(pins[index].encode()), child: button),
-      );
+      buttons.add(button);
     }
     if (buttons.isEmpty) return const SizedBox.shrink();
 
@@ -1591,38 +1588,36 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar> {
               ),
               const SizedBox(height: 8),
             ],
-            GuideAnchor(
-              id: GuideIds.chatComposer,
-              child: Material(
-                color: Colors.transparent,
-                elevation: 0,
-                borderRadius: BorderRadius.circular(28),
-                child: _floatingChrome(
-                  id: 'input-pill',
-                  radius: 28,
-                  child: GlassSurface(
-                    enableRipple: true,
-                    blurViaWebView: widget.blurViaWebView,
-                    backdropKey: widget.backdropKey,
-                    borderRadius: BorderRadius.circular(28),
-                    tint: context.cs.surface,
-                    border: _guidanceMode
-                        ? Border.all(
-                            color: Colors.orange.withValues(alpha: 0.3),
-                            width: preset.borderWidth.clamp(
-                              1.0,
-                              double.infinity,
-                            ),
-                          )
-                        : uiBorder,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        // The instruction is the pill's top half, over a hairline
-                        // and the message field — one block, the way the Vue
-                        // composer had it, rather than a card floating above it.
-                        if (_guidanceMode)
+            Material(
+              color: Colors.transparent,
+              elevation: 0,
+              borderRadius: BorderRadius.circular(28),
+              child: _floatingChrome(
+                id: 'input-pill',
+                radius: 28,
+                child: GlassSurface(
+                  enableRipple: true,
+                  blurViaWebView: widget.blurViaWebView,
+                  backdropKey: widget.backdropKey,
+                  borderRadius: BorderRadius.circular(28),
+                  tint: context.cs.surface,
+                  border: _guidanceMode
+                      ? Border.all(
+                          color: Colors.orange.withValues(alpha: 0.3),
+                          width: preset.borderWidth.clamp(
+                            1.0,
+                            double.infinity,
+                          ),
+                        )
+                      : uiBorder,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // The instruction is the pill's top half, over a hairline
+                      // and the message field — one block, the way the Vue
+                      // composer had it, rather than a card floating above it.
+                      if (_guidanceMode)
                           _buildGuidanceField(scale, letterSpacing),
                         ConstrainedBox(
                           constraints: const BoxConstraints(minHeight: 56),
@@ -1670,8 +1665,7 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar> {
                             ),
                           ),
                         ),
-                      ],
-                    ),
+                    ],
                   ),
                 ),
               ),
@@ -1685,13 +1679,10 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar> {
                 // shoving the send button off the screen.
                 Expanded(child: _buildActionRow(editing)),
                 const SizedBox(width: 8),
-                GuideAnchor(
-                  id: GuideIds.chatSend,
-                  child: _buildSendButton(
-                    isGenerating: isGenerating,
-                    hasContent: hasContent,
-                    editing: editing,
-                  ),
+                _buildSendButton(
+                  isGenerating: isGenerating,
+                  hasContent: hasContent,
+                  editing: editing,
                 ),
               ],
             ),
