@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:glaze_flutter/core/db/app_db.dart';
 import 'package:glaze_flutter/core/db/repositories/chat_repo.dart';
 import 'package:glaze_flutter/core/models/chat_message.dart';
-import 'package:glaze_flutter/features/chat/services/image_gen_processor.dart';
 
 void main() {
   late AppDatabase db;
@@ -73,124 +72,6 @@ void main() {
     expect(durable?.messages.map((message) => message.id), ['m1', 'm2']);
     expect(durable?.messages.first.isHidden, isTrue);
     expect(durable?.messages.last.content, 'tail');
-  });
-
-  test('image update by message ID preserves newer session fields', () async {
-    await repo.put(
-      const ChatSession(
-        id: 'session',
-        characterId: 'character',
-        sessionIndex: 0,
-        messages: [
-          ChatMessage(
-            id: 'image',
-            role: 'assistant',
-            content: '[IMG:GEN]',
-            swipes: ['[IMG:GEN]'],
-          ),
-        ],
-      ),
-    );
-    await repo.put(
-      const ChatSession(
-        id: 'session',
-        characterId: 'character',
-        sessionIndex: 0,
-        draft: 'new draft',
-        sessionVars: {'concurrent': 'keep'},
-        messages: [
-          ChatMessage(
-            id: 'image',
-            role: 'assistant',
-            content: '[IMG:GEN]',
-            swipes: ['[IMG:GEN]'],
-          ),
-          ChatMessage(id: 'tail', role: 'user', content: 'newer tail'),
-        ],
-      ),
-    );
-
-    final durable = await repo.mutateMessage(
-      sessionId: 'session',
-      messageId: 'image',
-      updatedAt: 12,
-      mutate: (message) => ImageGenProcessor.replaceActiveImageContent(
-        message,
-        '[IMG:RESULT:/new.png]',
-      ),
-    );
-
-    expect(durable?.messages.map((message) => message.id), ['image', 'tail']);
-    expect(durable?.messages.first.content, '[IMG:RESULT:/new.png]');
-    expect(durable?.draft, 'new draft');
-    expect(durable?.sessionVars, {'concurrent': 'keep'});
-  });
-
-  test('image update preserves a newer swipe topology', () async {
-    await repo.put(
-      const ChatSession(
-        id: 'session',
-        characterId: 'character',
-        sessionIndex: 0,
-        messages: [
-          ChatMessage(
-            id: 'image',
-            role: 'assistant',
-            content: 'new active',
-            swipes: ['[IMG:GEN]', 'new active'],
-            swipeId: 1,
-          ),
-        ],
-      ),
-    );
-
-    final durable = await repo.mutateMessage(
-      sessionId: 'session',
-      messageId: 'image',
-      updatedAt: 12,
-      mutate: (message) => ImageGenProcessor.replaceImageContentAt(
-        message,
-        '[IMG:RESULT:/new.png]',
-        swipeId: 0,
-        agentSwipeId: 0,
-      ),
-    );
-
-    final message = durable!.messages.single;
-    expect(message.swipes, ['[IMG:RESULT:/new.png]', 'new active']);
-    expect(message.swipeId, 1);
-    expect(message.content, 'new active');
-  });
-
-  test('image update does not copy the active clock to an inactive swipe', () {
-    const message = ChatMessage(
-      id: 'image',
-      role: 'assistant',
-      content: 'active',
-      swipes: ['[IMG:GEN]', 'active'],
-      swipesMeta: [
-        {'time': '01.01.2026 · RP_Day 0 · 14:12'},
-        {'time': '01.01.2026 · RP_Day 0 · 14:15'},
-      ],
-      swipeId: 1,
-      time: '01.01.2026 · RP_Day 0 · 14:15',
-    );
-
-    final updated = ImageGenProcessor.replaceImageContentAt(
-      message,
-      '[IMG:RESULT:/new.png]',
-      swipeId: 0,
-      agentSwipeId: 0,
-    );
-
-    final stored = updated.swipesMeta.first['agentSwipes'] as List<dynamic>;
-    expect(
-      AgentSwipe.fromJson(
-        Map<String, dynamic>.from(stored.single as Map<dynamic, dynamic>),
-      ).time,
-      '01.01.2026 · RP_Day 0 · 14:12',
-    );
-    expect(updated.time, '01.01.2026 · RP_Day 0 · 14:15');
   });
 
   test(

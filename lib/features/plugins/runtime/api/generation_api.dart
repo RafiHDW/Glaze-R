@@ -1,6 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 
@@ -11,19 +9,13 @@ import '../../../../core/llm/transport/llm_capture_context.dart';
 import '../../../../core/llm/transport/transport_factory.dart';
 import '../../../../core/models/api_config.dart';
 import '../../../../core/models/chat_message.dart';
-import '../../../../core/state/db_provider.dart';
-import '../../../../core/state/persona_resolution.dart';
 import '../../../../core/utils/error_format.dart';
 import '../../../../core/utils/id_generator.dart';
 import '../../../chat/chat_provider.dart';
-import '../../../image_gen/image_gen_models.dart';
-import '../../../image_gen/image_gen_provider.dart';
 import '../../../settings/api_list_provider.dart';
 import '../../models/plugin_manifest.dart';
 import '../../models/plugin_settings_schema.dart';
 import '../plugin_api.dart';
-import 'files_api.dart';
-import 'plugin_image_references.dart';
 
 /// `glaze.generate(prompt, options)` (one-off text with the chat's
 /// connection) and `glaze.images.generate(prompt, options)` (Glaze image
@@ -206,106 +198,9 @@ Future<Object?> _generate(PluginCall c) async {
   }
 }
 
-String _imageMime(Uint8List b) {
-  if (b.length > 3 && b[0] == 0x89 && b[1] == 0x50) return 'image/png';
-  if (b.length > 2 && b[0] == 0xFF && b[1] == 0xD8) return 'image/jpeg';
-  if (b.length > 11 && b[8] == 0x57 && b[9] == 0x45 && b[10] == 0x42) {
-    return 'image/webp';
-  }
-  if (b.length > 3 && b[0] == 0x47 && b[1] == 0x49) return 'image/gif';
-  return 'image/png';
-}
-
 Future<Object?> _image(PluginCall c) async {
-  final prompt = c.requireString(0, 'prompt');
-  final options = c.mapArg(1);
-  final preset = _preset(c, options, PluginSettingType.imagePreset);
-  var settings = await c.ref.read(imageGenSettingsProvider.future);
-  // The preset's image service; an unknown name (a newer Glaze's) follows
-  // the image settings.
-  final provider = ImageGenApiType.values
-      .where((t) => t.name == preset.provider)
-      .firstOrNull;
-  if (provider != null) settings = settings.copyWith(apiType: provider);
-  // The preset's style: follow the image settings (empty), force none, or
-  // draw in a named one of the library.
-  if (preset.style == kPluginNoImageStyle) {
-    settings = settings.copyWith(activeStyleId: '');
-  } else if (preset.style.isNotEmpty) {
-    settings = settings.copyWith(activeStyleId: preset.style);
-  }
-  final service = await c.ref
-      .read(imageGenSettingsProvider.notifier)
-      .getServiceAsync();
-  // Services that draw through the chat's endpoint use the chat's connection.
-  final api = await _resolveConfig(c, const PluginPresetValue());
-  // `character: false` / `persona: false`: that person is not in the picture,
-  // so neither their avatar nor their appearance goes along.
-  final character = options['character'] == false
-      ? null
-      : await c.ref.read(characterRepoProvider).getById(c.host.charId);
-  final persona = options['persona'] == false
-      ? null
-      : c.ref.read(
-          effectivePersonaForChatProvider((
-            charId: c.host.charId,
-            sessionId: c.host.sessionId,
-          )),
-        );
-  final cancelToken = CancelToken();
-  final capture = _capture(c, 'image.plugin');
-  final started = DateTime.now();
-  final Uint8List bytes;
-  try {
-    // Tavo's `image.generate` spells them `referenceImages`; the older
-    // ImageGen bridge used `characters`. Both carry names and URLs.
-    final pluginReferences = await resolvePluginImageReferences(
-      c,
-      options['referenceImages'] ?? options['characters'],
-    );
-    final job = service.generateImage(
-      settings: settings,
-      prompt: prompt,
-      llmEndpoint: api?.endpoint ?? '',
-      llmApiKey: api?.apiKey ?? '',
-      llmModel: api?.model ?? '',
-      character: character,
-      persona: persona,
-      pluginReferences: pluginReferences,
-      instructionAspectRatio: options['aspectRatio']?.toString(),
-      instructionImageSize: options['size']?.toString(),
-      cancelToken: cancelToken,
-      captureContext: capture,
-    );
-    final timeoutMs = options['timeout'];
-    bytes = timeoutMs is num && timeoutMs > 0
-        ? await job.timeout(Duration(milliseconds: timeoutMs.toInt()))
-        : await job;
-  } on TimeoutException catch (e) {
-    cancelToken.cancel('glaze.images.generate timed out');
-    _recordOutcome(capture, started, error: e);
-    throw const PluginApiError('timeout', 'Image generation timed out');
-  } catch (e) {
-    _recordOutcome(capture, started, error: e);
-    // The provider's own message, not a Dio dump.
-    throw PluginApiError('generation_failed', formatError(e));
-  }
-  final mime = _imageMime(bytes);
-  _recordOutcome(
-    capture,
-    started,
-    responseText: '$mime, ${(bytes.length / 1024).ceil()} KB',
+  throw const PluginApiError(
+    'unsupported',
+    'Image generation has been removed in Glaze-R',
   );
-  final saveAs = options['saveAs'];
-  if (saveAs is String && saveAs.isNotEmpty) {
-    await c.require(PluginPermission.files);
-    final info = await savePluginFile(
-      c,
-      saveAs,
-      bytes,
-      scope: options['scope'] == 'global' ? 'global' : 'chat',
-    );
-    return info['path'];
-  }
-  return 'data:$mime;base64,${base64Encode(bytes)}';
 }

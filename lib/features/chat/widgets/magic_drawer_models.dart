@@ -72,7 +72,6 @@ class MagicDrawerStats {
   final int summaryTokens;
   final int vectorLoreTokens;
   final int keywordLoreTokens;
-  final bool imageGenEnabled;
   final String? summaryContent;
   final String? memoryContent;
   final String? memoryMacroContent;
@@ -103,7 +102,6 @@ class MagicDrawerStats {
     this.summaryTokens = 0,
     this.vectorLoreTokens = 0,
     this.keywordLoreTokens = 0,
-    this.imageGenEnabled = false,
     this.summaryContent,
     this.memoryContent,
     this.memoryMacroContent,
@@ -147,7 +145,6 @@ class MagicDrawerStats {
       summaryTokens: summaryTokens ?? this.summaryTokens,
       vectorLoreTokens: vectorLoreTokens ?? this.vectorLoreTokens,
       keywordLoreTokens: keywordLoreTokens ?? this.keywordLoreTokens,
-      imageGenEnabled: imageGenEnabled,
       summaryContent: summaryContent,
       memoryContent: memoryContent,
       memoryMacroContent: memoryMacroContent,

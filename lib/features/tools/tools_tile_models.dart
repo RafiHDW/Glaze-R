@@ -86,8 +86,6 @@ const _kIconRegex =
     'M9.4 16.6L4.8 12l4.6-4.6L8 6l-6 6 6 6 1.4-1.4zm5.2 0l4.6-4.6-4.6-4.6L16 6l6 6-6 6-1.4-1.4z';
 const _kIconStats =
     'M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM9 17H7v-7h2v7zm4 0h-2V7h2v10zm4 0h-2v-4h2v4z';
-const _kIconImageGen =
-    'M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z';
 
 /// Every tool the Tools screen can show, in the order a fresh install gets
 /// them. Built on demand so labels follow the active locale, matching
@@ -136,13 +134,6 @@ List<ToolsTileDef> buildToolsTileCatalog() => [
     titleKey: 'stats_title',
     subtitleKey: 'stats_subtitle',
     svgPath: _kIconStats,
-    defaultSize: ToolsTileSize.small,
-  ),
-  ToolsTileDef(
-    id: 'image-gen',
-    titleKey: 'imggen_title',
-    subtitleKey: 'imggen_subtitle',
-    svgPath: _kIconImageGen,
     defaultSize: ToolsTileSize.small,
   ),
   ToolsTileDef(

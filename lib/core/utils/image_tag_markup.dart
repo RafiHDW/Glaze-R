@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import '../../../core/constants/image_gen_patterns.dart';
+import '../constants/image_gen_patterns.dart';
 
 /// The images one image block carries, which of them is on screen, and the
 /// instruction that produced them.

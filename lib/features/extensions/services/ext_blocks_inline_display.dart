@@ -1,5 +1,5 @@
 import '../../../core/models/chat_message.dart';
-import '../../image_gen/services/image_tag_markup.dart';
+import '../../../core/utils/image_tag_markup.dart';
 import '../models/block_config.dart';
 import '../models/block_modes.dart';
 import '../models/block_run_status.dart';

@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:glaze_flutter/features/chat/image_recovery_service.dart';
-import 'package:glaze_flutter/features/image_gen/services/image_tag_markup.dart';
+import 'package:glaze_flutter/core/utils/image_tag_markup.dart';
 
 /// A card that lays its picture out keeps that layout through every state of
 /// the image block (INV-IG14).
@@ -88,15 +87,6 @@ void main() {
     final retried = ImageTagMarkup.resetErrorTags(failed);
     final done = resolved(retried);
     expect(done, contains('src="generated/a.jpg" style="$style"'));
-  });
-
-  test('an interrupted generation keeps it on the error card', () {
-    final stuck = ImageRecoveryService.cleanStuckImgGenTags(pending);
-    final retried = ImageTagMarkup.resetErrorTags(stuck);
-    expect(
-      ImageTagMarkup.scanPendingTags(retried).single.presentation['style'],
-      style,
-    );
   });
 
   test('a bracket in the presentation does not end the error card', () {

@@ -12,7 +12,7 @@ import '../../../../core/models/character.dart';
 import '../../../../core/models/chat_message.dart';
 import '../../../../core/models/persona.dart';
 import '../../../../core/models/preset.dart';
-import '../../../image_gen/services/image_tag_markup.dart';
+import '../../../../core/utils/image_tag_markup.dart';
 import '../../models/block_config.dart';
 import '../../models/block_context_item.dart';
 import '../../models/info_block.dart';

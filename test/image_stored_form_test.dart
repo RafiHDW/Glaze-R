@@ -5,7 +5,7 @@ import 'package:glaze_flutter/core/constants/image_gen_patterns.dart';
 import 'package:glaze_flutter/core/utils/platform_paths.dart';
 import 'package:glaze_flutter/features/chat/bridge/chat_webview_environment.dart';
 import 'package:glaze_flutter/features/cloud_sync/services/sync_serialization.dart';
-import 'package:glaze_flutter/features/image_gen/services/image_tag_markup.dart';
+import 'package:glaze_flutter/core/utils/image_tag_markup.dart';
 import 'package:path/path.dart' as p;
 
 /// The stored form of a finished image block (INV-IG9): an `<img>` element

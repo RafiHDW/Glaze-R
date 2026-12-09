@@ -69,12 +69,6 @@ List<MagicDrawerItemDef> buildMagicDrawerItems() => [
     category: MagicDrawerCategory.library,
   ),
   MagicDrawerItemDef(
-    id: 'image-gen',
-    label: 'imggen_title'.tr(),
-    icon: Icons.image,
-    category: MagicDrawerCategory.tools,
-  ),
-  MagicDrawerItemDef(
     id: 'authors-note',
     label: 'magic_authors_notes'.tr(),
     icon: Icons.edit_note,

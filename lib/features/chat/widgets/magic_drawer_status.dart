@@ -44,7 +44,6 @@ String? magicDrawerStatusFor(
           ? '${stats.activePresetDisplayName} • ${stats.presetTokens} tokens'
           : stats.activePresetDisplayName,
     'personas' => stats.activePersona?.name ?? 'label_default'.tr(),
-    'image-gen' => stats.imageGenEnabled ? 'on'.tr() : 'off'.tr(),
     'authors-note' =>
       stats.session?.authorsNote != null &&
               stats.session!.authorsNote!.content.isNotEmpty

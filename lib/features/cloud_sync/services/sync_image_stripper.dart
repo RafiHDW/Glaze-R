@@ -1,5 +1,5 @@
 import 'package:glaze_flutter/core/constants/image_gen_patterns.dart';
-import 'package:glaze_flutter/features/image_gen/services/image_tag_markup.dart';
+import 'package:glaze_flutter/core/utils/image_tag_markup.dart';
 
 final _imgResultRegex = ImgGenPatterns.imgResultStripRegex;
 final _imgErrorRegex = ImgGenPatterns.imgErrorStripRegex;

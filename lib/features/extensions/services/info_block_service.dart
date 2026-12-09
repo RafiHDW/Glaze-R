@@ -14,7 +14,7 @@ import '../../../core/llm/prompt/main_model_context_snapshot.dart';
 import '../../../core/state/active_regex_provider.dart';
 import '../../../core/state/db_provider.dart';
 import '../../../core/utils/error_format.dart';
-import '../../image_gen/services/image_tag_markup.dart';
+import '../../../core/utils/image_tag_markup.dart';
 import '../../settings/api_list_provider.dart';
 import '../models/block_config.dart';
 import '../models/extension_preset.dart';

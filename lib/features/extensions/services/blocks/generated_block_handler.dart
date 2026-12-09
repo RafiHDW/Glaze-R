@@ -5,7 +5,7 @@ import '../../../../core/state/active_selection_provider.dart';
 import '../../../chat/bridge/chat_webview_environment.dart'
     show chatWebViewResolveLocalFileUrl;
 import '../../../chat/chat_provider.dart';
-import '../../../image_gen/services/image_tag_markup.dart';
+import '../../../../core/utils/image_tag_markup.dart';
 import '../../models/block_config.dart';
 import '../../models/block_modes.dart';
 import '../../models/block_run_status.dart';

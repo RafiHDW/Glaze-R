@@ -6,7 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/models/chat_message.dart';
 import '../../../core/models/memory_book.dart';
 import '../../../features/extensions/models/info_block.dart';
-import '../../../features/image_gen/services/image_tag_markup.dart';
+import '../../../core/utils/image_tag_markup.dart';
 import '../../chat/composer_empty_action_provider.dart';
 import '../../chat/composer_pins_provider.dart';
 import '../../chat/hidden_composer_actions_provider.dart';

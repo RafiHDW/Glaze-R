@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:glaze_flutter/features/extensions/services/blocks/block_image_rerun_queue.dart';
-import 'package:glaze_flutter/features/image_gen/services/image_tag_markup.dart';
+import 'package:glaze_flutter/core/utils/image_tag_markup.dart';
 
 // Issue #839: an ext block's pictures must not be lost to a second redraw tap
 // or to regenerating the block as a whole.

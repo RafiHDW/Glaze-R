@@ -1,12 +1,9 @@
-import 'dart:io';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:glaze_flutter/core/llm/history_assembler.dart';
 import 'package:glaze_flutter/core/llm/macro_engine.dart';
 import 'package:glaze_flutter/core/models/chat_message.dart';
-import 'package:glaze_flutter/features/chat/image_recovery_service.dart';
+import 'package:glaze_flutter/core/utils/image_tag_markup.dart';
 import 'package:glaze_flutter/features/chat/services/saved_message_writer.dart';
-import 'package:glaze_flutter/features/image_gen/services/image_tag_markup.dart';
 
 /// A finished image block is Glaze's own bookkeeping: it names files on this
 /// device and lists every image the block has produced. It used to reach the
@@ -155,49 +152,6 @@ void main() {
       );
 
       expect(state.session!.messages.last.content, 'She looks up.');
-    });
-  });
-
-  group('a regeneration carries forward only what is on disk', () {
-    late Directory dir;
-    late String present;
-
-    setUp(() {
-      dir = Directory.systemTemp.createTempSync('glaze_img_test');
-      present = '${dir.path}/present.png';
-      File(present).writeAsBytesSync([0]);
-    });
-
-    tearDown(() => dir.deleteSync(recursive: true));
-
-    test('a missing image is dropped from the pending block', () {
-      final pending = '[IMG:GEN:@$present;;*${dir.path}/gone.png|$instruction]';
-
-      expect(
-        ImageRecoveryService.dropMissingImages(pending),
-        '[IMG:GEN:@$present|$instruction]',
-      );
-    });
-
-    test('a block whose images all exist is left alone', () {
-      final pending = '[IMG:GEN:@$present|$instruction]';
-
-      expect(ImageRecoveryService.dropMissingImages(pending), pending);
-    });
-
-    test('a remote picture is taken at its word', () {
-      expect(
-        ImageRecoveryService.imageFileExists('https://example.com/a.png'),
-        isTrue,
-      );
-      expect(
-        ImageRecoveryService.imageFileExists('data:image/png;base64,x'),
-        isTrue,
-      );
-      expect(
-        ImageRecoveryService.imageFileExists('${dir.path}/gone.png'),
-        isFalse,
-      );
     });
   });
 }

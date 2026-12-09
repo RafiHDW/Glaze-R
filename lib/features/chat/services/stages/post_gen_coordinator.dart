@@ -8,7 +8,6 @@ import '../../../../core/models/character.dart';
 import '../../../../core/models/chat_message.dart';
 import '../../../../core/llm/prompt/main_model_context_snapshot.dart';
 import '../../../../core/services/generation_notification_service.dart';
-import '../../../image_gen/services/image_tag_markup.dart';
 import '../../../../core/state/db_provider.dart';
 import '../../../../core/llm/studio_turn_config_snapshot.dart';
 import '../../chat_generation_service.dart';
@@ -16,7 +15,6 @@ import '../../chat_state.dart';
 import 'auto_summary_stage.dart';
 import 'cleaner_stage.dart';
 import 'ext_blocks_stage.dart';
-import 'image_tag_stage.dart';
 import 'ledger_stage.dart';
 import 'memory_draft_stage.dart';
 import 'stage_context.dart';
@@ -46,7 +44,6 @@ class PostGenCoordinator {
   final SyncNotificationStage syncStage;
   final MemoryDraftStage draftStage;
   final AutoSummaryStage autoSummaryStage;
-  final ImageTagStage imageTagStage;
   final ExtBlocksStage extBlocksStage;
   final LedgerStage ledgerStage;
   final CleanerStage cleanerStage;
@@ -55,7 +52,6 @@ class PostGenCoordinator {
     : syncStage = SyncNotificationStage(ctx),
       draftStage = MemoryDraftStage(ctx),
       autoSummaryStage = AutoSummaryStage(ctx),
-      imageTagStage = ImageTagStage(ctx),
       extBlocksStage = ExtBlocksStage(ctx),
       ledgerStage = LedgerStage(ctx),
       cleanerStage = CleanerStage(
@@ -107,14 +103,6 @@ class PostGenCoordinator {
       );
     }
     return true;
-  }
-
-  bool _hasForegroundImageWork(ChatSession session) {
-    if (session.messages.isEmpty) return false;
-    final lastMessage = session.messages.last;
-    return (lastMessage.role == 'assistant' ||
-            lastMessage.role == 'character') &&
-        ImageTagMarkup.hasImageGenTags(lastMessage.content);
   }
 
   void _launchExtensionBlocksInBackground({
@@ -199,8 +187,6 @@ class PostGenCoordinator {
     if (!ctx.ref.mounted || !ctx.abortHandler.isCurrentGen(genId)) return;
 
     if (!studioEnabled) {
-      // Ordinary chat does not need a post-gen hold merely to discover that
-      // image generation is disabled or the reply has no [IMG:GEN] tag.
       // ExtBlocks are auxiliary and never own the send/Stop lifecycle.
       _launchExtensionBlocksInBackground(
         session: result.session!,
@@ -208,10 +194,6 @@ class PostGenCoordinator {
         mainModelContextSnapshot: result.mainModelContextSnapshot,
         notifService: notifService,
       );
-      if (!_hasForegroundImageWork(result.session!)) return;
-      if (!_beginForegroundPostGen(sessionId: sessionId, genId: genId)) return;
-
-      await imageTagStage.run(result: result, genId: genId, service: service);
       return;
     }
 
@@ -254,30 +236,6 @@ class PostGenCoordinator {
           'memory auto-draft',
           notifService,
           onTaskNotStarted: memoryLease?.release,
-        );
-      }),
-    );
-
-    // Stage 5: Image tags — on canonical text, after cleaner. Re-read
-    // the session from DB so image tags bind to the cleaned swipe.
-    postGenFutures.add(
-      cleanerTask.then((_) async {
-        if (!ctx.ref.mounted || !ctx.abortHandler.isCurrentGen(genId)) {
-          return;
-        }
-        final refreshed = await ctx.ref
-            .read(chatRepoProvider)
-            .getById(sessionId);
-        if (!ctx.ref.mounted || !ctx.abortHandler.isCurrentGen(genId)) {
-          return;
-        }
-        if (refreshed == null) {
-          return;
-        }
-        await imageTagStage.run(
-          result: ChatState(session: refreshed),
-          genId: genId,
-          service: service,
         );
       }),
     );

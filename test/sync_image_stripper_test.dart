@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:glaze_flutter/features/cloud_sync/services/sync_image_stripper.dart';
-import 'package:glaze_flutter/features/image_gen/services/image_tag_markup.dart';
+import 'package:glaze_flutter/core/utils/image_tag_markup.dart';
 
 void main() {
   test('strips local images from green and nested swipe content', () {

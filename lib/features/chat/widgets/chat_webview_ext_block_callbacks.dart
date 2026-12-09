@@ -8,7 +8,7 @@ import '../../../core/state/persona_resolution.dart';
 import '../../extensions/models/info_block.dart';
 import '../../extensions/providers/info_blocks_provider.dart';
 import '../../extensions/services/extension_post_gen_service.dart';
-import '../../image_gen/services/image_tag_markup.dart';
+import '../../../core/utils/image_tag_markup.dart';
 import '../chat_provider.dart';
 import 'ext_block_dialogs.dart';
 

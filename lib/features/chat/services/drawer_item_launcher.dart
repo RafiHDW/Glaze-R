@@ -15,7 +15,6 @@ import '../../../shared/widgets/glaze_toast.dart';
 import '../../character_list/character_detail_screen.dart';
 import '../../extensions/widgets/ext_blocks_settings_sheet.dart';
 import '../../glossary/glossary_sheet.dart';
-import '../../image_gen/widgets/image_gen_sheet.dart';
 import '../../lorebooks/lorebook_list_screen.dart';
 import '../../personas/persona_list_screen.dart';
 import '../../plugins/screens/plugins_screen.dart';
@@ -129,14 +128,6 @@ class DrawerItemLauncher {
           backgroundColor: Colors.transparent,
           builder: (_) => const PersonaListScreen(forChat: true),
         );
-      case 'image-gen':
-        await showGlazeSheet<void>(
-          context: context,
-          useRootNavigator: true,
-          isScrollControlled: true,
-          backgroundColor: Colors.transparent,
-          builder: (_) => ImageGenSheet(charId: charId),
-        );
       case 'authors-note':
         await showAuthorsNoteSheet(context, charId);
       case 'glossary':
@@ -185,7 +176,6 @@ class DrawerItemLauncher {
         startExpanded: true,
         forChat: true,
       ),
-      'image-gen' => (_) => ImageGenSheet(charId: charId),
       'authors-note' => (_) => AuthorsNoteSheet(charId: charId),
       'glossary' => (_) => const GlossarySheet(startExpanded: true),
       'ext-blocks' => (_) => ExtBlocksSettingsSheet(charId: charId),
