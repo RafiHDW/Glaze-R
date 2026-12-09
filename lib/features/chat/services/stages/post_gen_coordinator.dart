@@ -14,7 +14,6 @@ import '../../../../core/llm/studio_turn_config_snapshot.dart';
 import '../../chat_generation_service.dart';
 import '../../chat_state.dart';
 import 'auto_summary_stage.dart';
-import 'chat_embed_stage.dart';
 import 'cleaner_stage.dart';
 import 'ext_blocks_stage.dart';
 import 'image_tag_stage.dart';
@@ -45,7 +44,6 @@ import 'sync_notification_stage.dart';
 class PostGenCoordinator {
   final StageContext ctx;
   final SyncNotificationStage syncStage;
-  final ChatEmbedStage embedStage;
   final MemoryDraftStage draftStage;
   final AutoSummaryStage autoSummaryStage;
   final ImageTagStage imageTagStage;
@@ -55,7 +53,6 @@ class PostGenCoordinator {
 
   PostGenCoordinator(this.ctx)
     : syncStage = SyncNotificationStage(ctx),
-      embedStage = ChatEmbedStage(ctx),
       draftStage = MemoryDraftStage(ctx),
       autoSummaryStage = AutoSummaryStage(ctx),
       imageTagStage = ImageTagStage(ctx),
@@ -178,17 +175,6 @@ class PostGenCoordinator {
       return;
     }
 
-    // Embedding is independent of the Studio Ledger clock and can start from
-    // the committed response immediately.
-    _runInBackground(
-      () => embedStage.run(
-        sessionId: sessionId,
-        messages: result.session!.messages,
-        genId: genId,
-      ),
-      'chat embedding',
-      notifService,
-    );
     // The summary reads the committed reply as it is and waits on nothing
     // Studio does.
     _runInBackground(

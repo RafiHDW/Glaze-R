@@ -8,8 +8,6 @@ import 'memory_books_controls.dart';
 
 const Color _kOrange = Color(0xFFFF9800);
 const Color _kGreen = Color(0xFF4CAF50);
-const Color _kDanger = Color(0xFFFF5252);
-const Color _kCyan = Color(0xFF26C6DA);
 
 /// One approved memory in the "Approved" tab.
 ///
@@ -24,10 +22,6 @@ const Color _kCyan = Color(0xFF26C6DA);
 class MemoryEntryCard extends StatelessWidget {
   final MemoryEntry entry;
 
-  /// `indexed` / `error` / `none`, or null while the statuses are still being
-  /// read from the embedding repo.
-  final String? embeddingStatus;
-
   /// Spells the row's state out under the title. Off in the Approved tab,
   /// where every row is approved and the word would be noise; on in the search
   /// results, where approved memories and drafts sit in one list and the row
@@ -40,7 +34,6 @@ class MemoryEntryCard extends StatelessWidget {
   const MemoryEntryCard({
     super.key,
     required this.entry,
-    required this.embeddingStatus,
     required this.onEdit,
     required this.onDelete,
     this.showStatus = false,
@@ -80,8 +73,6 @@ class MemoryEntryCard extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(width: 6),
-              ?_buildIndexIcon(),
               const SizedBox(width: 6),
               if (!_isActive) ...[
                 const SizedBox(width: 6),
@@ -161,20 +152,4 @@ class MemoryEntryCard extends StatelessWidget {
     final messages = 'memory_messages_n'.plural(entry.messageIds.length);
     return keys.isEmpty ? messages : '$messages • $keys';
   }
-
-  /// The vector-index state. Was a `MemoryPill` reading `idx` — a token with no
-  /// translation and nothing for a screen reader to say.
-  Widget? _buildIndexIcon() => switch (embeddingStatus) {
-    'indexed' => MemoryStatusIcon(
-      icon: Icons.scatter_plot_rounded,
-      label: 'memory_books_filter_indexed'.tr(),
-      color: _kCyan,
-    ),
-    'error' => MemoryStatusIcon(
-      icon: Icons.error_outline_rounded,
-      label: 'memory_books_badge_index_error'.tr(),
-      color: _kDanger,
-    ),
-    _ => null,
-  };
 }

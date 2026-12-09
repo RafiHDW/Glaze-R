@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:glaze_flutter/core/db/app_db.dart';
 import 'package:glaze_flutter/core/db/repositories/memory_catalog_repo.dart';
-import 'package:glaze_flutter/core/llm/embedding_types.dart';
+import 'package:glaze_flutter/core/models/chat_message.dart';
 import 'package:glaze_flutter/core/llm/memory_catalog_builder.dart';
 import 'package:glaze_flutter/core/llm/memory_injection_service.dart';
 import 'package:glaze_flutter/core/models/memory_book.dart';
@@ -186,7 +186,8 @@ void main() {
             messageCount: 1,
             currentText: 'Do you remember Sable and the bridge?',
             history: const [
-              ChatMessageForSearch(
+              ChatMessage(
+                id: 'm1',
                 role: 'user',
                 content: 'Do you remember Sable and the bridge?',
               ),
@@ -242,7 +243,7 @@ void main() {
           messageCount: 1,
           currentText: 'bridge',
           history: const [
-            ChatMessageForSearch(role: 'user', content: 'bridge'),
+            ChatMessage(id: 'm1', role: 'user', content: 'bridge'),
           ],
           contextBudgetTokens: 10000,
         );

@@ -4,12 +4,10 @@ import 'package:dio/dio.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/llm/memory_injection_service.dart';
 import '../../../core/models/chat_message.dart';
 import '../../../core/models/memory_book.dart';
 import '../../../core/models/pipeline_settings.dart';
 import '../../../core/state/db_provider.dart';
-import '../../../core/state/lorebook_embedding_provider.dart';
 import '../../../core/state/memory_settings_provider.dart';
 import '../../../core/utils/error_format.dart';
 import '../../chat/chat_provider.dart';
@@ -260,15 +258,6 @@ class MemoryDraftJobsNotifier extends Notifier<MemoryDraftJobsState> {
           : null;
       if (entry != null) {
         _bumpBookRevision();
-        await ref
-            .read(memoryEmbeddingServiceProvider)
-            .indexApprovedEntry(
-              entry,
-              charId: charId,
-              sessionId: sessionId,
-              config: ref.read(embeddingConfigProvider),
-              vectorSearchEnabled: latestSettings.vectorSearchEnabled,
-            );
       } else {
         await repo.mutateDraft(
           sessionId: sessionId,

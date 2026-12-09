@@ -13,7 +13,6 @@ import 'package:glaze_flutter/core/db/app_db.dart';
 import 'package:glaze_flutter/core/models/chat_message.dart';
 import 'package:glaze_flutter/core/models/memory_book.dart';
 import 'package:glaze_flutter/core/state/db_provider.dart';
-import 'package:glaze_flutter/core/state/lorebook_embedding_provider.dart';
 import 'package:glaze_flutter/features/chat/chat_provider.dart';
 import 'package:glaze_flutter/features/chat/chat_state.dart';
 import 'package:glaze_flutter/features/chat/widgets/memory_sheet.dart';
@@ -206,7 +205,6 @@ void main() {
       const MemorySheet(charId: _charId, initialTab: MemoryTab.books),
       overrides: [
         appDbProvider.overrideWithValue(db),
-        vectorSearchAvailableProvider.overrideWithValue(true),
         chatProvider(_charId).overrideWith(() => _StubChat(_charId)),
       ],
     );
@@ -227,7 +225,6 @@ void main() {
       ),
       overrides: [
         appDbProvider.overrideWithValue(db),
-        vectorSearchAvailableProvider.overrideWithValue(true),
       ],
     );
     await expectLater(
@@ -244,7 +241,6 @@ void main() {
       const MemorySheet(charId: _charId, initialTab: MemoryTab.books),
       overrides: [
         appDbProvider.overrideWithValue(db),
-        vectorSearchAvailableProvider.overrideWithValue(true),
         chatProvider(_charId).overrideWith(() => _StubChat(_charId)),
       ],
     );
@@ -271,7 +267,6 @@ void main() {
       ),
       overrides: [
         appDbProvider.overrideWithValue(db),
-        vectorSearchAvailableProvider.overrideWithValue(true),
       ],
     );
     await tester.dragUntilVisible(
@@ -296,7 +291,6 @@ void main() {
       const MemorySheet(charId: _charId, initialTab: MemoryTab.books),
       overrides: [
         appDbProvider.overrideWithValue(db),
-        vectorSearchAvailableProvider.overrideWithValue(true),
         chatProvider(_charId).overrideWith(() => _StubChat(_charId)),
       ],
     );

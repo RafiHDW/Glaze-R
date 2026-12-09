@@ -59,7 +59,6 @@ void main() {
 
     expect(find.text('Global Settings'), findsOneWidget);
     expect(find.text('Apply to every lorebook'), findsOneWidget);
-    expect(find.text('Keys'), findsOneWidget);
     expect(find.text('Worlds'), findsOneWidget);
     // The sort and filter sit under the settings card, over the folders and
     // the lorebooks.

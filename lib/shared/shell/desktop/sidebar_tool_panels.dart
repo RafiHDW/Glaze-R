@@ -1,7 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
-import '../../../features/embeddings/embeddings_screen.dart';
 import '../../../features/lorebooks/lorebook_list_screen.dart';
 import '../../../features/personas/persona_list_screen.dart';
 import '../../../features/presets/preset_list_screen.dart';
@@ -48,12 +47,6 @@ final List<SidebarTool> sidebarTools = [
     label: () => 'tab_api'.tr(),
     icon: Icons.cloud_outlined,
     builder: (_) => const ApiSettingsScreen(startExpanded: true),
-  ),
-  SidebarTool(
-    id: 'embeddings',
-    label: () => 'tab_embeddings'.tr(),
-    icon: Icons.hub_outlined,
-    builder: (_) => const EmbeddingsScreen(startExpanded: true),
   ),
   SidebarTool(
     id: 'lorebooks',

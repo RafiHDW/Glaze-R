@@ -2,7 +2,6 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/state/lorebook_embedding_provider.dart';
 import '../../../core/state/lorebook_provider.dart';
 import '../../../shared/shell/desktop/sidebar_sheet_provider.dart';
 import '../../../shared/theme/app_colors.dart';
@@ -10,7 +9,6 @@ import '../../../shared/theme/ui_scale.dart';
 import '../../../shared/widgets/glass_surface.dart';
 import '../../../shared/widgets/glaze_list_item.dart';
 import '../../../shared/widgets/menu_group.dart';
-import 'lorebook_search_type.dart';
 
 /// The card at the top of the lorebook list that opens the global settings.
 ///
@@ -29,10 +27,6 @@ class LorebookSettingsCard extends ConsumerWidget implements GlazeFullBleed {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(lorebookSettingsProvider);
-    // Without an embedding connection a stored vector mode runs as keys, so
-    // the card says what actually happens.
-    final configured = ref.watch(embeddingConfiguredProvider);
-    final type = configured ? s.searchType : 'keyword';
     final primary = context.cs.primary;
 
     final body = Column(
@@ -85,13 +79,6 @@ class LorebookSettingsCard extends ConsumerWidget implements GlazeFullBleed {
           padding: const EdgeInsets.only(right: 4),
           child: Row(
             children: [
-              Expanded(
-                child: _Stat(
-                  label: 'lorebook_stat_search'.tr(),
-                  value: lorebookSearchTypeLabel(type),
-                ),
-              ),
-              const SizedBox(width: 8),
               Expanded(
                 child: _Stat(
                   label: 'lorebook_stat_depth'.tr(),

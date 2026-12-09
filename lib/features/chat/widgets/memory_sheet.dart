@@ -130,10 +130,6 @@ class _MemorySheetState extends ConsumerState<MemorySheet> {
           ? MemoryBooksActionsFab(
               onScanChat: _booksActions!.scanChat,
               onAddEntry: _booksActions!.addEntry,
-              isReindexing: _booksActions!.isReindexing,
-              onReindex: _booksActions!.reindex,
-              onDeleteIndexes: _booksActions!.deleteIndexes,
-              showIndexActions: _booksActions!.showIndexActions,
               onDeleteAllDrafts: _booksActions!.deleteAllDrafts,
             )
           : null,

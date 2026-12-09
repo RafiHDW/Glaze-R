@@ -1,12 +1,10 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../../core/llm/memory_draft_planner.dart';
-import '../../../../core/llm/memory_injection_service.dart';
 import '../../../../core/models/chat_message.dart';
 import '../../../../core/models/memory_book.dart';
 import '../../../../core/models/pipeline_settings.dart';
 import '../../../../core/state/db_provider.dart';
-import '../../../../core/state/lorebook_embedding_provider.dart';
 import '../../../../core/state/memory_settings_provider.dart';
 import '../../../memory/state/memory_active_drafts_provider.dart';
 import '../../../memory/state/memory_book_revision_provider.dart';
@@ -140,16 +138,6 @@ class MemoryDraftStage {
               : null;
           if (entry != null) {
             _publishBookChange();
-            if (!ctx.ref.mounted) return;
-            await ctx.ref
-                .read(memoryEmbeddingServiceProvider)
-                .indexApprovedEntry(
-                  entry,
-                  charId: ctx.charId,
-                  sessionId: session.id,
-                  config: ctx.ref.read(embeddingConfigProvider),
-                  vectorSearchEnabled: latestSettings.vectorSearchEnabled,
-                );
           } else {
             await repo.mutateDraft(
               sessionId: session.id,

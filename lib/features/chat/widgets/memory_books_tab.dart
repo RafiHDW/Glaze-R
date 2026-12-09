@@ -8,10 +8,8 @@ import '../../../core/models/chat_message.dart';
 import '../../../core/models/memory_book.dart';
 import '../../../core/utils/error_format.dart';
 import '../../../core/state/db_provider.dart';
-import '../../../core/state/lorebook_embedding_provider.dart';
 import '../../../core/state/memory_settings_provider.dart';
 import '../../../shared/widgets/glaze_bottom_sheet.dart';
-import '../../../shared/widgets/glaze_error_dialog.dart';
 import '../../../shared/widgets/glaze_filter_chip_bar.dart';
 import '../../../shared/widgets/glaze_spinner.dart';
 import '../../../shared/widgets/glaze_tab_bar.dart';
@@ -62,21 +60,13 @@ class MemoryBooksActions {
   final VoidCallback openSettings;
   final VoidCallback scanChat;
   final VoidCallback addEntry;
-  final VoidCallback reindex;
-  final VoidCallback deleteIndexes;
   final VoidCallback? deleteAllDrafts;
-  final bool isReindexing;
-  final bool showIndexActions;
 
   const MemoryBooksActions({
     required this.openSettings,
     required this.scanChat,
     required this.addEntry,
-    required this.reindex,
-    required this.deleteIndexes,
     required this.deleteAllDrafts,
-    required this.isReindexing,
-    required this.showIndexActions,
   });
 
   /// Whether [other] would render the same chrome. The callbacks are stable
@@ -84,8 +74,6 @@ class MemoryBooksActions {
   /// differ — publishing a new set that matches the old one changes nothing on
   /// screen.
   bool sameChrome(MemoryBooksActions other) =>
-      isReindexing == other.isReindexing &&
-      showIndexActions == other.showIndexActions &&
       (deleteAllDrafts == null) == (other.deleteAllDrafts == null);
 }
 
@@ -125,7 +113,6 @@ class _MemoryBooksTabState extends ConsumerState<MemoryBooksTab> {
   late final MemoryBookController _ctrl;
   late final TextEditingController _searchCtrl;
   late final FocusNode _searchFocus;
-  Map<String, String> _embeddingStatuses = {};
   int _tabIndex = _tabApproved;
 
   /// Whether the pinned row is the search bar rather than the tab strip.
@@ -168,28 +155,7 @@ class _MemoryBooksTabState extends ConsumerState<MemoryBooksTab> {
     final storedTab = await _tabStore.load(_tabCount);
     await bookLoad;
     if (!mounted) return;
-    unawaited(_loadEmbeddingStatuses());
     setState(() => _tabIndex = storedTab);
-  }
-
-  Future<void> _loadEmbeddingStatuses() async {
-    final repo = ref.read(embeddingRepoProvider);
-    final book = _ctrl.book;
-    if (book == null) return;
-    final statuses = <String, String>{};
-    for (final entry in book.entries) {
-      final record = await repo.getByEntryId(entry.id);
-      if (record == null) {
-        statuses[entry.id] = 'none';
-      } else if (record.errorJson != null) {
-        statuses[entry.id] = 'error';
-      } else if (repo.hasUsableVectors(record)) {
-        statuses[entry.id] = 'indexed';
-      } else {
-        statuses[entry.id] = 'none';
-      }
-    }
-    if (mounted) setState(() => _embeddingStatuses = statuses);
   }
 
   @override
@@ -292,18 +258,14 @@ class _MemoryBooksTabState extends ConsumerState<MemoryBooksTab> {
   // ─── Build ───────────────────────────────────────────────────────
 
   /// Published after the frame, never during build: the host rebuilds on it.
-  void _publishActions(int draftCount, bool vectorAvailable) {
+  void _publishActions(int draftCount) {
     final publish = widget.onActions;
     if (publish == null) return;
     final actions = MemoryBooksActions(
       openSettings: _openSettings,
       scanChat: _scanChat,
       addEntry: _addEntry,
-      reindex: _reindexAll,
-      deleteIndexes: _deleteAllMemoryIndexes,
       deleteAllDrafts: draftCount > 1 ? _deleteAllDrafts : null,
-      isReindexing: _ctrl.isReindexing,
-      showIndexActions: vectorAvailable,
     );
     final published = _publishedActions;
     if (published != null && published.sameChrome(actions)) return;
@@ -343,10 +305,7 @@ class _MemoryBooksTabState extends ConsumerState<MemoryBooksTab> {
     final isGenerating = ref
         .watch(memoryDraftJobsProvider)
         .isBusy(widget.sessionId);
-    // Vector affordances (reindex, index badges, the index filter) only make
-    // sense while the active API preset has semantic search switched on.
-    final vectorAvailable = ref.watch(vectorSearchAvailableProvider);
-    _publishActions(scanDrafts.length, vectorAvailable);
+    _publishActions(scanDrafts.length);
 
     return Column(
       children: [
@@ -605,15 +564,9 @@ class _MemoryBooksTabState extends ConsumerState<MemoryBooksTab> {
   /// The key prefix keeps an approved draft (which keeps its id as an entry)
   /// from colliding with the draft row it came from in the combined search list.
   Widget _buildEntryCard(MemoryEntry entry, {String keyPrefix = ''}) {
-    final vectorAvailable = ref.watch(vectorSearchAvailableProvider);
     return MemoryEntryCard(
       key: ValueKey('$keyPrefix${entry.id}'),
       entry: entry,
-      // No index badge while semantic search is off in the API — there is
-      // nothing to be indexed against.
-      embeddingStatus: vectorAvailable
-          ? _embeddingStatuses[entry.id]
-          : null,
       showStatus: keyPrefix.isNotEmpty,
       onEdit: () => _editEntry(entry),
       onDelete: () => _deleteEntry(entry.id),
@@ -721,72 +674,6 @@ class _MemoryBooksTabState extends ConsumerState<MemoryBooksTab> {
             .save(pipeline.copyWith(memoryBookApi: newResult.memoryBookApi));
       }
       if (mounted) setState(() {});
-    }
-  }
-
-  /// The outcome is a typed value, so the presentation is chosen structurally —
-  /// this used to match the English prefixes of an already-translated string,
-  /// which meant no locale but English ever reached the error dialog.
-  void _reindexAll() async {
-    setState(() {});
-    final outcome = await _ctrl.reindexAll();
-    if (!mounted) return;
-    setState(() {});
-    switch (outcome) {
-      case ReindexNotReady():
-        break;
-      case ReindexNeedsEmbeddingApi():
-        GlazeErrorDialog.show(
-          context,
-          'memory_books_setup_embedding_first'.tr(),
-        );
-      case ReindexFailed(:final error):
-        GlazeErrorDialog.show(
-          context,
-          error,
-          prefix: 'memory_books_reindex_failed_prefix'.tr(),
-        );
-      case ReindexDone(:final indexed, :final skipped, :final failed):
-        GlazeToast.show(
-          context,
-          'memory_books_reindex_result'.tr(
-            namedArgs: {
-              'indexed': '$indexed',
-              'skipped': '$skipped',
-              'failed': '$failed',
-            },
-          ),
-        );
-    }
-  }
-
-  void _deleteAllMemoryIndexes() async {
-    final confirmed = await GlazeBottomSheet.show<bool>(
-      context,
-      title: 'action_delete_indexes'.tr(),
-      bigInfo: BottomSheetBigInfo(
-        icon: Icons.delete_outline,
-        description: 'action_delete_indexes_confirm'.tr(),
-      ),
-      items: [
-        BottomSheetItem(
-          label: 'btn_delete'.tr(),
-          isDestructive: true,
-          centered: true,
-          onTap: () => Navigator.of(context, rootNavigator: true).pop(true),
-        ),
-        BottomSheetItem(
-          label: 'btn_cancel'.tr(),
-          centered: true,
-          onTap: () => Navigator.of(context, rootNavigator: true).pop(false),
-        ),
-      ],
-    );
-    if (confirmed != true) return;
-    await _ctrl.deleteAllMemoryIndexes();
-    if (mounted) {
-      setState(() => _embeddingStatuses = {});
-      GlazeToast.show(context, 'memory_books_indexes_deleted'.tr());
     }
   }
 

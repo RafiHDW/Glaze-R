@@ -10,7 +10,6 @@ import '../../../core/state/active_studio_preset_provider.dart';
 import '../../../core/state/chat_session_ops_provider.dart';
 import '../../../core/state/db_provider.dart';
 import '../../../core/state/lorebook_provider.dart';
-import '../../../core/state/lorebook_embedding_provider.dart';
 import '../../../core/state/global_regex_provider.dart';
 import '../../../core/state/shared_prefs_provider.dart';
 import '../../../core/state/studio_regex_provider.dart';
@@ -410,7 +409,6 @@ class SyncController {
     // Plugins are files on disk the pull replaced; the library reads them
     // once.
     _ref.invalidate(pluginLibraryProvider);
-    unawaited(_ref.read(sessionLorebookEmbeddingWorkerProvider).drain());
     await _ref.read(themeProvider.notifier).reload();
 
     // Bump the version counter so widgets that watch avatarVersionProvider

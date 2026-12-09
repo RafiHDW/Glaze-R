@@ -32,8 +32,6 @@ class LorebookEntryBadge extends StatelessWidget {
 
 class LorebookEntryTile extends StatelessWidget {
   final LorebookEntry entry;
-  final String? embeddingStatus;
-  final String? embeddingError;
   final VoidCallback onToggle;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
@@ -41,8 +39,6 @@ class LorebookEntryTile extends StatelessWidget {
   const LorebookEntryTile({
     super.key,
     required this.entry,
-    this.embeddingStatus,
-    this.embeddingError,
     required this.onToggle,
     required this.onEdit,
     required this.onDelete,
@@ -63,19 +59,6 @@ class LorebookEntryTile extends StatelessWidget {
             children: [
               if (entry.constant)
                 const LorebookEntryBadge(label: 'const', color: Colors.purple),
-              if (entry.vectorSearch) ...[
-                const LorebookEntryBadge(label: 'vec', color: Colors.cyan),
-                if (embeddingStatus == 'indexed')
-                  const LorebookEntryBadge(label: 'idx', color: Colors.green),
-                if (embeddingStatus == 'error')
-                  Tooltip(
-                    message: embeddingError ?? 'Error',
-                    child: LorebookEntryBadge(
-                      label: embeddingError ?? 'err',
-                      color: Colors.orange,
-                    ),
-                  ),
-              ],
               const SizedBox(width: 4),
               GlazeSwitch(value: entry.enabled, onChanged: (_) => onToggle()),
               IconButton(

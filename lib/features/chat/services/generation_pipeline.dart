@@ -15,7 +15,6 @@ import '../../../core/llm/studio/studio_stream_interceptor.dart';
 import '../../../core/llm/studio_turn_config_snapshot.dart';
 import '../../../core/services/generation_notification_service.dart';
 import '../../../core/state/db_provider.dart';
-import '../../../core/state/lorebook_embedding_provider.dart';
 import '../../../core/utils/time_helpers.dart';
 import '../../../core/state/studio_turn_config_resolver.dart';
 import '../../chat_history/chat_history_provider.dart';
@@ -638,7 +637,6 @@ class GenerationPipeline {
         );
       }
     }
-    var wakeLoreEmbeddingWorker = false;
     final chatRepo = ctx.ref.read(chatRepoProvider);
     Future<ChatSession?> commit(ExactLorebookManifest? manifest) =>
         chatRepo.commitGenerationResult(
@@ -668,29 +666,23 @@ class GenerationPipeline {
                     createdAt: currentTimestampSeconds(),
                   );
             }
-            final canonRollback = await ctx.ref
+            await ctx.ref
                 .read(sessionCanonRollbackRepoProvider)
                 .reconcileInTransaction(
                   sessionId: after.id,
                   survivingMessages: after.messages,
                 );
-            wakeLoreEmbeddingWorker =
-                canonRollback.shouldWakeLoreEmbeddingWorker;
           },
         );
     final committed = await commitGenerationWithManifestFallback(
       manifest: durableManifest,
       commit: commit,
-      onManifestFailure: () => wakeLoreEmbeddingWorker = false,
     );
     if (committed == null) {
       debugPrint(
         '[GenerationPipeline] generation commit rejected by stale anchor '
         'session=${generatedSession.id} regenTarget=$regenTargetId',
       );
-    }
-    if (wakeLoreEmbeddingWorker) {
-      unawaited(ctx.ref.read(sessionLorebookEmbeddingWorkerProvider).drain());
     }
     if (committed != null && rotation?.didRotate == true && ctx.ref.mounted) {
       ctx.ref
