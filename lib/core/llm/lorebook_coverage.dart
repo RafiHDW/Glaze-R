@@ -128,32 +128,6 @@ CoverageResult computeLorebookCoverage({
         .firstOrNull;
   }
 
-  // In vector-only mode, show only vector results (keyword scan is skipped).
-  if (globalSettings.searchType == 'vector') {
-    if (vectorEntries.isEmpty) return CoverageResult.empty;
-    final entries = vectorEntries.map((e) {
-      final lb = lbForEntry(e);
-      return CoverageEntry(
-        id: e.id,
-        comment: e.comment,
-        content: e.content,
-        position: e.position,
-        order: e.order,
-        lorebookName: lb?.name ?? '',
-        lorebookId: lb?.id ?? '',
-        constant: e.constant,
-        activated: true,
-        matchedKeys: const ['[vector]'],
-      );
-    }).toList();
-    return CoverageResult(
-      entries: entries,
-      totalCandidates: entries.length,
-      activatedCount: entries.length,
-      cutOffCount: 0,
-    );
-  }
-
   final activeLorebooks = activeLorebooksFor(
     lorebooks: lorebooks,
     charId: char?.id,
@@ -178,8 +152,7 @@ CoverageResult computeLorebookCoverage({
     final lbMaxInjected = lbSettings?.maxInjectedEntries;
 
     for (final entry in lb.entries) {
-      final isVectorOnly = entry.vectorSearch && !entry.useKeywordSearch;
-      if (!entry.enabled || isVectorOnly) continue;
+      if (!entry.enabled) continue;
 
       if (char != null && entry.characterFilter != null) {
         final filter = entry.characterFilter!;

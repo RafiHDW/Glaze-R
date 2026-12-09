@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/legacy.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/models/api_config.dart';
-import '../../core/llm/embedding_request_gate.dart';
 import '../../core/state/db_provider.dart';
 import '../../core/state/shared_prefs_provider.dart';
 import '../../core/utils/sync_deletion_tracker.dart';
@@ -229,11 +228,6 @@ class EmbeddingPresetListNotifier extends AsyncNotifier<List<ApiConfig>>
   /// Flips the vector switch in memory so the gate closes on the very next
   /// request, ahead of the debounced save.
   void setEmbeddingEnabled(String id, bool enabled) {
-    // The gate is global, so only the preset the embedding side actually runs
-    // on may open or close it.
-    if (id == ref.read(activeEmbeddingConfigProvider)?.id) {
-      EmbeddingRequestGate.setEnabled(enabled);
-    }
     final presets = state.value;
     if (presets == null) return;
     state = AsyncData([

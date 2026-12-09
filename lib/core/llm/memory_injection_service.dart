@@ -1,7 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../db/repositories/embedding_repo.dart';
 import '../db/repositories/memory_book_repo.dart';
 import '../db/repositories/memory_catalog_repo.dart';
 import '../db/repositories/memory_salience_repo.dart';
@@ -12,24 +11,16 @@ import '../models/memory_entry_revisions.dart';
 import '../models/memory_graph.dart';
 import '../state/db_provider.dart';
 import '../state/memory_settings_provider.dart';
-import 'embedding_service.dart';
-import 'embedding_types.dart';
-import 'chat_message_embedding_service.dart';
 import 'memory_budget.dart';
 import 'memory_diagnostics.dart';
-import 'memory_embedding_service.dart';
 import 'prompt/memory_context_resolver.dart';
 import 'memory_retrieval_mode.dart';
-import 'message_recall_service.dart';
 import 'memory_selector.dart';
 import 'retrieval_query_builder.dart';
 import 'memory/memory_catalog_matcher.dart';
-import 'memory/memory_vector_searcher.dart';
 
 export 'memory/memory_catalog_matcher.dart'
     show CatalogMatchResult, MemoryCatalogMatcher;
-export 'memory/memory_vector_searcher.dart'
-    show MemoryVectorMatchResult, MemoryVectorSearcher;
 
 class MemoryInjectionResult {
   final List<MemoryEntry> entries;
@@ -73,25 +64,19 @@ class MemoryCandidateBuildResult {
 
 class MemoryInjectionService {
   final MemoryBookRepo _repo;
-  final EmbeddingRepo _embeddingRepo;
   final MemoryCatalogRepo _catalogRepo;
   final MemorySalienceRepo? _salienceRepo;
   final MemoryEntityRepo? _entityRepo;
-  final EmbeddingService _embeddingService;
   final MemoryGlobalSettings Function() _readGlobalSettings;
-  late final MemoryVectorSearcher _vectorSearcher;
   late final MemoryCatalogMatcher _catalogMatcher;
 
   MemoryInjectionService(
     this._repo,
-    this._embeddingRepo,
     this._catalogRepo,
-    this._embeddingService,
     this._readGlobalSettings, {
     this._salienceRepo,
     this._entityRepo,
   }) {
-    _vectorSearcher = MemoryVectorSearcher(_embeddingRepo, _embeddingService);
     _catalogMatcher = MemoryCatalogMatcher(_catalogRepo);
   }
 
@@ -104,7 +89,6 @@ class MemoryInjectionService {
     required String sessionId,
     required List<ChatMessage> history,
     required String currentText,
-    EmbeddingConfig? embeddingConfig,
     bool Function()? shouldAbort,
     CancelToken? cancelToken,
     int? contextBudgetTokens,
@@ -114,7 +98,6 @@ class MemoryInjectionService {
       sessionId: sessionId,
       history: history,
       currentText: currentText,
-      embeddingConfig: embeddingConfig,
       shouldAbort: shouldAbort,
       cancelToken: cancelToken,
       contextBudgetTokens: contextBudgetTokens,
@@ -127,7 +110,6 @@ class MemoryInjectionService {
     required String sessionId,
     required List<ChatMessage> history,
     required String currentText,
-    EmbeddingConfig? embeddingConfig,
     bool Function()? shouldAbort,
     CancelToken? cancelToken,
     int? contextBudgetTokens,
@@ -249,7 +231,6 @@ class MemoryInjectionService {
       );
     }
 
-    var vectorMatches = const MemoryVectorMatchResult();
     final keywordMatchedTerms = MemoryCatalogMatcher.keywordMatches(
       activeEntries,
       MemoryCatalogMatcher.selectorScanText(
@@ -271,21 +252,6 @@ class MemoryInjectionService {
     if (shouldAbort?.call() == true) {
       return finish(const MemorySelection(), settings: book.settings);
     }
-    if (gs.vectorSearchEnabled &&
-        embeddingConfig != null &&
-        embeddingConfig.endpoint.isNotEmpty &&
-        history.isNotEmpty) {
-      vectorMatches = await _vectorSearcher.search(
-        activeEntries,
-        history,
-        currentText,
-        embeddingConfig,
-        gs,
-        sessionId: sessionId,
-        shouldAbort: shouldAbort,
-        cancelToken: cancelToken,
-      );
-    }
 
     final budget = MemoryInjectionBudget.describeBudget(
       contextBudgetTokens: contextBudgetTokens,
@@ -299,8 +265,8 @@ class MemoryInjectionService {
       MemorySelectionInput(
         selectionMode: retrievalMode.isLegacy ? 'legacy' : 'v2',
         entries: activeEntries,
-        vectorScores: vectorMatches.scores,
-        vectorMatchedChunks: vectorMatches.chunksByEntryId,
+        vectorScores: const {},
+        vectorMatchedChunks: const {},
         keywordMatchedTerms: keywordMatchedTerms,
         catalogScores: catalogMatches.scores,
         catalogMatchedTerms: catalogMatches.termsByEntryId,
@@ -337,22 +303,17 @@ class MemoryInjectionService {
     required String sessionId,
     required String historyText,
     required int messageCount,
-    List<ChatMessageForSearch>? history,
+    List<ChatMessage>? history,
     String? currentText,
-    EmbeddingConfig? embeddingConfig,
     bool Function()? shouldAbort,
     CancelToken? cancelToken,
     int? contextBudgetTokens,
     Set<String> visibleMessageIds = const {},
   }) async {
-    final chatHistory = (history ?? const [])
-        .map((m) => ChatMessage(id: '', role: m.role, content: m.content))
-        .toList();
     final candidateResult = await buildCandidatesWithDiagnostics(
       sessionId: sessionId,
-      history: chatHistory,
+      history: history ?? const [],
       currentText: currentText ?? '',
-      embeddingConfig: embeddingConfig,
       shouldAbort: shouldAbort,
       cancelToken: cancelToken,
       contextBudgetTokens: contextBudgetTokens,
@@ -409,37 +370,9 @@ class MemoryInjectionService {
 final memoryInjectionServiceProvider = Provider<MemoryInjectionService>((ref) {
   return MemoryInjectionService(
     ref.watch(memoryBookRepoProvider),
-    ref.watch(embeddingRepoProvider),
     ref.watch(memoryCatalogRepoProvider),
-    EmbeddingService(),
     () => ref.read(memoryGlobalSettingsProvider),
     salienceRepo: ref.watch(memorySalienceRepoProvider),
     entityRepo: ref.watch(memoryEntityRepoProvider),
-  );
-});
-
-final memoryEmbeddingServiceProvider = Provider<MemoryEmbeddingService>((ref) {
-  return MemoryEmbeddingService(
-    ref.watch(embeddingRepoProvider),
-    EmbeddingService(),
-  );
-});
-
-// NEW (patch #3 — memory continuity): chat-message embedding + recall.
-// Rationale: raw-message recall is a lossless backstop for the lossy MemoryBook
-// compression — chunk=5 messages → embeddings → cosine search →
-// `<recalled_messages>` injection (Marinara memory-recall.ts analog).
-final chatMessageEmbeddingServiceProvider =
-    Provider<ChatMessageEmbeddingService>((ref) {
-      return ChatMessageEmbeddingService(
-        ref.watch(embeddingRepoProvider),
-        EmbeddingService(),
-      );
-    });
-
-final messageRecallServiceProvider = Provider<MessageRecallService>((ref) {
-  return MessageRecallService(
-    ref.watch(embeddingRepoProvider),
-    EmbeddingService(),
   );
 });

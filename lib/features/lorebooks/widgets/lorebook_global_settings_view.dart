@@ -1,18 +1,13 @@
-import 'dart:async';
-
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/models/lorebook.dart';
-import '../../../core/state/lorebook_auto_index_provider.dart';
-import '../../../core/state/lorebook_embedding_provider.dart';
 import '../../../core/state/lorebook_provider.dart';
 import '../../../shared/widgets/menu_group.dart';
 import 'lorebook_option_sheet.dart';
 import 'lorebook_search_type.dart';
-import 'vector_setup_gate.dart';
 
 /// The global lorebook knobs, laid out in full as their own level of the
 /// lorebook list (the way the Regex screen opens a preset's scripts): the
@@ -30,7 +25,6 @@ class _LorebookGlobalSettingsViewState
   late final TextEditingController _scanDepthCtrl;
   late final TextEditingController _maxEntriesCtrl;
   late final TextEditingController _reserveCtrl;
-  late final TextEditingController _topKCtrl;
 
   @override
   void initState() {
@@ -41,7 +35,6 @@ class _LorebookGlobalSettingsViewState
       text: s.maxInjectedEntries.toString(),
     );
     _reserveCtrl = TextEditingController(text: s.reserveValue.toString());
-    _topKCtrl = TextEditingController(text: s.vectorTopK.toString());
   }
 
   @override
@@ -49,18 +42,10 @@ class _LorebookGlobalSettingsViewState
     _scanDepthCtrl.dispose();
     _maxEntriesCtrl.dispose();
     _reserveCtrl.dispose();
-    _topKCtrl.dispose();
     super.dispose();
   }
 
   void _update(LorebookGlobalSettings s) => updateLorebookSettings(ref, s);
-
-  void _setAutoIndex(LorebookGlobalSettings s, bool value) {
-    _update(s.copyWith(autoIndexVectors: value));
-    if (value) {
-      unawaited(ref.read(lorebookAutoIndexerProvider.notifier).scheduleAll());
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -76,33 +61,11 @@ class _LorebookGlobalSettingsViewState
   /// first, then what the semantic pass adds, then how the survivors are
   /// placed in the prompt.
   List<Widget> _buildGroups(LorebookGlobalSettings s) {
-    // Without a configured embedding connection a stored vector mode runs as
-    // keyword search, so the picker shows that. The vector group stays
-    // visible and leads to the embedding setup; choosing a vector mode does
-    // the same after checking the connection.
-    final configured = ref.watch(embeddingConfiguredProvider);
-    final searchType = configured ? s.searchType : 'keyword';
-    final isVector = searchType != 'keyword';
-
     return [
       MenuGroup(
         header: 'lorebook_matching'.tr(),
         helpTerm: 'lorebook-keys',
         items: [
-          MenuSelectorItem(
-            label: 'label_search_type'.tr(),
-            description: lorebookSearchTypeHint(searchType),
-            currentValue: lorebookSearchTypeLabel(searchType),
-            onTap: () =>
-                showLorebookSearchTypeSheet(context, ref, current: searchType),
-          ),
-          if (isVector)
-            MenuSwitchItem(
-              label: 'label_auto_index_vectors'.tr(),
-              description: 'hint_auto_index_vectors'.tr(),
-              value: s.autoIndexVectors,
-              onChanged: (v) => _setAutoIndex(s, v),
-            ),
           MenuSelectorItem(
             label: 'label_key_search_mode'.tr(),
             currentValue: s.keySearchMode == 'glaze'
@@ -120,9 +83,7 @@ class _LorebookGlobalSettingsViewState
             ),
           ),
           _NumberItem(
-            label: isVector
-                ? 'label_vector_scan_depth'.tr()
-                : 'label_scan_depth_lore'.tr(),
+            label: 'label_scan_depth_lore'.tr(),
             controller: _scanDepthCtrl,
             onChanged: (v) {
               final n = int.tryParse(v);
@@ -145,32 +106,6 @@ class _LorebookGlobalSettingsViewState
             label: 'label_match_whole_words'.tr(),
             value: s.matchWholeWords,
             onChanged: (v) => _update(s.copyWith(matchWholeWords: v)),
-          ),
-        ],
-      ),
-      MenuGroup(
-        header: 'section_vector_search'.tr(),
-        items: [
-          if (!configured) const VectorSetupItem(),
-          MenuRangeItem(
-            label: 'label_similarity_threshold'.tr(),
-            value: s.vectorThreshold,
-            min: 0,
-            max: 1,
-            divisions: 100,
-            onChanged: (v) => _update(
-              s.copyWith(vectorThreshold: double.parse(v.toStringAsFixed(2))),
-            ),
-          ),
-          _NumberItem(
-            label: 'label_top_k'.tr(),
-            controller: _topKCtrl,
-            onChanged: (v) {
-              final n = int.tryParse(v);
-              if (n != null && n >= 1 && n <= 50) {
-                _update(s.copyWith(vectorTopK: n));
-              }
-            },
           ),
         ],
       ),

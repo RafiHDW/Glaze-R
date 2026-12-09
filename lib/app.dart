@@ -22,7 +22,6 @@ import 'core/state/active_selection_provider.dart';
 import 'core/state/character_provider.dart';
 import 'core/state/db_provider.dart';
 import 'core/state/lorebook_provider.dart';
-import 'core/state/lorebook_embedding_provider.dart';
 import 'core/services/preset_seeder.dart';
 import 'features/character_list/reveal_hidden_hotkey.dart';
 import 'features/chat_history/chat_history_provider.dart';
@@ -45,7 +44,6 @@ import 'features/chat/widgets/chat_webview_preload.dart';
 import 'features/diagnostics/crash_prompt.dart';
 import 'features/plugins/screens/plugin_hub_sheet.dart';
 import 'features/chat/widgets/continue_failure_listener.dart';
-import 'features/chat/widgets/lorebook_vector_search_diagnostic_listener.dart';
 import 'shared/widgets/app_launch_splash.dart';
 import 'shared/shell/desktop/app_title_bar.dart';
 import 'shared/shell/desktop/desktop_layout_provider.dart';
@@ -190,7 +188,6 @@ class _GlazeAppState extends ConsumerState<GlazeApp>
     if (state == AppLifecycleState.resumed) {
       unawaited(reviveChatWebViewServers());
       _updateChecks?.resume();
-      unawaited(ref.read(sessionLorebookEmbeddingWorkerProvider).drain());
       final service = ref.read(syncServiceProvider).value;
       if (service != null && service.status != SyncStatus.syncing) {
         ref.read(syncStatusProvider.notifier).state = service.status;
@@ -264,9 +261,6 @@ class _GlazeAppState extends ConsumerState<GlazeApp>
     DeepLinkService.instance.setWebLinkHandler(openPluginHubLinkInApp);
     _listenNotificationNavigation();
     _handleColdStartNotification();
-    unawaited(
-      ref.read(sessionLorebookEmbeddingWorkerProvider).recoverAndDrain(),
-    );
     _syncTokenizerWithConnection();
     unawaited(offerCrashReportOnStartup());
     _updateChecks = AutomaticUpdateCheckController(
@@ -453,13 +447,11 @@ class _GlazeAppState extends ConsumerState<GlazeApp>
       locale: context.locale,
       builder: (context, child) {
         final appChild = _startupReady
-            ? LorebookVectorSearchDiagnosticListener(
-                child: ContinueFailureListener(
-                  child: ChatWebViewPreloader(
-                    child: Overlay(
-                      key: toastOverlayKey,
-                      initialEntries: [OverlayEntry(builder: (_) => child!)],
-                    ),
+            ? ContinueFailureListener(
+                child: ChatWebViewPreloader(
+                  child: Overlay(
+                    key: toastOverlayKey,
+                    initialEntries: [OverlayEntry(builder: (_) => child!)],
                   ),
                 ),
               )

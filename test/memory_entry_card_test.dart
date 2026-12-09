@@ -22,7 +22,6 @@ void main() {
           content: 'Approved memory',
           ledgerRange: range,
         ),
-        embeddingStatus: null,
         onEdit: () {},
         onDelete: () {},
       ),

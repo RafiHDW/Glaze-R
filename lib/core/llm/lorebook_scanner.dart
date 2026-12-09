@@ -85,8 +85,6 @@ List<ScannedEntry> scanLorebooks({
   required LorebookActivations activations,
   bool applyPerBookLimits = true,
 }) {
-  if (globalSettings.searchType == 'vector') return [];
-
   final activeLorebooks = activeLorebooksFor(
     lorebooks: lorebooks,
     charId: char?.id,
@@ -137,8 +135,7 @@ List<ScannedEntry> scanLorebooks({
     final lbMatchWholeWords = lbSettings?.matchWholeWords;
 
     for (final entry in lb.entries) {
-      final isVectorOnly = entry.vectorSearch && !entry.useKeywordSearch;
-      if (!entry.enabled || isVectorOnly) continue;
+      if (!entry.enabled) continue;
 
       if (char != null && entry.characterFilter != null) {
         final filter = entry.characterFilter!;

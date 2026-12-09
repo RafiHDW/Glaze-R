@@ -17,7 +17,6 @@ import 'package:glaze_flutter/features/settings/theme_preset_screen.dart';
 import 'package:glaze_flutter/features/menu/about_screen.dart';
 import 'package:glaze_flutter/features/menu/hall_of_fame_screen.dart';
 import 'package:glaze_flutter/features/lorebooks/lorebook_list_screen.dart';
-import 'package:glaze_flutter/features/embeddings/embeddings_screen.dart';
 import 'package:glaze_flutter/features/settings/api_settings_screen.dart';
 import 'package:glaze_flutter/shared/widgets/glaze_spinner.dart';
 import 'package:glaze_flutter/features/personas/persona_list_screen.dart';
@@ -119,12 +118,6 @@ const screenRegistry = <ScreenEntry>[
     screenType: LorebookListScreen,
     parentPath: '/tools',
     description: 'Lorebook list',
-  ),
-  ScreenEntry(
-    path: '/tools/embeddings',
-    screenType: EmbeddingsScreen,
-    parentPath: '/tools',
-    description: 'Embeddings',
   ),
 ];
 

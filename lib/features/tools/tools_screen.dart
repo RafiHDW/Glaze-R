@@ -299,7 +299,6 @@ class _ToolsScreenState extends ConsumerState<ToolsScreen>
       case 'personas':
       case 'presets':
       case 'api':
-      case 'embeddings':
       case 'lorebooks':
       case 'regex':
         _openTool(context, ref, id);

@@ -6,7 +6,6 @@ import '../retrieval_query_builder.dart';
 import '../memory_catalog_builder.dart' show MemoryCatalogRowJson;
 import '../memory_retrieval_mode.dart';
 import '../memory_selector.dart' show memoryKeyMatchesGlaze;
-import 'memory_vector_searcher.dart' show MemoryVectorSearcher;
 
 /// Result of a memory catalog match: per-entry catalog scores and the
 /// matched terms keyed by entry id.
@@ -94,10 +93,7 @@ class MemoryCatalogMatcher {
     String currentText,
   ) {
     if (MemoryRetrievalMode.fromValue(settings.memoryMode).isLegacy) {
-      return MemoryVectorSearcher.legacyVectorQuery(
-        history,
-        currentText,
-      ).toLowerCase();
+      return _legacyQueryText(history, currentText).toLowerCase();
     }
     return RetrievalQueryBuilder.build(
       currentText: currentText,
@@ -106,6 +102,26 @@ class MemoryCatalogMatcher {
       recentTurns: settings.queryRecentTurns,
       maxChars: settings.queryMaxChars,
     ).toLowerCase();
+  }
+
+  /// Legacy retrieval query: current text + recent user turns up to 1500 chars.
+  static String _legacyQueryText(
+    List<ChatMessage> history,
+    String currentText,
+  ) {
+    final parts = <String>[];
+    if (currentText.trim().isNotEmpty) parts.add(currentText.trim());
+    var chars = parts.fold<int>(0, (sum, part) => sum + part.length);
+    for (int i = history.length - 1; i >= 0; i--) {
+      final msg = history[i];
+      if (msg.isHidden || msg.isTyping || msg.role != 'user') continue;
+      final text = msg.content.trim();
+      if (text.isEmpty || text == currentText.trim()) continue;
+      if (chars + text.length > 1500) break;
+      parts.add(text);
+      chars += text.length;
+    }
+    return parts.join('\n').trim();
   }
 
   /// Match entry keys against the scan text using the configured match mode.

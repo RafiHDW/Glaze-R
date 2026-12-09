@@ -8,7 +8,6 @@ import 'package:glaze_flutter/core/db/app_db.dart';
 import 'package:glaze_flutter/core/models/chat_message.dart';
 import 'package:glaze_flutter/core/models/memory_book.dart';
 import 'package:glaze_flutter/core/state/db_provider.dart';
-import 'package:glaze_flutter/core/state/lorebook_embedding_provider.dart';
 import 'package:glaze_flutter/features/chat/chat_provider.dart';
 import 'package:glaze_flutter/features/chat/chat_state.dart';
 import 'package:glaze_flutter/features/chat/widgets/memory/memory_draft_card.dart';
@@ -87,7 +86,6 @@ Future<void> _pumpSheet(WidgetTester tester, AppDatabase db) async {
     const MemorySheet(charId: _charId, initialTab: MemoryTab.books),
     overrides: [
       appDbProvider.overrideWithValue(db),
-      vectorSearchAvailableProvider.overrideWithValue(false),
       chatProvider(_charId).overrideWith(() => _StubChat(_charId)),
     ],
     surfaceSize: const Size(412, 1000),

@@ -8,7 +8,6 @@ import '../../core/models/chat_message.dart';
 import '../../core/models/persona.dart';
 import '../../core/state/active_selection_provider.dart';
 import '../../core/state/lorebook_provider.dart';
-import '../../core/state/lorebook_embedding_provider.dart';
 import '../../core/state/shared_prefs_provider.dart';
 import '../../core/utils/time_helpers.dart';
 import '../../core/utils/sync_deletion_tracker.dart';
@@ -455,7 +454,6 @@ class ChatSessionService {
       debugPrint('[ChatSessionService] branch preference copy error: $error');
     }
     updateCache(session);
-    unawaited(_ref.read(sessionLorebookEmbeddingWorkerProvider).drain());
     return session;
   }
 

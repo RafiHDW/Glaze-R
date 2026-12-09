@@ -3,13 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/llm/lorebook_embedding_text.dart';
 import '../../../core/models/lorebook.dart';
-import '../../../core/state/lorebook_embedding_provider.dart';
 import '../../../core/state/lorebook_provider.dart';
 import '../../../shared/widgets/menu_group.dart';
 import 'lorebook_option_sheet.dart';
-import 'vector_setup_gate.dart';
 
 /// One lorebook's own overrides, as a collapsible block above its entries.
 ///
@@ -35,7 +32,6 @@ class _LorebookBookSettingsSectionState
     extends ConsumerState<LorebookBookSettingsSection> {
   final _scanDepthCtrl = TextEditingController();
   final _maxEntriesCtrl = TextEditingController();
-  final _topKCtrl = TextEditingController();
 
   @override
   void initState() {
@@ -53,7 +49,6 @@ class _LorebookBookSettingsSectionState
   void dispose() {
     _scanDepthCtrl.dispose();
     _maxEntriesCtrl.dispose();
-    _topKCtrl.dispose();
     super.dispose();
   }
 
@@ -67,7 +62,6 @@ class _LorebookBookSettingsSectionState
 
     sync(_scanDepthCtrl, s.scanDepth?.toString() ?? '');
     sync(_maxEntriesCtrl, s.maxInjectedEntries?.toString() ?? '');
-    sync(_topKCtrl, s.vectorTopK.toString());
   }
 
   /// What the rows show: the book's own overrides, or the global values it is
@@ -93,9 +87,6 @@ class _LorebookBookSettingsSectionState
     ref.watch(lorebookSettingsProvider);
     final s = _effective;
     final hasCustom = widget.settings != null;
-    // Without embeddings the vector overrides stay visible but lead to the
-    // embedding setup instead of taking effect.
-    final configured = ref.watch(embeddingConfiguredProvider);
 
     return MenuCollapsibleSection(
       label: 'title_lorebook_settings'.tr(),
@@ -172,7 +163,6 @@ class _LorebookBookSettingsSectionState
             ),
           ],
         ),
-        _vectorGroup(s, configured),
         if (hasCustom)
           MenuGroup(
             items: [
@@ -183,91 +173,6 @@ class _LorebookBookSettingsSectionState
               ),
             ],
           ),
-      ],
-    );
-  }
-
-  /// Turning the book's vector search on first checks the embedding
-  /// connection; turning it off never needs to.
-  Future<void> _setVectorSearch(bool value) async {
-    if (value && !await ensureVectorsReady(context, ref)) return;
-    if (!mounted) return;
-    _update(_effective.copyWith(vectorSearchEnabled: value));
-  }
-
-  Widget _vectorGroup(LorebookSettings s, bool configured) {
-    final target = LorebookEmbeddingTarget.values.contains(s.embeddingTarget)
-        ? s.embeddingTarget
-        : LorebookEmbeddingTarget.content;
-    return MenuGroup(
-      header: 'section_vector_search'.tr(),
-      items: [
-        if (!configured) const VectorSetupItem(),
-        MenuSwitchItem(
-          label: 'label_vector_search'.tr(),
-          value: s.vectorSearchEnabled,
-          onChanged: _setVectorSearch,
-        ),
-        if (s.vectorSearchEnabled) ...[
-          MenuSwitchItem(
-            label: 'label_vectorize_all_entries'.tr(),
-            value: s.vectorizeAllEntries,
-            onChanged: (v) => _update(s.copyWith(vectorizeAllEntries: v)),
-          ),
-          MenuSelectorItem(
-            label: 'label_embedding_target'.tr(),
-            currentValue: switch (target) {
-              LorebookEmbeddingTarget.comment => 'target_comment'.tr(),
-              LorebookEmbeddingTarget.keys => 'target_keys'.tr(),
-              LorebookEmbeddingTarget.both => 'target_comment_and_content'.tr(),
-              _ => 'target_content'.tr(),
-            },
-            onTap: () => showLorebookOptionSheet<String>(
-              context,
-              title: 'label_embedding_target'.tr(),
-              current: target,
-              options: [
-                LorebookOption(
-                  LorebookEmbeddingTarget.content,
-                  'target_content'.tr(),
-                ),
-                LorebookOption(
-                  LorebookEmbeddingTarget.comment,
-                  'target_comment'.tr(),
-                ),
-                LorebookOption(
-                  LorebookEmbeddingTarget.keys,
-                  'target_keys'.tr(),
-                ),
-                LorebookOption(
-                  LorebookEmbeddingTarget.both,
-                  'target_comment_and_content'.tr(),
-                ),
-              ],
-              onSelect: (v) => _update(s.copyWith(embeddingTarget: v)),
-            ),
-          ),
-          MenuRangeItem(
-            label: 'label_similarity_threshold'.tr(),
-            value: s.vectorThreshold,
-            min: 0,
-            max: 1,
-            divisions: 100,
-            onChanged: (v) => _update(
-              s.copyWith(vectorThreshold: double.parse(v.toStringAsFixed(2))),
-            ),
-          ),
-          _NumberItem(
-            label: 'label_top_k'.tr(),
-            controller: _topKCtrl,
-            onChanged: (v) {
-              final n = int.tryParse(v);
-              if (n != null && n >= 1 && n <= 50) {
-                _update(s.copyWith(vectorTopK: n));
-              }
-            },
-          ),
-        ],
       ],
     );
   }

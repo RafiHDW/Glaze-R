@@ -13,7 +13,6 @@ import 'package:glaze_flutter/core/models/character.dart';
 import 'package:glaze_flutter/core/models/chat_message.dart';
 import 'package:glaze_flutter/core/models/memory_book.dart';
 import 'package:glaze_flutter/core/state/db_provider.dart';
-import 'package:glaze_flutter/core/state/lorebook_embedding_provider.dart';
 import 'package:glaze_flutter/core/state/memory_settings_provider.dart';
 import 'package:glaze_flutter/features/chat/chat_provider.dart';
 import 'package:glaze_flutter/features/chat/chat_session_service.dart';
@@ -67,7 +66,6 @@ Future<_Harness> _seed({
   final container = ProviderContainer(
     overrides: [
       appDbProvider.overrideWithValue(db),
-      vectorSearchAvailableProvider.overrideWithValue(false),
       memoryDraftGeneratorProvider.overrideWithValue(
         ({
           required draft,

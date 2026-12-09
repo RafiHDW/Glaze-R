@@ -446,7 +446,6 @@ void main() {
         'personas',
         'presets',
         'api',
-        'embeddings',
         'lorebooks',
         'regex',
       ]);

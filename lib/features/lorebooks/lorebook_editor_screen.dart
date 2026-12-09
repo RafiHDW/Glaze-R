@@ -6,14 +6,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/llm/glaze_matcher.dart';
-import '../../core/llm/lorebook_embedding_service.dart';
-import '../../core/llm/lorebook_embedding_text.dart';
 import '../../core/models/lorebook.dart';
 import '../../core/state/db_provider.dart';
-import '../../core/state/lorebook_auto_index_provider.dart';
-import '../../core/state/lorebook_embedding_provider.dart';
 import '../../core/state/lorebook_provider.dart';
-import '../../core/utils/cast_helpers.dart';
 import '../../core/utils/id_generator.dart';
 import '../../core/utils/time_helpers.dart';
 import '../../shared/shell/desktop/desktop_floating_provider.dart';
@@ -32,9 +27,7 @@ import '../../shared/widgets/sheet_view.dart';
 import 'lorebook_connections_sheet.dart';
 import 'lorebook_update_from_file.dart';
 import 'widgets/lorebook_book_settings_section.dart';
-import 'widgets/lorebook_entry_tile.dart';
 import 'widgets/lorebook_option_sheet.dart';
-import 'widgets/vector_setup_gate.dart';
 
 enum _View { entries, editEntry }
 
@@ -129,10 +122,6 @@ class LorebookEditorScreenState extends ConsumerState<LorebookEditorScreen> {
 
   final TextEditingController _searchController = TextEditingController();
 
-  // Per-entry vector status, shown on the rows. Indexes themselves are
-  // built and cleared in the Vectors screen, not here.
-  Map<String, String> _embeddingStatuses = {};
-
   // View navigation.
   _View _view = _View.entries;
   int _editIndex = -1;
@@ -156,8 +145,6 @@ class LorebookEditorScreenState extends ConsumerState<LorebookEditorScreen> {
   bool _eConstant = false;
   bool _ePreventRecursion = false;
   bool _eDelayUntilRecursion = false;
-  bool _eVectorSearch = false;
-  bool _eUseKeywordSearch = true;
   bool _eIgnoreBudget = false;
   bool _eUseGroupScoring = false;
   bool _eCharFilterExclude = false;
@@ -196,48 +183,6 @@ class LorebookEditorScreenState extends ConsumerState<LorebookEditorScreen> {
     _name = lb.name;
     _entries = List.from(lb.entries);
     _settings = lb.settings;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(_loadEmbeddingStatuses());
-    });
-  }
-
-  Future<void> _loadEmbeddingStatuses() async {
-    final repo = ref.read(embeddingRepoProvider);
-    final records = await repo.getBySource('lorebook_entry', widget.lorebookId);
-    final recordsByEntryId = {
-      for (final record in records) record.entryId: record,
-    };
-    final statuses = <String, String>{};
-    for (final entry in _entries) {
-      if (!isLorebookEntryIndexable(entry, vectorizeAll: _vectorizeAll)) {
-        continue;
-      }
-      final record = recordsByEntryId['${widget.lorebookId}_${entry.id}'];
-      // The search only trusts a row whose fingerprint still matches the
-      // entry, so a row written before the entry — or the book's embedding
-      // target — changed is stale, not indexed. Reporting it as indexed would
-      // leave the entry quietly out of every vector pass with nothing in the
-      // UI asking for a rebuild.
-      final expectedHash = computeHash(
-        LorebookEmbeddingService.buildEmbeddingFingerprint(
-          entry,
-          lorebookEmbeddingText(entry, _settings?.embeddingTarget),
-        ),
-      );
-      if (record == null) {
-        statuses[entry.id] = 'none';
-      } else if (record.errorJson != null) {
-        statuses[entry.id] = 'error';
-      } else if (record.textHash == expectedHash &&
-          repo.hasUsableVectors(record)) {
-        statuses[entry.id] = 'indexed';
-      } else {
-        statuses[entry.id] = 'none';
-      }
-    }
-    if (mounted) {
-      setState(() => _embeddingStatuses = statuses);
-    }
   }
 
   Future<void> _save() async {
@@ -282,10 +227,6 @@ class LorebookEditorScreenState extends ConsumerState<LorebookEditorScreen> {
           e.comment.toLowerCase().contains(q);
     }).toList();
   }
-
-  /// The book's opt-in to embedding every entry, not just the ones that ask
-  /// for vector search (SillyTavern's `enabled_for_all`).
-  bool get _vectorizeAll => _settings?.vectorizeAllEntries ?? false;
 
   void _toggleEntry(int index) {
     setState(() {
@@ -387,9 +328,7 @@ class LorebookEditorScreenState extends ConsumerState<LorebookEditorScreen> {
       items: [
         for (final entry in entries)
           BottomSheetItem(
-            icon: entry.vectorSearch && ref.read(vectorSearchAvailableProvider)
-                ? Icons.hub_outlined
-                : Icons.article_outlined,
+            icon: Icons.article_outlined,
             label: _entryLabel(entry),
             onTap: () {
               Navigator.of(context, rootNavigator: true).pop();
@@ -495,8 +434,6 @@ class LorebookEditorScreenState extends ConsumerState<LorebookEditorScreen> {
     _eConstant = e.constant;
     _ePreventRecursion = e.preventRecursion;
     _eDelayUntilRecursion = e.delayUntilRecursion;
-    _eVectorSearch = e.vectorSearch;
-    _eUseKeywordSearch = e.useKeywordSearch;
     _eIgnoreBudget = e.ignoreBudget;
     _eUseGroupScoring = e.useGroupScoring;
     _eCharFilterExclude = e.characterFilter?.isExclude ?? false;
@@ -516,7 +453,6 @@ class LorebookEditorScreenState extends ConsumerState<LorebookEditorScreen> {
       _view = _View.entries;
       _editIndex = -1;
     });
-    unawaited(_loadEmbeddingStatuses());
   }
 
   LorebookEntry _buildEditEntry() {
@@ -541,8 +477,6 @@ class LorebookEditorScreenState extends ConsumerState<LorebookEditorScreen> {
       constant: _eConstant,
       preventRecursion: _ePreventRecursion,
       delayUntilRecursion: _eDelayUntilRecursion,
-      vectorSearch: _eVectorSearch,
-      useKeywordSearch: _eUseKeywordSearch,
       ignoreBudget: _eIgnoreBudget,
       useGroupScoring: _eUseGroupScoring,
       caseSensitive: _eCaseSensitive,
@@ -576,24 +510,7 @@ class LorebookEditorScreenState extends ConsumerState<LorebookEditorScreen> {
   void _onConstantChanged(bool v) {
     setState(() {
       _eConstant = v;
-      if (v) {
-        // Constant entries cannot use vector search (Vue handleConstantToggle).
-        _eVectorSearch = false;
-        ref
-            .read(embeddingRepoProvider)
-            .deleteByEntryId('${widget.lorebookId}_${_entries[_editIndex].id}');
-      }
     });
-    _commitEdit(immediate: true);
-  }
-
-  /// Switching the entry's vector search on first checks the embedding
-  /// connection; switching it off never needs to.
-  Future<void> _setEntryVectorSearch(bool value) async {
-    final index = _editIndex;
-    if (value && !await ensureVectorsReady(context, ref)) return;
-    if (!mounted || _editIndex != index) return;
-    setState(() => _eVectorSearch = value);
     _commitEdit(immediate: true);
   }
 
@@ -609,27 +526,6 @@ class LorebookEditorScreenState extends ConsumerState<LorebookEditorScreen> {
     });
     _save();
     GlazeToast.show(context, 'action_reset'.tr());
-  }
-
-  Future<void> _enableVectorForAll() async {
-    final alreadyAll = _entries.every((e) => e.vectorSearch || e.constant);
-    if (!alreadyAll && !await ensureVectorsReady(context, ref)) return;
-    if (!mounted) return;
-    setState(() {
-      for (int i = 0; i < _entries.length; i++) {
-        if (!_entries[i].constant) {
-          _entries[i] = _entries[i].copyWith(vectorSearch: !alreadyAll);
-        }
-      }
-    });
-    unawaited(_save());
-    unawaited(_loadEmbeddingStatuses());
-    GlazeToast.show(
-      context,
-      alreadyAll
-          ? 'action_disable_vector_all'.tr()
-          : 'action_enable_vector_all'.tr(),
-    );
   }
 
   void _renameLorebook() {
@@ -652,17 +548,9 @@ class LorebookEditorScreenState extends ConsumerState<LorebookEditorScreen> {
   /// Applies an edit from the inline settings block. [settings] null drops
   /// the book's overrides and goes back to the global settings.
   void _onSettingsChanged(LorebookSettings? settings) {
-    final before = _settings;
     setState(() => _settings = settings);
     _saveDebounce?.cancel();
     unawaited(_save());
-    // The embedding target and the vectorize-all switch decide which entries
-    // are indexed and what text was hashed for them, so the per-entry status
-    // the screen is showing is about the old settings until this re-runs.
-    if (before?.embeddingTarget != settings?.embeddingTarget ||
-        before?.vectorizeAllEntries != settings?.vectorizeAllEntries) {
-      unawaited(_loadEmbeddingStatuses());
-    }
   }
 
   void _entriesMenu() {
@@ -737,7 +625,6 @@ class LorebookEditorScreenState extends ConsumerState<LorebookEditorScreen> {
       _entries = List<LorebookEntry>.from(updated.entries);
       _settings = updated.settings;
     });
-    unawaited(_loadEmbeddingStatuses());
   }
 
   void _showTestDialog() {
@@ -798,15 +685,6 @@ class LorebookEditorScreenState extends ConsumerState<LorebookEditorScreen> {
     }
 
     final isEntries = _view == _View.entries;
-
-    // A background pass over this book just finished; the per-entry statuses
-    // on screen predate it.
-    ref.listen(lorebookAutoIndexerProvider, (prev, next) {
-      if ((prev?.contains(widget.lorebookId) ?? false) &&
-          !next.contains(widget.lorebookId)) {
-        unawaited(_loadEmbeddingStatuses());
-      }
-    });
 
     final entryTitle = isEntries
         ? null
@@ -940,9 +818,6 @@ class LorebookEditorScreenState extends ConsumerState<LorebookEditorScreen> {
 
   Widget _entriesBody() {
     final filtered = _filteredEntries;
-    // The vector actions stay on screen without embeddings and lead to their
-    // setup; only the reindex nag and the status badges wait for a connection.
-    final configured = ref.watch(embeddingConfiguredProvider);
     return Builder(
       builder: (context) => ListView(
         padding: const EdgeInsets.fromLTRB(0, 0, 0, 100).add(
@@ -986,9 +861,6 @@ class LorebookEditorScreenState extends ConsumerState<LorebookEditorScreen> {
                   for (final entry in filtered)
                     _EntryRow(
                       entry: entry,
-                      status: _embeddingStatuses[entry.id],
-                      showVectorBadges: configured,
-                      vectorizeAll: _vectorizeAll,
                       onTap: () => _openEntry(_entries.indexOf(entry)),
                       onToggle: () => _toggleEntry(_entries.indexOf(entry)),
                       onMore: () => _entryMenu(_entries.indexOf(entry)),
@@ -1001,23 +873,12 @@ class LorebookEditorScreenState extends ConsumerState<LorebookEditorScreen> {
     );
   }
 
-  /// The vector actions here check the embedding connection when tapped and
-  /// send the user to its setup when it is missing or failing.
   Widget _toolbar() {
-    final allVector = _entries.every((e) => e.vectorSearch || e.constant);
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
       child: Row(
         children: [
-          _ToolbarButton(
-            icon: Icons.check_circle_outline,
-            label: allVector
-                ? 'btn_disable_vector_all'.tr()
-                : 'btn_enable_vector_all'.tr(),
-            onTap: _entries.isEmpty ? null : _enableVectorForAll,
-          ),
-          const SizedBox(width: 8),
           _ToolbarButton(
             icon: Icons.restore,
             label: 'match_global'.tr(),
@@ -1032,7 +893,6 @@ class LorebookEditorScreenState extends ConsumerState<LorebookEditorScreen> {
   // ── Edit-entry body ────────────────────────────────────────────────────────
 
   Widget _editBody() {
-    final configured = ref.watch(embeddingConfiguredProvider);
     return Builder(
       builder: (context) => ListView(
         padding: EdgeInsets.only(
@@ -1045,14 +905,11 @@ class LorebookEditorScreenState extends ConsumerState<LorebookEditorScreen> {
             header: 'section_activation_logic'.tr(),
             helpTerm: 'lorebook-keys',
             items: [
-              if (configured && _eVectorSearch)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-                  child: Text(
-                    'desc_vector_search_supplements_keys'.tr(),
-                    style: const TextStyle(fontSize: 12, color: Colors.green),
-                  ),
-                ),
+              MenuSwitchItem(
+                label: 'label_constant'.tr(),
+                value: _eConstant,
+                onChanged: _onConstantChanged,
+              ),
               if (!_eConstant) ...[
                 MenuFieldItem(
                   label: 'label_primary_keys'.tr(),
@@ -1209,62 +1066,6 @@ class LorebookEditorScreenState extends ConsumerState<LorebookEditorScreen> {
                 },
               ),
               _numberField('label_probability'.tr(), _eProbability!),
-            ],
-          ),
-
-          // Vector Search — shown without embeddings too, with a row leading
-          // to their setup; switching vector search on checks them first.
-          MenuGroup(
-            header: 'section_vector_search'.tr(),
-            items: [
-              if (!configured) const VectorSetupItem(),
-              MenuSwitchItem(
-                label: 'label_constant'.tr(),
-                description: 'desc_constant_disables_vector'.tr(),
-                value: _eConstant,
-                onChanged: _onConstantChanged,
-              ),
-              MenuSwitchItem(
-                label: 'label_vector_search'.tr(),
-                description: _eConstant
-                    ? 'desc_vector_disabled_for_constant'.tr()
-                    : 'desc_vector_search_entry'.tr(),
-                value: _eVectorSearch,
-                onChanged: _eConstant ? (_) {} : _setEntryVectorSearch,
-              ),
-              if (_eVectorSearch && !_eConstant)
-                MenuSwitchItem(
-                  label: 'label_use_keyword_search'.tr(),
-                  description: 'desc_use_keyword_search'.tr(),
-                  value: _eUseKeywordSearch,
-                  onChanged: (v) {
-                    setState(() => _eUseKeywordSearch = v);
-                    _commitEdit(immediate: true);
-                  },
-                ),
-              // The entry's index status; indexes are built in Vectors.
-              if (_eVectorSearch &&
-                  !_eConstant &&
-                  _embeddingStatuses[_entries[_editIndex].id] != null)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
-                  child: Text(
-                    switch (_embeddingStatuses[_entries[_editIndex].id]) {
-                      'indexed' => 'entry_indexed'.tr(),
-                      'error' => 'entry_index_error'.tr(),
-                      _ => 'entry_not_indexed'.tr(),
-                    },
-                    style: TextStyle(
-                      fontSize: 12,
-                      color:
-                          switch (_embeddingStatuses[_entries[_editIndex].id]) {
-                            'indexed' => Colors.green,
-                            'error' => Colors.orange,
-                            _ => context.cs.onSurfaceVariant,
-                          },
-                    ),
-                  ),
-                ),
             ],
           ),
 
@@ -1439,24 +1240,12 @@ class _MatchPreviewState extends State<_MatchPreview> {
 
 class _EntryRow extends StatelessWidget {
   final LorebookEntry entry;
-  final String? status;
-
-  /// False while the API has semantic search off — the `vec` / `idx` / `err`
-  /// badges describe an index that cannot exist, so they are left out.
-  final bool showVectorBadges;
-
-  /// The book embeds every entry, so the `vec` badge is earned without the
-  /// entry's own flag.
-  final bool vectorizeAll;
   final VoidCallback onTap;
   final VoidCallback onToggle;
   final VoidCallback onMore;
 
   const _EntryRow({
     required this.entry,
-    required this.status,
-    required this.showVectorBadges,
-    required this.vectorizeAll,
     required this.onTap,
     required this.onToggle,
     required this.onMore,
@@ -1499,28 +1288,6 @@ class _EntryRow extends StatelessWidget {
                             ),
                           ),
                         ),
-                        if (showVectorBadges &&
-                            (entry.vectorSearch || vectorizeAll)) ...[
-                          const SizedBox(width: 6),
-                          const LorebookEntryBadge(
-                            label: 'vec',
-                            color: Colors.cyan,
-                          ),
-                          if (status == 'indexed') ...[
-                            const SizedBox(width: 4),
-                            const LorebookEntryBadge(
-                              label: 'idx',
-                              color: Colors.green,
-                            ),
-                          ],
-                          if (status == 'error') ...[
-                            const SizedBox(width: 4),
-                            const LorebookEntryBadge(
-                              label: 'err',
-                              color: Colors.orange,
-                            ),
-                          ],
-                        ],
                       ],
                     ),
                     const SizedBox(height: 4),

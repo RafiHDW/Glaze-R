@@ -7,7 +7,6 @@ import '../models/character.dart';
 import '../models/chat_message.dart';
 import '../models/historical_message_window.dart';
 import '../db/repositories/ledger_raw_tracker_state_reader.dart';
-import 'memory_draft_transcript_builder.dart';
 import '../utils/cast_helpers.dart';
 import '../models/lorebook.dart';
 import '../models/memory_book.dart';
@@ -19,7 +18,6 @@ import '../models/ledger_prompt_injection_policy.dart';
 import '../state/active_selection_provider.dart';
 import '../state/db_provider.dart';
 import '../state/global_regex_provider.dart';
-import '../state/lorebook_embedding_provider.dart';
 import '../state/lorebook_provider.dart';
 import '../state/memory_settings_provider.dart';
 import '../state/summary_providers.dart';
@@ -27,14 +25,12 @@ import 'generation_phase.dart';
 import 'memory_injection_service.dart';
 import 'memory_retrieval_mode.dart';
 import 'game_time.dart';
-import 'message_recall_service.dart';
 import 'memory_selector.dart';
 import 'retrieval_timing.dart';
 import 'generation_context_inputs.dart';
 import 'prompt_builder.dart';
 import 'prompt/arc_state_builder.dart';
 import 'prompt/ledger_tracker_loader.dart';
-import 'prompt/lorebook_vector_searcher.dart';
 import 'prompt_inputs.dart';
 import 'prompt_inputs_collector.dart';
 import 'prompt/effective_canon_prompt_formatter.dart';
@@ -54,13 +50,6 @@ class PromptPayloadBuilder {
   final ActiveApiConfigReader _readActiveApiConfig;
   final PromptHistoryInjector _injectHistory;
   final RuntimePromptBlocksReader _readRuntimePromptBlocks;
-  late final LorebookVectorSearcher _vectorSearcher = LorebookVectorSearcher(
-    _ref,
-    onDiagnostic: onLorebookVectorSearchDiagnostic,
-  );
-
-  final void Function(LorebookVectorSearchDiagnostic diagnostic)?
-  onLorebookVectorSearchDiagnostic;
 
   factory PromptPayloadBuilder(
     Ref ref, {
@@ -71,8 +60,6 @@ class PromptPayloadBuilder {
     required RuntimePromptBlocksReader readRuntimePromptBlocks,
     Future<List<Tracker>> Function(String sessionId)?
     loadEffectiveLedgerTrackers,
-    void Function(LorebookVectorSearchDiagnostic diagnostic)?
-    onLorebookVectorSearchDiagnostic,
   }) => PromptPayloadBuilder._(
     ref,
     inputsCollector,
@@ -82,7 +69,6 @@ class PromptPayloadBuilder {
     readRuntimePromptBlocks,
     loadEffectiveLedgerTrackers ??
         LedgerTrackerLoader(ref).loadEffectiveLedgerTrackers,
-    onLorebookVectorSearchDiagnostic,
   );
 
   PromptPayloadBuilder._(
@@ -93,7 +79,6 @@ class PromptPayloadBuilder {
     this._injectHistory,
     this._readRuntimePromptBlocks,
     Future<List<Tracker>> Function(String sessionId) _,
-    this.onLorebookVectorSearchDiagnostic,
   );
 
   /// Collects raw inputs from DB/providers for isolate-based processing.
@@ -316,45 +301,9 @@ class PromptPayloadBuilder {
       throwIfAborted();
 
       final memoryService = _ref.read(memoryInjectionServiceProvider);
-      final embeddingConfig = _ref.read(embeddingConfigProvider);
       final currentText = session.messages.lastOrNull?.content ?? '';
 
-      // Run memory candidate collection and lorebook vector search in
-      // parallel. They hit different data sources and are independent;
-      // sequential execution doubles wall-clock time when the embedding
-      // endpoint is slow. The final memory refilter against the visible
-      // window happens later inside buildPrompt (see
-      // docs/INVARIANTS.md §5.5).
       retrievalTiming?.retrievalStarted();
-      final lorebookActive = !skipVectorSearch && allowRemoteRetrieval;
-      final lorebookSearch = lorebookActive
-          ? _vectorSearcher
-                .search(
-                  session.messages,
-                  currentText,
-                  character.world,
-                  character,
-                  lorebooks: lorebooks,
-                  sessionOverlayTargets: effectiveLorebooks.overlayTargets,
-                  chatId: session.id,
-                  cancelToken: cancelToken,
-                )
-                .timeout(
-                  const Duration(seconds: 30),
-                  onTimeout: () {
-                    retrievalTiming?.timedOut('lorebook');
-                    return const [];
-                  },
-                )
-          : Future<List<LorebookEntry>>.value(const []);
-      final lorebookFuture =
-          retrievalTiming?.part(
-            'lorebook',
-            lorebookSearch,
-            active: lorebookActive,
-          ) ??
-          lorebookSearch;
-
       final memoryActive =
           allowRemoteRetrieval && memoryGraphEnabled && memoryBook != null;
       final memoryCandidates = memoryActive
@@ -362,7 +311,6 @@ class PromptPayloadBuilder {
               sessionId: session.id,
               history: session.messages,
               currentText: currentText,
-              embeddingConfig: embeddingConfig,
               shouldAbort: shouldAbort,
               cancelToken: cancelToken,
               contextBudgetTokens: chatApi.contextSize,
@@ -383,80 +331,20 @@ class PromptPayloadBuilder {
           ) ??
           memoryCandidates;
 
-      // NEW (patch #3): raw-message recall — cosine search over
-      // `sourceType='chat_message'` chunks embedded by
-      // ChatMessageEmbeddingService after each generation. Lossless
-      // backstop for the lossy MemoryBook compression. Empty / no-op when
-      // embeddingConfig.endpoint is empty or no chunks exist yet.
-      // Rationale (patch #3): raw-message recall is a lossless backstop for
-      // the lossy MemoryBook compression — chunk=5 messages → cosine search →
-      // `<recalled_messages>` injection (Marinara memory-recall analog).
-      final recallSearch = allowRemoteRetrieval
-          ? _ref
-                .read(messageRecallServiceProvider)
-                .recall(
-                  sessionId: session.id,
-                  currentText: currentText,
-                  config: embeddingConfig,
-                  cancelToken: cancelToken,
-                  shouldAbort: shouldAbort,
-                  allowedSourceMessageIds: historicalWindow?.byId.keys.toSet(),
-                  sourceMessages: {
-                    for (final message in session.messages) message.id: message,
-                  },
-                )
-                .timeout(
-                  const Duration(seconds: 30),
-                  onTimeout: () {
-                    retrievalTiming?.timedOut('recall');
-                    return const MessageRecallResult();
-                  },
-                )
-          : Future.value(const MessageRecallResult());
-      final recallFuture =
-          retrievalTiming?.part(
-            'recall',
-            recallSearch,
-            active: allowRemoteRetrieval,
-          ) ??
-          recallSearch;
-
-      final List<Object> results;
+      final MemoryCandidateBuildResult memoryResult;
       try {
         throwIfAborted();
         onPhase?.call(GenerationPhase.retrieving);
-        results = await Future.wait([
-          memoryFuture,
-          lorebookFuture,
-          recallFuture,
-        ]);
+        memoryResult = await memoryFuture;
       } finally {
         retrievalTiming?.log(aborted: shouldAbort?.call() == true);
       }
       throwIfAborted();
-      final memoryResult = results[0] as MemoryCandidateBuildResult;
       memorySelection = memoryResult.selection;
       memorySettings = memoryResult.settings ?? memorySettings;
       memoryInjectionTarget = memorySettings.injectionTarget == 'macro'
           ? 'macro'
           : 'hard_block';
-      vectorEntries = results[1] as List<LorebookEntry>;
-      final recallResult = results[2] as MessageRecallResult;
-      if (recallResult.matches.isNotEmpty) {
-        recalledMessageChunks = recallResult.matches
-            .map(
-              (m) => RecalledMessageChunk(
-                text: m.text,
-                messageIds: m.messageIds,
-                ledgerRange: MemoryDraftTranscriptBuilder.ledgerRange(
-                  session!.messages
-                      .where((message) => m.messageIds.contains(message.id))
-                      .toList(),
-                ),
-              ),
-            )
-            .toList(growable: false);
-      }
       throwIfAborted();
       memoryCoverage = {
         'entryIds': memorySelection.entries.map((e) => e.id).toList(),
@@ -719,17 +607,6 @@ class PromptPayloadBuilder {
     List<ChatMessage> history = session?.messages ?? [];
     if (session != null) {
       history = await _injectHistory(sessionId: session.id, messages: history);
-    }
-    if (!skipVectorSearch && session != null) {
-      vectorEntries = await _vectorSearcher.search(
-        history,
-        history.lastOrNull?.content ?? '',
-        effectiveCharacter.world,
-        effectiveCharacter,
-        lorebooks: effectiveLorebooks,
-        sessionOverlayTargets: effectiveLorebookSet.overlayTargets,
-        chatId: session.id,
-      );
     }
 
     final memSettings = _ref.read(memoryGlobalSettingsProvider);

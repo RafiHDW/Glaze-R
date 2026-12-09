@@ -6,7 +6,6 @@ import '../../../core/models/memory_book.dart';
 import '../../../core/models/memory_book_api_settings.dart';
 import '../../../core/services/memory_prompt_presets.dart';
 import '../../../core/state/db_provider.dart';
-import '../../../core/state/lorebook_embedding_provider.dart';
 import '../../../core/state/memory_settings_provider.dart';
 import '../../settings/api_settings_screen.dart';
 import '../../../shared/widgets/glaze_bottom_sheet.dart';
@@ -142,7 +141,6 @@ class _MemoryGenerationSettingsSheetState
     final retrieval = MemoryRetrievalSections(
       draft: _draft,
       onChanged: _onChanged,
-      vectorAvailable: ref.watch(vectorSearchAvailableProvider),
     );
 
     return SheetView(

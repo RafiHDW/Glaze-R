@@ -1,4 +1,3 @@
-import '../llm/embedding_service.dart';
 import '../llm/transport/chat_transport.dart';
 import '../llm/transport/chat_transport_request.dart';
 import '../llm/transport/endpoint_normalizer.dart';
@@ -98,32 +97,5 @@ class ApiConnectionTester {
     return LlmProtocol.isValid(protocol)
         ? protocol
         : LlmProtocol.customChatCompletion;
-  }
-
-  Future<ApiTestResult> testEmbedding({
-    required String endpoint,
-    required String apiKey,
-    required String model,
-    int maxChunkTokens = 64,
-  }) async {
-    try {
-      final config = EmbeddingConfig(
-        endpoint: endpoint,
-        apiKey: apiKey,
-        model: model,
-        maxChunkTokens: maxChunkTokens,
-      );
-      final result = await EmbeddingService().getEmbeddings(
-        ['test'],
-        config,
-        foreground: true,
-      );
-      if (result.isNotEmpty && result.first.isNotEmpty) {
-        return ApiTestSuccess('Connected (dim: ${result.first.length})');
-      }
-      return const ApiTestFailure('Empty response from embedding API');
-    } catch (e) {
-      return ApiTestFailure(e);
-    }
   }
 }

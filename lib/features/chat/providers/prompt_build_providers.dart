@@ -1,7 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_riverpod/legacy.dart';
 
-import '../../../core/llm/prompt/lorebook_vector_searcher.dart';
 import '../../../core/llm/prompt_builder.dart';
 import '../../../core/llm/prompt_inputs_collector.dart';
 import '../../../core/llm/prompt_payload_builder.dart';
@@ -70,12 +68,5 @@ final promptPayloadBuilderProvider = Provider<PromptPayloadBuilder>((ref) {
     readActiveApiConfig: () => ref.read(activeApiConfigProvider),
     injectHistory: injectHistory,
     readRuntimePromptBlocks: readRuntimePromptBlocks,
-    onLorebookVectorSearchDiagnostic: (diagnostic) {
-      ref.read(lorebookVectorSearchDiagnosticProvider.notifier).state =
-          diagnostic;
-    },
   );
 });
-
-final lorebookVectorSearchDiagnosticProvider =
-    StateProvider<LorebookVectorSearchDiagnostic?>((ref) => null);
