@@ -17,7 +17,7 @@ String? get cachedAppDataDir => _cachedAppDataDir;
 Future<String> getAppDataDir() async {
   if (Platform.isAndroid || Platform.isIOS) {
     final dir = await getApplicationDocumentsDirectory();
-    final base = p.join(dir.path, 'Glaze');
+    final base = p.join(dir.path, 'Glaze-R');
     _cachedAppDataDir = base;
     return base;
   }
@@ -56,7 +56,7 @@ String? resolveGlazeFilePath(String? path) {
   // Desktop channels use sibling roots. Match all of them so a copied DB can
   // move in either direction: stable <-> nightly.
   final match = RegExp(
-    r'/(?:Glaze|Glaze-nightly)/',
+    r'/(?:Glaze-R|Glaze-R-nightly|Glaze|Glaze-nightly)/',
     caseSensitive: false,
   ).allMatches(normalized).lastOrNull;
   if (match != null) {
@@ -95,7 +95,7 @@ String relativeGlazeFilePath(String path) {
   // installed build channel: the data-root name still tells us where it sat,
   // and [resolveGlazeFilePath] rebases that suffix onto the current root.
   final match = RegExp(
-    r'/(?:Glaze|Glaze-nightly)/',
+    r'/(?:Glaze-R|Glaze-R-nightly|Glaze|Glaze-nightly)/',
     caseSensitive: false,
   ).allMatches(normalized).lastOrNull;
   if (match != null) {

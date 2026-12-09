@@ -347,7 +347,7 @@ class ImageStorageService implements SyncImageStore {
   String? _rebaseOntoBaseDir(String absPath) {
     final normalized = absPath.replaceAll('\\', '/');
     final match = RegExp(
-      r'/(?:Glaze|Glaze-nightly)/',
+      r'/(?:Glaze-R|Glaze-R-nightly|Glaze|Glaze-nightly)/',
       caseSensitive: false,
     ).allMatches(normalized).lastOrNull;
     if (match != null) {

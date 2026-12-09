@@ -1,21 +1,16 @@
 <p align="center">
-  <img src="assets/logos/glaze.png" width="256" alt="Glaze Logo">
+  <img src="assets/logos/glaze.png" width="256" alt="Glaze-R Logo">
 </p>
 
-# Glaze
+# Glaze-R
 
-[![Download](https://img.shields.io/github/v/release/hydall/Glaze?include_prereleases&label=download&color=C42A4A)](https://github.com/hydall/Glaze/releases/latest)
-[![Discord](https://img.shields.io/badge/Discord-Join-5865F2?style=flat&logo=discord&logoColor=white)](https://discord.gg/jnGhd7p6Ht)
-[![Buy Me A Coffee](https://img.shields.io/badge/Buy%20Me%20A%20Coffee-FFDD00?style=flat&logo=buy-me-a-coffee&logoColor=black)](https://buymeacoffee.com/hydall)
+[![Releases](https://img.shields.io/github/v/release/RafiHDW/Glaze-R?include_prereleases&label=release&color=C42A4A)](https://github.com/RafiHDW/Glaze-R/releases)
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](LICENSE)
 
-[Русский](README.ru.md)
-
-Glaze is a local, user-friendly AI roleplay chat client. It works with any OpenAI-compatible (Chat Completion) LLM provider, and keeps your data on your own device.
+Glaze-R is a standalone public fork of [hydall/Glaze](https://github.com/hydall/Glaze) — a local, user-friendly AI roleplay chat client built with Flutter. It works with any OpenAI-compatible (Chat Completion) LLM provider, keeps your data on your own device, and uses separate app IDs and data folders (`%APPDATA%\Glaze-R` / `%APPDATA%\Glaze-R-nightly`) so it can run side-by-side with upstream Glaze without collisions.
 
 > [!WARNING]
-> Glaze is still under heavy development. The app is not yet stable and may contain bugs.
->
-> 🧪 **Disclaimer**: This app was **vibecoded** using a plethora of models. Curb your expectations.
+> Glaze-R is under active development. The app is not yet stable and may contain bugs.
 
 ## ✨ Key Features
 
@@ -53,7 +48,7 @@ See `docs/ARCHITECTURE.md` section 9 and `docs/INVARIANTS.md` for the bridge arc
 
 ## 📥 Installation
 
-Download the latest release from the [Releases](https://github.com/hydall/Glaze/releases/latest) page.
+Download a release from the [Glaze-R Releases](https://github.com/RafiHDW/Glaze-R/releases) page or build from source.
 
 - **Android** — Install the APK directly on your device.
 - **iOS** — Sideload the IPA using [AltStore](https://altstore.io/) or a similar tool. App Store distribution is not yet available.
@@ -65,18 +60,19 @@ Backups from **SillyTavern** (`.zip`) can be imported via **Menu → Backups**.
 
 ## 🛠️ Contributing
 
-Glaze is built with Flutter, using local SQLite storage, native desktop support, and a sandboxed extension runtime. Powered by Riverpod, Drift/SQLite, Dio, GoRouter, and a WebView-based chat renderer.
+Glaze-R is built with Flutter, using local SQLite storage, native desktop support, and a sandboxed extension runtime. Powered by Riverpod, Drift/SQLite, Dio, GoRouter, and a WebView-based chat renderer.
 
-Prerequisites, setup, build commands, codegen, tests, and the project layout live in [`CONTRIBUTING.md`](CONTRIBUTING.md). Git, PR, CI, and release rules are in [`docs/WORKFLOW.md`](docs/WORKFLOW.md).
+Prerequisites, setup, build commands, codegen, tests, and the project layout live in [`CONTRIBUTING.md`](CONTRIBUTING.md). Git, PR, and CI rules are in [`docs/WORKFLOW.md`](docs/WORKFLOW.md).
 
 ## 🙏 Credits
 
+- **[hydall/Glaze](https://github.com/hydall/Glaze)** — upstream project created by [hydall](https://github.com/hydall) and contributors. Glaze-R is a standalone fork of Glaze.
 - [SillyImages](https://github.com/0xl0cal/sillyimages) — reference for the inline image generation implementation and its providers.
 - [SillyTavern-CharacterLibrary](https://github.com/Sillyanonymous/SillyTavern-CharacterLibrary) — reference for JanitorAI extraction through a browser.
 - [Marinara Engine](https://github.com/Pasta-Devs/Marinara-Engine) — inspiration for the agentic workflow.
 - [Lumiverse](https://github.com/prolix-oc/Lumiverse) — inspiration for the agentic workflow.
 
-### 🧪 Testers
+### 🧪 Upstream Testers
 
 The people who find the bugs before the release does — the app's own Hall of Fame
 (**Menu → About Glaze → Hall of Fame**):
@@ -85,4 +81,4 @@ The people who find the bugs before the release does — the app's own Hall of F
 
 ## 📜 License
 
-This project is licensed under the [GNU Affero General Public License v3.0](LICENSE).
+This project is licensed under the [GNU Affero General Public License v3.0](LICENSE), inherited from upstream [hydall/Glaze](https://github.com/hydall/Glaze).

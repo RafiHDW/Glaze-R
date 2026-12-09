@@ -1,10 +1,10 @@
-# Glaze
+# Glaze-R
 
-Native LLM frontend for AI roleplay. Flutter rewrite of the original Vue + Capacitor
-app, which is archived on the `legacy-vue` branch.
+Standalone public fork of [`hydall/Glaze`](https://github.com/hydall/Glaze) (`origin`: `RafiHDW/Glaze-R`, `upstream`: `hydall/Glaze`).
+Native LLM frontend for AI roleplay, built with Flutter.
 **Stack:** Flutter 3.44 + Riverpod 3 + Drift (SQLite) + GoRouter. **Language:** Dart only. **License:** AGPL-3.0.
 
-Architecture: `docs/ARCHITECTURE.md`. Workflow (git, PRs, Trello): `docs/WORKFLOW.md`.
+Architecture: `docs/ARCHITECTURE.md`. Workflow (git, PRs): `docs/WORKFLOW.md`.
 
 ## Answering
 
@@ -157,17 +157,19 @@ flutter analyze 2>&1 | Tee-Object -FilePath analyze_full.txt -Encoding UTF8; Get
   inside the repository.
 - On Windows, use these canonical environment-relative paths directly. Agents
   should not search the codebase merely to rediscover them:
-  - local development, feature branches, and nightly: `%APPDATA%\Glaze-nightly\glaze.db`
-  - stable: `%APPDATA%\Glaze\glaze.db`
+  - local development, feature branches, and nightly: `%APPDATA%\Glaze-R-nightly\glaze.db`
+  - stable: `%APPDATA%\Glaze-R\glaze.db`
   In PowerShell, resolve `%APPDATA%` through `$env:APPDATA`; never hard-code a
   user's profile directory.
-- Desktop data roots are build-channel-specific: stable uses `Glaze`, while
-  nightly uses `Glaze-nightly`. `buildChannel` defaults to `nightly`
+- Desktop data roots are build-channel-specific: stable uses `Glaze-R`, while
+  nightly uses `Glaze-R-nightly` (so Glaze-R never collides with upstream Glaze's
+  `Glaze` / `Glaze-nightly` folders). `buildChannel` defaults to `nightly`
   when no `BUILD_CHANNEL` dart define is supplied, so local development and
   feature-branch runs normally use the nightly data root. See
   `lib/core/constants/build_channel.dart`.
-- Android and iOS separate channels by application/bundle ID and keep the
-  inner data folder named `Glaze`.
+- Android (`app.glazer.flutter`) and iOS (`com.glazer.glazeFlutter`) separate
+  channels by application/bundle ID and keep the inner data folder named
+  `Glaze-R`.
 
 ### Preset storage and code
 
@@ -220,12 +222,12 @@ When editing files matching a pattern below, READ the corresponding rule file FI
 
 ## Workflow
 
-- Branch (`feat/xxx`) off `main`, push to `origin`, open a PR — see `docs/WORKFLOW.md` for branching, Trello, and cleanup checklists.
+- Branch (`feat/xxx`) off `main`, push to `origin` (`RafiHDW/Glaze-R`), open a PR against `RafiHDW/Glaze-R:main` — see `docs/WORKFLOW.md` for branching and cleanup checklists.
 - **Feature branches are based on `main`** — all development happens there; there is no `nightly` branch any more.
-- Open PRs only against upstream repository `hydall/Glaze` (base: `hydall/Glaze:main`), not against fork repos.
+- **Do not open PRs against upstream `hydall/Glaze`** unless explicitly requested — this is a standalone fork (`origin: RafiHDW/Glaze-R`).
 - PR title and body are **in English**, and the body lists the changes as bullets (one bullet per change, `##` headings when a PR carries several independent fixes) plus how it was verified. Full rules: `docs/WORKFLOW.md` § PR title and body.
 - PRs are squash-merged and gated on CI (`.github/workflows/ci.yml` — `flutter analyze` + `flutter test` + the WebView render suite in `test/webview_js`); a red check blocks the merge.
-- Releases are cut from `main` (the `stable` channel) by `.github/workflows/auto-release.yml` once a week, leaving out the last 24 hours of commits; the release then gets its site article and Discord/Telegram posts. Channel semantics: `docs/RELEASE_CHANNELS.md`, release flow: `docs/WORKFLOW.md`.
+- Upstream auto-release, Telegram/Discord announcement, bug-triage, and Pages workflows are disabled (`*.yml.disabled`) in this fork.
 - Run `dart run build_runner build` after changing any freezed/drift model.
 - Single responsibility: split a class before it grows past ~200-250 lines (thin orchestrators, fat specialists, constructor injection). Details: `docs/CODE_STYLE.md`.
 

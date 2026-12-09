@@ -1,5 +1,5 @@
 name: glaze_flutter
-description: "Glaze — AI chat client (Flutter)"
+description: "Glaze-R — AI chat client (Flutter)"
 publish_to: 'none'
 # YY.M.N. CI writes the real version here at build time from the release tags
 # (.github/scripts/calver.sh) — do not bump it by hand.

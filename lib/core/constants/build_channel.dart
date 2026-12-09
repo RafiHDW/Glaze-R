@@ -33,6 +33,8 @@ const isStableChannel = buildChannel == 'stable';
 /// inside it stays plain `Glaze`. Desktop builds have no such packaging, so the
 /// channel has to be part of the path or two installs would share one database.
 ///
-/// `stable` deliberately keeps the bare `Glaze` name so existing installs are
-/// not orphaned by this split.
-const glazeDataFolderName = isStableChannel ? 'Glaze' : 'Glaze-$buildChannel';
+/// `stable` uses `Glaze-R` and non-stable channels use `Glaze-R-<channel>` so
+/// Glaze-R never collides with upstream Glaze's data folder.
+const glazeDataFolderName = isStableChannel
+    ? 'Glaze-R'
+    : 'Glaze-R-$buildChannel';
