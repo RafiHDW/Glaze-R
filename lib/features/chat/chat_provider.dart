@@ -20,7 +20,6 @@ import 'chat_session_service.dart';
 import 'chat_state.dart';
 import 'editing_message_provider.dart';
 import 'generating_sessions_provider.dart';
-import 'image_recovery_service.dart';
 import 'controllers/chat_message_ops_controller.dart';
 import 'controllers/chat_swipe_controller.dart';
 import 'controllers/chat_session_controller.dart';
@@ -149,16 +148,10 @@ class ChatNotifier extends AsyncNotifier<ChatState> {
       return state.value ?? ChatState(session: existing);
     }
     if (existing != null) {
-      final fixed = _fixupSwipesWithImageResults(existing);
-      if (!identical(fixed, existing)) {
-        await ref.read(chatRepoProvider).put(fixed);
-        ChatSessionService.updateCache(fixed);
-        if (!ref.mounted) return const ChatState();
-      }
-      final start = fixed.messages.length > ChatState.initialPageSize
-          ? fixed.messages.length - ChatState.initialPageSize
+      final start = existing.messages.length > ChatState.initialPageSize
+          ? existing.messages.length - ChatState.initialPageSize
           : 0;
-      final result = ChatState(session: fixed, visibleStartIndex: start);
+      final result = ChatState(session: existing, visibleStartIndex: start);
       _buildComplete = true;
       return result;
     }
@@ -217,12 +210,6 @@ class ChatNotifier extends AsyncNotifier<ChatState> {
   void setCancelToken(CancelToken token, {required int genId}) =>
       _abortHandler.setCancelToken(token, genId: genId);
 
-  bool get isGeneratingImage => _abortHandler.isGeneratingImage;
-
-  ChatSession _fixupSwipesWithImageResults(ChatSession session) =>
-      ImageRecoveryService.fixupSwipesWithImageResults(session);
-
-  void abortImageGeneration() => _abortHandler.abortImageGeneration();
   Future<void> abortGeneration() {
     // Stop is offered from the tap of Send on, not only once the reply runs:
     // a send still on its way to the pipeline is called off here.
@@ -237,60 +224,8 @@ class ChatNotifier extends AsyncNotifier<ChatState> {
   }
 
   bool _isSendStopped(int request) => _stoppedSends.contains(request);
-  void cancelImageGeneration() => _abortHandler.cancelImageGeneration();
-  Future<void> retryImageGeneration() async =>
-      _imageRecoverySvc.retryImageGeneration();
-  Future<void> findImageOnDisk(
-    String messageId,
-    String instruction, {
-    int? blockIndex,
-  }) async => _imageRecoverySvc.findImageOnDisk(
-    messageId,
-    instruction,
-    blockIndex: blockIndex,
-  );
-  Future<void> selectImageVariant(
-    String messageId,
-    int blockIndex,
-    int variantIndex,
-  ) async =>
-      _imageRecoverySvc.selectImageVariant(messageId, blockIndex, variantIndex);
-  final Set<String> _queuedImageRetries = <String>{};
-  Future<void> retryImageGenerationForMessage(
-    String messageId, {
-    bool failedOnly = false,
-    int? blockIndex,
-  }) async {
-    // Per-image retries of the same message are distinct jobs, so the guard
-    // keys on the block too — only a repeated tap on one block is dropped.
-    final queueKey = '$messageId#${blockIndex ?? 'all'}';
-    if (!_queuedImageRetries.add(queueKey)) return;
-    try {
-      await _imageRecoverySvc.retryImageGenerationForMessage(
-        messageId,
-        failedOnly: failedOnly,
-        blockIndex: blockIndex,
-      );
-    } finally {
-      _queuedImageRetries.remove(queueKey);
-    }
-  }
 
   ChatSessionService get _sessionSvc => ChatSessionService(ref);
-  ImageRecoveryService get _imageRecoverySvc => ImageRecoveryService(
-    ref: ref,
-    charId: arg,
-    setImgGenCancelToken: (t) {
-      _abortHandler.imgGenCancelToken = t;
-    },
-    getImgGenCancelToken: () => _abortHandler.imgGenCancelToken,
-    currentGeneration: () => _abortHandler.currentGenId,
-    isCurrentGeneration: _abortHandler.isCurrentGen,
-    setState: (s) {
-      state = s;
-    },
-    getState: () => state,
-  );
 
   // Controllers
   //
@@ -335,7 +270,7 @@ class ChatNotifier extends AsyncNotifier<ChatState> {
         },
         getState: () => state,
         invalidateHistory: _invalidateHistory,
-        fixupSwipesWithImageResults: _fixupSwipesWithImageResults,
+        fixupSwipesWithImageResults: (s) => s,
       );
 
   late final _draftCtrl = ChatDraftController(

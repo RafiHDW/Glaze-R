@@ -1,7 +1,7 @@
 import '../../../core/models/chat_message.dart';
 import '../../../core/utils/id_generator.dart';
 import '../../../core/utils/time_helpers.dart';
-import '../../image_gen/services/image_tag_markup.dart';
+import '../../../core/utils/image_tag_markup.dart';
 import '../chat_state.dart';
 import 'variation_error_state.dart';
 

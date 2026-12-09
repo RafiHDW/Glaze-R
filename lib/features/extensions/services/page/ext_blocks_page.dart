@@ -44,7 +44,7 @@ import '../../../chat/bridge/chat_bridge_registry.dart';
 import '../../../chat/bridge/chat_message_mapper.dart';
 import '../../../chat/bridge/chat_webview_environment.dart';
 import '../../../chat/chat_provider.dart';
-import '../../../image_gen/services/image_tag_markup.dart';
+import '../../../../core/utils/image_tag_markup.dart';
 import '../../../plugins/models/installed_plugin.dart';
 import '../../../plugins/models/plugin_manifest.dart';
 import '../../../plugins/runtime/plugin_api.dart';

@@ -126,11 +126,6 @@ const onboardingFeaturesContent = <OnboardingInfoBlock>[
     desc: 'onboarding_feature_catalog_desc',
   ),
   OnboardingInfoBlock(
-    icon: Icons.image_outlined,
-    title: 'onboarding_feature_imggen_title',
-    desc: 'onboarding_feature_imggen_desc',
-  ),
-  OnboardingInfoBlock(
     icon: Icons.palette_outlined,
     title: 'onboarding_feature_custom_title',
     desc: 'onboarding_feature_custom_desc',

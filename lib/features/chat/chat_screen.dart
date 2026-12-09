@@ -52,7 +52,6 @@ import '../../shared/widgets/glaze_toast.dart';
 import '../../shared/widgets/banner_crop_sheet.dart';
 import '../../shared/widgets/image_viewer.dart';
 import '../character_list/character_detail_screen.dart';
-import '../image_gen/image_gen_provider.dart';
 import '../personas/persona_list_provider.dart';
 import '../personas/persona_list_screen.dart';
 import '../presets/preset_editor_screen.dart';
@@ -1241,65 +1240,28 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
     String messageId,
     int? blockIndex,
   ) {
-    final messages = widget.state.messages;
-    final idx = messageId.isEmpty
-        ? -1
-        : messages.indexWhere((m) => m.id == messageId);
     final hasImage = src.isNotEmpty;
-    // Markdown images carry no block index — they are not generated, so the
-    // generation actions do not apply to them.
-    final isGenBlock = idx >= 0 && blockIndex != null;
+    if (!hasImage) return;
 
     GlazeBottomSheet.show<void>(
       context,
       items: [
-        if (hasImage)
-          BottomSheetItem(
-            icon: Icons.fullscreen,
-            label: 'imggen_expand_image'.tr(),
-            onTap: () {
-              Navigator.of(context, rootNavigator: true).pop();
-              _showImageViewer(context, src);
-            },
-          ),
-        if (hasImage)
-          BottomSheetItem(
-            icon: Icons.save_alt,
-            label: 'action_save_image'.tr(),
-            onTap: () {
-              Navigator.of(context, rootNavigator: true).pop();
-              _downloadImage(src);
-            },
-          ),
-        if (isGenBlock)
-          BottomSheetItem(
-            icon: Icons.refresh,
-            label: 'action_regenerate'.tr(),
-            onTap: () {
-              Navigator.of(context, rootNavigator: true).pop();
-              ref
-                  .read(chatProvider(widget.charId).notifier)
-                  .retryImageGenerationForMessage(
-                    messageId,
-                    blockIndex: blockIndex,
-                  );
-            },
-          ),
-        if (isGenBlock && !hasImage)
-          BottomSheetItem(
-            icon: Icons.search,
-            label: 'imggen_find_on_disk'.tr(),
-            onTap: () {
-              Navigator.of(context, rootNavigator: true).pop();
-              ref
-                  .read(chatProvider(widget.charId).notifier)
-                  .findImageOnDisk(
-                    messageId,
-                    instruction,
-                    blockIndex: blockIndex,
-                  );
-            },
-          ),
+        BottomSheetItem(
+          icon: Icons.fullscreen,
+          label: 'imggen_expand_image'.tr(),
+          onTap: () {
+            Navigator.of(context, rootNavigator: true).pop();
+            _showImageViewer(context, src);
+          },
+        ),
+        BottomSheetItem(
+          icon: Icons.save_alt,
+          label: 'action_save_image'.tr(),
+          onTap: () {
+            Navigator.of(context, rootNavigator: true).pop();
+            _downloadImage(src);
+          },
+        ),
       ],
     );
   }
@@ -2267,61 +2229,7 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
                           },
                         ),
                         imageGenActions: ImageGenCallbacks(
-                          onImgRetry: (instruction, messageId, blockIndex) {
-                            ref
-                                .read(chatProvider(widget.charId).notifier)
-                                .retryImageGenerationForMessage(
-                                  messageId,
-                                  failedOnly: true,
-                                  blockIndex: blockIndex,
-                                );
-                          },
-                          onImgEnableRetry:
-                              (instruction, messageId, blockIndex) async {
-                                await ref
-                                    .read(imageGenSettingsProvider.notifier)
-                                    .updateEnabled(true);
-                                if (!mounted) return;
-                                await ref
-                                    .read(chatProvider(widget.charId).notifier)
-                                    .retryImageGenerationForMessage(
-                                      messageId,
-                                      failedOnly: true,
-                                      blockIndex: blockIndex,
-                                    );
-                              },
-                          onImgFind: (instruction, messageId, blockIndex) {
-                            ref
-                                .read(chatProvider(widget.charId).notifier)
-                                .findImageOnDisk(
-                                  messageId,
-                                  instruction,
-                                  blockIndex: blockIndex,
-                                );
-                          },
-                          onImgRegen: (instruction, messageId, blockIndex) {
-                            ref
-                                .read(chatProvider(widget.charId).notifier)
-                                .retryImageGenerationForMessage(
-                                  messageId,
-                                  blockIndex: blockIndex,
-                                );
-                          },
-                          onImgCancel: () {
-                            ref
-                                .read(chatProvider(widget.charId).notifier)
-                                .cancelImageGeneration();
-                          },
                           onImgDownload: _downloadImage,
-                          onImgVariant: (messageId, blockIndex, variantIndex) {
-                            ref
-                                .read(chatProvider(widget.charId).notifier)
-                                .selectImageVariant(
-                                  messageId,
-                                  blockIndex,
-                                  variantIndex,
-                                );
-                          },
                           onImgOptions: _showImageOptionsSheet,
                         ),
                         scrollActions: ScrollCallbacks(
@@ -2348,15 +2256,9 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
                         ),
                         miscActions: MiscCallbacks(
                           onStop: () {
-                            final notifier = ref.read(
-                              chatProvider(widget.charId).notifier,
-                            );
-                            if (widget.state.isGeneratingImage &&
-                                !widget.state.isGenerating) {
-                              notifier.cancelImageGeneration();
-                            } else {
-                              notifier.abortGeneration();
-                            }
+                            ref
+                                .read(chatProvider(widget.charId).notifier)
+                                .abortGeneration();
                           },
                           onSelectionAction: (action, text) {
                             if (action == 'copy') {
@@ -2550,15 +2452,9 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
                     // something runs, including a send it is still handing
                     // over, before any of these flags is up.
                     onStop: () {
-                      final notifier = ref.read(
-                        chatProvider(widget.charId).notifier,
-                      );
-                      if (widget.state.isGeneratingImage &&
-                          !widget.state.isGenerating) {
-                        notifier.cancelImageGeneration();
-                      } else {
-                        notifier.abortGeneration();
-                      }
+                      ref
+                          .read(chatProvider(widget.charId).notifier)
+                          .abortGeneration();
                     },
                     // On desktop the drawer lives in the right sidebar and the
                     // bottom drawer is never rendered — the button would only

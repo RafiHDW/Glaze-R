@@ -12,7 +12,6 @@ import '../../../core/state/db_provider.dart';
 import '../../../core/state/summary_providers.dart';
 import '../../extensions/providers/extension_presets_provider.dart';
 import '../../extensions/providers/extensions_settings_provider.dart';
-import '../../image_gen/image_gen_provider.dart';
 import '../../settings/api_list_provider.dart';
 import '../chat_provider.dart';
 import '../state/cached_token_breakdown.dart';
@@ -73,8 +72,6 @@ class MagicDrawerStatsService {
     final summaryService = _ref.read(summaryServiceProvider);
     final activePersonaId = _ref.read(activePersonaIdProvider);
     final chatApi = _ref.read(activeApiConfigProvider);
-    final imageGenEnabled =
-        _ref.read(imageGenSettingsProvider).value?.enabled == true;
     final extSettings = _ref.read(extensionsSettingsProvider);
     final extPresets = _ref.read(extensionPresetsProvider);
     final cached = _ref.read(cachedTokenBreakdownProvider(charId));
@@ -213,7 +210,6 @@ class MagicDrawerStatsService {
       keywordLoreTokens:
           ((cached?.sourceTokens['lorebook'] ?? 0) +
           (cached?.macroTokens['lorebooks'] ?? 0)),
-      imageGenEnabled: imageGenEnabled,
       summaryContent: summaryContent,
       extBlocksActivePresetName: extActivePresetName,
     );

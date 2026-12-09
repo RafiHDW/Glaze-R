@@ -6,8 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../shared/widgets/glaze_bottom_sheet.dart';
 import '../../../shared/widgets/menu_group.dart';
-import '../../image_gen/image_gen_models.dart';
-import '../../image_gen/image_gen_provider.dart';
 import '../../settings/widgets/api_slot_group.dart';
 import '../models/installed_plugin.dart';
 import '../models/plugin_settings_schema.dart';
@@ -76,24 +74,7 @@ class PluginSettingsForm extends ConsumerWidget {
     }
 
     if (field.type == PluginSettingType.imagePreset) {
-      return MenuGroup(
-        header: localizer.resolve(field.label),
-        description: field.description == null
-            ? 'plugins_generation_image_desc'.tr()
-            : localizer.resolve(field.description),
-        items: [
-          _ImageProviderRow(
-            provider: value.provider,
-            // Only the service and the style are drawn with; a connection
-            // stored by an earlier Glaze is dropped on the first change.
-            onChanged: (p) => set(value.copyWith(api: '', provider: p)),
-          ),
-          _ImageStyleRow(
-            style: value.style,
-            onChanged: (s) => set(value.copyWith(api: '', style: s)),
-          ),
-        ],
-      );
+      return const SizedBox.shrink();
     }
     return ApiSlotGroup(
       header: localizer.resolve(field.label),
@@ -225,114 +206,6 @@ class PluginSettingsForm extends ConsumerWidget {
       case PluginSettingType.imagePreset:
         return const SizedBox.shrink();
     }
-  }
-}
-
-/// The image service an `imagePreset` draws with: the one the image settings
-/// have active, or another one of those set up there (each keeps its own key,
-/// model and options in the image settings).
-class _ImageProviderRow extends ConsumerWidget {
-  const _ImageProviderRow({required this.provider, required this.onChanged});
-
-  final String provider;
-  final ValueChanged<String> onChanged;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final active = ref.watch(imageGenSettingsProvider).value?.apiType;
-    final picked = ImageGenApiType.values
-        .where((t) => t.name == provider)
-        .firstOrNull;
-    final follow = 'plugins_generation_provider_settings'.tr(
-      args: [active?.label ?? '—'],
-    );
-    void pick(String name) {
-      onChanged(name);
-      Navigator.of(context, rootNavigator: true).pop();
-    }
-
-    return MenuSelectorItem(
-      label: 'plugins_generation_provider'.tr(),
-      description: 'plugins_generation_provider_desc'.tr(),
-      currentValue: picked?.label ?? follow,
-      onReset: picked == null ? null : () => onChanged(''),
-      onTap: () => GlazeBottomSheet.show<void>(
-        context,
-        title: 'plugins_generation_provider'.tr(),
-        items: [
-          BottomSheetItem(
-            label: follow,
-            icon: picked == null ? Icons.check_rounded : null,
-            onTap: () => pick(''),
-          ),
-          for (final t in ImageGenApiType.values)
-            BottomSheetItem(
-              label: t.label,
-              icon: picked == t ? Icons.check_rounded : null,
-              onTap: () => pick(t.name),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-/// The style an `imagePreset` draws in: whatever the image settings have
-/// active, none at all, or one named in the style library.
-class _ImageStyleRow extends ConsumerWidget {
-  const _ImageStyleRow({required this.style, required this.onChanged});
-
-  final String style;
-  final ValueChanged<String> onChanged;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final styles =
-        ref.watch(imageGenSettingsProvider).value?.styles ??
-        const <ImageStyle>[];
-    final String value;
-    if (style.isEmpty) {
-      value = 'plugins_generation_style_settings'.tr();
-    } else if (style == kPluginNoImageStyle) {
-      value = 'plugins_generation_style_none'.tr();
-    } else {
-      value =
-          styles.where((s) => s.id == style).firstOrNull?.name ??
-          'plugins_generation_style_missing'.tr();
-    }
-    void pick(String id) {
-      onChanged(id);
-      Navigator.of(context, rootNavigator: true).pop();
-    }
-
-    return MenuSelectorItem(
-      label: 'plugins_generation_style'.tr(),
-      description: 'plugins_generation_style_desc'.tr(),
-      currentValue: value,
-      onReset: style.isEmpty ? null : () => onChanged(''),
-      onTap: () => GlazeBottomSheet.show<void>(
-        context,
-        title: 'plugins_generation_style'.tr(),
-        items: [
-          BottomSheetItem(
-            label: 'plugins_generation_style_settings'.tr(),
-            icon: style.isEmpty ? Icons.check_rounded : null,
-            onTap: () => pick(''),
-          ),
-          BottomSheetItem(
-            label: 'plugins_generation_style_none'.tr(),
-            icon: style == kPluginNoImageStyle ? Icons.check_rounded : null,
-            onTap: () => pick(kPluginNoImageStyle),
-          ),
-          for (final s in styles)
-            BottomSheetItem(
-              label: s.name,
-              icon: style == s.id ? Icons.check_rounded : null,
-              onTap: () => pick(s.id),
-            ),
-        ],
-      ),
-    );
   }
 }
 

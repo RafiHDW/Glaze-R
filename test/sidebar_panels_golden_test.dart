@@ -24,7 +24,6 @@ import 'package:glaze_flutter/features/chat/widgets/prompt_inspector_sheet.dart'
 import 'package:glaze_flutter/features/chat/widgets/session_picker_sheet.dart';
 import 'package:glaze_flutter/features/extensions/widgets/ext_blocks_settings_sheet.dart';
 import 'package:glaze_flutter/features/glossary/glossary_sheet.dart';
-import 'package:glaze_flutter/features/image_gen/widgets/image_gen_sheet.dart';
 import 'package:glaze_flutter/shared/shell/desktop/sidebar_sheet_provider.dart';
 import 'package:glaze_flutter/shared/shell/desktop/sidebar_tool_panels.dart';
 
@@ -132,7 +131,6 @@ final Map<String, WidgetBuilder> _chatPanels = {
   'memory': (_) => const MemorySheet(charId: _charId),
   'sessions': (_) =>
       SessionPickerPanel(charId: _charId, onPicked: (_, _, _) async {}),
-  'image-gen': (_) => const ImageGenSheet(charId: _charId),
   'authors-note': (_) => const AuthorsNoteSheet(charId: _charId),
   'glossary': (_) => const GlossarySheet(startExpanded: true),
   'ext-blocks': (_) => const ExtBlocksSettingsSheet(),

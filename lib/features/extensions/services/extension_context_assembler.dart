@@ -3,7 +3,7 @@ import '../../../core/llm/prompt/main_model_context_snapshot.dart';
 import '../../../core/models/chat_message.dart';
 import '../../../core/models/character.dart';
 import '../../../core/models/persona.dart';
-import '../../image_gen/services/image_tag_markup.dart';
+import '../../../core/utils/image_tag_markup.dart';
 import '../models/block_config.dart';
 import '../models/extension_context_policy.dart';
 import 'block_context_builder.dart';

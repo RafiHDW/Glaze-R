@@ -1,4 +1,4 @@
-import '../../features/image_gen/services/image_tag_markup.dart';
+import '../utils/image_tag_markup.dart';
 import '../models/chat_message.dart';
 import 'converters/no_assistant.dart';
 import 'inline_media.dart';
