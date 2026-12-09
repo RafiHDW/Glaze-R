@@ -26,8 +26,8 @@ val channelApplicationIdSuffix = when (buildChannel) {
 
 // Launcher label, so the two icons on the home screen are told apart.
 val channelAppLabel = when (buildChannel) {
-    "stable" -> "Glaze"
-    else -> "Glaze Nightly"
+    "stable" -> "Glaze-R"
+    else -> "Glaze-R Nightly"
 }
 
 // CI signing: the keystore is passed in as base64 through KEYSTORE_BASE64.
@@ -122,7 +122,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "app.glaze.flutter$channelApplicationIdSuffix"
+        applicationId = "app.glazer.flutter$channelApplicationIdSuffix"
         manifestPlaceholders["appLabel"] = channelAppLabel
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion

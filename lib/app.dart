@@ -431,7 +431,7 @@ class _GlazeAppState extends ConsumerState<GlazeApp>
     required ColorScheme? darkScheme,
   }) {
     return MaterialApp.router(
-      title: 'Glaze',
+      title: 'Glaze-R',
       // Stretch overscroll without an offscreen layer, so glass surfaces
       // inside scroll views keep their backdrop blur during the stretch.
       scrollBehavior: const GlazeScrollBehavior(),

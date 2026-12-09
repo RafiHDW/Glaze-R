@@ -13,7 +13,6 @@ import 'core/platform/desktop_window.dart';
 import 'core/platform/screen_orientation.dart';
 import 'core/services/dev_mode_flag_migration.dart';
 import 'core/services/preset_seeder.dart';
-import 'core/services/windows_preferences_migration.dart';
 import 'features/catalog/services/janitor_webview_proxy.dart';
 import 'features/catalog/services/janny_webview_proxy.dart';
 import 'features/extensions/services/js_engine_service.dart';
@@ -27,20 +26,6 @@ Future<void> main() async {
   AppLog.install();
   unawaited(AppLog.start());
   PerfDebug.installFrameLoggerIfEnabled();
-  try {
-    await migrateLegacyWindowsPreferences();
-  } catch (error, stackTrace) {
-    FlutterError.reportError(
-      FlutterErrorDetails(
-        exception: error,
-        stack: stackTrace,
-        library: 'startup',
-        context: ErrorDescription('Windows preferences migration failed'),
-      ),
-    );
-  }
-  // After the Windows migration: that one rewrites the preferences file on
-  // disk, so it has to land before SharedPreferences is first opened here.
   try {
     await resetLegacyDevModeFlag();
   } catch (error, stackTrace) {

@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "com.glaze" "\0"
-            VALUE "FileDescription", "Glaze" "\0"
+            VALUE "CompanyName", "com.glazer" "\0"
+            VALUE "FileDescription", "Glaze-R" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "Glaze" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 com.glaze. All rights reserved." "\0"
-            VALUE "OriginalFilename", "Glaze.exe" "\0"
-            VALUE "ProductName", "Glaze" "\0"
+            VALUE "InternalName", "Glaze-R" "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 Glaze-R contributors. All rights reserved." "\0"
+            VALUE "OriginalFilename", "Glaze-R.exe" "\0"
+            VALUE "ProductName", "Glaze-R" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

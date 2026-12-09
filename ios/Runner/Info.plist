@@ -15,7 +15,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>Glaze</string>
+	<string>Glaze-R</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -69,9 +69,9 @@
 		<string>processing</string>
 	</array>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Glaze needs access to your photo library to import character card images.</string>
+	<string>Glaze-R needs access to your photo library to import character card images.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>Glaze saves chat images to your photo library.</string>
+	<string>Glaze-R saves chat images to your photo library.</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<!-- The chat WebView is served from a loopback HTTP server
