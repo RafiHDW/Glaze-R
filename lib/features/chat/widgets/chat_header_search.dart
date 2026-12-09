@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../shared/theme/app_colors.dart';
-import '../../guides/guide_anchor.dart';
 import '../chat_provider.dart';
 import '../chat_search_delegate.dart';
 
@@ -52,13 +51,10 @@ class DesktopChatHeaderSearch extends ConsumerWidget {
               child: ConstrainedBox(
                 constraints: BoxConstraints(minHeight: inTitleBar ? 30 : 36),
                 child: headerBuilder(
-                  GuideAnchor(
-                    id: GuideIds.chatSearch,
-                    child: _HeaderIconButton(
-                      icon: Icons.search_rounded,
-                      tooltip: 'search_messages'.tr(),
-                      onPressed: search.openInline,
-                    ),
+                  _HeaderIconButton(
+                    icon: Icons.search_rounded,
+                    tooltip: 'search_messages'.tr(),
+                    onPressed: search.openInline,
                   ),
                 ),
               ),

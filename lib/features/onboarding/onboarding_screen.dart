@@ -10,7 +10,6 @@ import '../../shared/widgets/glaze_bottom_sheet.dart';
 import '../../shared/widgets/glaze_scaffold.dart';
 import '../../core/services/generation_notification_service.dart';
 import '../../core/services/onboarding_service.dart';
-import '../guides/guide_service.dart';
 import '../backup/backup_screen.dart';
 import '../glossary/glossary_sheet.dart';
 import '../settings/widgets/chat_layout_picker.dart';
@@ -65,10 +64,6 @@ class _OnboardingFlowState extends ConsumerState<_OnboardingFlow> {
   /// having seen the ask, so a later skip does not ask again (see
   /// [shouldRequestNotificationsAfterSkip]).
   bool _reachedNotificationsSlide = false;
-
-  /// The answer on the guides step. On until the reader says otherwise — the
-  /// same default [maybeShowGuide] falls back to when the step was skipped.
-  bool _guidesOn = true;
 
   bool get _isLastSlide => _currentSlide == _slides.length - 1;
 
@@ -172,18 +167,6 @@ class _OnboardingFlowState extends ConsumerState<_OnboardingFlow> {
     if (_slides.any((s) => s.type == OnboardingSlideType.notifications)) {
       unawaited(_loadNotificationState());
     }
-    unawaited(_loadGuidesState());
-  }
-
-  /// A replayed onboarding shows the answer given the first time.
-  Future<void> _loadGuidesState() async {
-    final enabled = await guidesEnabled();
-    if (mounted && enabled != _guidesOn) setState(() => _guidesOn = enabled);
-  }
-
-  void _setGuides(bool enabled) {
-    setState(() => _guidesOn = enabled);
-    unawaited(setGuidesEnabled(enabled));
   }
 
   Future<void> _loadNotificationState() async {
@@ -542,12 +525,6 @@ class _OnboardingFlowState extends ConsumerState<_OnboardingFlow> {
         );
       case OnboardingSlideType.layout:
         return _buildLayoutSlide(slide);
-      case OnboardingSlideType.guides:
-        return _buildCenteredSlide(
-          slide,
-          fallbackIcon: Icons.school_outlined,
-          child: _buildGuidesChoice(),
-        );
       case OnboardingSlideType.allSet:
         return _buildStandardSlide(slide);
     }
@@ -568,7 +545,6 @@ class _OnboardingFlowState extends ConsumerState<_OnboardingFlow> {
       );
     }
     if (slide.type == OnboardingSlideType.layout) return _buildLayoutPicker();
-    if (slide.type == OnboardingSlideType.guides) return _buildGuidesChoice();
     return null;
   }
 
@@ -671,36 +647,6 @@ class _OnboardingFlowState extends ConsumerState<_OnboardingFlow> {
             onTap: () => _setChatLayout('bubble'),
             child: const LayoutMiniPreview(layout: 'bubble'),
           ),
-        ),
-      ],
-    );
-  }
-
-  /// "Turn on interactive guides?" — yes, or no with a pointer to where the
-  /// guides stay available. Shared by the phone slide and the desktop wizard.
-  Widget _buildGuidesChoice() {
-    return Column(
-      children: [
-        OnboardingChoiceCard(
-          icon: Icons.school_outlined,
-          title: 'onboarding_guides_yes'.tr(),
-          subtitle: 'onboarding_guides_yes_sub'.tr(),
-          selected: _guidesOn,
-          onTap: () => _setGuides(true),
-        ),
-        const SizedBox(height: 10),
-        OnboardingChoiceCard(
-          icon: Icons.explore_off_outlined,
-          title: 'onboarding_guides_no'.tr(),
-          subtitle: 'onboarding_guides_no_sub'.tr(),
-          selected: !_guidesOn,
-          onTap: () => _setGuides(false),
-        ),
-        const SizedBox(height: 16),
-        Text(
-          'onboarding_guides_note'.tr(),
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 14, color: context.cs.onSurfaceVariant),
         ),
       ],
     );

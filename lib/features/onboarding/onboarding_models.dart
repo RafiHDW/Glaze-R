@@ -12,7 +12,6 @@ enum OnboardingSlideType {
   dataImport,
   layout,
   notifications,
-  guides,
   allSet,
 }
 
@@ -96,14 +95,6 @@ const _allOnboardingSlides = <OnboardingSlideData>[
     title: 'onboarding_notifications_title',
     desc: 'onboarding_notifications_slide_desc',
     icon: Icons.notifications_active_outlined,
-  ),
-  // Last before the finish: the guides it offers start right after it, on the
-  // tabs the reader is about to land on.
-  OnboardingSlideData(
-    type: OnboardingSlideType.guides,
-    title: 'onboarding_guides_title',
-    desc: 'onboarding_guides_desc',
-    icon: Icons.school_outlined,
   ),
   OnboardingSlideData(
     type: OnboardingSlideType.allSet,

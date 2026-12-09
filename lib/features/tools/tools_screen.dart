@@ -23,8 +23,6 @@ import '../../shared/widgets/glaze_bottom_sheet.dart';
 import '../chat/widgets/chat_stats_sheet.dart';
 import '../chat/widgets/magic_drawer_widgets.dart' show MagicCardBadge;
 import '../extensions/widgets/ext_blocks_settings_sheet.dart';
-import '../guides/guide_anchor.dart';
-import '../guides/guide_service.dart';
 import '../image_gen/widgets/image_gen_sheet.dart';
 import '../personas/persona_list_provider.dart';
 import '../presets/preset_image.dart';
@@ -143,10 +141,7 @@ class _ToolsScreenState extends ConsumerState<ToolsScreen>
   ShellHeaderConfig buildShellHeader() => ShellHeaderConfig(
     title: 'tab_tools'.tr(),
     actions: [
-      GuideAnchor(
-        id: GuideIds.toolsEdit,
-        child: _HeaderEditToggle(editing: _editing, onTap: _toggleEditing),
-      ),
+      _HeaderEditToggle(editing: _editing, onTap: _toggleEditing),
     ],
   );
 
@@ -154,13 +149,6 @@ class _ToolsScreenState extends ConsumerState<ToolsScreen>
   void initState() {
     super.initState();
     _loadLayout();
-    // The desktop sidebar hub is always on screen; it is covered by the
-    // desktop tour, which the Characters screen starts.
-    if (!widget.inSidebar) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) maybeShowGuide(context, AppGuide.tools);
-      });
-    }
   }
 
   @override
@@ -466,10 +454,7 @@ class _ToolsScreenState extends ConsumerState<ToolsScreen>
               overflow: TextOverflow.ellipsis,
             ),
           ),
-          GuideAnchor(
-            id: GuideIds.toolsEdit,
-            child: _HeaderEditToggle(editing: _editing, onTap: _toggleEditing),
-          ),
+          _HeaderEditToggle(editing: _editing, onTap: _toggleEditing),
         ],
       ),
     );
@@ -493,16 +478,13 @@ class _ToolsScreenState extends ConsumerState<ToolsScreen>
     int spanOf(ToolsTileDef def) =>
         _displaySizeFor(def) == ToolsTileSize.small ? 1 : 2;
 
-    Widget tileFor(ToolsTileDef def) => GuideAnchor(
-      id: GuideIds.toolsTile(def.id),
-      child: _buildTile(
-        context,
-        def,
-        personaInfo,
-        resolvedAvatar,
-        presetName,
-        presetImage,
-      ),
+    Widget tileFor(ToolsTileDef def) => _buildTile(
+      context,
+      def,
+      personaInfo,
+      resolvedAvatar,
+      presetName,
+      presetImage,
     );
 
     void flushRow() {

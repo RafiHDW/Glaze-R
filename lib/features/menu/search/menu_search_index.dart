@@ -8,7 +8,6 @@ import '../../../core/platform/system_settings.dart';
 import '../../../shared/shell/desktop/desktop_floating_provider.dart';
 import '../../catalog/widgets/third_party_providers_screen.dart';
 import '../../plugins/screens/plugins_screen.dart';
-import '../../guides/widgets/guides_list_sheet.dart';
 import '../menu_actions.dart';
 import 'menu_search_entry.dart';
 
@@ -486,24 +485,9 @@ List<MenuSearchEntry> _menuEntries() {
       open: (context) => context.push('/menu/glossary'),
     ),
     MenuSearchEntry(
-      title: 'guides_menu'.tr(),
-      description: 'guides_hint'.tr(),
-      breadcrumb: help,
-      icon: Icons.school_rounded,
-      keywords: const [
-        'guide',
-        'tutorial',
-        'onboarding',
-        'гид',
-        'обучение',
-        'онбординг',
-      ],
-      open: (context) => showGuidesList(context),
-    ),
-    MenuSearchEntry(
       title: 'onboarding_replay'.tr(),
       description: 'onboarding_replay_hint'.tr(),
-      breadcrumb: [...help, 'guides_title'.tr()],
+      breadcrumb: help,
       icon: Icons.replay_rounded,
       keywords: const ['tutorial', 'onboarding', 'обучение'],
       open: (context) => replayOnboarding(context),
