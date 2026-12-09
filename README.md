@@ -4,7 +4,7 @@
 
 # Glaze-R
 
-[![Releases](https://img.shields.io/github/v/release/RafiHDW/glaze-r?include_prereleases&label=release&color=C42A4A)](https://github.com/RafiHDW/glaze-r/releases)
+[![Releases](https://img.shields.io/github/v/release/RafiHDW/Glaze-R?include_prereleases&label=release&color=C42A4A)](https://github.com/RafiHDW/Glaze-R/releases)
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](LICENSE)
 
 Glaze-R is a standalone public fork of [hydall/Glaze](https://github.com/hydall/Glaze) — a local, user-friendly AI roleplay chat client built with Flutter. It works with any OpenAI-compatible (Chat Completion) LLM provider, keeps your data on your own device, and uses separate app IDs and data folders (`%APPDATA%\Glaze-R` / `%APPDATA%\Glaze-R-nightly`) so it can run side-by-side with upstream Glaze without collisions.
@@ -48,7 +48,7 @@ See `docs/ARCHITECTURE.md` section 9 and `docs/INVARIANTS.md` for the bridge arc
 
 ## 📥 Installation
 
-Download a release from the [Glaze-R Releases](https://github.com/RafiHDW/glaze-r/releases) page or build from source.
+Download a release from the [Glaze-R Releases](https://github.com/RafiHDW/Glaze-R/releases) page or build from source.
 
 - **Android** — Install the APK directly on your device.
 - **iOS** — Sideload the IPA using [AltStore](https://altstore.io/) or a similar tool. App Store distribution is not yet available.

@@ -1,6 +1,6 @@
 # Glaze-R
 
-Standalone public fork of [`hydall/Glaze`](https://github.com/hydall/Glaze) (`origin`: `RafiHDW/glaze-r`, `upstream`: `hydall/Glaze`).
+Standalone public fork of [`hydall/Glaze`](https://github.com/hydall/Glaze) (`origin`: `RafiHDW/Glaze-R`, `upstream`: `hydall/Glaze`).
 Native LLM frontend for AI roleplay, built with Flutter.
 **Stack:** Flutter 3.44 + Riverpod 3 + Drift (SQLite) + GoRouter. **Language:** Dart only. **License:** AGPL-3.0.
 
@@ -222,9 +222,9 @@ When editing files matching a pattern below, READ the corresponding rule file FI
 
 ## Workflow
 
-- Branch (`feat/xxx`) off `main`, push to `origin` (`RafiHDW/glaze-r`), open a PR against `RafiHDW/glaze-r:main` — see `docs/WORKFLOW.md` for branching and cleanup checklists.
+- Branch (`feat/xxx`) off `main`, push to `origin` (`RafiHDW/Glaze-R`), open a PR against `RafiHDW/Glaze-R:main` — see `docs/WORKFLOW.md` for branching and cleanup checklists.
 - **Feature branches are based on `main`** — all development happens there; there is no `nightly` branch any more.
-- **Do not open PRs against upstream `hydall/Glaze`** unless explicitly requested — this is a standalone fork (`origin: RafiHDW/glaze-r`).
+- **Do not open PRs against upstream `hydall/Glaze`** unless explicitly requested — this is a standalone fork (`origin: RafiHDW/Glaze-R`).
 - PR title and body are **in English**, and the body lists the changes as bullets (one bullet per change, `##` headings when a PR carries several independent fixes) plus how it was verified. Full rules: `docs/WORKFLOW.md` § PR title and body.
 - PRs are squash-merged and gated on CI (`.github/workflows/ci.yml` — `flutter analyze` + `flutter test` + the WebView render suite in `test/webview_js`); a red check blocks the merge.
 - Upstream auto-release, Telegram/Discord announcement, bug-triage, and Pages workflows are disabled (`*.yml.disabled`) in this fork.
