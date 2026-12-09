@@ -83,7 +83,6 @@ class LayoutBridgeCommands {
     bool hideTps = false,
     required bool disableSwipeRegeneration,
     required bool studioEnabled,
-    bool translationEnabled = false,
     bool disableStreamAutoScroll = false,
   }) {
     final json = jsonEncode({
@@ -95,7 +94,6 @@ class LayoutBridgeCommands {
       'disableSwipeRegeneration': disableSwipeRegeneration,
       'disableStreamAutoScroll': disableStreamAutoScroll,
       'studioEnabled': studioEnabled,
-      'translationEnabled': translationEnabled,
     });
     return _host.callJs('setMessageSettings', json);
   }

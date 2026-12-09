@@ -442,7 +442,6 @@ class ChatWebViewSyncDispatcher {
         current.hideTps != old.hideTps ||
         current.disableSwipeRegeneration != old.disableSwipeRegeneration ||
         current.studioEnabled != old.studioEnabled ||
-        current.translationEnabled != old.translationEnabled ||
         current.disableStreamAutoScroll != old.disableStreamAutoScroll) {
       bridge.setMessageSettings(
         batterySaver: current.batterySaver,
@@ -452,7 +451,6 @@ class ChatWebViewSyncDispatcher {
         hideTps: current.hideTps,
         disableSwipeRegeneration: current.disableSwipeRegeneration,
         studioEnabled: current.studioEnabled,
-        translationEnabled: current.translationEnabled,
         disableStreamAutoScroll: current.disableStreamAutoScroll,
       );
     }
@@ -784,7 +782,6 @@ class ChatWebViewWidgetFields {
     this.hideTps = false,
     required this.disableSwipeRegeneration,
     required this.studioEnabled,
-    this.translationEnabled = false,
     this.disableStreamAutoScroll = false,
     required this.memoryEntries,
     required this.memoryDrafts,
@@ -874,7 +871,6 @@ class ChatWebViewWidgetFields {
   final bool hideTps;
   final bool disableSwipeRegeneration;
   final bool studioEnabled;
-  final bool translationEnabled;
   final bool disableStreamAutoScroll;
   final List<dynamic> memoryEntries;
   final List<dynamic> memoryDrafts;
