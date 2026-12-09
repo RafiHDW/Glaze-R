@@ -46,7 +46,6 @@ class ChatWebViewInitInput {
     this.hideTps = false,
     required this.disableSwipeRegeneration,
     required this.studioEnabled,
-    this.translationEnabled = false,
     this.disableStreamAutoScroll = false,
     required this.messages,
     required this.visibleStartIndex,
@@ -90,7 +89,6 @@ class ChatWebViewInitInput {
   final bool hideTps;
   final bool disableSwipeRegeneration;
   final bool studioEnabled;
-  final bool translationEnabled;
   final bool disableStreamAutoScroll;
   final List<ChatMessage> messages;
   final int visibleStartIndex;
@@ -200,7 +198,6 @@ class ChatWebViewInitializer {
       hideTps: input.hideTps,
       disableSwipeRegeneration: input.disableSwipeRegeneration,
       studioEnabled: input.studioEnabled,
-      translationEnabled: input.translationEnabled,
       disableStreamAutoScroll: input.disableStreamAutoScroll,
     );
     // Persona/char identity can resolve while theme and assets load above.

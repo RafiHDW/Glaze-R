@@ -522,8 +522,7 @@ Map<String, Object?> _drawerState(int tab, bool editing) {
   final actions = [
     for (final action in ComposerAction.demotable)
       // The shipped row has these under the composer, so not in the tab.
-      if (action != ComposerAction.translate &&
-          !kDefaultComposerPins.contains(ComposerPin.action(action)))
+      if (!kDefaultComposerPins.contains(ComposerPin.action(action)))
         {
           'key': 'action:${action.id}',
           'id': action.id,

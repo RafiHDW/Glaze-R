@@ -13,13 +13,9 @@ import '../../../core/models/chat_message.dart' show maxMessageAttachments;
 import '../../../core/platform/clipboard_images.dart';
 import '../../../core/platform/haptics.dart';
 import '../../../core/plugins/plugin_hooks.dart';
-import '../../../core/state/db_provider.dart';
-import '../../../core/utils/error_format.dart';
 import '../../../shared/shell/desktop/desktop_layout_provider.dart';
 import '../../../shared/widgets/fullscreen_editor.dart';
 import '../../../shared/widgets/glaze_toast.dart';
-import '../../translation/composer_translator.dart';
-import '../../translation/translation_service.dart';
 import '../chat_drawer_controller.dart' show ComposerFocus;
 import '../chat_provider.dart'
     show ImpersonationState, chatProvider, impersonationStateProvider;
@@ -175,10 +171,6 @@ class _ChatComposerHostState extends ConsumerState<ChatComposerHost> {
     send: () async => mounted && await _handleSend(),
   );
 
-  late final ComposerTranslator _draftTranslator = ComposerTranslator(
-    _controller,
-  )..addListener(_onDraftTranslatorChanged);
-
   ChatChromeChannel get _channel => widget.channel;
 
   /// True while [build] runs. Pins and the send button are resolved both in
@@ -272,7 +264,6 @@ class _ChatComposerHostState extends ConsumerState<ChatComposerHost> {
     _actionBridge.unregister(_runComposerAction);
     _textBridge.unregister(_textAccess);
     _debounce?.cancel();
-    _draftTranslator.dispose();
     _controller.dispose();
     _guidanceController.dispose();
     super.dispose();
@@ -353,45 +344,7 @@ class _ChatComposerHostState extends ConsumerState<ChatComposerHost> {
       case ComposerAction.quote:
         final token = action.insertToken;
         if (token != null) _insertSurround(token);
-      case ComposerAction.translate:
-        unawaited(_translateDraft());
     }
-  }
-
-  bool get _translationEnabled =>
-      ref.read(pipelineSettingsProvider).translation.enabled;
-
-  void _onDraftTranslatorChanged() {
-    if (mounted) setState(() {});
-  }
-
-  Future<void> _translateDraft() async {
-    if (!_translationEnabled) return;
-    await _draftTranslator.toggle(
-      translate: (text, token) => ref
-          .read(translationServiceProvider)
-          .translate(
-            text: text,
-            targetLanguageCode: ref
-                .read(pipelineSettingsProvider)
-                .translation
-                .inputLanguage,
-            cancelToken: token,
-          ),
-      onEmpty: () {
-        if (mounted) GlazeToast.show(context, 'translation_input_empty'.tr());
-      },
-      onError: (error) {
-        if (!mounted) return;
-        GlazeToast.show(
-          context,
-          error is TranslationNotConfiguredException
-              ? 'translation_not_configured'.tr()
-              : 'translation_failed'.tr(args: [formatError(error)]),
-          isError: true,
-        );
-      },
-    );
   }
 
   /// Wraps the caret / selection in a pair of [token]. Done in the page, which
@@ -850,17 +803,6 @@ class _ChatComposerHostState extends ConsumerState<ChatComposerHost> {
           insert: token,
           onTap: () => _insertSurround(token),
         );
-      case ComposerAction.translate:
-        if (!_get(
-          pipelineSettingsProvider.select((p) => p.translation.enabled),
-        )) {
-          return null;
-        }
-        return _ResolvedPin(
-          icon: _draftTranslator.canRestore ? Icons.undo : action.icon,
-          onTap: () => unawaited(_translateDraft()),
-          color: _draftTranslator.busy ? Colors.amber : null,
-        );
     }
   }
 
@@ -1014,7 +956,7 @@ class _ChatComposerHostState extends ConsumerState<ChatComposerHost> {
       'placeholder': _guidanceMode
           ? 'chat_guidance_message_hint'.tr()
           : 'chat_placeholder'.tr(),
-      'readOnly': _isImpersonating || _draftTranslator.busy,
+      'readOnly': _isImpersonating,
       'virtualSend': widget.virtualKeyboardSend,
       'enterSend': widget.enterToSend,
       'guidance': _guidanceMode

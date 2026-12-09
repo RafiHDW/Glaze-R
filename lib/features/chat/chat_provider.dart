@@ -15,7 +15,6 @@ import '../../core/utils/time_helpers.dart';
 import '../../core/state/db_provider.dart';
 import '../../core/state/persona_resolution.dart';
 import '../chat_history/chat_history_provider.dart';
-import '../translation/translation_service.dart';
 import 'abort_handler.dart';
 import 'chat_session_service.dart';
 import 'chat_state.dart';
@@ -627,14 +626,9 @@ class ChatNotifier extends AsyncNotifier<ChatState> {
     final sendPendingToken = ++_sendPendingSeq;
 
     try {
-      // Auto-translation rewrites the outgoing text *before* it is stored, so
-      // the model, the saved history and the context all get the translation
-      // rather than the original. A failure keeps the original text.
-      final translation = ref.read(pipelineSettingsProvider).translation;
-      // Plugins see the text exactly as typed, before translation, and may
-      // rewrite it or cancel the send (`send:before`). The runtime shows
-      // the plugin's reason; a rejected send puts the text back in the
-      // composer.
+      // Plugins see the text exactly as typed and may rewrite it or cancel the
+      // send (`send:before`). The runtime shows the plugin's reason; a
+      // rejected send puts the text back in the composer.
       final pluginHooks = ref.read(pluginHookRegistryProvider).forChat(arg);
       var hookedText = text;
       if (pluginHooks != null) {
@@ -644,17 +638,7 @@ class ChatNotifier extends AsyncNotifier<ChatState> {
         if (hookedText.trim().isEmpty && imageDataUrls.isEmpty) return;
       }
       if (_isSendStopped(request)) return;
-      var outgoingText = hookedText;
-      if (translation.enabled &&
-          translation.autoTranslateUser &&
-          hookedText.trim().isNotEmpty) {
-        outgoingText = await _autoTranslateOutgoing(
-          hookedText,
-          translation.inputLanguage,
-          sessionId: current.session!.id,
-        );
-        if (!ref.mounted || _isSendStopped(request)) return;
-      }
+      final outgoingText = hookedText;
       // Stamp the message with the persona that sent it. The id is what the
       // chat resolves against later (a renamed persona keeps naming its old
       // messages correctly, a deleted one falls back to the letter avatar);
@@ -914,38 +898,6 @@ class ChatNotifier extends AsyncNotifier<ChatState> {
           !settled.isPostGenRunning) {
         setGenerationPhase(ref, arg, GenerationPhase.idle);
       }
-    }
-  }
-
-  /// Rewrites an outgoing message into [targetLanguageCode] before it is sent,
-  /// so the model and the stored history receive the translation.
-  ///
-  /// Raises the typing bubble and names the phase while it runs — the send has
-  /// not reached the pipeline yet, so nothing else would show the reader that
-  /// work is happening. A failed or empty translation quietly returns the
-  /// original text; a message must never be lost to a translator outage.
-  Future<String> _autoTranslateOutgoing(
-    String text,
-    String targetLanguageCode, {
-    required String sessionId,
-  }) async {
-    setGenerationPhase(ref, arg, GenerationPhase.translatingUser);
-    final before = state.value;
-    if (before != null && before.session?.id == sessionId) {
-      state = AsyncData(before.copyWith(isSendPending: true));
-    }
-    try {
-      final translated = await ref
-          .read(translationServiceProvider)
-          .translate(
-            text: text,
-            targetLanguageCode: targetLanguageCode,
-            sessionId: sessionId,
-          );
-      return translated.trim().isEmpty ? text : translated;
-    } catch (e) {
-      debugPrint('[ChatNotifier] auto-translate outgoing failed: $e');
-      return text;
     }
   }
 

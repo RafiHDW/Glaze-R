@@ -173,10 +173,6 @@ class ChatWebViewWidget extends ConsumerStatefulWidget {
   /// "Re-run cleaner" per-message button in the WebView (hidden when off).
   final bool studioEnabled;
 
-  /// Whether display-only translation is switched on: shows the translate
-  /// button beside each message's menu button.
-  final bool translationEnabled;
-
   /// Whether the page stops following a streaming reply down.
   final bool disableStreamAutoScroll;
 
@@ -259,7 +255,6 @@ class ChatWebViewWidget extends ConsumerStatefulWidget {
     this.hideTps = false,
     this.disableSwipeRegeneration = false,
     this.studioEnabled = false,
-    this.translationEnabled = false,
     this.disableStreamAutoScroll = false,
     this.messageActions = const MessageActionsCallbacks(),
     this.editActions = const EditActionsCallbacks(),
@@ -568,7 +563,6 @@ class ChatWebViewWidgetState extends ConsumerState<ChatWebViewWidget>
           hideTps: widget.hideTps,
           disableSwipeRegeneration: widget.disableSwipeRegeneration,
           studioEnabled: widget.studioEnabled,
-          translationEnabled: widget.translationEnabled,
           disableStreamAutoScroll: widget.disableStreamAutoScroll,
           messages: widget.messages,
           visibleStartIndex: widget.visibleStartIndex,
@@ -860,7 +854,6 @@ class ChatWebViewWidgetState extends ConsumerState<ChatWebViewWidget>
     bridge.onScrollToTopVisibility = callbacks.onScrollToTopVisibility;
     bridge.onRegenerate = callbacks.onRegenerate;
     bridge.onRerunCleaner = callbacks.onRerunCleaner;
-    bridge.onTranslateMessage = callbacks.onTranslateMessage;
     bridge.onSelectionAction = callbacks.onSelectionAction;
     bridge.onSelectionChange = callbacks.onSelectionChange;
     bridge.onEditSave = callbacks.onEditSave;
@@ -1253,7 +1246,6 @@ class ChatWebViewWidgetState extends ConsumerState<ChatWebViewWidget>
       hideTps: w.hideTps,
       disableSwipeRegeneration: w.disableSwipeRegeneration,
       studioEnabled: w.studioEnabled,
-      translationEnabled: w.translationEnabled,
       disableStreamAutoScroll: w.disableStreamAutoScroll,
       memoryEntries: w.memoryEntries,
       memoryDrafts: w.memoryDrafts,
@@ -1605,40 +1597,6 @@ class ChatWebViewWidgetState extends ConsumerState<ChatWebViewWidget>
     final b = _bridge;
     if (b == null) return Future.value();
     return b.scrollToTop();
-  }
-
-  /// Display-only translation: see [ChatBridgeController.setTranslationPending].
-  Future<bool> setTranslationPending(
-    String id,
-    String original,
-    String label, {
-    bool deferred = false,
-  }) {
-    final bridge = _bridge;
-    if (bridge == null || !_ready) return Future.value(false);
-    return bridge.setTranslationPending(
-      id,
-      original,
-      label,
-      deferred: deferred,
-    );
-  }
-
-  Future<void> setTranslation(
-    String id,
-    String original,
-    String text, {
-    bool deferred = false,
-  }) {
-    final bridge = _bridge;
-    if (bridge == null || !_ready) return Future.value();
-    return bridge.setTranslation(id, original, text, deferred: deferred);
-  }
-
-  Future<void> clearTranslation(String id) {
-    final bridge = _bridge;
-    if (bridge == null || !_ready) return Future.value();
-    return bridge.clearTranslation(id);
   }
 
   /// Arm a one-shot "stick to bottom on the next append" so sending a message

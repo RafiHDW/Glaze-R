@@ -67,7 +67,6 @@ const Map<String, HandlerSpec> bridgeHandlers = {
   'onChangeGreeting': HandlerSpec(HandlerKind.idIntPair),
   'onOpenVariants': HandlerSpec(HandlerKind.idStringPair),
   'onRerunCleaner': HandlerSpec(HandlerKind.stringArg),
-  'onTranslateMessage': HandlerSpec(HandlerKind.jsonObject),
   'onSelectionAction': HandlerSpec(HandlerKind.jsonObject),
   // Edit
   'onEditSave': HandlerSpec(HandlerKind.idStringPair),

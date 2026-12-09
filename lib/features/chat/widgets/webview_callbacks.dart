@@ -11,8 +11,6 @@ typedef GreetingCallback = void Function(String id, int direction);
 typedef OpenVariantsCallback = void Function(String id, String kind);
 typedef RegenerateCallback = void Function(String id, String mode);
 typedef RerunCleanerCallback = void Function(String messageId);
-typedef TranslateMessageCallback =
-    void Function(String id, String action, String text);
 typedef ToggleHiddenCallback = void Function(String id);
 typedef InjectClickCallback = void Function(String id);
 typedef MemoryClickCallback = void Function(String id);
@@ -51,7 +49,6 @@ class MessageActionsCallbacks {
   final OpenVariantsCallback? onOpenVariants;
   final RegenerateCallback? onRegenerate;
   final RerunCleanerCallback? onRerunCleaner;
-  final TranslateMessageCallback? onTranslateMessage;
   final ToggleHiddenCallback? onToggleHidden;
   final ToggleHiddenCallback? onToggleImageHidden;
   final InjectClickCallback? onInjectClick;
@@ -67,7 +64,6 @@ class MessageActionsCallbacks {
     this.onOpenVariants,
     this.onRegenerate,
     this.onRerunCleaner,
-    this.onTranslateMessage,
     this.onToggleHidden,
     this.onToggleImageHidden,
     this.onInjectClick,

@@ -511,14 +511,10 @@ class _ChatDrawerHostState extends ConsumerState<ChatDrawerHost> {
     final pins = ref.watch(composerPinsProvider).value ?? const <ComposerPin>[];
     final hiddenIds =
         ref.watch(hiddenComposerActionsProvider).value ?? const <String>{};
-    final translationEnabled = ref.watch(
-      pipelineSettingsProvider.select((p) => p.translation.enabled),
-    );
     final cards = <Map<String, Object?>>[
       for (final action in ComposerAction.demotable)
         if (!pins.contains(ComposerPin.action(action)) &&
-            !hiddenIds.contains(action.id) &&
-            (action != ComposerAction.translate || translationEnabled))
+            !hiddenIds.contains(action.id))
           {
             'key': ComposerPin.action(action).encode(),
             'id': action.id,
