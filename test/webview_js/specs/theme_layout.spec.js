@@ -30,6 +30,26 @@ async function boot(page) {
   return errors;
 }
 
+test('switching from solid surfaces restores imported theme blur', async ({ page }) => {
+  await boot(page);
+  await page.evaluate(() => {
+    window.__set([window.__M('character-1', 'assistant', 'Hello.')]);
+  });
+  const bubble = page.locator('.message-section.layout-bubble .msg-body');
+  const apply = (backdrop, blur) => page.evaluate(([backdrop, blur]) => {
+    window.bridge.applyTheme(JSON.stringify({
+      'chat-layout': 'bubble',
+      'element-backdrop': backdrop,
+      'element-blur': blur,
+    }));
+  }, [backdrop, blur]);
+
+  await apply('none', '0px');
+  await expect(bubble).toHaveCSS('backdrop-filter', 'none');
+  await apply('', '8px');
+  await expect(bubble).toHaveCSS('backdrop-filter', 'blur(8px)');
+});
+
 /** Runs template.js in the page: compile [src] and mount it with [data]. */
 async function mountTemplate(page, src, data) {
   return page.evaluate(async ({ src, data }) => {

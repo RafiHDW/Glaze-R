@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 
+const double kGlazeControlRadius = 12;
+const double kGlazeCardRadius = 16;
+const double kGlazeSheetRadius = 20;
+
 /// App-wide rounding controls from the Appearance settings.
 ///
 /// [cornerScale] multiplies the design radii of buttons, cards, sheets and

@@ -1,17 +1,35 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:glaze_flutter/shared/theme/theme_provider.dart';
 import 'package:glaze_flutter/shared/widgets/glass_surface.dart';
 import 'package:glaze_flutter/shared/widgets/glaze_tab_bar.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Backdrop grouping tells the engine that several glass surfaces read the
 /// same backdrop, so it blurs once instead of once per surface. Sharing is only
 /// correct between surfaces that do not overlap — these pin down who ends up
 /// in a group and, more importantly, who does not.
 void main() {
+  late ProviderContainer container;
+  setUp(() async {
+    // Backdrop grouping is exercised by imported glass themes. The built-in
+    // appearance no longer creates backdrop filters.
+    SharedPreferences.setMockInitialValues({
+      'theme_active_preset': 'custom_glass',
+      'theme_presets': jsonEncode([
+        {'id': 'custom_glass', 'name': 'Glass fixture', 'noiseOpacity': 0},
+      ]),
+    });
+    container = ProviderContainer();
+    addTearDown(container.dispose);
+    await container.read(themeProvider.notifier).flushPersistence();
+  });
+
   Widget chip(String label) => SizedBox(
     width: 60,
     height: 32,
@@ -22,7 +40,8 @@ void main() {
   );
 
   Future<void> pump(WidgetTester tester, Widget child) => tester.pumpWidget(
-    ProviderScope(
+    UncontrolledProviderScope(
+      container: container,
       child: MaterialApp(
         home: Scaffold(body: Center(child: child)),
       ),
@@ -57,7 +76,7 @@ void main() {
       Row(mainAxisSize: MainAxisSize.min, children: [chip('a'), chip('b')]),
     );
 
-    expect(keys(tester), everyElement(isNull));
+    expect(keys(tester), [null, null]);
   });
 
   testWidgets('a nested surface does not join its parent group', (
@@ -178,7 +197,8 @@ void main() {
         ),
       );
       await tester.pumpWidget(
-        ProviderScope(
+        UncontrolledProviderScope(
+          container: container,
           child: MaterialApp(
             home: RepaintBoundary(
               child: ColoredBox(
@@ -196,7 +216,8 @@ void main() {
       // Rebuilt with the real child now that the tree shape is settled, so both
       // passes go through the same widget path.
       await tester.pumpWidget(
-        ProviderScope(
+        UncontrolledProviderScope(
+          container: container,
           child: MaterialApp(
             home: RepaintBoundary(
               child: ColoredBox(

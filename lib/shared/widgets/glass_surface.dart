@@ -9,16 +9,13 @@ import '../theme/app_colors.dart';
 import '../theme/theme_preset.dart';
 import '../theme/theme_provider.dart';
 import '../theme/ui_scale.dart';
+import '../utils/color_utils.dart';
 import 'glow_ripple.dart';
 import 'noise_overlay.dart';
 import 'card_backdrop.dart';
 
-/// Reusable glassmorphic surface that reads `elementOpacity` / `elementBlur` /
-/// `noiseOpacity` / `noiseIntensity` from the active theme preset.
-///
-/// Replaces ad-hoc `ClipRRect + BackdropFilter + Container(alpha 0.8)` blocks
-/// that were scattered across app-bar/nav-bar/sheet/toast/menu surfaces with
-/// hardcoded values.
+/// Rounded surface for cards and chrome. Built-in themes draw it solid, and
+/// custom themes can still supply a translucent fill, blur, and texture.
 class GlassSurface extends ConsumerWidget {
   final Widget child;
   final BorderRadius borderRadius;
@@ -121,8 +118,11 @@ class GlassSurface extends ConsumerWidget {
     // The corner-rounding setting scales every glass surface: buttons, cards,
     // sheets and windows alike.
     final borderRadius = context.scaleBorderRadius(this.borderRadius);
-    final alpha = batterySaver ? 1.0 : preset.elementOpacity.clamp(0.0, 1.0);
-    final defaultBase = Theme.of(context).colorScheme.surfaceContainerHighest;
+    final solid = preset.usesSolidSurfaces;
+    final alpha = batterySaver ? 1.0 : preset.surfaceOpacity.clamp(0.0, 1.0);
+    final defaultBase = solid
+        ? context.cs.surfaceContainer
+        : context.cs.surfaceContainerHighest;
     final effectiveTint = tint;
     final tinted = effectiveTint == null
         ? defaultBase.withValues(alpha: alpha)
@@ -135,7 +135,7 @@ class GlassSurface extends ConsumerWidget {
     // below — no blur pass, since blurring one flat colour returns it. An
     // opaque card also gives the engine something it can draw over instead of
     // through, which is what the sheet header's strip capture reads.
-    final behind = FlatBackdrop.of(context);
+    final behind = solid ? defaultBase : FlatBackdrop.of(context);
     final fillColor = behind == null
         ? tinted
         : Color.alphaBlend(tinted, behind);
@@ -151,8 +151,20 @@ class GlassSurface extends ConsumerWidget {
             // surface composited against a flat backdrop above lands here too.
             fillColor.a >= 1.0)
         ? 0.0
-        : preset.elementBlur;
+        : preset.surfaceBlur;
 
+    final hasTapHandler = onTap != null || onLongPress != null;
+    final content = solid && hasTapHandler
+        ? InkWell(
+            borderRadius: borderRadius,
+            onTap: onTap,
+            onLongPress: onLongPress,
+            focusColor: highContrastForeground(fillColor).withValues(
+              alpha: 0.16,
+            ),
+            child: child,
+          )
+        : child;
     final backgroundBorder = borderOnTop ? null : border;
     final filled = DecoratedBox(
       decoration: BoxDecoration(
@@ -175,13 +187,15 @@ class GlassSurface extends ConsumerWidget {
         // tab strip, a card inside a card — on its own honest blur without
         // anyone having to remember.
         child: GlassBackdropGroup.none(
-          child: CardBackdrop.closed(child: RepaintBoundary(child: child)),
+          child: CardBackdrop.closed(
+            child: blur > 0 ? RepaintBoundary(child: content) : content,
+          ),
         ),
       ),
     );
 
     final withNoise =
-        !batterySaver && !PerfDebug.noNoise && preset.noiseOpacity > 0
+        !batterySaver && !PerfDebug.noNoise && preset.surfaceNoise > 0
         ? Stack(
             fit: StackFit.passthrough,
             children: [
@@ -195,7 +209,7 @@ class GlassSurface extends ConsumerWidget {
                     child: ClipRRect(
                       borderRadius: borderRadius,
                       child: NoiseOverlay(
-                        opacity: preset.noiseOpacity,
+                        opacity: preset.surfaceNoise,
                         intensity: preset.noiseIntensity,
                       ),
                     ),
@@ -248,7 +262,7 @@ class GlassSurface extends ConsumerWidget {
           : framed,
     );
 
-    final hasTapHandler = onTap != null || onLongPress != null;
+    if (solid) return surface;
     if (hasTapHandler) {
       return GlowInkWell(
         onTap: onTap,

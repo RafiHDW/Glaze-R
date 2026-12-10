@@ -33,6 +33,7 @@ class DrawerPanelScaffold extends StatelessWidget {
   final Widget content;
   final Widget? header;
   final bool disableEffects;
+  final Color? scrimColor;
 
   /// Called when the user swipes down on the drag handle. When null the
   /// handle is purely decorative (e.g. desktop sidebar hosting).
@@ -51,6 +52,7 @@ class DrawerPanelScaffold extends StatelessWidget {
     required this.content,
     this.header,
     this.disableEffects = false,
+    this.scrimColor,
     this.onDismiss,
     this.showTopBorder = true,
     this.showHandle = true,
@@ -72,7 +74,9 @@ class DrawerPanelScaffold extends StatelessWidget {
               enabled: !disableEffects,
               height: 68,
               sigma: 24,
-              tintColor: const Color(0xFF1E1E1E).withValues(alpha: 0.88),
+              tintColor: (scrimColor ?? const Color(0xFF1E1E1E)).withValues(
+                alpha: 0.88,
+              ),
               child: content,
             ),
           ),

@@ -4,14 +4,9 @@ Glaze has its own widget set in `lib/shared/widgets/`. **Build screens, sheets
 and dialogs out of it — do not reach for the raw Material equivalent when a
 Glaze widget already covers the case.**
 
-This is a real rule, not a preference: the kit is what carries the app's look
-(glass surfaces, the theme preset's `elementOpacity` / `elementBlur` /
-`noiseOpacity`, the ripple, the header blur, the overscroll stretch). A screen
-assembled from bare `Card` / `TabBar` / `OutlinedButton` renders in stock
-Material grey no matter what theme preset is active, and it silently opts out
-of things the kit already solved — battery-saver degradation, backdrop-blur
-interaction with the Android overscroll stretch, safe-area and nav-bar insets,
-haptics on tap.
+The kit carries the app's solid, rounded appearance, focus and press feedback,
+safe-area and nav-bar insets, and tap haptics. It also keeps the saved opacity,
+blur, and texture of imported glass themes and handles battery saver.
 
 Until this file existed the rule was unwritten, and it showed: the memory books
 sheet shipped on `DefaultTabController` + `TabBar` + `OutlinedButton` +
@@ -131,6 +126,16 @@ the whole body above the keyboard, so a body that insets itself by
 
 ## Colours
 
+- The built-in appearance uses `surface` for the page, `surfaceContainer`
+  for cards, and `surfaceContainerHighest` for inset controls. Use
+  `onSurface` and `onSurfaceVariant` for text on these neutrals.
+- Use `primary` for accent text on neutral surfaces and `onPrimary` for
+  labels on a filled accent. The theme adjusts the displayed accent to meet
+  4.5:1 on the neutral surfaces without changing the saved swatch.
+- Use the radius constants in `lib/shared/theme/ui_scale.dart` for
+  controls (12), cards (16), and sheets (20). `GlassSurface` applies the
+  preset's corner scale itself. Use `context.glazeBorderRadius` when painting
+  a corner outside it.
 - Always through `context.cs` (`ColorScheme`) or `context.colors`
   (`GlazeColors` theme extension) from `lib/shared/theme/app_colors.dart`.
 - Never a literal that duplicates a token: `context.cs.outlineVariant`, not
@@ -145,8 +150,10 @@ the whole body above the keyboard, so a body that insets itself by
 
 ## Performance notes
 
-`GlassSurface` is a `ConsumerWidget` that watches the theme preset and, unless
-battery-saver is on, wraps its child in a `BackdropFilter`.
+`GlassSurface` draws a solid fill in the built-in appearance, including
+Material You. Transparent accent tints are composited onto the card color.
+An imported glass theme can still create a `BackdropFilter` unless battery
+saver is on.
 
 - Fine for structural chrome: a hero card, a toolbar tile, a section container,
   an empty-state box — a handful per screen.
@@ -158,14 +165,10 @@ battery-saver is on, wraps its child in a `BackdropFilter`.
 Same reasoning applies to `NoiseOverlay` and `GlowRippleOverlay`: they are
 already inside `GlassSurface`, so do not stack another copy on top.
 
-`TopEdgeBlur` (the strip `SheetView` paints over the top of its body) replaces
-its child with a `toImageSync` raster of the whole child and blurs the top of
-it, so **every frame on which the body moves — a scroll, a sheet resize, the
-keyboard sliding in — rasterises the whole surface** to blur its top ~150 px.
-Its fingerprint cache only helps while the content is still. Keep sheet bodies
-off the effect's critical path where you can, and measure with
-`--dart-define=NO_EDGE_BLUR=true` before blaming anything else for dropped
-frames during an animation.
+`TopEdgeBlur` paints a scrim over the body in the built-in appearance.
+With a glass theme and blur enabled, it captures the top strip when the
+content changes. Use `--dart-define=NO_EDGE_BLUR=true` to compare scrolling
+performance with the capture disabled.
 
 ## Adding to the kit
 

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../utils/color_utils.dart';
 import 'theme_preset.dart';
 
 class GlazeColors extends ThemeExtension<GlazeColors> {
@@ -43,31 +44,45 @@ class GlazeColors extends ThemeExtension<GlazeColors> {
   // Vue base UI element bg (src/assets/css/base.css: --ui-bg-default-rgb)
   static const _vueUiBg = Color(0xFF1E1E1E);
 
-  /// Build chat/bubble colors straight from a Material 3 [ColorScheme] (used by
-  /// the built-in "Material You" theme). The accent and bubble colors track the
-  /// dynamic palette; italics stay the neutral gray default.
-  static GlazeColors fromColorScheme(ColorScheme scheme) {
-    final isDark = scheme.brightness == Brightness.dark;
-    final charBubble = isDark
-        ? scheme.surfaceContainerHigh
-        : scheme.surfaceContainerHighest;
+  static GlazeColors _solidChatColors(ThemePreset preset, ColorScheme scheme) {
+    final userBubble = preset.userBubbleParsed ?? scheme.primary;
+    final charBubble = preset.charBubbleParsed ?? scheme.surfaceContainer;
+    final userText =
+        preset.userTextParsed ?? highContrastForeground(userBubble);
+    final charText =
+        preset.charTextParsed ??
+        (preset.charBubbleParsed == null
+            ? scheme.onSurface
+            : highContrastForeground(charBubble));
     return GlazeColors(
       accent: scheme.primary,
-      userBubble: scheme.primary,
+      userBubble: userBubble,
       charBubble: charBubble,
-      userText: scheme.onPrimary,
-      charText: scheme.onSurface,
-      userQuote: scheme.onPrimary,
-      charQuote: scheme.primary,
-      userItalic: _defaultItalic,
-      charItalic: _defaultItalic,
+      userText: userText,
+      charText: charText,
+      userQuote: preset.userQuoteParsed ?? userText,
+      charQuote:
+          preset.charQuoteParsed ??
+          (preset.charBubbleParsed == null ? scheme.primary : charText),
+      userItalic: preset.userItalicParsed ?? userText,
+      charItalic:
+          preset.charItalicParsed ??
+          (preset.charBubbleParsed == null
+              ? scheme.onSurfaceVariant
+              : charText),
     );
   }
 
-  static GlazeColors fromPreset(ThemePreset preset, {required bool isDark}) {
+  static GlazeColors fromPreset(
+    ThemePreset preset, {
+    required bool isDark,
+    ColorScheme? solidScheme,
+  }) {
+    if (solidScheme != null) return _solidChatColors(preset, solidScheme);
     final base = isDark ? dark : light;
     final accent = preset.accent;
-    final uiColor = preset.uiColorParsed ??
+    final uiColor =
+        preset.uiColorParsed ??
         (isDark ? _vueUiBg : _deriveUiColor(accent, isDark));
     final effectiveBg = uiColor;
 
@@ -83,9 +98,17 @@ class GlazeColors extends ThemeExtension<GlazeColors> {
     // with near-black text that blended into it.
     final op = preset.elementOpacity.clamp(0.0, 1.0);
     final userBubbleVisible = _visibleBubble(
-        userBubble, preset.userBubbleGradientParsed, op, effectiveBg);
+      userBubble,
+      preset.userBubbleGradientParsed,
+      op,
+      effectiveBg,
+    );
     final charBubbleVisible = _visibleBubble(
-        charBubble, preset.charBubbleGradientParsed, op, effectiveBg);
+      charBubble,
+      preset.charBubbleGradientParsed,
+      op,
+      effectiveBg,
+    );
 
     return base.copyWith(
       accent: accent,
@@ -122,7 +145,8 @@ class GlazeColors extends ThemeExtension<GlazeColors> {
   }
 
   static Color _distinctBubble(Color bubble, Color bg, bool isDark) {
-    final diff = ((bubble.r * 255 - bg.r * 255).abs()).round() +
+    final diff =
+        ((bubble.r * 255 - bg.r * 255).abs()).round() +
         ((bubble.g * 255 - bg.g * 255).abs()).round() +
         ((bubble.b * 255 - bg.b * 255).abs()).round();
     if (diff < 60) {
@@ -206,7 +230,8 @@ class GlazeColors extends ThemeExtension<GlazeColors> {
 }
 
 extension GlazeColorsX on BuildContext {
-  GlazeColors get colors => Theme.of(this).extension<GlazeColors>() ?? GlazeColors.dark;
+  GlazeColors get colors =>
+      Theme.of(this).extension<GlazeColors>() ?? GlazeColors.dark;
   ColorScheme get cs => Theme.of(this).colorScheme;
 
   /// Fill behind an input box — a text field, or a selector styled to match

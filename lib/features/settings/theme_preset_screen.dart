@@ -8,6 +8,7 @@ import '../../shared/shell/shell_header_provider.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../shared/theme/theme_preset.dart';
 import '../../shared/theme/theme_provider.dart';
+import '../../shared/utils/color_utils.dart';
 import '../../shared/widgets/glaze_scaffold.dart';
 import '../../shared/widgets/menu_group.dart';
 import 'widgets/theme_color_picker.dart';
@@ -117,6 +118,8 @@ class ThemePresetScreen extends ConsumerWidget {
   }) {
     final notifier = ref.read(themeProvider.notifier);
     final showMaterialYou = defaultTargetPlatform == TargetPlatform.android;
+    final customSelected =
+        !isMaterialYou && !kAccentSwatches.contains(currentHex);
 
     return MenuGroup(
       header: 'theme_accent_color'.tr(),
@@ -125,22 +128,23 @@ class ThemePresetScreen extends ConsumerWidget {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
           child: Wrap(
-            spacing: 12,
-            runSpacing: 12,
+            spacing: 4,
+            runSpacing: 4,
             children: [
               for (final hex in kAccentSwatches)
                 _AccentSwatch(
                   color: parseHexColor(hex),
-                  selected: !isMaterialYou && currentHex == hex.toUpperCase(),
+                  label: hex,
+                  selected: !isMaterialYou && currentHex == hex,
                   onTap: () => notifier.setAccentHex(hex),
                 ),
-              _CustomAccentButton(
-                selected:
-                    !isMaterialYou &&
-                    !kAccentSwatches.any(
-                      (h) => h.toUpperCase() == currentHex,
-                    ),
-                activeColor: parseHexColor(currentHex),
+              _AccentSwatch(
+                label: 'theme_accent_color'.tr(),
+                icon: Icons.colorize_rounded,
+                color: customSelected
+                    ? parseHexColor(currentHex)
+                    : context.cs.surfaceContainerHighest,
+                selected: customSelected,
                 onTap: () => _openCustomColorPicker(
                   context,
                   ref,
@@ -237,82 +241,60 @@ class ThemePresetScreen extends ConsumerWidget {
 }
 
 class _AccentSwatch extends StatelessWidget {
-  final Color color;
-  final bool selected;
-  final VoidCallback onTap;
-
   const _AccentSwatch({
     required this.color,
+    required this.label,
     required this.selected,
     required this.onTap,
+    this.icon,
   });
 
-  @override
-  Widget build(BuildContext context) {
-    final checkColor = color.computeLuminance() > 0.5
-        ? Colors.black87
-        : Colors.white;
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: GestureDetector(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: color,
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: selected
-                  ? context.cs.onSurface
-                  : context.cs.outline.withValues(alpha: 0.4),
-              width: selected ? 2.5 : 1,
-            ),
-          ),
-          child: selected
-              ? Icon(Icons.check_rounded, size: 20, color: checkColor)
-              : null,
-        ),
-      ),
-    );
-  }
-}
-
-class _CustomAccentButton extends StatelessWidget {
+  final Color color;
+  final String label;
   final bool selected;
-  final Color activeColor;
   final VoidCallback onTap;
-
-  const _CustomAccentButton({
-    required this.selected,
-    required this.activeColor,
-    required this.onTap,
-  });
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
-    final cs = context.cs;
-    final fg = selected
-        ? (activeColor.computeLuminance() > 0.5 ? Colors.black87 : Colors.white)
-        : cs.onSurfaceVariant;
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: GestureDetector(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: selected ? activeColor : cs.surfaceContainerHighest,
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: selected ? cs.onSurface : cs.outline,
-              width: selected ? 2.5 : 1,
+    final mark = icon ?? (selected ? Icons.check_rounded : null);
+    return Semantics(
+      label: label,
+      button: true,
+      selected: selected,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkResponse(
+          onTap: onTap,
+          radius: 24,
+          highlightShape: BoxShape.circle,
+          customBorder: const CircleBorder(),
+          focusColor: context.cs.primary.withValues(alpha: 0.20),
+          mouseCursor: SystemMouseCursors.click,
+          child: SizedBox.square(
+            dimension: 48,
+            child: Center(
+              child: Ink(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: color,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: selected ? context.cs.onSurface : context.cs.outline,
+                    width: selected ? 2.5 : 1,
+                  ),
+                ),
+                child: mark == null
+                    ? null
+                    : Icon(
+                        mark,
+                        size: 18,
+                        color: highContrastForeground(color),
+                      ),
+              ),
             ),
           ),
-          child: Icon(Icons.colorize_rounded, size: 18, color: fg),
         ),
       ),
     );

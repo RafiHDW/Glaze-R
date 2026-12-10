@@ -58,10 +58,13 @@ void main() {
     double avatarScale = 1.0,
     String avatarStyle = 'compact',
     BannerCrop avatarBannerCrop = BannerCrop.initial,
+    bool solidSurfaces = false,
+    ThemeData? appTheme,
   }) async {
     late Map<String, String> theme;
     await tester.pumpWidget(
       MaterialApp(
+        theme: appTheme,
         home: Builder(
           builder: (context) {
             theme = ChatWebViewThemeBuilder.build(
@@ -84,6 +87,7 @@ void main() {
                 avatarScale: avatarScale,
                 avatarStyle: avatarStyle,
                 avatarBannerCrop: avatarBannerCrop,
+                solidSurfaces: solidSurfaces,
               ),
             );
             return const SizedBox.shrink();
@@ -93,6 +97,25 @@ void main() {
     );
     return theme;
   }
+
+  testWidgets('solid light themes style chat controls and metadata', (
+    tester,
+  ) async {
+    final light = AppTheme.light(
+      const ThemePreset(id: 'default', name: 'Default'),
+    );
+    final solid = await buildTheme(tester, solidSurfaces: true, appTheme: light);
+    expect(solid['text-black'], solid['text-color']);
+    expect(solid['text-gray'], '#525967');
+    expect(solid['text-dark-gray'], solid['text-gray']);
+    expect(solid['element-backdrop'], 'none');
+
+    final imported = await buildTheme(tester);
+    expect(imported['text-black'], isEmpty);
+    expect(imported['text-gray'], isEmpty);
+    expect(imported['text-dark-gray'], isEmpty);
+    expect(imported['element-backdrop'], isEmpty);
+  });
 
   testWidgets('avatar-scale emits clamped scale factor', (tester) async {
     expect((await buildTheme(tester, avatarScale: 1.0))['avatar-scale'], '1.00');

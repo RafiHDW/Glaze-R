@@ -31,6 +31,7 @@ class ChatWebViewThemeInput {
     this.userBubbleGradient,
     this.charBubbleGradient,
     this.textBgOpacity = 0.0,
+    this.solidSurfaces = false,
     this.glazeColors,
     this.colorScheme,
   });
@@ -70,6 +71,7 @@ class ChatWebViewThemeInput {
   /// Desktop-only: opacity of the semi-transparent backdrop painted behind
   /// each message body in layout-default. 0.0 = fully transparent (default).
   final double textBgOpacity;
+  final bool solidSurfaces;
 
   /// Optional non-animated colors resolved directly from the active
   /// [ThemePreset]. When provided, [ChatWebViewThemeBuilder.build] uses them
@@ -96,9 +98,16 @@ class ChatWebViewThemeBuilder {
     final cs = input.colorScheme ?? context.cs;
     final primary = cs.primary;
     final opacity = input.elementOpacity.clamp(0.0, 1.0);
+    final text = _colorHex(cs.onSurface);
+    final secondaryText = input.solidSurfaces
+        ? _colorHex(cs.onSurfaceVariant)
+        : '';
     return {
       'bg-color': _colorHex(cs.surface),
-      'text-color': _colorHex(cs.onSurface),
+      'text-color': text,
+      'text-black': input.solidSurfaces ? text : '',
+      'text-gray': secondaryText,
+      'text-dark-gray': secondaryText,
       'ui-bg-rgb': _colorRgb(cs.surface),
       'vk-blue': _colorHex(primary),
       'vk-blue-rgb': _colorRgb(primary),
@@ -120,10 +129,10 @@ class ChatWebViewThemeBuilder {
       'char-italic-color': _colorHex(glaze.charItalic ?? cs.primary),
       'primary-color': _colorHex(primary),
       'error-color': _colorHex(cs.error),
-      'element-opacity': input.elementOpacity
-          .clamp(0.0, 1.0)
-          .toStringAsFixed(2),
+      'element-opacity': opacity.toStringAsFixed(2),
       'element-blur': '${input.elementBlur.clamp(0.0, 64.0).round()}px',
+      // An empty value restores the stylesheet defaults for imported themes.
+      'element-backdrop': input.solidSurfaces ? 'none' : '',
       'font-size': '${input.chatFontSize}px',
       'chat-font-size': '${input.chatFontSize}px',
       'chat-layout': input.chatLayout ?? 'default',

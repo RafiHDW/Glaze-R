@@ -65,7 +65,8 @@ void main() {
     await tester.pumpAndSettle();
 
     final surface = tester.widget<GlassSurface>(find.byType(GlassSurface));
-    expect(surface.borderRadius, BorderRadius.circular(20));
+    expect(surface.borderRadius, BorderRadius.circular(16));
+    expect(find.byType(BackdropFilter), findsNothing);
 
     final host = tester.getRect(find.byType(DetachedShellHost));
     final card = tester.getRect(find.byType(GlassSurface));
