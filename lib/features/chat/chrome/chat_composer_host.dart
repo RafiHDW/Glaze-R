@@ -746,6 +746,7 @@ class _ChatComposerHostState extends ConsumerState<ChatComposerHost> {
         if (reply == null) return null;
         return _ResolvedPin(
           icon: reply.icon,
+          label: reply.label,
           onTap: () => _sendQuickReply(reply),
         );
       case ComposerPinKind.tool:
@@ -753,6 +754,7 @@ class _ChatComposerHostState extends ConsumerState<ChatComposerHost> {
         if (def == null) return null;
         return _ResolvedPin(
           icon: def.icon,
+          label: def.label,
           onTap: () => DrawerItemLauncher(
             ref: ref,
             charId: widget.charId,
@@ -769,16 +771,26 @@ class _ChatComposerHostState extends ConsumerState<ChatComposerHost> {
         if (widget.onMagicDrawer == null) return null;
         return _ResolvedPin(
           icon: action.icon,
+          label: action.label,
           onTap: widget.onMagicDrawer,
           color: widget.isDrawerOpen ? Colors.amber : null,
         );
       case ComposerAction.attach:
-        return _ResolvedPin(icon: action.icon, onTap: _pickImages);
+        return _ResolvedPin(
+          icon: action.icon,
+          label: action.label,
+          onTap: _pickImages,
+        );
       case ComposerAction.fullscreen:
-        return _ResolvedPin(icon: action.icon, onTap: _openFullscreenEditor);
+        return _ResolvedPin(
+          icon: action.icon,
+          label: action.label,
+          onTap: _openFullscreenEditor,
+        );
       case ComposerAction.guidance:
         return _ResolvedPin(
           icon: action.icon,
+          label: action.label,
           onTap: _toggleGuidance,
           color: _guidanceMode ? Colors.orange : null,
         );
@@ -793,6 +805,7 @@ class _ChatComposerHostState extends ConsumerState<ChatComposerHost> {
         return _ResolvedPin(
           icon: action.icon,
           glyph: action.glyph,
+          label: action.label,
           insert: token,
           onTap: () => _insertSurround(token),
         );
@@ -876,6 +889,13 @@ class _ChatComposerHostState extends ConsumerState<ChatComposerHost> {
         : (emptyAction?.icon ?? Icons.account_circle_rounded);
     return {
       'icon': chromeIcon(icon, glyph: idle ? emptyAction?.glyph : null),
+      'label': isGenerating
+          ? 'btn_stop_generation'.tr()
+          : idle && emptyAction != null
+          ? emptyAction.label
+          : !hasContent || guidanceOnly
+          ? 'btn_impersonate'.tr()
+          : 'btn_send'.tr(),
       // Mirrors the null branch of [_sendButtonTap].
       'tap': !(editing && !isGenerating && !hasContent),
       'insert': idle ? emptyAction?.insert : null,
@@ -1086,6 +1106,7 @@ class _ChatComposerHostState extends ConsumerState<ChatComposerHost> {
 
 class _ResolvedPin {
   final IconData icon;
+  final String label;
   final String? glyph;
   final VoidCallback? onTap;
   final Color? color;
@@ -1095,6 +1116,7 @@ class _ResolvedPin {
 
   const _ResolvedPin({
     required this.icon,
+    required this.label,
     this.glyph,
     this.onTap,
     this.color,

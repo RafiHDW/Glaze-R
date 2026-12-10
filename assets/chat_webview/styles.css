@@ -960,7 +960,7 @@
   position: relative;
   font-size: var(--chat-font-size, 15px);
   letter-spacing: var(--chat-letter-spacing, 0px);
-  line-height: 1.5;
+  line-height: 1.6;
   color: var(--current-text-color, #e1e3e6);
   width: 100%;
   max-width: 100%;
@@ -1195,17 +1195,20 @@
 }
 .msg-actions-btn svg { width: 16px; height: 16px; fill: currentColor; }
 
-/* Always-visible Copy, Edit, Delete icon buttons alongside the overflow button. */
+/* Direct message actions and overflow share one keyboard-accessible row. */
 .msg-trailing-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  max-width: 100%;
   gap: 4px;
 }
 .msg-center-controls:empty + .msg-trailing-actions {
   margin-left: auto;
 }
 .msg-inline-action {
-  padding: 4px;
+  flex: none;
+  padding: 0;
   cursor: pointer;
   color: var(--text-gray);
   width: 28px;
@@ -1220,7 +1223,28 @@
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 50%;
 }
-.msg-inline-action svg { width: 15px; height: 15px; fill: currentColor; }
+.msg-inline-action.icon-only { padding: 0; }
+.msg-inline-action svg { width: 16px; height: 16px; fill: currentColor; }
+.msg-inline-action:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+@media (pointer: coarse) {
+  .msg-trailing-actions { gap: 0; }
+  .msg-trailing-actions .msg-inline-action {
+    width: 48px;
+    height: 48px;
+    border-color: transparent;
+    background: transparent;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    touch-action: manipulation;
+  }
+  .msg-trailing-actions .msg-inline-action:active {
+    background-color: rgba(var(--primary-rgb, 121, 150, 206), 0.16);
+  }
+  .msg-trailing-actions svg { width: 18px; height: 18px; }
+}
 .msg-inline-action:hover {
   color: var(--text-black, #fff);
   border-color: rgba(255, 255, 255, 0.22);
@@ -1726,7 +1750,7 @@
  * ============================================================ */
 .message-section.layout-bubble {
   background-color: transparent;
-  padding: 8px 16px;
+  padding: 10px 16px;
 }
 .message-section.layout-bubble.selected {
   background-color: rgba(var(--vk-blue-rgb, 121, 150, 206), 0.15) !important;
@@ -1761,7 +1785,7 @@
   display: flex;
   flex-direction: column;
   width: fit-content;
-  max-width: 88%;
+  max-width: 92%;
   align-self: flex-start;
 }
 .message-section.layout-bubble.user .msg-content-stack {
@@ -1776,7 +1800,7 @@
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: var(--char-bubble-radius, 18px);
   border-top-left-radius: 4px;
-  padding: 10px 14px 6px 14px;
+  padding: 10px 14px;
   width: fit-content;
   max-width: 100%;
   min-width: 0;

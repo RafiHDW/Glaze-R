@@ -38,8 +38,8 @@ import { DEFAULT_TYPING_TEXT } from './typing_phase.js';
  *       (bubble layout) .bubble-meta — gen-stat / token-count-inline / bubble-time
  *     .msg-footer
  *       .msg-meta            — gen-stat (full layout only)
- *       .msg-center-controls — .msg-switcher / .msg-regenerate / .msg-guided-swipe-btn
- *       .msg-trailing-actions (> .msg-copy-btn .msg-edit-btn .msg-delete-btn .msg-actions-btn) or .edit-buttons
+ *       .msg-center-controls — .msg-switcher / .msg-guided-swipe-btn
+ *       .msg-trailing-actions (> .msg-copy-btn .msg-edit-btn .msg-regenerate .msg-delete-btn .msg-actions-btn) or .edit-buttons
  *   .guided-swipe-container (toggled by bridge)
  * ============================================================ */
 
@@ -724,18 +724,6 @@ if (messageData.isEditing) classes.push('editing');
       center.appendChild(guided);
     }
 
-    if (showRegen) {
-      const regen = document.createElement('div');
-      regen.className = 'msg-regenerate icon-only tavo-action-bar-button';
-      regen.dataset.action = 'regenerate';
-      regen.dataset.messageId = m.id;
-      regen.dataset.mode = 'magic';
-      regen.title = 'Regenerate';
-      regen.setAttribute('aria-label', 'Regenerate');
-      regen.innerHTML = ICON.regen;
-      center.appendChild(regen);
-    }
-
     footer.appendChild(center);
 
     /* --- Right: actions / edit buttons --- */
@@ -759,6 +747,10 @@ if (messageData.isEditing) classes.push('editing');
         label: 'Edit',
         iconHtml: ICON.edit,
       }));
+      if (showRegen) {
+        trailing.appendChild(this._createRegenerateButton(m.id));
+      }
+
       trailing.appendChild(this._createInlineAction({
         className: 'msg-delete-btn',
         action: 'delete-message',
@@ -767,14 +759,13 @@ if (messageData.isEditing) classes.push('editing');
         iconHtml: ICON.trash,
       }));
 
-      const actions = document.createElement('div');
-      actions.className = 'msg-actions-btn tavo-action-bar-button';
-      actions.dataset.action = 'open-actions';
-      actions.dataset.messageId = m.id;
-      actions.title = 'More actions';
-      actions.setAttribute('aria-label', 'More actions');
-      actions.innerHTML = ICON.more;
-      trailing.appendChild(actions);
+      trailing.appendChild(this._createInlineAction({
+        className: 'msg-actions-btn',
+        action: 'open-actions',
+        messageId: m.id,
+        label: 'More actions',
+        iconHtml: ICON.more,
+      }));
       footer.appendChild(trailing);
     }
 
@@ -782,15 +773,38 @@ if (messageData.isEditing) classes.push('editing');
   }
 
   _createInlineAction({ className, action, messageId, label, iconHtml }) {
-    const btn = document.createElement('div');
+    const btn = document.createElement('button');
+    btn.type = 'button';
     btn.className = `msg-inline-action ${className} tavo-action-bar-button`;
     btn.dataset.action = action;
     btn.dataset.messageId = messageId;
     btn.title = label;
     btn.setAttribute('aria-label', label);
-    btn.setAttribute('role', 'button');
     btn.innerHTML = iconHtml;
     return btn;
+  }
+
+  _createRegenerateButton(messageId) {
+    const button = this._createInlineAction({
+      className: 'msg-regenerate icon-only',
+      action: 'regenerate',
+      messageId,
+      label: 'Regenerate',
+      iconHtml: ICON.regen,
+    });
+    button.dataset.mode = 'magic';
+    return button;
+  }
+
+  syncRegenerateButton(section, visible) {
+    const row = section.querySelector('.msg-trailing-actions');
+    if (!row) return;
+    const button = row.querySelector('.msg-regenerate');
+    if (!visible) {
+      button?.remove();
+    } else if (!button) {
+      row.querySelector('.msg-delete-btn').before(this._createRegenerateButton(section.dataset.messageId));
+    }
   }
 
   _createSwitcher(messageId, index, total, kind) {

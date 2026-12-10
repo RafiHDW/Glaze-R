@@ -538,6 +538,8 @@ export function createComposer(ctx) {
         detach(old);
       }
     }
+    S.setAttribute(sendBtn, 'aria-label', face.label || 'Send');
+    S.setAttribute(sendBtn, 'aria-disabled', face.tap ? 'false' : 'true');
     css(sendBtn, 'cursor', face.tap ? 'pointer' : 'default');
     const wantBadge = st.editing && s.slot && s.badge;
     if (wantBadge && !sendBadge) {

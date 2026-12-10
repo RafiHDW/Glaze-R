@@ -229,3 +229,94 @@ test('plugin chat panels draw over the chrome', async ({ page }) => {
   expect(await page.evaluate(() =>
     document.elementFromPoint(40, 60) === document.querySelector('iframe[data-glaze-plugin="p"]'))).toBe(true);
 });
+
+test.describe('phone chat', () => {
+  test.use({ viewport: { width: 320, height: 720 }, isMobile: true, hasTouch: true });
+
+  test('the header switches and composer send have room for a thumb', async ({ page }) => {
+    const { keyIn, keyOut } = await open(page);
+    await page.evaluate((key) => window.__glazeChrome.apply(key, JSON.stringify({
+      header: {
+        title: 'A long character name that must truncate',
+        preset: { tip: 'Writing Preset: Narrative' },
+        api: { tip: 'API Connection: Local' },
+      },
+    })), keyIn);
+
+    // Hit the outer edges of the buttons through the closed chrome root.
+    // From the right: 16px inset, 4px padding, then Search, API and Preset.
+    await page.touchscreen.tap(158, 52);
+    await page.touchscreen.tap(206, 52);
+
+    const layout = (await intents(page, keyOut)).filter((i) => i.t === 'layout').at(-1).d;
+    const [x, y, width, height] = layout.send;
+    expect([width, height]).toEqual([48, 48]);
+    await page.touchscreen.tap(x + width / 2, y + height / 2);
+    expect((await intents(page, keyOut)).map((i) => i.t)).toEqual(expect.arrayContaining([
+      'openPresetSwitcher', 'openApiSwitcher', 'sendTap',
+    ]));
+  });
+
+  test('direct message actions stay grouped across last-message updates', async ({ page }) => {
+    await open(page);
+    await page.evaluate(() => {
+      window.bridge.setMessages(JSON.stringify(['draft', 'reply'].map((id) => ({
+        id, role: 'user', text: 'A short message.', timestamp: 1767225600000,
+        isUser: true, displayName: 'You',
+      }))));
+      window.bridge.setLastMessage('draft');
+    });
+
+    const draft = page.locator('.message-section[data-message-id="draft"]');
+    const reply = page.locator('.message-section[data-message-id="reply"]');
+    const labels = ['Copy', 'Edit', 'Regenerate', 'Delete', 'More actions'];
+    const row = draft.locator('.msg-trailing-actions');
+    const buttons = row.getByRole('button');
+    await expect(buttons).toHaveCount(labels.length);
+    for (const [index, label] of labels.entries()) {
+      const button = buttons.nth(index);
+      await expect(button).toHaveAccessibleName(label);
+      const bounds = await button.boundingBox();
+      expect(bounds.width).toBeCloseTo(48);
+      expect(bounds.height).toBeCloseTo(48);
+      expect(bounds.x + bounds.width).toBeLessThanOrEqual(320);
+    }
+    const regenerate = draft.getByRole('button', { name: 'Regenerate' });
+    await regenerate.focus();
+    await page.keyboard.press('Enter');
+    expect(await page.evaluate(() => window.__calls.some(
+      ([event, id, mode]) => event === 'onRegenerate' && id === 'draft' && mode === 'magic',
+    ))).toBe(true);
+
+    await page.evaluate(() => window.bridge.setLastMessage('reply'));
+    await expect(regenerate).toHaveCount(0);
+    await expect(reply.locator('.msg-trailing-actions').getByRole('button', { name: 'Regenerate' })).toBeVisible();
+  });
+});
+
+test('moving the last-message action clears it from a detached row', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => {
+    window.bridge.setMessages(JSON.stringify(Array.from({ length: 120 }, (_, i) => ({
+      id: 'm' + i, role: 'user', text: 'A short message.', timestamp: 1767225600000,
+      isUser: true, displayName: 'You',
+    }))));
+    window.bridge.virtualList.scrollToMessage('m119', { animated: false });
+  });
+
+  const first = page.locator('.message-section[data-message-id="m0"]');
+  const last = page.locator('.message-section[data-message-id="m119"]');
+  await expect(first).toHaveCount(0);
+  await expect(last).toBeVisible();
+  await page.evaluate(() => window.bridge.setLastMessage('m0'));
+  await page.evaluate(() => window.bridge.virtualList.scrollToMessage('m0', { animated: false }));
+  await expect(first.getByRole('button', { name: 'Regenerate' })).toBeVisible();
+
+  await page.evaluate(() => window.bridge.virtualList.scrollToMessage('m119', { animated: false }));
+  await expect(first).toHaveCount(0);
+  await page.evaluate(() => window.bridge.setLastMessage('m119'));
+  await expect(last.getByRole('button', { name: 'Regenerate' })).toBeVisible();
+  await page.evaluate(() => window.bridge.virtualList.scrollToMessage('m0', { animated: false }));
+  await expect(first).toBeVisible();
+  await expect(first.getByRole('button', { name: 'Regenerate' })).toHaveCount(0);
+});

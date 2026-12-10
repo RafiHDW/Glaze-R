@@ -199,7 +199,6 @@ export const CHROME_CSS = `
 .gc-hdr-lead .gc-iconbtn { width: 52px; }
 .gc-hdr-title { flex: 1 1 0; min-width: 0; height: 56px; display: flex; align-items: center; }
 .gc-hdr-actions { display: flex; align-items: center; padding-right: 4px; flex: none; }
-.gc-hdr-quick { width: 38px; color: var(--gc-accent); }
 .gc-char { display: flex; align-items: center; min-width: 0; flex: 1 1 0; }
 .gc-char.gc-hug { flex: 0 1 auto; }
 .gc-avatar { flex: none; display: flex; align-items: center; justify-content: center; overflow: hidden;
@@ -337,7 +336,17 @@ export const CHROME_CSS = `
   overflow: hidden; display: block; pointer-events: auto; }
 .gc-send::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: #000; opacity: 0; transition: opacity 200ms; }
 .gc-send:active::after { opacity: 0.12; }
-.gc-send-glyph { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #000;
+@media (pointer: coarse) {
+  .gc-cmp:not(.gc-wide) .gc-pin,
+  .gc-cmp:not(.gc-wide) .gc-pin .gc-circle,
+  .gc-cmp:not(.gc-wide) .gc-pin .gc-circle > .gc-glass-content,
+  .gc-cmp:not(.gc-wide) .gc-send { width: 48px; height: 48px; }
+}
+.gc-hdr-quick:focus-visible, .gc-send:focus-visible {
+  outline: 2px solid var(--gc-on);
+  outline-offset: -2px;
+}
+.gc-send-glyph { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--gc-on-accent);
   transition: opacity 200ms cubic-bezier(0.215, 0.61, 0.355, 1), transform 200ms cubic-bezier(0.215, 0.61, 0.355, 1); }
 .gc-send-glyph.gc-leaving, .gc-send-glyph.gc-entering { opacity: 0; transform: scale(0.8); }
 .gc-bar { display: flex; align-items: center; min-height: 56px; }
