@@ -284,7 +284,7 @@ function report() {
   ctx.strip.report(out);
   cards.report(out);
   composerHeight = out.composerHeight || 0;
-  scroll.place(composerHeight);
+  scroll.place(ctx.layout.composerInset ?? composerHeight);
   placeFades();
   const key = S.jsonStringify(out);
   if (key === lastReport) return;
@@ -477,7 +477,7 @@ function placeBottom() {
   composer.placeTyping();
   drawer.render();
   ctx.strip.place(composer.stripVisible());
-  scroll.place(composerHeight);
+  scroll.place(layout.composerInset ?? composerHeight);
   cards.place();
   placeFades();
 }

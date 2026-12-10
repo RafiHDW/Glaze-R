@@ -7,13 +7,8 @@ import '../../../shared/theme/app_colors.dart';
 import '../chat_provider.dart';
 import '../chat_search_delegate.dart';
 
-/// The desktop chat header: the character block with a search icon right
-/// after the session name. The icon swaps the whole block for a search field
-/// and turns into a cross that closes it again.
-///
-/// Highlighting follows the query (see [ChatSearchDelegate.syncInlineQuery]);
-/// the field being shown is [ChatSearchDelegate.inlineOpen].
-class DesktopChatHeaderSearch extends ConsumerWidget {
+/// Swaps the character block for an inline search field within the same slot.
+class ChatHeaderSearch extends ConsumerWidget {
   final ChatSearchDelegate search;
   final String charId;
 
@@ -23,13 +18,15 @@ class DesktopChatHeaderSearch extends ConsumerWidget {
   /// Under the app's title bar the field sits in a small rounded box of fixed
   /// width, the way a window's search usually looks there.
   final bool inTitleBar;
+  final bool mobile;
 
-  const DesktopChatHeaderSearch({
+  const ChatHeaderSearch({
     super.key,
     required this.search,
     required this.charId,
     required this.headerBuilder,
     this.inTitleBar = false,
+    this.mobile = false,
   });
 
   @override
@@ -37,34 +34,47 @@ class DesktopChatHeaderSearch extends ConsumerWidget {
     return ListenableBuilder(
       listenable: search,
       builder: (context, _) {
-        final open = search.inlineOpen;
-        // The character block stays laid out (just hidden) while the field is
-        // open, so the field takes exactly its width and position — centred
-        // under the title bar, left-aligned in the in-app header.
-        final block = Stack(
+        final open = mobile ? search.showSearch : search.inlineOpen;
+        final title = ConstrainedBox(
+          constraints: BoxConstraints(minHeight: inTitleBar ? 30 : 40),
+          child: headerBuilder(
+            _HeaderIconButton(
+              icon: Icons.search_rounded,
+              tooltip: 'search_messages'.tr(),
+              onPressed: mobile ? search.openSearch : search.openInline,
+            ),
+          ),
+        );
+        return Stack(
+          alignment: Alignment.centerLeft,
           children: [
             Visibility(
               visible: !open,
               maintainSize: true,
               maintainAnimation: true,
               maintainState: true,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: inTitleBar ? 30 : 36),
-                child: headerBuilder(
-                  _HeaderIconButton(
-                    icon: Icons.search_rounded,
-                    tooltip: 'search_messages'.tr(),
-                    onPressed: search.openInline,
+              child: title,
+            ),
+            Positioned.fill(
+              child: IgnorePointer(
+                ignoring: !open,
+                child: ExcludeFocus(
+                  excluding: !open,
+                  child: AnimatedSwitcher(
+                    duration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 180),
+                    layoutBuilder: (currentChild, previousChildren) => Stack(
+                      fit: StackFit.expand,
+                      children: [...previousChildren, ?currentChild],
+                    ),
+                    child: open ? _buildField(context, ref) : null,
                   ),
                 ),
               ),
             ),
-            if (open) Positioned.fill(child: _buildField(context, ref)),
           ],
         );
-        return inTitleBar
-            ? block
-            : Align(alignment: Alignment.centerLeft, child: block);
       },
     );
   }
@@ -101,10 +111,15 @@ class DesktopChatHeaderSearch extends ConsumerWidget {
         ),
         // The id comes from the screen rather than the router: under the
         // title bar the field is built outside the chat route.
-        onChanged: (q) => search.syncInlineQuery(
-          q,
-          ref.read(chatProvider(charId)).value?.messages ?? const [],
-        ),
+        onChanged: (q) {
+          final messages =
+              ref.read(chatProvider(charId)).value?.messages ?? const [];
+          if (mobile) {
+            search.search(q, messages);
+          } else {
+            search.syncInlineQuery(q, messages);
+          }
+        },
       ),
     );
 

@@ -12,6 +12,32 @@ import 'package:glaze_flutter/features/chat/widgets/chat_streaming_bridge_sync.d
 import 'package:glaze_flutter/features/chat/widgets/chat_webview_sync_dispatcher.dart';
 
 void main() {
+  test('native chrome geometry updates padding without syncing messages', () {
+    final dispatcher = ChatWebViewSyncDispatcher(state: ChatWebViewSyncState());
+    final bridge = _FakeBridge();
+    final messages = [_assistant('a1')];
+    final result = dispatcher.dispatch(
+      bridge: bridge,
+      old: _fields(isGenerating: false, messages: messages),
+      current: _fields(
+        isGenerating: false,
+        messages: messages,
+        topInset: 72,
+        bottomInset: 420,
+        viewportHeight: 800,
+        nonScrollingInset: 120,
+      ),
+      oldMessages: messages,
+      newMessages: messages,
+      streamingId: '__streaming__',
+      appendMessage: (_) async {},
+      buildStreamingPlaceholder: () => messages.first,
+    );
+    expect(result.runMessageSync, isFalse);
+    expect(bridge.topInsets, [72]);
+    expect(bridge.bottomInsets, [(420, 800, 120)]);
+  });
+
   test('an unchanged theme layout is not sent again', () {
     final dispatcher = ChatWebViewSyncDispatcher(state: ChatWebViewSyncState());
     final bridge = _FakeBridge();
@@ -1233,6 +1259,10 @@ ChatWebViewWidgetFields _fields({
   int searchActiveIndex = 0,
   int visibleStartIndex = 0,
   String? themeLayout,
+  double topInset = 0,
+  double bottomInset = 0,
+  double viewportHeight = 0,
+  double nonScrollingInset = 0,
 }) => ChatWebViewWidgetFields(
   continuationTargetId: continuationTargetId,
   isSendPending: isSendPending,
@@ -1248,8 +1278,10 @@ ChatWebViewWidgetFields _fields({
   bgDim: 0,
   bgNoiseOpacity: 0,
   bgNoiseIntensity: 0,
-  bottomInset: 0,
-  topInset: 0,
+  bottomInset: bottomInset,
+  topInset: topInset,
+  viewportHeight: viewportHeight,
+  nonScrollingInset: nonScrollingInset,
   searchQuery: searchQuery,
   searchCurrentIndex: searchCurrentIndex,
   searchRevision: searchRevision,
@@ -1314,6 +1346,8 @@ class _FakeBridge implements ChatBridgeController {
   String? continuationTargetId;
 
   final List<List<ChatOverlayBlurRegion>> overlayBlurCalls = [];
+  final List<double> topInsets = [];
+  final List<(double, double, double)> bottomInsets = [];
   final List<String> evalCalls = [];
   final List<(String, int, bool)> searchCalls = [];
   final List<ChatMessage> updatedMessages = [];
@@ -1327,6 +1361,16 @@ class _FakeBridge implements ChatBridgeController {
   memoryUpdates = [];
   Completer<void>? appendMessagesCompleter;
   Completer<void>? appendMessageCompleter;
+
+  @override
+  Future<void> setTopPadding(double topPx) async => topInsets.add(topPx);
+
+  @override
+  Future<void> setBottomPadding(
+    double bottomPx, {
+    double viewportHeight = 0,
+    double nonScrollingInset = 0,
+  }) async => bottomInsets.add((bottomPx, viewportHeight, nonScrollingInset));
 
   @override
   Future<void> setOverlayBlurRegions(

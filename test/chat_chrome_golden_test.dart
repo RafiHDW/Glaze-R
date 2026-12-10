@@ -7,9 +7,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:glaze_flutter/core/models/character.dart';
-import 'package:glaze_flutter/features/chat/chat_drawer_controller.dart';
-import 'package:glaze_flutter/features/chat/chrome/chat_chrome_channel.dart';
-import 'package:glaze_flutter/features/chat/chrome/chat_composer_host.dart';
 import 'package:glaze_flutter/features/chat/chrome/chrome_json.dart';
 import 'package:glaze_flutter/features/chat/composer_pins_provider.dart';
 import 'package:glaze_flutter/features/chat/state/chat_drawer_editing_provider.dart';
@@ -18,19 +15,13 @@ import 'package:glaze_flutter/features/chat/widgets/chat_drawer_panel.dart';
 import 'package:glaze_flutter/features/chat/widgets/magic_drawer_catalog.dart';
 import 'package:glaze_flutter/features/chat/widgets/chat_header.dart';
 import 'package:glaze_flutter/features/chat/widgets/chat_input_bar.dart';
-import 'package:glaze_flutter/shared/theme/app_colors.dart';
+import 'package:glaze_flutter/features/chat/widgets/chat_page_header.dart';
+import 'package:glaze_flutter/features/chat/widgets/chat_quick_switchers.dart';
 import 'package:glaze_flutter/shared/theme/app_theme.dart';
 import 'package:glaze_flutter/shared/theme/theme_provider.dart';
-import 'package:glaze_flutter/shared/widgets/glaze_scaffold.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// The chat chrome before and after it moved into the chat WebView, for
-/// design review.
-///
-/// Renders the Flutter header and composer the chat used to draw to PNG, and
-/// writes the state the new hosts send the page for the same scenes to
-/// `test-results/chat_chrome/`, where `test/webview_js/tools/chrome_shots.mjs`
-/// draws them in the real page and puts the two side by side.
+/// Native chat snapshots and equivalent preview fixtures for chrome_shots.mjs.
 ///
 ///   GLAZE_GOLDENS=1 flutter test --update-goldens test/chat_chrome_golden_test.dart
 final bool _runGoldens = Platform.environment['GLAZE_GOLDENS'] == '1';
@@ -75,14 +66,15 @@ void main() {
     await EasyLocalization.ensureInitialized();
     await (FontLoader('MaterialIcons')..addFont(
           _font(
-            '${Platform.environment['FLUTTER_ROOT'] ?? '/opt/flutter'}'
+            '${Platform.environment['FLUTTER_ROOT']!}'
             '/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
           ),
         ))
         .load();
-    await (FontLoader(
-      kInterFontFamily,
-    )..addFont(_font('assets/fonts/InterVariable.ttf'))).load();
+    await (FontLoader(kNeueMontrealFontFamily)..addFont(
+          _font('assets/fonts/neue-montreal/NeueMontreal-Regular.otf'),
+        ))
+        .load();
     Directory(_out).createSync(recursive: true);
   });
 
@@ -111,10 +103,7 @@ void main() {
                 localizationsDelegates: context.localizationDelegates,
                 supportedLocales: context.supportedLocales,
                 locale: context.locale,
-                theme: AppTheme.dark(
-                  ref.watch(themeProvider).activePreset,
-                  fontFamily: kInterFontFamily,
-                ),
+                theme: AppTheme.dark(ref.watch(themeProvider).activePreset),
                 home: Material(
                   color: const Color(0xFF121212),
                   child: Consumer(
@@ -131,8 +120,6 @@ void main() {
     await tester.pump();
   }
 
-  /// The chat as Flutter drew it: the header pill under the status bar and
-  /// the composer over the bottom inset, on the bands.
   Widget flutterChat({
     required Widget composer,
     bool searching = false,
@@ -148,48 +135,42 @@ void main() {
           top: 0,
           left: 0,
           right: 0,
-          child: SafeArea(
-            bottom: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-              child: Builder(
-                builder: (context) => GlazeAppBar(
-                  showBack: true,
-                  onBack: () {},
-                  // What the chat put in the bar while searching.
-                  titleWidget: searching
-                      ? TextField(
-                          style: TextStyle(
-                            color: context.cs.onSurface,
-                            fontSize: 16,
-                          ),
-                          decoration: InputDecoration(
-                            hintText: 'search_messages'.tr(),
-                            hintStyle: TextStyle(
-                              color: context.cs.onSurfaceVariant.withValues(
-                                alpha: 0.5,
-                              ),
-                            ),
-                            border: InputBorder.none,
-                            isDense: true,
-                          ),
-                        )
-                      : const ChatHeader(
-                          character: _character,
-                          sessionName: 'Session #3',
-                        ),
-                  actions: searching
-                      ? const []
-                      : [
-                          IconButton(
-                            icon: const Icon(Icons.search),
-                            onPressed: () {},
-                            color: context.cs.primary,
-                          ),
-                        ],
-                ),
+          child: ChatPageHeader(
+            desktop: false,
+            hidden: false,
+            blurViaWebView: false,
+            onBack: () {},
+            title: searching
+                ? TextField(
+                    decoration: InputDecoration(
+                      hintText: 'search_messages'.tr(),
+                      border: InputBorder.none,
+                    ),
+                  )
+                : ChatHeader(
+                    character: _character,
+                    sessionName: 'Session #3',
+                    trailing: IconButton(
+                      icon: const Icon(Icons.search),
+                      onPressed: () {},
+                    ),
+                  ),
+            actions: [
+              ChatHeaderSwitchPill(
+                icon: Icons.description_outlined,
+                label: 'Default',
+                tooltip: 'Preset',
+                iconOnly: true,
+                onTap: () {},
               ),
-            ),
+              ChatHeaderSwitchPill(
+                icon: Icons.cloud_outlined,
+                label: 'Connection',
+                tooltip: 'Connection',
+                iconOnly: true,
+                onTap: () {},
+              ),
+            ],
           ),
         ),
         Positioned(left: 0, right: 0, bottom: composerBottom, child: composer),
@@ -204,7 +185,7 @@ void main() {
   }
 
   for (final scene in _scenes) {
-    testWidgets('before: Flutter chrome, ${scene.name}', (tester) async {
+    testWidgets('native Flutter chrome, ${scene.name}', (tester) async {
       await pumpApp(
         tester,
         (context, ref) => flutterChat(
@@ -243,10 +224,13 @@ void main() {
               searchCurrentIndex: 1,
               onSearchNext: () {},
               onSearchPrev: () {},
+              onCloseSearch: () {},
               isSelectionMode: scene.selection,
               selectedCount: scene.selection ? 3 : 0,
               canDeleteSelected: scene.selection,
               onCancelSelection: () {},
+              onSelectAbove: () {},
+              onSelectBelow: () {},
               onDeleteSelected: () {},
             ),
           ),
@@ -259,16 +243,11 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       await expectLater(
         find.byType(MaterialApp),
-        matchesGoldenFile('goldens/chat_chrome_before_${scene.name}.png'),
+        matchesGoldenFile('goldens/chat_chrome_native_${scene.name}.png'),
       );
     }, skip: !_runGoldens);
 
-    testWidgets('after: the state the page gets, ${scene.name}', (
-      tester,
-    ) async {
-      final channel = ChatChromeChannel();
-      final focus = ComposerFocus();
-      addTearDown(focus.dispose);
+    testWidgets('legacy preview fixture, ${scene.name}', (tester) async {
       late Map<String, Object?> theme;
       await pumpApp(tester, (context, ref) {
         theme = chromeTheme(
@@ -278,41 +257,8 @@ void main() {
           desktop: false,
           fontFamily: kInterFontFamily,
         );
-        return ProviderScope(
-          overrides: [
-            chatDrawerEditingProvider.overrideWith((ref) => scene.editing),
-          ],
-          child: SizedBox.expand(
-            child: ChatComposerHost(
-              channel: channel,
-              composerFocus: focus,
-              charId: 'c1',
-              onSend: (_) async => true,
-              isGenerating: scene.generating,
-              onStop: scene.generating ? () {} : null,
-              onMagicDrawer: () {},
-              isDrawerOpen: scene.editing,
-              initialDraft: scene.draft,
-              showSearchControls: scene.search,
-              searchMatchCount: scene.search ? 4 : 0,
-              searchCurrentIndex: 1,
-              onSearchNext: () {},
-              onSearchPrev: () {},
-              isSelectionMode: scene.selection,
-              selectedCount: scene.selection ? 3 : 0,
-              canDeleteSelected: scene.selection,
-              onCancelSelection: () {},
-              onDeleteSelected: () {},
-            ),
-          ),
-        );
+        return const SizedBox.shrink();
       });
-      if (scene.guidance) {
-        channel.debugIntent('pinTap', {'key': 'action:guidance'});
-        await tester.pump();
-      }
-      await tester.pump(const Duration(milliseconds: 300));
-      final sections = channel.debugSections;
       await dump(scene.name, {
         'theme': theme,
         'layout': {
@@ -348,12 +294,11 @@ void main() {
             'hint': 'search_messages'.tr(),
           },
         },
-        'composer': sections['composer'],
-        'text': sections['text'],
+        'composer': _composerPreview(scene),
+        'text': {'v': scene.draft, 'rev': 1},
         if (scene.drawer)
           'drawer': _drawerState(scene.drawerTab, scene.editing),
       });
-      channel.dispose();
     }, skip: !_runGoldens);
   }
 }
@@ -485,9 +430,53 @@ const List<_Scene> _scenes = [
   ),
 ];
 
-/// The drawer as [ChatDrawerHost] describes it, for a chat with the shipped
-/// layout and quick replies (the stats are made up: the host computes them
-/// from the database).
+Map<String, Object?> _composerPreview(_Scene scene) => {
+  'show': true,
+  'mode': scene.search
+      ? 'search'
+      : scene.selection
+      ? 'selection'
+      : 'compose',
+  'placeholder':
+      (scene.guidance ? 'chat_guidance_message_hint' : 'chat_placeholder').tr(),
+  'editing': scene.editing,
+  'guidance': scene.guidance
+      ? {
+          'caption': 'guided_impersonation'.tr(),
+          'placeholder': 'impersonate_guidance_placeholder'.tr(),
+        }
+      : null,
+  'pins': [
+    for (final pin in kDefaultComposerPins)
+      if (ComposerAction.byId(pin.refId) case final action?)
+        {
+          'key': pin.encode(),
+          'icon': chromeIcon(action.icon, glyph: action.glyph),
+          'tap': true,
+          'permanent': pin.isPermanent,
+          'badgeTip': 'composer_pin_remove'.tr(),
+        },
+  ],
+  'send': {
+    'icon': chromeIcon(
+      scene.generating
+          ? Icons.stop_rounded
+          : scene.draft.isNotEmpty
+          ? Icons.send_rounded
+          : Icons.account_circle_rounded,
+    ),
+    'tap': !scene.editing,
+    'slot': scene.editing,
+  },
+  'search': {'label': '2 of 4 matches', 'prev': true, 'next': true},
+  'selection': {
+    'label': '3 ${'selected_count'.tr()}',
+    'any': true,
+    'canDelete': true,
+  },
+};
+
+/// The legacy preview drawer with representative statistics.
 Map<String, Object?> _drawerState(int tab, bool editing) {
   const statuses = {
     'inspector': '~4210/32000 tokens',

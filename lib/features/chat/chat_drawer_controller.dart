@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -8,41 +7,8 @@ import '../../core/platform/haptics.dart';
 const String kKeyboardHeightPref = 'chat_last_keyboard_height';
 const double _kDefaultKeyboardHeight = 320;
 
-/// Whether the composer's text field has the focus.
-///
-/// The field is in the chat WebView, so this is not a [FocusNode]: the page
-/// reports focus and blur through [setFocused], and [unfocus] / [requestFocus]
-/// ask the page to move it. It exposes the part of the [FocusNode] surface the
-/// keyboard ↔ drawer mediation uses.
-class ComposerFocus extends ChangeNotifier {
-  bool _hasFocus = false;
-
-  /// Moves the focus in the page. Set by the composer host while it is
-  /// mounted.
-  void Function()? onUnfocusRequested;
-  void Function()? onFocusRequested;
-
-  bool get hasFocus => _hasFocus;
-
-  /// What the page reported.
-  void setFocused(bool focused) {
-    if (_hasFocus == focused) return;
-    _hasFocus = focused;
-    notifyListeners();
-  }
-
-  void unfocus() {
-    onUnfocusRequested?.call();
-    // The page answers with a blur; until then the field is as good as
-    // unfocused for every decision taken on it.
-    setFocused(false);
-  }
-
-  void requestFocus() => onFocusRequested?.call();
-}
-
 class ChatDrawerController extends ChangeNotifier {
-  final ComposerFocus _inputFocus = ComposerFocus();
+  final FocusNode inputFocus = FocusNode(debugLabel: 'chat composer');
   final AnimationController _drawerAnimController;
   late final Animation<double> drawerAnim;
 
@@ -52,8 +18,10 @@ class ChatDrawerController extends ChangeNotifier {
   double _activeDrawerHeight = _kDefaultKeyboardHeight;
 
   double _tempMaxHeight = 0;
+  double _lastImeFrame = 0;
   Timer? _heightTimer;
-  bool _batterySaverMode = false;
+  Timer? _keyboardHandoff;
+  bool _disposed = false;
 
   final Future<double> Function() _readKeyboardHeight;
   final Future<void> Function(double) _persistKeyboardHeight;
@@ -71,24 +39,19 @@ class ChatDrawerController extends ChangeNotifier {
       curve: Curves.easeOutCubic,
       reverseCurve: Curves.easeInCubic,
     );
-    _inputFocus.addListener(_onFocusChanged);
+    inputFocus.addListener(_onFocusChanged);
   }
 
-  ComposerFocus get inputFocus => _inputFocus;
   bool get drawerOpen => _drawerOpen;
   bool get switchingToDrawer => _switchingToDrawer;
+  bool get switchingToKeyboard => _keyboardHandoff != null;
   double get lastKeyboardHeight => _lastKeyboardHeight;
   double get activeDrawerHeight => _activeDrawerHeight;
-  bool get isDrawerAnimating => _drawerAnimController.isAnimating;
-
-  void setBatterySaverMode(bool enabled) {
-    _batterySaverMode = enabled;
-  }
 
   Future<void> restoreKeyboardHeight() async {
     try {
       final saved = await _readKeyboardHeight();
-      if (saved > 200) {
+      if (!_disposed && saved > 200 && _tempMaxHeight <= 200) {
         _lastKeyboardHeight = saved;
         notifyListeners();
       }
@@ -100,33 +63,32 @@ class ChatDrawerController extends ChangeNotifier {
   /// because two input-bar buttons opened two different panels; there is one
   /// button now, so this is a plain toggle.
   void toggleDrawer(BuildContext context) {
-    if (_drawerOpen) {
-      _drawerOpen = false;
-      _drawerAnimController.reverse();
-      notifyListeners();
+    if (_drawerOpen || _switchingToDrawer) {
+      closeDrawer();
       return;
     }
     Haptics.selectionClick();
-    _activeDrawerHeight = _lastKeyboardHeight;
-
+    _cancelKeyboardHandoff();
     final keyboardHeight = MediaQuery.viewInsetsOf(context).bottom;
-    if (keyboardHeight > 0 || _inputFocus.hasFocus) {
-      _switchingToDrawer = true;
-      if (_batterySaverMode) {
-        _drawerOpen = true;
-        _drawerAnimController.forward();
-      }
-      _inputFocus.unfocus();
-      notifyListeners();
+    _activeDrawerHeight = keyboardHeight > 0
+        ? keyboardHeight
+        : _lastKeyboardHeight;
+    _switchingToDrawer = keyboardHeight > 0;
+    _drawerOpen = true;
+    if (_switchingToDrawer) {
+      // The IME covers the panel until it retracts. Keeping the drawer at
+      // that same height lets the composer stay put through the handoff.
+      _drawerAnimController.value = 1;
     } else {
-      _drawerOpen = true;
       _drawerAnimController.forward();
-      notifyListeners();
     }
+    FocusManager.instance.primaryFocus?.unfocus();
+    notifyListeners();
   }
 
   void closeDrawer() {
-    if (!_drawerOpen && !_switchingToDrawer) return;
+    if (!_drawerOpen && !_switchingToDrawer && !switchingToKeyboard) return;
+    _cancelKeyboardHandoff();
     _drawerOpen = false;
     _switchingToDrawer = false;
     _drawerAnimController.reverse();
@@ -134,16 +96,23 @@ class ChatDrawerController extends ChangeNotifier {
   }
 
   void _onFocusChanged() {
-    if (_inputFocus.hasFocus && _drawerOpen) {
-      _drawerOpen = false;
-      _activeDrawerHeight = _lastKeyboardHeight;
-      _drawerAnimController.reverse();
-      notifyListeners();
-    }
+    if (!inputFocus.hasFocus || !_drawerOpen) return;
+    _drawerOpen = false;
+    _switchingToDrawer = false;
+    // Hold the drawer in place while the IME rises behind it. With a hardware
+    // keyboard, the fallback closes it when no inset arrives.
+    _endHandoffAfter(const Duration(milliseconds: 350));
+    notifyListeners();
   }
 
   void handleKeyboardFrame(double keyboardHeight) {
-    if (keyboardHeight > 200 && _inputFocus.hasFocus) {
+    if (switchingToKeyboard &&
+        keyboardHeight > 0 &&
+        keyboardHeight != _lastImeFrame) {
+      _endHandoffAfter(const Duration(milliseconds: 100));
+    }
+    _lastImeFrame = keyboardHeight;
+    if (keyboardHeight > 200 && inputFocus.hasFocus) {
       if (keyboardHeight > _tempMaxHeight) {
         _tempMaxHeight = keyboardHeight;
         _heightTimer?.cancel();
@@ -157,25 +126,26 @@ class ChatDrawerController extends ChangeNotifier {
       }
     }
 
-    if (!_inputFocus.hasFocus && _tempMaxHeight != 0) {
+    if (!inputFocus.hasFocus && _tempMaxHeight != 0) {
       _tempMaxHeight = 0;
     }
   }
 
+  void _endHandoffAfter(Duration duration) {
+    _keyboardHandoff?.cancel();
+    _keyboardHandoff = Timer(duration, closeDrawer);
+  }
+
+  void _cancelKeyboardHandoff() {
+    _keyboardHandoff?.cancel();
+    _keyboardHandoff = null;
+  }
+
   bool checkSwitchingTransition(double keyboardHeight) {
-    final threshold = _batterySaverMode ? 20.0 : 0.0;
-    if (_switchingToDrawer && keyboardHeight <= threshold) {
-      _switchingToDrawer = false;
-      if (!_drawerOpen) {
-        _drawerOpen = true;
-      }
-      if (_drawerAnimController.value < 1.0) {
-        _drawerAnimController.forward();
-      }
-      notifyListeners();
-      return true;
-    }
-    return false;
+    if (!_switchingToDrawer || keyboardHeight > 0) return false;
+    _switchingToDrawer = false;
+    notifyListeners();
+    return true;
   }
 
   bool checkDrawerCollision(double keyboardHeight) {
@@ -186,25 +156,13 @@ class ChatDrawerController extends ChangeNotifier {
     return false;
   }
 
-  double computeTargetBottomPanelInset(double keyboardHeight, double safeBottom) {
-    final targetDrawerInset = (_drawerOpen || _switchingToDrawer)
-        ? _activeDrawerHeight
-        : 0.0;
-    final isIdle = keyboardHeight == 0 &&
-        !_drawerOpen &&
-        !_switchingToDrawer &&
-        _drawerAnimController.value == 0;
-    final bottomPadding = isIdle ? safeBottom : 0.0;
-    return math.max(targetDrawerInset, keyboardHeight) + bottomPadding;
-  }
-
-  bool canPop() => !_drawerOpen && !_inputFocus.hasFocus;
-
   @override
   void dispose() {
+    _disposed = true;
+    _cancelKeyboardHandoff();
     _heightTimer?.cancel();
-    _inputFocus.removeListener(_onFocusChanged);
-    _inputFocus.dispose();
+    inputFocus.removeListener(_onFocusChanged);
+    inputFocus.dispose();
     _drawerAnimController.dispose();
     super.dispose();
   }
