@@ -96,7 +96,6 @@ class _CharacterEditorScreenState extends ConsumerState<CharacterEditorScreen> {
         'depth_prompt_depth': 4,
         'depth_prompt_role': 'system',
         'world': null,
-        'talkativeness': 1.0,
       };
       _loading = false;
     } else {
@@ -139,7 +138,6 @@ class _CharacterEditorScreenState extends ConsumerState<CharacterEditorScreen> {
         'depth_prompt_depth': char.depthPromptDepth,
         'depth_prompt_role': char.depthPromptRole,
         'world': char.world,
-        'talkativeness': char.extensions['talkativeness'] ?? 1.0,
       };
       setState(() => _loading = false);
       unawaited(_loadLorebookNames());
@@ -209,8 +207,14 @@ class _CharacterEditorScreenState extends ConsumerState<CharacterEditorScreen> {
     }
   }
 
+  String? _trimOrNull(Object? value) {
+    final text = (value as String?)?.trim();
+    return (text == null || text.isEmpty) ? null : text;
+  }
+
   Future<void> _save(Map<String, dynamic> item) async {
-    if ((item['name'] as String?)?.trim().isEmpty ?? true) {
+    final name = _trimOrNull(item['name']);
+    if (name == null) {
       return; // Do not auto-save if name is invalid
     }
 
@@ -223,119 +227,39 @@ class _CharacterEditorScreenState extends ConsumerState<CharacterEditorScreen> {
               ?.map((t) => t.toString())
               .toList() ??
           [];
-
-      final updated =
-          _original?.copyWith(
-            name: (item['name'] as String).trim(),
-            displayName:
-                (item['display_name'] as String?)?.trim().isEmpty ?? true
-                ? null
-                : (item['display_name'] as String).trim(),
-            avatarPath: item['avatarPath'] as String?,
-            description:
-                (item['description'] as String?)?.trim().isEmpty ?? true
-                ? null
-                : (item['description'] as String).trim(),
-            personality:
-                (item['personality'] as String?)?.trim().isEmpty ?? true
-                ? null
-                : (item['personality'] as String).trim(),
-            scenario: (item['scenario'] as String?)?.trim().isEmpty ?? true
-                ? null
-                : (item['scenario'] as String).trim(),
-            appearance: (item['appearance'] as String?)?.trim().isEmpty ?? true
-                ? null
-                : (item['appearance'] as String).trim(),
-            firstMes: (item['first_mes'] as String?)?.trim().isEmpty ?? true
-                ? null
-                : (item['first_mes'] as String).trim(),
-            mesExample: (item['mes_example'] as String?)?.trim().isEmpty ?? true
-                ? null
-                : (item['mes_example'] as String).trim(),
-            systemPrompt:
-                (item['system_prompt'] as String?)?.trim().isEmpty ?? true
-                ? null
-                : (item['system_prompt'] as String).trim(),
-            postHistoryInstructions:
-                (item['post_history_instructions'] as String?)
-                        ?.trim()
-                        .isEmpty ??
-                    true
-                ? null
-                : (item['post_history_instructions'] as String).trim(),
-            creator: (item['creator'] as String?)?.trim().isEmpty ?? true
-                ? null
-                : (item['creator'] as String).trim(),
-            creatorNotes:
-                (item['creator_notes'] as String?)?.trim().isEmpty ?? true
-                ? null
-                : (item['creator_notes'] as String).trim(),
-            tags: tags,
-            alternateGreetings: alternateGreetings,
-            updatedAt: currentTimestampSeconds(),
-            createdAt: _original?.createdAt ?? currentTimestampSeconds(),
-            extensions: _extensionsFor(item, _original?.extensions),
-            depthPrompt: (item['depth_prompt'] as String?)?.trim() ?? '',
-            depthPromptDepth: item['depth_prompt_depth'] as int? ?? 4,
-            depthPromptRole: item['depth_prompt_role'] as String? ?? 'system',
-            world: item['world'] as String?,
-          ) ??
+      final now = currentTimestampSeconds();
+      final base =
+          _original ??
           Character(
             id: _effectiveId,
-            name: (item['name'] as String).trim(),
-            displayName:
-                (item['display_name'] as String?)?.trim().isEmpty ?? true
-                ? null
-                : (item['display_name'] as String).trim(),
-            avatarPath: item['avatarPath'] as String?,
-            description:
-                (item['description'] as String?)?.trim().isEmpty ?? true
-                ? null
-                : (item['description'] as String).trim(),
-            personality:
-                (item['personality'] as String?)?.trim().isEmpty ?? true
-                ? null
-                : (item['personality'] as String).trim(),
-            scenario: (item['scenario'] as String?)?.trim().isEmpty ?? true
-                ? null
-                : (item['scenario'] as String).trim(),
-            appearance: (item['appearance'] as String?)?.trim().isEmpty ?? true
-                ? null
-                : (item['appearance'] as String).trim(),
-            firstMes: (item['first_mes'] as String?)?.trim().isEmpty ?? true
-                ? null
-                : (item['first_mes'] as String).trim(),
-            mesExample: (item['mes_example'] as String?)?.trim().isEmpty ?? true
-                ? null
-                : (item['mes_example'] as String).trim(),
-            systemPrompt:
-                (item['system_prompt'] as String?)?.trim().isEmpty ?? true
-                ? null
-                : (item['system_prompt'] as String).trim(),
-            postHistoryInstructions:
-                (item['post_history_instructions'] as String?)
-                        ?.trim()
-                        .isEmpty ??
-                    true
-                ? null
-                : (item['post_history_instructions'] as String).trim(),
-            creator: (item['creator'] as String?)?.trim().isEmpty ?? true
-                ? null
-                : (item['creator'] as String).trim(),
-            creatorNotes:
-                (item['creator_notes'] as String?)?.trim().isEmpty ?? true
-                ? null
-                : (item['creator_notes'] as String).trim(),
-            tags: tags,
-            alternateGreetings: alternateGreetings,
-            updatedAt: currentTimestampSeconds(),
-            createdAt: currentTimestampSeconds(),
-            extensions: _extensionsFor(item, null),
-            depthPrompt: (item['depth_prompt'] as String?)?.trim() ?? '',
-            depthPromptDepth: item['depth_prompt_depth'] as int? ?? 4,
-            depthPromptRole: item['depth_prompt_role'] as String? ?? 'system',
-            world: item['world'] as String?,
+            name: name,
+            createdAt: now,
+            updatedAt: now,
           );
+
+      final updated = base.copyWith(
+        name: name,
+        displayName: _trimOrNull(item['display_name']),
+        avatarPath: item['avatarPath'] as String?,
+        description: _trimOrNull(item['description']),
+        personality: _trimOrNull(item['personality']),
+        scenario: _trimOrNull(item['scenario']),
+        appearance: _trimOrNull(item['appearance']),
+        firstMes: _trimOrNull(item['first_mes']),
+        mesExample: _trimOrNull(item['mes_example']),
+        systemPrompt: _trimOrNull(item['system_prompt']),
+        postHistoryInstructions: _trimOrNull(item['post_history_instructions']),
+        creator: _trimOrNull(item['creator']),
+        creatorNotes: _trimOrNull(item['creator_notes']),
+        tags: tags,
+        alternateGreetings: alternateGreetings,
+        updatedAt: now,
+        extensions: _extensionsFor(item, _original?.extensions),
+        depthPrompt: _trimOrNull(item['depth_prompt']) ?? '',
+        depthPromptDepth: item['depth_prompt_depth'] as int? ?? 4,
+        depthPromptRole: item['depth_prompt_role'] as String? ?? 'system',
+        world: item['world'] as String?,
+      );
 
       await ref.read(charactersProvider.notifier).save(updated);
       final avatarPath = item['avatarPath'] as String?;
@@ -371,12 +295,7 @@ class _CharacterEditorScreenState extends ConsumerState<CharacterEditorScreen> {
     Map<String, dynamic>? original,
   ) {
     final ext = BannerCrop.writeToExtensions(
-      <String, dynamic>{
-        ...?original,
-        'talkativeness': item['talkativeness'] is num
-            ? (item['talkativeness'] as num).toDouble()
-            : 1.0,
-      },
+      <String, dynamic>{...?original},
       _bannerCrop,
     );
     if ((item['depth_prompt'] as String?)?.trim().isEmpty ?? true) {
@@ -390,15 +309,6 @@ class _CharacterEditorScreenState extends ConsumerState<CharacterEditorScreen> {
   }
 
   String _getFieldLabel(String field) => switch (field) {
-    'name' => 'label_name'.tr(),
-    'creator' => 'placeholder_author_name'.tr(),
-    'tags' => 'label_tags'.tr(),
-    'description' => 'label_description'.tr(),
-    'personality' => 'label_personality'.tr(),
-    'scenario' => 'label_scenario'.tr(),
-    'appearance' => 'label_appearance'.tr(),
-    'first_mes' => 'label_first_mes'.tr(),
-    'mes_example' => 'label_mes_example'.tr(),
     'system_prompt' => 'label_char_prompt'.tr().replaceAll(
       RegExp(r'Character|персонажа', caseSensitive: false),
       'role_system'.tr(),
@@ -409,13 +319,7 @@ class _CharacterEditorScreenState extends ConsumerState<CharacterEditorScreen> {
       '${'onboarding_placeholder_desc'.tr().split(' ')[0]} ${'label_description'.tr()}',
     'depth_prompt' =>
       '${'label_depth'.tr()} ${'placeholder_prompt_text'.tr().replaceAll('...', '')}',
-    _ =>
-      field
-          .replaceAll('_', ' ')
-          .replaceFirstMapped(
-            RegExp(r'[a-z]'),
-            (m) => m.group(0)!.toUpperCase(),
-          ),
+    _ => field,
   };
 
   Future<void> _openBannerCrop() async {
@@ -600,12 +504,6 @@ class _CharacterEditorScreenState extends ConsumerState<CharacterEditorScreen> {
               {'label': 'label_none'.tr(), 'value': null},
               ..._lorebookNames.map((name) => {'label': name, 'value': name}),
             ],
-          ),
-          GenericEditorField(
-            key: 'talkativeness',
-            label:
-                "${'tab_chat'.tr()} ${'label_probability'.tr().replaceAll(' (%)', '')} (0.0 - 1.0)",
-            type: 'number',
           ),
         ],
       ),

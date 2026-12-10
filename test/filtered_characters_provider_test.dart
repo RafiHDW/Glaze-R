@@ -28,10 +28,6 @@ void main() {
     const query = CharacterQuery(
       search: 'builder',
       favOnly: false,
-      tags: [],
-      minTokens: 0,
-      maxTokens: 0,
-      hasTokenFilter: false,
       sortBy: SortType.name,
       sortDir: SortDir.asc,
     );
@@ -54,20 +50,12 @@ void main() {
     const all = CharacterQuery(
       search: '',
       favOnly: false,
-      tags: [],
-      minTokens: 0,
-      maxTokens: 0,
-      hasTokenFilter: false,
       sortBy: SortType.name,
       sortDir: SortDir.asc,
     );
     const favorites = CharacterQuery(
       search: '',
       favOnly: true,
-      tags: [],
-      minTokens: 0,
-      maxTokens: 0,
-      hasTokenFilter: false,
       sortBy: SortType.name,
       sortDir: SortDir.asc,
     );
@@ -79,6 +67,35 @@ void main() {
     expect(
       container.read(filteredCharactersProvider(favorites)).map((c) => c.id),
       ['fav'],
+    );
+  });
+
+  test('search matches character tags and includes legacy hidden rows', () async {
+    final repo = CharacterRepo(db);
+    await repo.put(
+      const Character(
+        id: 'tagged',
+        name: 'Aria',
+        tags: ['fantasy', 'mage'],
+        hidden: true,
+      ),
+    );
+    await repo.put(const Character(id: 'other', name: 'Rex', tags: ['sci-fi']));
+
+    final container = makeContainer(db);
+    addTearDown(container.dispose);
+    await container.read(charactersProvider.future);
+
+    const query = CharacterQuery(
+      search: 'mage',
+      favOnly: false,
+      sortBy: SortType.name,
+      sortDir: SortDir.asc,
+    );
+
+    expect(
+      container.read(filteredCharactersProvider(query)).map((c) => c.id),
+      ['tagged'],
     );
   });
 }
