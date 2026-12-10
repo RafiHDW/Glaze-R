@@ -170,6 +170,7 @@ for (const name in layers) css(layers[name], 'display', 'contents');
 
 const DEFAULT_THEME = {
   accent: [196, 42, 74, 1],
+  onAccent: [255, 255, 255, 1],
   onSurface: [230, 225, 229, 1],
   onSurfaceVariant: [202, 196, 208, 1],
   outlineVariant: [73, 69, 79, 1],
@@ -366,6 +367,7 @@ function applyTheme(t) {
 
   const v = (name, value) => css(rootEl, name, value);
   v('--gc-accent', rgba(theme.accent));
+  v('--gc-on-accent', rgba(theme.onAccent));
   v('--gc-accent-08', rgba(theme.accent, 0.08));
   v('--gc-accent-15', rgba(theme.accent, 0.15));
   v('--gc-accent-22', rgba(theme.accent, 0.22));

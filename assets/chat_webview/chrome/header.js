@@ -262,6 +262,8 @@ export function createHeader(ctx) {
 
     // The quick-switch and search actions sit at the end of the bar on a
     // phone, and go away while the search field is open.
+    S.setAttribute(presetBtn, 'aria-label', (state.preset && state.preset.tip) || 'Writing preset');
+    S.setAttribute(apiBtn, 'aria-label', (state.api && state.api.tip) || 'API connection');
     setClass(presetBtn, classes('gc-iconbtn gc-hdr-quick', {
       'gc-hidden': desktop || mobileOpen || !state.preset,
     }));

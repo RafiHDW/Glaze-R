@@ -6,6 +6,7 @@ import '../../../core/debug/perf_debug.dart';
 import '../../../shared/theme/app_colors.dart';
 import '../../../shared/theme/theme_preset.dart';
 import '../../../shared/theme/ui_scale.dart';
+import '../../../shared/utils/color_utils.dart';
 import '../bridge/chat_webview_environment.dart';
 
 /// A colour as the chat chrome reads it: `[r, g, b, a]`, channels 0..255 and
@@ -103,6 +104,7 @@ Map<String, Object?> chromeTheme(
   final scale = context.glazeUiScale;
   return {
     'accent': chromeColor(cs.primary),
+    'onAccent': chromeColor(highContrastForeground(cs.primary)),
     'onSurface': chromeColor(cs.onSurface),
     'onSurfaceVariant': chromeColor(cs.onSurfaceVariant),
     'outlineVariant': chromeColor(cs.outlineVariant),

@@ -2901,12 +2901,8 @@ void main() {
 
   group('message actions during selection', () {
     test('renderer always creates the actions button', () {
-      expect(
-        rendererMessageJs,
-        contains(
-          "actions.className = 'msg-actions-btn tavo-action-bar-button'",
-        ),
-      );
+      expect(rendererMessageJs, contains("className: 'msg-actions-btn'"));
+      expect(rendererMessageJs, contains("action: 'open-actions'"));
       expect(rendererMessageJs, isNot(contains('shouldHideActions()')));
     });
 

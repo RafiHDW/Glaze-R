@@ -1333,18 +1333,7 @@ export class Bridge {
       fresh.appendChild(guided);
     }
 
-    if (showRegen) {
-      const regen = document.createElement('div');
-      regen.className = 'msg-regenerate icon-only tavo-action-bar-button';
-      regen.dataset.action = 'regenerate';
-      regen.dataset.messageId = section.dataset.messageId;
-      regen.dataset.mode = 'magic';
-      regen.title = 'Regenerate';
-      regen.setAttribute('aria-label', 'Regenerate');
-      regen.innerHTML = ICON.regen;
-      fresh.appendChild(regen);
-    }
-
+    this.renderer.syncRegenerateButton(section, showRegen);
     this._reconcileControls(center, fresh);
   }
 
@@ -1370,43 +1359,21 @@ export class Bridge {
   }
 
   setLastMessage(newLastId) {
-    // Clear previous last — char or user
-    const prevLast = document.querySelector('.message-section[data-is-last="true"]');
+    const prevLast = this._allMessageSections().find(section => section.dataset.isLast === 'true');
     if (prevLast) {
       delete prevLast.dataset.isLast;
       refreshMessageLayout(prevLast, { isLast: false });
-      const center = prevLast.querySelector('.msg-center-controls');
-      if (center) {
-        center.querySelector('.msg-regenerate')?.remove();
-        center.querySelector('.msg-guided-swipe-btn')?.remove();
-      }
+      this.renderer.syncRegenerateButton(prevLast, false);
+      prevLast.querySelector('.msg-center-controls .msg-guided-swipe-btn')?.remove();
     }
     if (!newLastId) return;
-    const newLast = document.querySelector(`[data-message-id="${newLastId}"]`);
+    const newLast = this.virtualList.itemMap.get(newLastId)?.el;
     if (!newLast) return;
     newLast.dataset.isLast = 'true';
     refreshMessageLayout(newLast, { isLast: true });
 
-    // For user messages: inject regen button directly into DOM
     if (newLast.classList.contains('user')) {
-      let center = newLast.querySelector('.msg-center-controls');
-      if (!center) {
-        center = document.createElement('div');
-        center.className = 'msg-center-controls';
-        const footer = newLast.querySelector('.msg-footer');
-        if (footer) footer.appendChild(center);
-      }
-      if (!center.querySelector('.msg-regenerate')) {
-        const regen = document.createElement('div');
-        regen.className = 'msg-regenerate icon-only tavo-action-bar-button';
-        regen.dataset.action = 'regenerate';
-        regen.dataset.messageId = newLastId;
-        regen.dataset.mode = 'magic';
-        regen.title = 'Regenerate';
-        regen.setAttribute('aria-label', 'Regenerate');
-        regen.innerHTML = (typeof ICON !== 'undefined' && ICON.regen) ? ICON.regen : '<svg viewBox="0 0 24 24"><path d="M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>';
-        center.appendChild(regen);
-      }
+      this.renderer.syncRegenerateButton(newLast, true);
     }
     // For char messages: renderer rebuilds controls on next render; flag is enough.
   }
