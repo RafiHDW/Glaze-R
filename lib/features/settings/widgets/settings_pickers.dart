@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../shared/theme/app_colors.dart';
+import '../../../shared/theme/theme_preset.dart';
 import '../../../shared/theme/theme_provider.dart';
 import '../../../shared/widgets/glaze_bottom_sheet.dart';
 import '../app_settings_provider.dart';
@@ -11,28 +12,33 @@ import 'chat_layout_picker.dart';
 /// The bottom-sheet pickers behind the settings rows that carry a value rather
 /// than a switch. Extracted from the screen so it stays a thin orchestrator.
 
-/// Picks the theme used while the device is in the [slot] brightness.
-void showThemeSlotPicker(BuildContext context, WidgetRef ref, Brightness slot) {
-  final theme = ref.read(themeProvider);
-  final current = theme.slotPreset(slot).id;
+String themeModeLabel(String mode) => switch (mode) {
+  kThemeModeLight => 'theme_light'.tr(),
+  kThemeModeDark => 'theme_dark'.tr(),
+  _ => 'theme_system'.tr(),
+};
+
+/// Picks Light, Dark, or System theme mode.
+void showThemeModePicker(BuildContext context, WidgetRef ref) {
+  final current = ref.read(themeProvider).effectiveThemeMode;
+  const modes = [kThemeModeDark, kThemeModeLight, kThemeModeSystem];
+
   GlazeBottomSheet.show<void>(
     context,
-    title: slot == Brightness.dark
-        ? 'theme_dark_preset'.tr()
-        : 'theme_light_preset'.tr(),
-    items: theme.presets
+    title: 'theme_title'.tr(),
+    items: modes
         .map(
-          (preset) => BottomSheetItem(
-            label: preset.name,
-            icon: preset.id == current
+          (mode) => BottomSheetItem(
+            label: themeModeLabel(mode),
+            icon: mode == current
                 ? Icons.radio_button_checked
                 : Icons.radio_button_off,
-            iconColor: preset.id == current
+            iconColor: mode == current
                 ? context.cs.primary
                 : context.cs.onSurfaceVariant,
             onTap: () {
               Navigator.of(context, rootNavigator: true).pop();
-              ref.read(themeProvider.notifier).setSlotPreset(slot, preset.id);
+              ref.read(themeProvider.notifier).setThemeMode(mode);
             },
           ),
         )

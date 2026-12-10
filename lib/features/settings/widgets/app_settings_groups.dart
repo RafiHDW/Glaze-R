@@ -2,10 +2,8 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../shared/shell/desktop/desktop_floating_provider.dart';
-import '../../../core/platform/screen_orientation.dart';
 import '../../../core/platform/system_settings.dart';
-import '../../../shared/shell/desktop/desktop_layout_provider.dart';
+import '../../../shared/shell/desktop/desktop_floating_provider.dart';
 import '../../../shared/theme/app_colors.dart';
 import '../../../shared/theme/theme_provider.dart';
 import '../../../shared/widgets/menu_group.dart';
@@ -18,10 +16,6 @@ import 'settings_pickers.dart';
 
 /// The settings screen's content, in reading order.
 ///
-/// One flat screen of themed groups rather than the old General/Interface
-/// split: that split made every setting an unanswerable "which of the two is
-/// this?" question, and both halves were shallow enough to sit together.
-///
 /// [highlightId] names the row a search hit deep-linked to, if any.
 List<Widget> appSettingsGroups({
   required BuildContext context,
@@ -31,15 +25,8 @@ List<Widget> appSettingsGroups({
 }) => [
   _AppearanceGroup(settings: settings, highlightId: highlightId),
   ChatGroup(settings: settings, highlightId: highlightId),
-  CharactersGroup(settings: settings, highlightId: highlightId),
   InputGroup(settings: settings, highlightId: highlightId),
-  PromptsGroup(settings: settings, highlightId: highlightId),
   PerformanceGroup(settings: settings, highlightId: highlightId),
-  // Gated on the raw window width, not [isDesktopLayout]: that one already
-  // honours "force mobile layout", which lives in this very group — the switch
-  // would hide the group holding it, leaving no way back.
-  if (isWideViewport(context))
-    DesktopGroup(settings: settings, highlightId: highlightId),
   _GeneralGroup(settings: settings, highlightId: highlightId),
   _AdvancedGroup(highlightId: highlightId, onReset: onReset),
 ];
@@ -57,12 +44,22 @@ class _AppearanceGroup extends SettingsGroup {
       headerIcon: Icons.palette_rounded,
       helpTerm: 'themes',
       items: [
+        highlightIf(
+          'theme_mode',
+          highlightId,
+          MenuItem(
+            icon: Icons.brightness_6_outlined,
+            label: 'theme_title'.tr(),
+            value: themeModeLabel(theme.effectiveThemeMode),
+            onTap: () => showThemeModePicker(context, ref),
+          ),
+        ),
         MenuItem(
           icon: Icons.palette_outlined,
-          label: 'theme_presets'.tr(),
+          label: 'theme_accent_color'.tr(),
           trailing: Container(
-            width: 12,
-            height: 12,
+            width: 14,
+            height: 14,
             decoration: BoxDecoration(
               color: context.cs.primary,
               shape: BoxShape.circle,
@@ -70,35 +67,6 @@ class _AppearanceGroup extends SettingsGroup {
           ),
           onTap: () => goOrFloat(context, 'theme-settings', push: true),
         ),
-        toggle(
-          id: 'theme_follow_system',
-          label: 'theme_follow_system'.tr(),
-          description: 'desc_theme_follow_system'.tr(),
-          value: theme.followSystem,
-          onChanged: (v) => ref.read(themeProvider.notifier).setFollowSystem(v),
-        ),
-        if (theme.followSystem) ...[
-          highlightIf(
-            'theme_light_preset',
-            highlightId,
-            MenuItem(
-              icon: Icons.light_mode_outlined,
-              label: 'theme_light_preset'.tr(),
-              value: theme.slotPreset(Brightness.light).name,
-              onTap: () => showThemeSlotPicker(context, ref, Brightness.light),
-            ),
-          ),
-          highlightIf(
-            'theme_dark_preset',
-            highlightId,
-            MenuItem(
-              icon: Icons.dark_mode_outlined,
-              label: 'theme_dark_preset'.tr(),
-              value: theme.slotPreset(Brightness.dark).name,
-              onTap: () => showThemeSlotPicker(context, ref, Brightness.dark),
-            ),
-          ),
-        ],
         highlightIf(
           'chat_layout',
           highlightId,
@@ -112,27 +80,7 @@ class _AppearanceGroup extends SettingsGroup {
             onTap: () => showLayoutPicker(context, ref),
           ),
         ),
-        toggle(
-          id: 'show_help_tips',
-          label: 'menu_show_help_tips'.tr(),
-          description: 'desc_show_help_tips'.tr(),
-          // Stored as "hide", shown as "show": a switch whose off state means
-          // "not hidden" reads as a double negative on every glance.
-          value: !settings.hideTooltips,
-          onChanged: (v) =>
-              notifierOf(ref).save(settings.copyWith(hideTooltips: !v)),
-        ),
         BuildWatermarkToggle(highlightId: highlightId),
-        // Only where the screen turns: a desktop window has no rail.
-        if (ScreenOrientation.isConfigurable)
-          toggle(
-            id: 'nav_rail_left',
-            label: 'menu_nav_rail_left'.tr(),
-            description: 'desc_nav_rail_left'.tr(),
-            value: settings.navRailLeft,
-            onChanged: (v) =>
-                notifierOf(ref).save(settings.copyWith(navRailLeft: v)),
-          ),
       ],
     );
   }
@@ -176,6 +124,14 @@ class _GeneralGroup extends SettingsGroup {
               onTap: SystemSettings.openNotificationSettings,
             ),
           ),
+        toggle(
+          id: 'show_our_picks',
+          label: 'menu_show_our_picks'.tr(),
+          description: 'desc_show_our_picks'.tr(),
+          value: settings.showOurPicks,
+          onChanged: (v) =>
+              notifierOf(ref).save(settings.copyWith(showOurPicks: v)),
+        ),
       ],
     );
   }

@@ -126,6 +126,45 @@ void main() {
     expect(n.state.activePreset.id, 'default');
     expect(store.activeId, 'default');
   });
+
+  test('setThemeMode switches default preset between dark, light, and system', () async {
+    final store = _MemoryStore([_default]);
+    final n = await _notifier(store, platform: Brightness.light);
+
+    expect(n.state.isDark, isTrue);
+    expect(n.state.effectiveThemeMode, kThemeModeDark);
+
+    await n.setThemeMode(kThemeModeLight);
+    expect(n.state.isDark, isFalse);
+    expect(n.state.effectiveThemeMode, kThemeModeLight);
+
+    await n.setThemeMode(kThemeModeSystem);
+    expect(n.state.isDark, isFalse);
+    expect(n.state.effectiveThemeMode, kThemeModeSystem);
+
+    n.setPlatformBrightness(Brightness.dark);
+    expect(n.state.isDark, isTrue);
+  });
+
+  test('setAccentHex updates accent and switches away from Material You', () async {
+    const materialYou = ThemePreset(
+      id: kMaterialYouPresetId,
+      name: 'Material You',
+    );
+    final store = _MemoryStore([_default, materialYou], activeId: kMaterialYouPresetId);
+    final n = await _notifier(store);
+
+    await n.setAccentHex('#007AFF');
+    await n.flushPersistence();
+
+    expect(n.state.activePreset.id, 'default');
+    expect(n.state.activePreset.accentColor, '#007AFF');
+    expect(store.activeId, 'default');
+
+    await n.resetToDefault();
+    expect(n.state.activePreset.accentColor, '#C42A4A');
+    expect(n.state.activePreset.themeMode, kThemeModeDark);
+  });
 }
 
 Future<ThemeNotifier> _notifier(

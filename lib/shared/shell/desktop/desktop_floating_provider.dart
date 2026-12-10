@@ -16,7 +16,6 @@ const desktopFloatingViews = <String, String?>{
   'menu': '/menu',
   'settings': '/menu/settings',
   'theme-settings': '/menu/themes',
-  'theme-editor': null,
   'third-party-providers': null,
   'plugins': null,
   // `?id=<plugin>`.

@@ -10,7 +10,6 @@ import '../../../shared/theme/ui_scale.dart';
 import '../../../shared/widgets/glass_surface.dart';
 import '../../../shared/widgets/glaze_bottom_sheet.dart';
 import '../../../shared/widgets/menu_group.dart';
-import '../theme_preview.dart';
 
 const _customColorHistoryKey = 'themeEditorCustomColorHistory';
 const _customColorHistoryLimit = 8;
@@ -115,9 +114,6 @@ class ThemeColorPickerOverlay extends StatefulWidget {
 
 class _ThemeColorPickerOverlayState extends State<ThemeColorPickerOverlay> {
   static const double _dismissThreshold = 80;
-  static const double _previewTop = 12.0;
-  static const double _previewGap = 10.0;
-  static const double _minSheetHeight = 260.0;
 
   final GlobalKey<ThemeColorPickerSheetState> _sheetKey = GlobalKey();
   double _dragOffset = 0;
@@ -163,16 +159,9 @@ class _ThemeColorPickerOverlayState extends State<ThemeColorPickerOverlay> {
       bottom: false,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final availH = constraints.maxHeight;
           final isWide = constraints.maxWidth > _kWideBreakpoint;
           final maxW = isWide ? _kPickerMaxWidth : constraints.maxWidth;
           final horizontalPad = isWide ? 16.0 : 10.0;
-          final previewHeight = (availH * 0.34).clamp(180.0, 300.0);
-          double? sheetMax;
-          if (widget.showPreviewOverlay) {
-            final reserved = _previewTop + previewHeight + _previewGap + 8;
-            sheetMax = (availH - reserved).clamp(_minSheetHeight, availH);
-          }
 
           return Stack(
             children: [
@@ -182,22 +171,6 @@ class _ThemeColorPickerOverlayState extends State<ThemeColorPickerOverlay> {
                   onTap: _close,
                 ),
               ),
-              if (widget.showPreviewOverlay)
-                Positioned(
-                  top: _previewTop,
-                  left: horizontalPad,
-                  right: horizontalPad,
-                  child: Align(
-                    alignment: Alignment.topCenter,
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(maxWidth: maxW),
-                      child: ThemePreviewCard(
-                        height: previewHeight,
-                        showChrome: false,
-                      ),
-                    ),
-                  ),
-                ),
               Align(
                 alignment: Alignment.bottomCenter,
                 child: Padding(
@@ -229,7 +202,6 @@ class _ThemeColorPickerOverlayState extends State<ThemeColorPickerOverlay> {
                           allowGradient: widget.allowGradient,
                           gradient: widget.gradient,
                           onGradientChanged: widget.onGradientChanged,
-                          maxHeight: sheetMax,
                           roundedAllCorners: isWide,
                           onHeaderDragUpdate: _onHandleDragUpdate,
                           onHeaderDragEnd: _onHandleDragEnd,
