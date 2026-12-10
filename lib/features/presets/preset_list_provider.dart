@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/models/preset.dart';
-import '../../core/services/featured_presets.dart';
 import '../../core/services/preset_image_paths.dart';
 import '../../core/state/db_provider.dart';
 import '../../core/state/shared_prefs_provider.dart';
@@ -46,11 +45,7 @@ class PresetListNotifier extends AsyncNotifier<List<Preset>> {
     final copy = preset.copyWith(
       id: newId,
       name: '${preset.name} (copy)',
-      // A featured preset resolves its cover from its fixed id, which the copy
-      // no longer has — pin the bundled asset so the clone keeps the artwork.
-      imagePath:
-          await _copyCoverForClone(preset.imagePath, newId) ??
-          featuredPresetImageAsset(preset.id),
+      imagePath: await _copyCoverForClone(preset.imagePath, newId),
       createdAt: currentTimestampSeconds(),
     );
     await ref.read(presetRepoProvider).put(copy);

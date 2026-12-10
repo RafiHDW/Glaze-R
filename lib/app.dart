@@ -100,7 +100,7 @@ class _GlazeAppState extends ConsumerState<GlazeApp>
     _initInBackground(loadActiveSelections(ref), 'active selections');
     _initInBackground(loadLorebookActivations(ref), 'lorebook activations');
     _initInBackground(loadLorebookSettings(ref), 'lorebook settings');
-    _initInBackground(seedFeaturedPresets(ref), 'featured preset seeding');
+    _initInBackground(clearLegacyBuiltInPresets(ref), 'legacy built-in preset cleanup');
     final notificationForTesting = widget.notificationForTesting;
     if (notificationForTesting != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {

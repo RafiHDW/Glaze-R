@@ -24,7 +24,6 @@ class _LorebookGlobalSettingsViewState
     extends ConsumerState<LorebookGlobalSettingsView> {
   late final TextEditingController _scanDepthCtrl;
   late final TextEditingController _maxEntriesCtrl;
-  late final TextEditingController _reserveCtrl;
 
   @override
   void initState() {
@@ -34,14 +33,12 @@ class _LorebookGlobalSettingsViewState
     _maxEntriesCtrl = TextEditingController(
       text: s.maxInjectedEntries.toString(),
     );
-    _reserveCtrl = TextEditingController(text: s.reserveValue.toString());
   }
 
   @override
   void dispose() {
     _scanDepthCtrl.dispose();
     _maxEntriesCtrl.dispose();
-    _reserveCtrl.dispose();
     super.dispose();
   }
 
@@ -57,31 +54,14 @@ class _LorebookGlobalSettingsViewState
     );
   }
 
-  /// The global knobs, grouped the way the scan actually runs: what matches
-  /// first, then what the semantic pass adds, then how the survivors are
-  /// placed in the prompt.
+  /// The global knobs: everyday scan & placement controls up front, obscure
+  /// matching toggles tucked under Advanced.
   List<Widget> _buildGroups(LorebookGlobalSettings s) {
     return [
       MenuGroup(
         header: 'lorebook_matching'.tr(),
         helpTerm: 'lorebook-keys',
         items: [
-          MenuSelectorItem(
-            label: 'label_key_search_mode'.tr(),
-            currentValue: s.keySearchMode == 'glaze'
-                ? 'match_whole_words_glaze'.tr()
-                : 'match_whole_words_st'.tr(),
-            onTap: () => showLorebookOptionSheet<String>(
-              context,
-              title: 'label_key_search_mode'.tr(),
-              current: s.keySearchMode,
-              options: [
-                LorebookOption('tavern', 'match_whole_words_st'.tr()),
-                LorebookOption('glaze', 'match_whole_words_glaze'.tr()),
-              ],
-              onSelect: (v) => _update(s.copyWith(keySearchMode: v)),
-            ),
-          ),
           _NumberItem(
             label: 'label_scan_depth_lore'.tr(),
             controller: _scanDepthCtrl,
@@ -92,27 +72,6 @@ class _LorebookGlobalSettingsViewState
               }
             },
           ),
-          MenuSwitchItem(
-            label: 'label_recursive_scan'.tr(),
-            value: s.recursiveScan,
-            onChanged: (v) => _update(s.copyWith(recursiveScan: v)),
-          ),
-          MenuSwitchItem(
-            label: 'label_case_sensitive'.tr(),
-            value: s.caseSensitive,
-            onChanged: (v) => _update(s.copyWith(caseSensitive: v)),
-          ),
-          MenuSwitchItem(
-            label: 'label_match_whole_words'.tr(),
-            value: s.matchWholeWords,
-            onChanged: (v) => _update(s.copyWith(matchWholeWords: v)),
-          ),
-        ],
-      ),
-      MenuGroup(
-        header: 'section_injection_rules'.tr(),
-        helpTerm: 'lorebook-budget',
-        items: [
           _NumberItem(
             label: 'label_max_injected_entries'.tr(),
             controller: _maxEntriesCtrl,
@@ -142,34 +101,45 @@ class _LorebookGlobalSettingsViewState
               onSelect: (v) => _update(s.copyWith(injectionPosition: v)),
             ),
           ),
-          MenuSelectorItem(
-            label: 'label_lorebook_reserve_mode'.tr(),
-            currentValue: s.reserveMode == 'percent'
-                ? 'lorebook_reserve_percent'.tr()
-                : 'lorebook_reserve_absolute'.tr(),
-            onTap: () => showLorebookOptionSheet<String>(
-              context,
-              title: 'label_lorebook_reserve_mode'.tr(),
-              current: s.reserveMode,
-              options: [
-                LorebookOption('percent', 'lorebook_reserve_percent'.tr()),
-                LorebookOption('tokens', 'lorebook_reserve_absolute'.tr()),
-              ],
-              onSelect: (v) => _update(s.copyWith(reserveMode: v)),
-            ),
-          ),
-          _NumberItem(
-            label: s.reserveMode == 'percent'
-                ? 'label_lorebook_reserve_percent'.tr()
-                : 'label_lorebook_reserve_tokens'.tr(),
-            controller: _reserveCtrl,
-            onChanged: (v) {
-              final n = int.tryParse(v);
-              final max = s.reserveMode == 'percent' ? 100 : 2147483647;
-              if (n != null && n >= 0 && n <= max) {
-                _update(s.copyWith(reserveValue: n));
-              }
-            },
+        ],
+      ),
+      MenuCollapsibleSection(
+        label: 'section_advanced'.tr(),
+        children: [
+          MenuGroup(
+            items: [
+              MenuSelectorItem(
+                label: 'label_key_search_mode'.tr(),
+                currentValue: s.keySearchMode == 'glaze'
+                    ? 'match_whole_words_glaze'.tr()
+                    : 'match_whole_words_st'.tr(),
+                onTap: () => showLorebookOptionSheet<String>(
+                  context,
+                  title: 'label_key_search_mode'.tr(),
+                  current: s.keySearchMode,
+                  options: [
+                    LorebookOption('tavern', 'match_whole_words_st'.tr()),
+                    LorebookOption('glaze', 'match_whole_words_glaze'.tr()),
+                  ],
+                  onSelect: (v) => _update(s.copyWith(keySearchMode: v)),
+                ),
+              ),
+              MenuSwitchItem(
+                label: 'label_recursive_scan'.tr(),
+                value: s.recursiveScan,
+                onChanged: (v) => _update(s.copyWith(recursiveScan: v)),
+              ),
+              MenuSwitchItem(
+                label: 'label_case_sensitive'.tr(),
+                value: s.caseSensitive,
+                onChanged: (v) => _update(s.copyWith(caseSensitive: v)),
+              ),
+              MenuSwitchItem(
+                label: 'label_match_whole_words'.tr(),
+                value: s.matchWholeWords,
+                onChanged: (v) => _update(s.copyWith(matchWholeWords: v)),
+              ),
+            ],
           ),
         ],
       ),

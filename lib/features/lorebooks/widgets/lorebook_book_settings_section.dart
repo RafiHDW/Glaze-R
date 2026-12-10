@@ -74,8 +74,6 @@ class _LorebookBookSettingsSectionState
       recursiveScan: g.recursiveScan,
       caseSensitive: g.caseSensitive,
       matchWholeWords: g.matchWholeWords ? 'true' : 'false',
-      vectorThreshold: g.vectorThreshold,
-      vectorTopK: g.vectorTopK,
     );
   }
 

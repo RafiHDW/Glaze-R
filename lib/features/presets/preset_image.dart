@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:flutter/widgets.dart';
 
 import '../../core/models/preset.dart';
-import '../../core/services/featured_presets.dart';
 import '../../core/services/preset_image_paths.dart';
 import '../../core/utils/platform_paths.dart';
 import '../../shared/utils/avatar_image.dart';
@@ -30,15 +29,16 @@ ImageProvider? resolvePresetCoverImage({
   String? imagePath,
 }) {
   if (imagePath != null && imagePath.isNotEmpty) {
-    if (isPresetAssetImage(imagePath)) return AssetImage(imagePath);
+    // Bundled featured preset assets were removed in Glaze-R; treat legacy
+    // `assets/presets/...` paths as no cover instead of throwing an asset error.
+    if (isPresetAssetImage(imagePath)) return null;
     // A path can outlive its file — a cover synced from another device before
     // its binary arrived, or a data dir restored without the images. Fall
-    // through to the featured cover (or none) instead of handing back a
-    // provider that only ever fails to decode.
+    // through to none instead of handing back a provider that only ever fails
+    // to decode.
     if (_coverFileExists(imagePath)) return glazeAvatarImage(imagePath);
   }
-  final asset = featuredPresetImageAsset(presetId);
-  return asset != null ? AssetImage(asset) : null;
+  return null;
 }
 
 bool _coverFileExists(String imagePath) {
