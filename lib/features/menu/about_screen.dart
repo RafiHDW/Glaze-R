@@ -17,6 +17,7 @@ import '../../shared/widgets/glaze_scaffold.dart';
 import '../../shared/widgets/glaze_spinner.dart';
 import '../../shared/widgets/glaze_toast.dart';
 import '../../shared/widgets/menu_group.dart';
+import '../diagnostics/diagnostics_share.dart';
 import '../settings/app_settings_provider.dart';
 
 class AboutScreen extends ConsumerWidget {
@@ -53,6 +54,7 @@ class AboutScreen extends ConsumerWidget {
           _CommunitySection(lang: lang, onLink: _openLink),
           const _AuthorsSection(),
           _LicenseSection(onLink: _openLink),
+          const _DiagnosticsSection(),
         ],
       ),
     );
@@ -94,7 +96,7 @@ class _HeroCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    'Glaze',
+                    'Glaze-R',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 28,
@@ -164,7 +166,7 @@ class _CommunitySection extends StatelessWidget {
           label: 'btn_github'.tr(),
           subtitle: 'about_source_code'.tr(),
           brandColor: context.cs.onSurface,
-          onTap: () => onLink('https://github.com/hydall/Glaze'),
+          onTap: () => onLink('https://github.com/RafiHDW/Glaze-R'),
         ),
         if (lang == 'en')
           _LinkTile(
@@ -309,6 +311,12 @@ class _AuthorsSection extends StatelessWidget {
       headerIcon: Icons.code_rounded,
       items: [
         _AuthorTile(
+          name: 'RafiHDW',
+          role: 'about_role_rafihdw'.tr(),
+          initial: 'R',
+          accentColor: context.cs.primary,
+        ),
+        _AuthorTile(
           name: 'hydall',
           role: 'about_role_hydall'.tr(),
           initial: 'H',
@@ -322,69 +330,34 @@ class _AuthorsSection extends StatelessWidget {
           accentColor: const Color(0xFF79CE96),
           imageAsset: 'assets/danvitv.png',
         ),
-        _TestersTile(
-          onTap: () => goOrFloat(context, 'hall-of-fame', push: true),
-        ),
       ],
     );
   }
 }
 
-class _TestersTile extends StatelessWidget {
-  final VoidCallback onTap;
-
-  const _TestersTile({required this.onTap});
+class _DiagnosticsSection extends StatelessWidget {
+  const _DiagnosticsSection();
 
   @override
   Widget build(BuildContext context) {
-    final cs = context.cs;
-    const accentColor = Color(0xFFFFD700);
-
-    return MouseRegion(cursor: SystemMouseCursors.click, child: GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-        child: Row(
-          children: [
-            Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                color: accentColor.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: accentColor.withValues(alpha: 0.35),
-                ),
-              ),
-              alignment: Alignment.center,
-              child: const Icon(
-                Icons.groups_rounded,
-                size: 22,
-                color: accentColor,
-              ),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Text(
-                '...and our helpful testers',
-                style: TextStyle(
-                  color: cs.onSurface,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  fontStyle: FontStyle.italic,
-                ),
-              ),
-            ),
-            Icon(
-              Icons.arrow_forward_ios_rounded,
-              size: 14,
-              color: cs.onSurfaceVariant.withValues(alpha: 0.35),
-            ),
-          ],
+    return MenuGroup(
+      header: 'logs_title'.tr(),
+      headerIcon: Icons.receipt_long_outlined,
+      items: [
+        MenuItem(
+          icon: Icons.archive_outlined,
+          label: 'logs_share_all'.tr(),
+          subtitle: 'logs_share_all_hint'.tr(),
+          onTap: () => DiagnosticsShare.shareAll(context),
         ),
-      ),
-    ));
+        MenuItem(
+          icon: Icons.receipt_long_outlined,
+          label: 'logs_title'.tr(),
+          subtitle: 'logs_menu_hint'.tr(),
+          onTap: () => goOrFloat(context, 'logs', push: true),
+        ),
+      ],
+    );
   }
 }
 

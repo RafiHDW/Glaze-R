@@ -11,7 +11,6 @@ import '../../chat/composer_pins_provider.dart';
 import '../../chat/hidden_composer_actions_provider.dart';
 import '../../chat/quick_replies_provider.dart';
 import '../../chat/services/magic_drawer_layout_service.dart';
-import '../../tools/tools_layout_service.dart';
 import '../cloud_adapter.dart';
 import '../sync_models.dart';
 
@@ -26,7 +25,7 @@ class SyncSerialization {
 
   /// Preferences that make up the chat layout the user arranges by hand: the
   /// buttons under the composer, the quick replies, and the order of the chat
-  /// drawer and the Tools screen. Each holds either a string or a string list.
+  /// drawer. Each holds either a string or a string list.
   static const chatLayoutPrefKeys = [
     ComposerPinsNotifier.storageKey,
     ComposerPinsNotifier.legacyStorageKey,
@@ -35,9 +34,6 @@ class SyncSerialization {
     QuickRepliesNotifier.storageKey,
     MagicDrawerLayoutService.itemsKey,
     MagicDrawerLayoutService.deletedItemsKey,
-    ToolsLayoutService.orderKey,
-    ToolsLayoutService.sizesKey,
-    ToolsLayoutService.deletedKey,
   ];
 
   /// Whether the user asked for API keys to travel with the sync. Read from

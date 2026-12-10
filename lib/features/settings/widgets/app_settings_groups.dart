@@ -205,6 +205,12 @@ class _AdvancedGroup extends ConsumerWidget {
             onTap: onReset,
           ),
         ),
+        MenuItem(
+          icon: Icons.info_outline_rounded,
+          label: 'menu_about'.tr(),
+          subtitle: 'menu_about_hint'.tr(),
+          onTap: () => goOrFloat(context, 'about', push: true),
+        ),
       ],
     );
   }
