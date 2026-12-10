@@ -1323,16 +1323,6 @@ export class Bridge {
       fresh.appendChild(this.renderer._createSwitcher(section.dataset.messageId, agentSwipeIndex || 0, agentSwipeTotal, 'agent-swipe'));
     }
 
-    if (isChar && isLast && !isGenerating && !isEditing && agentSwipeTotal >= 1) {
-      const rerun = document.createElement('div');
-      rerun.className = 'msg-rerun-cleaner tavo-action-bar-button';
-      rerun.dataset.action = 'rerun-cleaner';
-      rerun.dataset.messageId = section.dataset.messageId;
-      rerun.title = 'Re-run cleaner';
-      rerun.innerHTML = ICON.rerunCleaner;
-      fresh.appendChild(rerun);
-    }
-
     if (isChar && isLast && !isGenerating && !isEditing) {
       const guided = document.createElement('div');
       guided.className = 'msg-guided-swipe-btn tavo-action-bar-button';
@@ -1345,18 +1335,13 @@ export class Bridge {
 
     if (showRegen) {
       const regen = document.createElement('div');
-      regen.className = 'msg-regenerate tavo-action-bar-button';
-      if (hasSwipes || hasGreetings || hasAgentSwipes) regen.classList.add('icon-only');
+      regen.className = 'msg-regenerate icon-only tavo-action-bar-button';
       regen.dataset.action = 'regenerate';
       regen.dataset.messageId = section.dataset.messageId;
       regen.dataset.mode = 'magic';
       regen.title = 'Regenerate';
+      regen.setAttribute('aria-label', 'Regenerate');
       regen.innerHTML = ICON.regen;
-      if (!hasSwipes && !hasGreetings && !hasAgentSwipes) {
-        const span = document.createElement('span');
-        span.textContent = 'Regenerate';
-        regen.appendChild(span);
-      }
       fresh.appendChild(regen);
     }
 
@@ -1413,14 +1398,13 @@ export class Bridge {
       }
       if (!center.querySelector('.msg-regenerate')) {
         const regen = document.createElement('div');
-        regen.className = 'msg-regenerate';
+        regen.className = 'msg-regenerate icon-only tavo-action-bar-button';
         regen.dataset.action = 'regenerate';
         regen.dataset.messageId = newLastId;
         regen.dataset.mode = 'magic';
+        regen.title = 'Regenerate';
+        regen.setAttribute('aria-label', 'Regenerate');
         regen.innerHTML = (typeof ICON !== 'undefined' && ICON.regen) ? ICON.regen : '<svg viewBox="0 0 24 24"><path d="M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>';
-        const span = document.createElement('span');
-        span.textContent = 'Regenerate';
-        regen.appendChild(span);
         center.appendChild(regen);
       }
     }

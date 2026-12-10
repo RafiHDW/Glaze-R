@@ -72,6 +72,8 @@ const Map<String, HandlerSpec> bridgeHandlers = {
   'onEditSave': HandlerSpec(HandlerKind.idStringPair),
   'onEditCancel': HandlerSpec(HandlerKind.stringArg),
   'onEditFocusChange': HandlerSpec(HandlerKind.idBoolPair),
+  'onEditMessage': HandlerSpec(HandlerKind.stringArg),
+  'onDeleteMessage': HandlerSpec(HandlerKind.stringArg),
   // Guided swipe / memory / lorebook
   'onGuidedSwipe': HandlerSpec(HandlerKind.idStringStringPair),
   'onMemoryClick': HandlerSpec(HandlerKind.stringArg),

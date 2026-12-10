@@ -806,6 +806,8 @@ class ChatWebViewWidgetState extends ConsumerState<ChatWebViewWidget>
     bridge.onScrollToTopVisibility = callbacks.onScrollToTopVisibility;
     bridge.onRegenerate = callbacks.onRegenerate;
     bridge.onRerunCleaner = callbacks.onRerunCleaner;
+    bridge.onEditMessage = callbacks.onEditMessage;
+    bridge.onDeleteMessage = callbacks.onDeleteMessage;
     bridge.onSelectionAction = callbacks.onSelectionAction;
     bridge.onSelectionChange = callbacks.onSelectionChange;
     bridge.onEditSave = callbacks.onEditSave;

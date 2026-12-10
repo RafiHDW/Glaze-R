@@ -39,7 +39,7 @@ import { DEFAULT_TYPING_TEXT } from './typing_phase.js';
  *     .msg-footer
  *       .msg-meta            — gen-stat (full layout only)
  *       .msg-center-controls — .msg-switcher / .msg-regenerate / .msg-guided-swipe-btn
- *       .msg-trailing-actions (> .msg-translate-btn .msg-actions-btn) or .edit-buttons
+ *       .msg-trailing-actions (> .msg-copy-btn .msg-edit-btn .msg-delete-btn .msg-actions-btn) or .edit-buttons
  *   .guided-swipe-container (toggled by bridge)
  * ============================================================ */
 
@@ -335,15 +335,6 @@ if (messageData.isEditing) classes.push('editing');
     /* Time */
     const time = document.createElement('span');
     time.className = 'msg-time';
-    if (m.isHidden) {
-      const eye = document.createElement('span');
-      eye.innerHTML = ICON.hidden;
-      const svg = eye.firstChild;
-      svg.classList.add('msg-hidden-badge');
-      svg.dataset.action = 'toggle-hidden';
-      svg.dataset.messageId = m.id;
-      time.appendChild(svg);
-    }
     if (m.timestamp) {
       time.appendChild(document.createTextNode(this._formatTime(m.timestamp)));
     }
@@ -673,12 +664,6 @@ if (messageData.isEditing) classes.push('editing');
     const time = document.createElement('span');
     time.className = 'bubble-time';
     if (!hasGen && !hasTokens) time.style.marginLeft = 'auto';
-    if (m.isHidden) {
-      const hi = document.createElement('span');
-      hi.innerHTML = ICON.hidden;
-      hi.firstChild.classList.add('msg-hidden-badge');
-      time.appendChild(hi.firstChild);
-    }
     if (m.timestamp) {
       time.appendChild(document.createTextNode(this._formatTime(m.timestamp)));
     }
@@ -729,22 +714,6 @@ if (messageData.isEditing) classes.push('editing');
       center.appendChild(this._createSwitcher(m.id, m.agentSwipeIndex || 0, m.agentSwipeTotal, 'agent-swipe'));
     }
 
-    // Rerun cleaner: re-runs POST-cleaner against the final (agentSwipes[0])
-    // text and appends a new 'cleaned' sub-swipe. Visible only on the last
-    // char message with ≥1 agent swipe (i.e. any message that was generated
-    // or has a 'final' swipe). Hidden while generating/editing to avoid
-    // overlapping with the streaming bubble or edit controls.
-    if (isChar && m.isLast && !m.isGenerating && !m.isEditing &&
-        m.agentSwipeTotal && m.agentSwipeTotal >= 1) {
-      const rerun = document.createElement('div');
-      rerun.className = 'msg-rerun-cleaner tavo-action-bar-button';
-      rerun.dataset.action = 'rerun-cleaner';
-      rerun.dataset.messageId = m.id;
-      rerun.title = 'Re-run cleaner';
-      rerun.innerHTML = ICON.rerunCleaner;
-      center.appendChild(rerun);
-    }
-
     if (isChar && m.isLast && !m.isGenerating && !m.isEditing) {
       const guided = document.createElement('div');
       guided.className = 'msg-guided-swipe-btn tavo-action-bar-button';
@@ -757,20 +726,13 @@ if (messageData.isEditing) classes.push('editing');
 
     if (showRegen) {
       const regen = document.createElement('div');
-      regen.className = 'msg-regenerate tavo-action-bar-button';
-      if (hasSwipes || hasGreetings || hasAgentSwipes) regen.classList.add('icon-only');
+      regen.className = 'msg-regenerate icon-only tavo-action-bar-button';
       regen.dataset.action = 'regenerate';
       regen.dataset.messageId = m.id;
       regen.dataset.mode = 'magic';
       regen.title = 'Regenerate';
+      regen.setAttribute('aria-label', 'Regenerate');
       regen.innerHTML = ICON.regen;
-      if (!hasSwipes && !hasGreetings && !hasAgentSwipes) {
-        const span = document.createElement('span');
-        span.textContent = '↻';
-        // text label; Flutter side may localize
-        span.textContent = 'Regenerate';
-        regen.appendChild(span);
-      }
       center.appendChild(regen);
     }
 
@@ -780,34 +742,55 @@ if (messageData.isEditing) classes.push('editing');
     if (m.isEditing) {
       footer.appendChild(this._createEditButtons(m.id));
     } else {
-      // The translate button sits left of the menu, so both share one cell
-      // of the footer grid. It is always built and shown only while
-      // translation is on (`.translation-enabled` on the container, see
-      // Bridge.setMessageSettings); the section's `translating` /
-      // `translated` class picks which glyph it wears.
       const trailing = document.createElement('div');
       trailing.className = 'msg-trailing-actions tavo-action-bar-button-group';
-      // Built on streaming and error bubbles too, because the footer is not
-      // rebuilt when the run ends; CSS hides it on those until then.
-      if (this._roleKey(m.role) !== 'system') {
-        const translate = document.createElement('div');
-        translate.className = 'msg-translate-btn tavo-action-bar-button';
-        translate.dataset.action = 'translate';
-        translate.dataset.messageId = m.id;
-        translate.title = 'Translate';
-        translate.innerHTML = ICON.translate + ICON.showOriginal;
-        trailing.appendChild(translate);
-      }
+
+      trailing.appendChild(this._createInlineAction({
+        className: 'msg-copy-btn',
+        action: 'copy-message',
+        messageId: m.id,
+        label: 'Copy',
+        iconHtml: ICON.copy + ICON.copied,
+      }));
+      trailing.appendChild(this._createInlineAction({
+        className: 'msg-edit-btn',
+        action: 'edit-message',
+        messageId: m.id,
+        label: 'Edit',
+        iconHtml: ICON.edit,
+      }));
+      trailing.appendChild(this._createInlineAction({
+        className: 'msg-delete-btn',
+        action: 'delete-message',
+        messageId: m.id,
+        label: 'Delete',
+        iconHtml: ICON.trash,
+      }));
+
       const actions = document.createElement('div');
       actions.className = 'msg-actions-btn tavo-action-bar-button';
       actions.dataset.action = 'open-actions';
       actions.dataset.messageId = m.id;
-      actions.innerHTML = ICON.menu;
+      actions.title = 'More actions';
+      actions.setAttribute('aria-label', 'More actions');
+      actions.innerHTML = ICON.more;
       trailing.appendChild(actions);
       footer.appendChild(trailing);
     }
 
     return footer;
+  }
+
+  _createInlineAction({ className, action, messageId, label, iconHtml }) {
+    const btn = document.createElement('div');
+    btn.className = `msg-inline-action ${className} tavo-action-bar-button`;
+    btn.dataset.action = action;
+    btn.dataset.messageId = messageId;
+    btn.title = label;
+    btn.setAttribute('aria-label', label);
+    btn.setAttribute('role', 'button');
+    btn.innerHTML = iconHtml;
+    return btn;
   }
 
   _createSwitcher(messageId, index, total, kind) {
@@ -1240,27 +1223,6 @@ if (messageData.isEditing) classes.push('editing');
       }
     } else {
       sectionEl.querySelector('.msg-memory-badge')?.remove();
-    }
-
-    if (msg.isHidden !== undefined) {
-      // Place the crossed-out-eye badge to the left of the time, matching the
-      // initial render (_createHeader / _createBubbleMeta).
-      sectionEl.querySelectorAll('.msg-time, .bubble-time').forEach((timeEl) => {
-        let hi = timeEl.querySelector('.msg-hidden-badge');
-        if (msg.isHidden) {
-          if (!hi) {
-            const eye = document.createElement('span');
-            eye.innerHTML = ICON.hidden;
-            hi = eye.firstChild;
-            hi.classList.add('msg-hidden-badge');
-            hi.dataset.action = 'toggle-hidden';
-            hi.dataset.messageId = msg.id;
-            timeEl.insertBefore(hi, timeEl.firstChild);
-          }
-        } else if (hi) {
-          hi.remove();
-        }
-      });
     }
   }
 

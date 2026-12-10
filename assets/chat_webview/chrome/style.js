@@ -199,6 +199,7 @@ export const CHROME_CSS = `
 .gc-hdr-lead .gc-iconbtn { width: 52px; }
 .gc-hdr-title { flex: 1 1 0; min-width: 0; height: 56px; display: flex; align-items: center; }
 .gc-hdr-actions { display: flex; align-items: center; padding-right: 4px; flex: none; }
+.gc-hdr-quick { width: 38px; color: var(--gc-accent); }
 .gc-char { display: flex; align-items: center; min-width: 0; flex: 1 1 0; }
 .gc-char.gc-hug { flex: 0 1 auto; }
 .gc-avatar { flex: none; display: flex; align-items: center; justify-content: center; overflow: hidden;

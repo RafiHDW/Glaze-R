@@ -73,8 +73,8 @@ import 'chrome/chat_composer_host.dart';
 import 'chrome/chat_drawer_host.dart';
 import 'chrome/chrome_json.dart';
 import 'widgets/chat_header.dart';
+import 'widgets/chat_quick_switchers.dart';
 import 'widgets/context_coverage_card.dart';
-import 'widgets/post_gen_status_card.dart';
 import 'widgets/chat_webview_widget.dart';
 import 'widgets/triggered_items_sheet.dart';
 import 'widgets/webview_callbacks.dart';
@@ -266,6 +266,20 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
       'openAvatar': (_) {
         final path = ref.read(characterByIdProvider(widget.charId))?.avatarPath;
         if (path != null && path.isNotEmpty) _showAvatarViewer(path);
+      },
+      'openPresetSwitcher': (_) {
+        final sid = ref.read(chatProvider(widget.charId)).value?.session?.id;
+        unawaited(
+          showChatPresetSwitcher(
+            context,
+            ref,
+            charId: widget.charId,
+            sessionId: sid,
+          ),
+        );
+      },
+      'openApiSwitcher': (_) {
+        unawaited(showChatApiSwitcher(context, ref, charId: widget.charId));
       },
       'searchOpen': (_) {
         if (!_search.showSearch) _search.openSearch();
@@ -550,9 +564,27 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
       },
     );
 
+    final effectivePreset = ref.watch(
+      effectivePresetForChatProvider((
+        charId: charId,
+        sessionId: session?.id,
+      )),
+    );
+    final activeApi = ref.watch(activeApiConfigProvider);
+    final activePresetName = effectivePreset?.name.isNotEmpty == true
+        ? effectivePreset!.name
+        : 'tab_presets'.tr();
+    final activeApiName = activeApi?.name.isNotEmpty == true
+        ? activeApi!.name
+        : activeApi?.model.isNotEmpty == true
+        ? activeApi!.model
+        : 'tab_api'.tr();
+
     _publishChrome(
       character: character,
       sessionName: sessionName,
+      activePresetName: activePresetName,
+      activeApiName: activeApiName,
       inTitleBar: inTitleBar,
       batterySaver: batterySaver,
     );
@@ -648,8 +680,39 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                   : null),
         onBack: _handleBack,
         // Desktop keeps the search toggle in the header itself, right after
-        // the session name (see [DesktopChatHeaderSearch]).
-        actions: _search.showSearch || isDesktopLayout(context)
+        // the session name (see [DesktopChatHeaderSearch]), and shows 1-tap
+        // Preset & API switcher pills on the trailing side.
+        actions: isDesktopLayout(context)
+            ? [
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: ChatHeaderSwitchPill(
+                    icon: Icons.description_outlined,
+                    label: activePresetName,
+                    tooltip: '${'tab_presets'.tr()}: $activePresetName',
+                    onTap: () => unawaited(
+                      showChatPresetSwitcher(
+                        context,
+                        ref,
+                        charId: charId,
+                        sessionId: session?.id,
+                      ),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ChatHeaderSwitchPill(
+                    icon: Icons.cloud_outlined,
+                    label: activeApiName,
+                    tooltip: '${'tab_api'.tr()}: $activeApiName',
+                    onTap: () => unawaited(
+                      showChatApiSwitcher(context, ref, charId: charId),
+                    ),
+                  ),
+                ),
+              ]
+            : _search.showSearch
             ? const []
             : [
                 IconButton(
@@ -719,6 +782,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
   void _publishChrome({
     required Character? character,
     required String sessionName,
+    required String activePresetName,
+    required String activeApiName,
     required bool inTitleBar,
     required bool batterySaver,
   }) {
@@ -787,6 +852,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
         'hint': 'search_messages'.tr(),
         'closeHint': 'btn_close'.tr(),
       },
+      'preset': {'tip': '${'tab_presets'.tr()}: $activePresetName'},
+      'api': {'tip': '${'tab_api'.tr()}: $activeApiName'},
     });
   }
 
@@ -1874,7 +1941,6 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
                                   ref: ref,
                                   charId: widget.charId,
                                   sessionId: widget.state.session?.id,
-                                  content: content,
                                   messageIndex: index,
                                   messageId: messageId,
                                   isUser: isUser,
@@ -1905,6 +1971,24 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
                                           1,
                                 );
                               },
+                          onEditMessage: (id) {
+                            startEditingMessage(ref, widget.charId, id);
+                          },
+                          onDeleteMessage: (id) {
+                            final idx = widget.state.messages.indexWhere(
+                              (m) => m.id == id,
+                            );
+                            if (idx < 0) return;
+                            unawaited(
+                              deleteMessageWithConfirmation(
+                                context,
+                                ref,
+                                charId: widget.charId,
+                                sessionId: widget.state.session?.id,
+                                messageIndex: idx,
+                              ),
+                            );
+                          },
                           onSwipe: (id, direction) {
                             final idx = widget.state.messages.indexWhere(
                               (m) => m.id == id,
@@ -2176,46 +2260,35 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
                 ),
               ),
             ),
-            // The scroll buttons, the context card and the status cards are
-            // drawn by the page too (chrome/scroll.js, chrome/cards.js), in its
-            // own stacking order: under the header and the composer. These
-            // widgets keep the cards' logic and lay out nothing; positioned at
-            // a point so their empty boxes never size the Stack.
-            Positioned(
-              left: 0,
-              top: 0,
-              child: Stack(
-                children: [
-                  if (showContextCard)
-                    ContextCoverageCard(
-                      channel: widget.chrome,
-                      charId: widget.charId,
-                      memory: hasMemoryActivity ? memoryActivity : null,
-                      expanded: _contextCardExpanded,
-                      hidden: widget.isHeaderHidden,
-                      sessionId: widget.state.session?.id,
-                      onToggle: () {
-                        setState(() {
-                          _contextCardExpanded = !_contextCardExpanded;
-                        });
-                      },
-                    ),
-                  PostGenStatusCard(
-                    channel: widget.chrome,
-                    sessionId: widget.state.session?.id,
-                  ),
-                ],
+            // The scroll buttons and context card are drawn by the page too
+            // (chrome/scroll.js, chrome/cards.js), in its own stacking order:
+            // under the header and the composer. This widget keeps the card's
+            // logic and lays out nothing; positioned at a point so its empty
+            // box never sizes the Stack.
+            if (showContextCard)
+              Positioned(
+                left: 0,
+                top: 0,
+                child: ContextCoverageCard(
+                  channel: widget.chrome,
+                  charId: widget.charId,
+                  memory: hasMemoryActivity ? memoryActivity : null,
+                  expanded: _contextCardExpanded,
+                  hidden: widget.isHeaderHidden,
+                  sessionId: widget.state.session?.id,
+                  onToggle: () {
+                    setState(() {
+                      _contextCardExpanded = !_contextCardExpanded;
+                    });
+                  },
+                ),
               ),
-            ),
             // The composer and the drawer are drawn by the page; these keep
             // their logic, and what Flutter lays over them (guide anchors, the
             // desktop drop targets). In page coordinates: the WebView's box.
             Positioned.fill(
               child: Builder(
                 builder: (context) {
-                  final allSelectedHidden = _selectionCtrl.allSelectedHidden(
-                    widget.state.messages,
-                  );
                   final canDeleteSelected = _selectionCtrl.canDeleteSelection(
                     widget.state.messages,
                   );
@@ -2238,7 +2311,6 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
                     isEditingMessage: isEditingMessage,
                     isSelectionMode: _selectionCtrl.isSelectionMode,
                     selectedCount: _selectionCtrl.selectedMessageIds.length,
-                    allSelectedHidden: allSelectedHidden,
                     canDeleteSelected: canDeleteSelected,
                     onCancelSelection: () {
                       setState(() {
@@ -2253,18 +2325,6 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
                     },
                     onSelectBelow: () {
                       _webViewStateKey.currentState?.selectMessagesBelow();
-                    },
-                    onHideSelected: () async {
-                      // hideSelected drops the selection synchronously;
-                      // rebuild before awaiting so the toolbar closes on the
-                      // frame of the tap.
-                      final pending = _selectionCtrl.hideSelected(
-                        ref,
-                        widget.charId,
-                        widget.state.messages,
-                      );
-                      setState(() {});
-                      await pending;
                     },
                     onDeleteSelected: () async {
                       if (!await confirmMessageDeletion(
