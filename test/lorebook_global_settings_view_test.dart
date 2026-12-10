@@ -46,14 +46,26 @@ void main() {
     return container;
   }
 
-  testWidgets('renders keyword matching and injection settings without vector controls', (
+  test('LorebookGlobalSettings uses simplified defaults', () {
+    const defaults = LorebookGlobalSettings();
+    expect(defaults.maxInjectedEntries, 100);
+    expect(defaults.matchWholeWords, isTrue);
+    expect(defaults.recursiveScan, isTrue);
+    expect(defaults.keySearchMode, 'tavern');
+    expect(defaults.injectionPosition, 'worldInfoBefore');
+  });
+
+  testWidgets('renders core scan/injection controls with advanced collapsed and no reserve/vector controls', (
     tester,
   ) async {
     await pumpSection(tester);
 
     expect(find.text('lorebook_matching'), findsOneWidget);
     expect(find.text('label_scan_depth_lore'), findsOneWidget);
-    expect(find.text('section_injection_rules'), findsOneWidget);
+    expect(find.text('label_max_injected_entries'), findsOneWidget);
+    expect(find.text('label_injection_position'), findsOneWidget);
+    expect(find.text('section_advanced'), findsOneWidget);
+    expect(find.text('label_lorebook_reserve_mode'), findsNothing);
     expect(find.text('section_vector_search'), findsNothing);
     expect(find.text('label_search_type'), findsNothing);
   });

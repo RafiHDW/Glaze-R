@@ -910,85 +910,13 @@ class LorebookEditorScreenState extends ConsumerState<LorebookEditorScreen> {
                 value: _eConstant,
                 onChanged: _onConstantChanged,
               ),
-              if (!_eConstant) ...[
+              if (!_eConstant)
                 MenuFieldItem(
                   label: 'label_primary_keys'.tr(),
                   controller: _eKeys!,
                   placeholder: 'placeholder_keys'.tr(),
                   onChanged: (_) => _commitEdit(),
                 ),
-                MenuSelectorItem(
-                  label: 'label_logic_mode'.tr(),
-                  currentValue: _logicLabel(_eSelectiveLogic),
-                  onTap: () => showLorebookOptionSheet<int>(
-                    context,
-                    title: 'label_logic_mode'.tr(),
-                    current: _eSelectiveLogic,
-                    options: [
-                      LorebookOption(4, 'logic_primary_only'.tr()),
-                      LorebookOption(0, 'logic_and_any'.tr()),
-                      LorebookOption(1, 'logic_and_all'.tr()),
-                      LorebookOption(2, 'logic_not_any'.tr()),
-                      LorebookOption(3, 'logic_not_all'.tr()),
-                    ],
-                    onSelect: (v) {
-                      setState(() => _eSelectiveLogic = v);
-                      _commitEdit(immediate: true);
-                    },
-                  ),
-                ),
-                MenuSelectorItem(
-                  label: 'label_case_sensitive'.tr(),
-                  currentValue: _triLabel(_eCaseSensitive),
-                  onTap: () => showLorebookOptionSheet<String>(
-                    context,
-                    title: 'label_case_sensitive'.tr(),
-                    current: _triKey(_eCaseSensitive),
-                    options: [
-                      LorebookOption('null', 'match_global'.tr()),
-                      LorebookOption('true', 'on'.tr()),
-                      LorebookOption('false', 'off'.tr()),
-                    ],
-                    onSelect: (v) {
-                      setState(() => _eCaseSensitive = _triValue(v));
-                      _commitEdit(immediate: true);
-                    },
-                  ),
-                ),
-                MenuSelectorItem(
-                  label: 'label_match_whole_words'.tr(),
-                  currentValue: _triLabel(_eMatchWholeWords),
-                  onTap: () => showLorebookOptionSheet<String>(
-                    context,
-                    title: 'label_match_whole_words'.tr(),
-                    current: _triKey(_eMatchWholeWords),
-                    options: [
-                      LorebookOption('null', 'match_global'.tr()),
-                      LorebookOption('true', 'match_whole_words_st'.tr()),
-                      LorebookOption('false', 'off'.tr()),
-                    ],
-                    onSelect: (v) {
-                      setState(() => _eMatchWholeWords = _triValue(v));
-                      _commitEdit(immediate: true);
-                    },
-                  ),
-                ),
-                MenuSwitchItem(
-                  label: 'label_group_scoring'.tr(),
-                  value: _eUseGroupScoring,
-                  onChanged: (v) {
-                    setState(() => _eUseGroupScoring = v);
-                    _commitEdit(immediate: true);
-                  },
-                ),
-                if (_eSelectiveLogic != 4)
-                  MenuFieldItem(
-                    label: 'label_secondary_keys'.tr(),
-                    controller: _eSecondary!,
-                    placeholder: 'placeholder_filters'.tr(),
-                    onChanged: (_) => _commitEdit(),
-                  ),
-              ],
             ],
           ),
 
@@ -1040,79 +968,158 @@ class LorebookEditorScreenState extends ConsumerState<LorebookEditorScreen> {
                 ),
               ),
               _numberField('label_order_priority'.tr(), _eOrder!),
-            ],
-          ),
-
-          // Scan & Recursion
-          MenuGroup(
-            header: 'section_scan_recursion'.tr(),
-            helpTerm: 'lorebook-recursion',
-            items: [
               _numberField('label_scan_depth_lore'.tr(), _eScanDepth!),
-              MenuSwitchItem(
-                label: 'label_prevent_recursion'.tr(),
-                value: _ePreventRecursion,
-                onChanged: (v) {
-                  setState(() => _ePreventRecursion = v);
-                  _commitEdit(immediate: true);
-                },
-              ),
-              MenuSwitchItem(
-                label: 'label_delay_until_recursion'.tr(),
-                value: _eDelayUntilRecursion,
-                onChanged: (v) {
-                  setState(() => _eDelayUntilRecursion = v);
-                  _commitEdit(immediate: true);
-                },
-              ),
-              _numberField('label_probability'.tr(), _eProbability!),
             ],
           ),
 
-          // Temporal Logic
-          MenuGroup(
-            header: 'section_temporal_logic'.tr(),
-            helpTerm: 'lorebook-temporal',
-            items: [
-              _numberField('label_sticky'.tr(), _eSticky!),
-              _numberField('label_cooldown'.tr(), _eCooldown!),
-              _numberField('label_delay_turns'.tr(), _eDelay!),
-            ],
-          ),
-
-          // Grouping & Filter
-          MenuGroup(
-            header: 'section_grouping_filter'.tr(),
-            helpTerm: 'lorebook-group',
-            items: [
-              MenuFieldItem(
-                label: 'label_group_name'.tr(),
-                controller: _eGroup!,
-                placeholder: 'placeholder_faction'.tr(),
-                onChanged: (_) => _commitEdit(),
+          // Advanced entry overrides
+          MenuCollapsibleSection(
+            label: 'section_advanced'.tr(),
+            children: [
+              if (!_eConstant)
+                MenuGroup(
+                  header: 'lorebook_matching'.tr(),
+                  helpTerm: 'lorebook-keys',
+                  items: [
+                    MenuSelectorItem(
+                      label: 'label_logic_mode'.tr(),
+                      currentValue: _logicLabel(_eSelectiveLogic),
+                      onTap: () => showLorebookOptionSheet<int>(
+                        context,
+                        title: 'label_logic_mode'.tr(),
+                        current: _eSelectiveLogic,
+                        options: [
+                          LorebookOption(4, 'logic_primary_only'.tr()),
+                          LorebookOption(0, 'logic_and_any'.tr()),
+                          LorebookOption(1, 'logic_and_all'.tr()),
+                          LorebookOption(2, 'logic_not_any'.tr()),
+                          LorebookOption(3, 'logic_not_all'.tr()),
+                        ],
+                        onSelect: (v) {
+                          setState(() => _eSelectiveLogic = v);
+                          _commitEdit(immediate: true);
+                        },
+                      ),
+                    ),
+                    if (_eSelectiveLogic != 4)
+                      MenuFieldItem(
+                        label: 'label_secondary_keys'.tr(),
+                        controller: _eSecondary!,
+                        placeholder: 'placeholder_filters'.tr(),
+                        onChanged: (_) => _commitEdit(),
+                      ),
+                    MenuSelectorItem(
+                      label: 'label_case_sensitive'.tr(),
+                      currentValue: _triLabel(_eCaseSensitive),
+                      onTap: () => showLorebookOptionSheet<String>(
+                        context,
+                        title: 'label_case_sensitive'.tr(),
+                        current: _triKey(_eCaseSensitive),
+                        options: [
+                          LorebookOption('null', 'match_global'.tr()),
+                          LorebookOption('true', 'on'.tr()),
+                          LorebookOption('false', 'off'.tr()),
+                        ],
+                        onSelect: (v) {
+                          setState(() => _eCaseSensitive = _triValue(v));
+                          _commitEdit(immediate: true);
+                        },
+                      ),
+                    ),
+                    MenuSelectorItem(
+                      label: 'label_match_whole_words'.tr(),
+                      currentValue: _triLabel(_eMatchWholeWords),
+                      onTap: () => showLorebookOptionSheet<String>(
+                        context,
+                        title: 'label_match_whole_words'.tr(),
+                        current: _triKey(_eMatchWholeWords),
+                        options: [
+                          LorebookOption('null', 'match_global'.tr()),
+                          LorebookOption('true', 'match_whole_words_st'.tr()),
+                          LorebookOption('false', 'off'.tr()),
+                        ],
+                        onSelect: (v) {
+                          setState(() => _eMatchWholeWords = _triValue(v));
+                          _commitEdit(immediate: true);
+                        },
+                      ),
+                    ),
+                    MenuSwitchItem(
+                      label: 'label_group_scoring'.tr(),
+                      value: _eUseGroupScoring,
+                      onChanged: (v) {
+                        setState(() => _eUseGroupScoring = v);
+                        _commitEdit(immediate: true);
+                      },
+                    ),
+                  ],
+                ),
+              MenuGroup(
+                header: 'section_scan_recursion'.tr(),
+                helpTerm: 'lorebook-recursion',
+                items: [
+                  MenuSwitchItem(
+                    label: 'label_prevent_recursion'.tr(),
+                    value: _ePreventRecursion,
+                    onChanged: (v) {
+                      setState(() => _ePreventRecursion = v);
+                      _commitEdit(immediate: true);
+                    },
+                  ),
+                  MenuSwitchItem(
+                    label: 'label_delay_until_recursion'.tr(),
+                    value: _eDelayUntilRecursion,
+                    onChanged: (v) {
+                      setState(() => _eDelayUntilRecursion = v);
+                      _commitEdit(immediate: true);
+                    },
+                  ),
+                  _numberField('label_probability'.tr(), _eProbability!),
+                ],
               ),
-              _numberField('label_group_weight'.tr(), _eGroupWeight!),
-              MenuFieldItem(
-                label: 'label_character_filter'.tr(),
-                controller: _eCharFilter!,
-                placeholder: 'placeholder_char_names'.tr(),
-                onChanged: (_) => _commitEdit(),
+              MenuGroup(
+                header: 'section_temporal_logic'.tr(),
+                helpTerm: 'lorebook-temporal',
+                items: [
+                  _numberField('label_sticky'.tr(), _eSticky!),
+                  _numberField('label_cooldown'.tr(), _eCooldown!),
+                  _numberField('label_delay_turns'.tr(), _eDelay!),
+                ],
               ),
-              MenuSwitchItem(
-                label: 'label_exclude_characters'.tr(),
-                value: _eCharFilterExclude,
-                onChanged: (v) {
-                  setState(() => _eCharFilterExclude = v);
-                  _commitEdit(immediate: true);
-                },
-              ),
-              MenuSwitchItem(
-                label: 'label_ignore_budget'.tr(),
-                value: _eIgnoreBudget,
-                onChanged: (v) {
-                  setState(() => _eIgnoreBudget = v);
-                  _commitEdit(immediate: true);
-                },
+              MenuGroup(
+                header: 'section_grouping_filter'.tr(),
+                helpTerm: 'lorebook-group',
+                items: [
+                  MenuFieldItem(
+                    label: 'label_group_name'.tr(),
+                    controller: _eGroup!,
+                    placeholder: 'placeholder_faction'.tr(),
+                    onChanged: (_) => _commitEdit(),
+                  ),
+                  _numberField('label_group_weight'.tr(), _eGroupWeight!),
+                  MenuFieldItem(
+                    label: 'label_character_filter'.tr(),
+                    controller: _eCharFilter!,
+                    placeholder: 'placeholder_char_names'.tr(),
+                    onChanged: (_) => _commitEdit(),
+                  ),
+                  MenuSwitchItem(
+                    label: 'label_exclude_characters'.tr(),
+                    value: _eCharFilterExclude,
+                    onChanged: (v) {
+                      setState(() => _eCharFilterExclude = v);
+                      _commitEdit(immediate: true);
+                    },
+                  ),
+                  MenuSwitchItem(
+                    label: 'label_ignore_budget'.tr(),
+                    value: _eIgnoreBudget,
+                    onChanged: (v) {
+                      setState(() => _eIgnoreBudget = v);
+                      _commitEdit(immediate: true);
+                    },
+                  ),
+                ],
               ),
             ],
           ),

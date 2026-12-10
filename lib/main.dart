@@ -12,7 +12,6 @@ import 'core/diagnostics/app_log.dart';
 import 'core/platform/desktop_window.dart';
 import 'core/platform/screen_orientation.dart';
 import 'core/services/dev_mode_flag_migration.dart';
-import 'core/services/preset_seeder.dart';
 import 'features/catalog/services/janitor_webview_proxy.dart';
 import 'features/catalog/services/janny_webview_proxy.dart';
 
@@ -34,21 +33,6 @@ Future<void> main() async {
         stack: stackTrace,
         library: 'startup',
         context: ErrorDescription('dev mode flag reset failed'),
-      ),
-    );
-  }
-  // Before the app opens: it reads `activePresetId` during startup, and a
-  // first run has to find the choice already made rather than watch it change
-  // underneath the first frames.
-  try {
-    await applyFirstRunPresetChoice();
-  } catch (error, stackTrace) {
-    FlutterError.reportError(
-      FlutterErrorDetails(
-        exception: error,
-        stack: stackTrace,
-        library: 'startup',
-        context: ErrorDescription('first-run preset choice failed'),
       ),
     );
   }

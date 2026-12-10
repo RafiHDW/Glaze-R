@@ -187,8 +187,8 @@ List<ScannedEntry> scanLorebooks({
     return scanSourceByDepth.putIfAbsent((depth, caseSensitive), () {
       lorebookScanSourceBuilds++;
       final messages = historyTextFor(depth, caseSensitive: caseSensitive);
-      if (caseSensitive) return '$messages$scanText';
-      return '$messages${lowerScanText ??= scanText.toLowerCase()}';
+      if (caseSensitive) return '$messages\n$scanText';
+      return '$messages\n${lowerScanText ??= scanText.toLowerCase()}';
     });
   }
 
