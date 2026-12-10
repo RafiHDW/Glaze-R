@@ -33,7 +33,6 @@ const desktopFloatingViews = <String, String?>{
   // `?id=<script>&scope=global|preset|studio[&preset=<id>]`.
   'regex-editor': null,
   'about': '/menu/about',
-  'hall-of-fame': '/menu/about/hall-of-fame',
   'logs': '/menu/logs',
   // `?path=<file>`.
   'log-view': null,

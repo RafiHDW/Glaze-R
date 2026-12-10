@@ -12,7 +12,6 @@ import '../../../features/plugins/screens/plugin_detail_screen.dart';
 import '../../../features/plugins/screens/plugins_screen.dart';
 import '../../../features/diagnostics/logs_screen.dart';
 import '../../../features/menu/about_screen.dart';
-import '../../../features/menu/hall_of_fame_screen.dart';
 import '../../../features/lorebooks/lorebook_editor_screen.dart';
 import '../../../features/menu/menu_screen.dart';
 import '../../../features/personas/persona_list_screen.dart';
@@ -365,7 +364,6 @@ String desktopWindowTitle(String viewId) => switch (desktopViewName(viewId)) {
   'lorebook-editor' => 'menu_lorebooks'.tr(),
   'regex-editor' => 'regex_editor'.tr(),
   'about' => 'menu_about'.tr(),
-  'hall-of-fame' => 'about_hall_of_fame'.tr(),
   'logs' || 'log-view' => 'logs_title'.tr(),
   'sync' => 'menu_cloud_sync'.tr(),
   'backup' => 'menu_backup'.tr(),
@@ -386,7 +384,6 @@ IconData _windowIcon(String viewId) => switch (desktopViewName(viewId)) {
   'lorebook-editor' => Icons.menu_book_rounded,
   'regex-editor' => Icons.code_rounded,
   'about' => Icons.info_outline_rounded,
-  'hall-of-fame' => Icons.emoji_events_rounded,
   'logs' || 'log-view' => Icons.receipt_long_rounded,
   'sync' => Icons.cloud_sync_rounded,
   'backup' => Icons.backup_rounded,
@@ -434,7 +431,6 @@ Widget desktopWindowContent(String viewId) {
       presetId: view.queryParameters['preset'],
     ),
     'about' => const AboutScreen(),
-    'hall-of-fame' => const HallOfFameScreen(),
     'logs' => const LogsScreen(),
     'log-view' => LogViewerScreen(path: view.queryParameters['path'] ?? ''),
     'sync' => const SyncSheet(),

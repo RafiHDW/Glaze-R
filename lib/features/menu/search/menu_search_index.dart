@@ -1,28 +1,17 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../core/platform/haptics.dart';
 import '../../../core/platform/screen_orientation.dart';
 import '../../../core/platform/system_settings.dart';
 import '../../../shared/shell/desktop/desktop_floating_provider.dart';
-import '../../catalog/widgets/third_party_providers_screen.dart';
-import '../../plugins/screens/plugins_screen.dart';
-import '../menu_actions.dart';
 import 'menu_search_entry.dart';
 
-/// Every row the More tab search can find, in menu order.
+/// Every row the App Settings search can find, in settings order.
 ///
 /// Rebuilt on each query so labels follow the active locale. Keep it in sync
-/// with `menu_screen.dart` and the settings groups in
-/// `features/settings/widgets/app_settings_groups.dart`: an entry pointing at a
-/// row that no longer exists is worse than no entry at all.
-List<MenuSearchEntry> buildMenuSearchIndex() => [
-  ..._menuEntries(),
-  ...buildSettingsSearchIndex(),
-];
-
-/// Just the App Settings rows — what the settings screen's own search covers.
+/// with the settings groups in `features/settings/widgets/app_settings_groups.dart`:
+/// an entry pointing at a row that no longer exists is worse than no entry at all.
 List<MenuSearchEntry> buildSettingsSearchIndex() {
   final settings = ['menu_menu_title'.tr(), 'section_settings'.tr()];
 
@@ -364,133 +353,6 @@ List<MenuSearchEntry> buildSettingsSearchIndex() {
       Icons.restart_alt_rounded,
       const ['reset', 'defaults', 'сброс', 'по умолчанию'],
       groupKey: 'settings_group_advanced',
-    ),
-  ];
-}
-
-// ── More tab, top level ──────────────────────────────────────────────────────
-
-List<MenuSearchEntry> _menuEntries() {
-  final more = ['menu_menu_title'.tr()];
-  final help = [...more, 'section_help'.tr()];
-  return [
-    MenuSearchEntry(
-      title: 'menu_app_settings'.tr(),
-      description: 'menu_app_settings_hint'.tr(),
-      breadcrumb: more,
-      icon: Icons.settings_outlined,
-      keywords: const ['settings', 'настройки'],
-      open: (context) => goOrFloat(context, 'settings', push: true),
-    ),
-    MenuSearchEntry(
-      title: 'menu_third_party_providers'.tr(),
-      description: 'menu_third_party_providers_hint'.tr(),
-      breadcrumb: more,
-      icon: Icons.extension_outlined,
-      keywords: const [
-        'janitor',
-        'janny',
-        'datacat',
-        'chub',
-        'saucepan',
-        'catalog',
-        'каталог',
-        'провайдеры',
-      ],
-      open: (context) => openThirdPartyProvidersScreen(context),
-    ),
-    MenuSearchEntry(
-      title: 'menu_plugins'.tr(),
-      description: 'menu_plugins_hint'.tr(),
-      breadcrumb: more,
-      icon: Icons.widgets_outlined,
-      keywords: const ['plugins', 'tavo', 'tpg', 'плагины', 'расширения'],
-      open: (context) => openPluginsScreen(context),
-    ),
-    MenuSearchEntry(
-      title: 'menu_backups'.tr(),
-      description: 'menu_backups_hint'.tr(),
-      breadcrumb: more,
-      icon: Icons.backup_outlined,
-      keywords: const ['backup', 'export', 'import', 'бэкап', 'резервная'],
-      open: (context) {
-        if (!floatOnDesktop(context, 'backup', push: true)) {
-          openBackupsSheet(context);
-        }
-      },
-    ),
-    MenuSearchEntry(
-      title: 'menu_cloud_sync'.tr(),
-      description: 'menu_cloud_sync_hint'.tr(),
-      breadcrumb: more,
-      icon: Icons.sync_rounded,
-      keywords: const ['sync', 'cloud', 'синхронизация', 'облако'],
-      open: (context) {
-        if (!floatOnDesktop(context, 'sync', push: true)) {
-          openCloudSyncSheet(context);
-        }
-      },
-    ),
-    MenuSearchEntry(
-      title: 'menu_about'.tr(),
-      description: 'menu_about_hint'.tr(),
-      breadcrumb: more,
-      icon: Icons.info_outline_rounded,
-      keywords: const ['version', 'версия', 'о приложении'],
-      open: (context) => goOrFloat(context, 'about', push: true),
-    ),
-    MenuSearchEntry(
-      title: 'logs_title'.tr(),
-      description: 'logs_menu_hint'.tr(),
-      breadcrumb: help,
-      icon: Icons.receipt_long_outlined,
-      keywords: const [
-        'logs',
-        'crash',
-        'bug',
-        'журнал',
-        'логи',
-        'краш',
-        'сбой',
-      ],
-      open: (context) => goOrFloat(context, 'logs', push: true),
-    ),
-    MenuSearchEntry(
-      title: 'update_section_header'.tr(),
-      breadcrumb: [...more, 'menu_about'.tr()],
-      icon: Icons.system_update_alt_rounded,
-      keywords: const ['update', 'обновление'],
-      open: (context) => goOrFloat(context, 'about', push: true),
-    ),
-    MenuSearchEntry(
-      title: 'about_hall_of_fame'.tr(),
-      breadcrumb: [...more, 'menu_about'.tr()],
-      icon: Icons.emoji_events_outlined,
-      keywords: const ['donators', 'зал славы'],
-      open: (context) => goOrFloat(context, 'hall-of-fame', push: true),
-    ),
-    MenuSearchEntry(
-      title: 'about_license_header'.tr(),
-      breadcrumb: [...more, 'menu_about'.tr()],
-      icon: Icons.gavel_rounded,
-      keywords: const ['agpl', 'licence', 'лицензия'],
-      open: (context) => goOrFloat(context, 'about', push: true),
-    ),
-    MenuSearchEntry(
-      title: 'menu_glossary'.tr(),
-      description: 'menu_glossary_hint'.tr(),
-      breadcrumb: help,
-      icon: Icons.menu_book_rounded,
-      keywords: const ['glossary', 'terms', 'глоссарий', 'термины'],
-      open: (context) => context.push('/menu/glossary'),
-    ),
-    MenuSearchEntry(
-      title: 'onboarding_replay'.tr(),
-      description: 'onboarding_replay_hint'.tr(),
-      breadcrumb: help,
-      icon: Icons.replay_rounded,
-      keywords: const ['tutorial', 'onboarding', 'обучение'],
-      open: (context) => replayOnboarding(context),
     ),
   ];
 }

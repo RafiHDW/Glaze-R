@@ -65,19 +65,4 @@ void main() {
       reason: '${expected.difference(ids)}',
     );
   });
-
-  test('the More index carries the settings entries too', () {
-    final settings = buildSettingsSearchIndex();
-    final all = buildMenuSearchIndex();
-    expect(all.length, greaterThan(settings.length));
-    for (final entry in settings) {
-      expect(
-        all.any(
-          (e) => e.settingId == entry.settingId && e.title == entry.title,
-        ),
-        isTrue,
-        reason: '${entry.title} missing from the More index',
-      );
-    }
-  });
 }
