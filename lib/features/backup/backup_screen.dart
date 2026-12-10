@@ -11,6 +11,7 @@ import '../../core/services/backup/tavo_backup_importer.dart';
 import '../../core/services/backup_service.dart';
 import '../../core/services/onboarding_service.dart';
 import '../../core/state/shared_prefs_provider.dart';
+import '../../shared/shell/desktop/desktop_floating_provider.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../shared/widgets/glaze_error_dialog.dart';
 import '../../shared/widgets/glaze_spinner.dart';
@@ -21,7 +22,14 @@ import 'backup_provider.dart';
 
 class BackupScreen extends ConsumerStatefulWidget {
   final bool fromOnboarding;
-  const BackupScreen({super.key, this.fromOnboarding = false});
+  @visibleForTesting
+  final bool initialImportComplete;
+
+  const BackupScreen({
+    super.key,
+    this.fromOnboarding = false,
+    this.initialImportComplete = false,
+  });
 
   @override
   ConsumerState<BackupScreen> createState() => _BackupScreenState();
@@ -33,7 +41,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
   bool _isExporting = false;
   bool _includeApiKeys = false;
   bool _isImporting = false;
-  bool _importComplete = false;
+  late bool _importComplete = widget.initialImportComplete;
   bool _hasCleared = false;
   int _importStage = 0;
   String _importProgressText = '';
@@ -97,7 +105,9 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
             _blockClose();
             return;
           }
-          Navigator.of(context).maybePop();
+          if (!popDesktopWindow(context)) {
+            Navigator.of(context).maybePop();
+          }
         },
         body: Builder(
           builder: (innerContext) => AnimatedSwitcher(
@@ -372,8 +382,15 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
       await markOnboardingComplete();
     }
     if (!mounted) return;
-    final rootNav = Navigator.of(context, rootNavigator: true);
-    rootNav.pop();
+    // On desktop Tools -> Backups, BackupScreen lives in a floating
+    // DesktopWindow rather than a Navigator route; popping rootNav there
+    // pops GoRouter's only shell page and blanks the app.
+    if (!popDesktopWindow(context)) {
+      final rootNav = Navigator.of(context, rootNavigator: true);
+      if (rootNav.canPop()) {
+        rootNav.pop();
+      }
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       GlazeApp.restartApp();
     });

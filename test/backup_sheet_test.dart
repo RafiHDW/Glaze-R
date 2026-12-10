@@ -5,9 +5,11 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:glaze_flutter/core/services/backup_service.dart';
 import 'package:glaze_flutter/features/backup/backup_provider.dart';
 import 'package:glaze_flutter/features/backup/backup_screen.dart';
+import 'package:glaze_flutter/shared/shell/desktop/desktop_floating_provider.dart';
 
 /// Without EasyLocalization `.tr()` returns the key, which is what these
 /// assertions read: the question is *which* string the button asks for.
@@ -84,5 +86,103 @@ void main() {
       expect(en['backup_progress_preparing'], contains('import'));
       expect(en['backup_progress_preparing_export'], contains('export'));
     });
+  });
+
+  group('reload after restore', () {
+    testWidgets(
+      'desktop floating window reload closes window without popping GoRouter root',
+      (tester) async {
+        final container = ProviderContainer(
+          overrides: [
+            backupServiceProvider.overrideWith(
+              (ref) => Completer<BackupService>().future,
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        final windowId = container
+            .read(desktopWindowsProvider.notifier)
+            .open('backup');
+        final router = GoRouter(
+          routes: [
+            GoRoute(
+              path: '/',
+              builder: (_, _) => DesktopWindowScope(
+                windowId: windowId,
+                child: const BackupScreen(initialImportComplete: true),
+              ),
+            ),
+          ],
+        );
+        addTearDown(router.dispose);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp.router(routerConfig: router),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('btn_reload'), findsOneWidget);
+        await tester.tap(find.text('btn_reload'));
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(container.read(desktopWindowsProvider), isEmpty);
+      },
+    );
+
+    testWidgets(
+      'modal sheet reload pops sheet without popping GoRouter root',
+      (tester) async {
+        final router = GoRouter(
+          routes: [
+            GoRoute(
+              path: '/',
+              builder: (context, _) => Scaffold(
+                body: Center(
+                  child: TextButton(
+                    onPressed: () => Navigator.of(context, rootNavigator: true)
+                        .push<void>(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const BackupScreen(
+                              initialImportComplete: true,
+                            ),
+                          ),
+                        ),
+                    child: const Text('open'),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+        addTearDown(router.dispose);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              backupServiceProvider.overrideWith(
+                (ref) => Completer<BackupService>().future,
+              ),
+            ],
+            child: MaterialApp.router(routerConfig: router),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('open'));
+        await tester.pumpAndSettle();
+        expect(find.text('btn_reload'), findsOneWidget);
+
+        await tester.tap(find.text('btn_reload'));
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.text('open'), findsOneWidget);
+      },
+    );
   });
 }
