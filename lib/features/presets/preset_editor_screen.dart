@@ -32,7 +32,6 @@ import 'preset_deletion.dart';
 import 'preset_image.dart';
 import 'preset_list_provider.dart';
 import 'preset_export.dart';
-import '../studio/widgets/studio_preset_options_sheet.dart';
 import 'widgets/preset_block_group_row.dart';
 import 'widgets/preset_block_row.dart';
 import 'widgets/preset_dashboard_card.dart';
@@ -883,7 +882,7 @@ class PresetEditorBodyState extends ConsumerState<PresetEditorBody> {
   }
 
   Future<void> _deleteFolder(PresetBlockFolder folder) async {
-    final confirmed = await confirmStudioDelete(
+    final confirmed = await confirmPresetDelete(
       context,
       title: 'folder_delete_title'.tr(),
       description: 'preset_block_folder_delete_confirm'.tr(args: [folder.name]),

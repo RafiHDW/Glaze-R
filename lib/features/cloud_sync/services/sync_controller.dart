@@ -18,15 +18,12 @@ import '../../personas/persona_list_provider.dart';
 import '../../presets/preset_list_provider.dart';
 import '../../settings/api_list_provider.dart';
 import '../../settings/app_settings_provider.dart';
-import '../../card_rewrite/card_rewriter_recovery_view_service.dart';
 import '../../chat/chat_provider.dart';
 import '../../chat/chat_session_service.dart';
 import '../../chat/composer_empty_action_provider.dart';
 import '../../chat/composer_pins_provider.dart';
 import '../../chat/hidden_composer_actions_provider.dart';
 import '../../chat/quick_replies_provider.dart';
-import '../../chat/services/collector_view_service.dart';
-import '../../chat/services/reconciler_view_service.dart';
 import '../../chat/state/magic_drawer_stats_cache.dart';
 import '../../chat_history/chat_history_provider.dart';
 import '../../plugins/providers/plugin_library_provider.dart'
@@ -378,9 +375,6 @@ class SyncController {
     // (for example a Card Rewriter variant fork) become visible immediately.
     ChatSessionService.clearCache();
     _ref.invalidate(chatProvider, asReload: true);
-    _ref.invalidate(reconcilerViewProvider, asReload: true);
-    _ref.invalidate(collectorViewProvider, asReload: true);
-    _ref.invalidate(cardRewriterRecoveryViewsProvider, asReload: true);
 
     _ref.invalidate(charactersProvider);
     _ref.invalidate(personaListProvider);

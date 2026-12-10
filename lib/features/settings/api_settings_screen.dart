@@ -35,7 +35,7 @@ import '../../shared/widgets/glaze_toast.dart';
 import '../../shared/widgets/sheet_view.dart';
 import 'api_config_draft.dart';
 import 'context_budget_check.dart';
-import '../studio/widgets/studio_slots_tab.dart';
+import 'widgets/auxiliary_slots_tab.dart';
 import 'api_list_provider.dart';
 import 'api_preset_selection_provider.dart';
 import 'api_preset_sort.dart';
@@ -635,7 +635,7 @@ class _ApiSettingsScreenState extends ConsumerState<ApiSettingsScreen> {
                         index: _tab,
                         child: switch (_tab) {
                           0 => _buildLlmTab(list, activeName),
-                          _ => StudioSlotsTab(
+                          _ => AuxiliarySlotsTab(
                             controller: _agentsScrollController,
                             memoryBookSlotKey: _memoryBookSlotKey,
                           ),

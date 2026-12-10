@@ -101,24 +101,6 @@ void main() {
     expect(result, isFalse);
   });
 
-  testWidgets('an agentic preset adds the agents sentence', (tester) async {
-    await _pumpButton(
-      tester,
-      settings: const AppSettings(),
-      agentsActive: true,
-      onPressed: (context, ref) => confirmMessageDeletion(context, ref),
-      onResult: (_) {},
-    );
-
-    await tester.tap(find.text('go'));
-    await tester.pumpAndSettle();
-
-    expect(
-      find.textContaining('delete_messages_warning_agents'),
-      findsOneWidget,
-    );
-  });
-
   testWidgets('an enabled MemoryBook adds the memory sentence', (tester) async {
     await _pumpButton(
       tester,

@@ -21,11 +21,9 @@ import '../../core/services/file_export_service.dart';
 import '../../core/state/active_selection_provider.dart';
 import '../../core/state/folder_provider.dart';
 import '../../core/state/global_regex_provider.dart';
-import '../../core/state/studio_feature_provider.dart';
 import '../../core/state/studio_regex_provider.dart';
 import '../../core/utils/id_generator.dart';
 import '../presets/preset_list_provider.dart';
-import '../studio/studio_injection_points.dart';
 import 'regex_list_controls.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../shared/widgets/folder_section.dart';
@@ -406,8 +404,7 @@ class _RegexSheetState extends ConsumerState<RegexSheet> {
   /// The Studio master switch decides it — except when the sheet was opened to
   /// edit one named preset (the preset editor's own "Regex" row), where the
   /// caller has already said which preset's scripts it means.
-  bool get _agentMode =>
-      widget.presetId == null && ref.read(studioFeatureEnabledProvider);
+  bool get _agentMode => false;
 
   void _showAddMenu(BuildContext context) {
     // Inside a level, what is added lands there.
@@ -814,8 +811,7 @@ class _RegexSheetState extends ConsumerState<RegexSheet> {
     // the two are mutually exclusive — so the agent scripts do not sit beside
     // the chat preset's, they take their place. Watched here (rather than read
     // through [_agentMode]) so flipping the switch rebuilds the list.
-    final studioEnabled =
-        widget.presetId == null && ref.watch(studioFeatureEnabledProvider);
+    const studioEnabled = false;
 
     final presets = presetsAsync.value ?? [];
     final effectivePresetId = widget.presetId ?? activePresetId;
@@ -2078,23 +2074,6 @@ class _RegexEditViewState extends State<_RegexEditView> {
             ),
           ),
       children: [
-        if (widget.studioStages != null)
-          MenuGroup(
-            header: 'regex_studio_stages'.tr(),
-            description: 'regex_studio_stages_description'.tr(),
-            items: studioRegexStages.map((stage) {
-              return _CheckboxOption(
-                key: ValueKey('studio-regex-stage-$stage'),
-                label: studioInjectionPointLabel(stage),
-                value: widget.studioStages!.contains(stage),
-                onChanged: (enabled) {
-                  final stages = Set<String>.from(widget.studioStages!);
-                  enabled ? stages.add(stage) : stages.remove(stage);
-                  widget.onStudioStagesChanged?.call(stages);
-                },
-              );
-            }).toList(),
-          ),
         MenuGroup(
           header: 'regex_script_settings'.tr(),
           items: [

@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/state/db_provider.dart';
 import '../../../core/state/memory_settings_provider.dart';
-import '../../../core/state/studio_feature_provider.dart';
 import '../../../shared/widgets/glaze_bottom_sheet.dart';
 import '../../settings/app_settings_provider.dart';
 
@@ -26,9 +25,6 @@ Future<bool> confirmMessageDeletion(
   if (settings?.confirmMessageDelete == false) return true;
 
   final warning = <String>['delete_messages_warning_base'.tr()];
-  if (await _agentsInUse(ref)) {
-    warning.add('delete_messages_warning_agents'.tr());
-  }
   if (await _memoryBookInUse(ref, sessionId)) {
     warning.add('delete_messages_warning_memory'.tr());
   }
@@ -57,16 +53,6 @@ Future<bool> confirmMessageDeletion(
     ],
   );
   return result ?? false;
-}
-
-/// An agentic preset is active, so its agents hold tracker state that the
-/// delete rolls back.
-Future<bool> _agentsInUse(WidgetRef ref) async {
-  try {
-    return await ref.read(studioFeatureSettledProvider.future);
-  } catch (_) {
-    return false;
-  }
 }
 
 /// A MemoryBook is enabled for the session, so entries anchored to the deleted

@@ -119,9 +119,7 @@ class _CharacterDetailSheetLauncherState
   Future<void> _show() async {
     final location = GoRouterState.of(context).uri.path;
     final isSubRoute =
-        location.endsWith('/edit') ||
-        location.endsWith('/gallery') ||
-        location.startsWith('/character/${widget.charId}/rewrite/');
+        location.endsWith('/edit') || location.endsWith('/gallery');
     if (isSubRoute) return;
     String? navTarget;
     try {
