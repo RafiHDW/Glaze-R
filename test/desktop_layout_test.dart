@@ -97,22 +97,32 @@ void main() {
       return isDesktop;
     }
 
-    testWidgets('touch devices use desktop only in landscape', (tester) async {
-      // Phone held upright.
-      expect(await reportsDesktop(tester, const Size(400, 800)), isFalse);
-      // A tablet upright stays on the phone layout even when its width clears
-      // the breakpoint on paper.
-      expect(await reportsDesktop(tester, const Size(800, 1280)), isFalse);
-      // Rotating the tablet to landscape turns on the desktop layout…
-      expect(await reportsDesktop(tester, const Size(1280, 800)), isTrue);
-      // …and the 11" tablet's own portrait size is below the breakpoint anyway.
-      expect(
-        await reportsDesktop(
-          tester,
-          const Size(kTabletShortestSideBreakpoint, 960),
-        ),
-        isFalse,
-      );
+    testWidgets(
+      'iPad uses desktop only in landscape',
+      (tester) async {
+        // Phone held upright.
+        expect(await reportsDesktop(tester, const Size(400, 800)), isFalse);
+        // A tablet upright stays on the phone layout even when its width clears
+        // the breakpoint on paper.
+        expect(await reportsDesktop(tester, const Size(800, 1280)), isFalse);
+        // Rotating the tablet to landscape turns on the desktop layout…
+        expect(await reportsDesktop(tester, const Size(1280, 800)), isTrue);
+        // …and the 11" tablet's own portrait size is below the breakpoint anyway.
+        expect(
+          await reportsDesktop(
+            tester,
+            const Size(kTabletShortestSideBreakpoint, 960),
+          ),
+          isFalse,
+        );
+      },
+      variant: const TargetPlatformVariant({TargetPlatform.iOS}),
+    );
+
+    testWidgets('Android tablets keep the bottom navigation layout', (
+      tester,
+    ) async {
+      expect(await reportsDesktop(tester, const Size(1280, 800)), isFalse);
     });
 
     testWidgets('a phone turned sideways keeps the phone layout', (

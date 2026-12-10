@@ -50,11 +50,7 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
     });
   }
 
-  /// Screens pad their bodies by [navHeightProvider], which [GlassNavBar]
-  /// publishes once on mount and never clears. A suppressed bar — or the
-  /// desktop layout, where the bar does not exist at all — would leave that
-  /// stale height behind as an empty strip, so zero it while the bar is gone;
-  /// it re-measures when it comes back.
+  /// Removes the bottom inset when [GlassNavBar] leaves the layout.
   void _clearNavHeight() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -86,7 +82,6 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
     final currentIndex = widget.navigationShell.currentIndex;
     _publishShell();
     _revealHeaderOnBranchChange(currentIndex);
-    final location = GoRouterState.of(context).uri.toString();
     final isDesktop = isDesktopLayout(context);
 
     // The branch cross-fade is owned entirely by [FadeBranchContainer] (the
@@ -96,12 +91,6 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
     // outer fade completes, flashing a frame of the previous screen at the end
     // of the transition (most visible on iOS).
     if (isDesktop) {
-      // [GlassNavBar] never mounts here, but it may have published its height
-      // before the layout switched (the desktop layout can be entered at
-      // runtime by turning "force mobile layout" off). That stale value is
-      // read by every screen's bottom padding and by [SheetView], so it would
-      // reserve an empty strip along the bottom of the desktop layout until
-      // the app restarts. Zero it for as long as the desktop layout is live.
       _clearNavHeight();
       return widget.navigationShell;
     }
@@ -110,41 +99,25 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
         !kIsWeb &&
         (defaultTargetPlatform == TargetPlatform.iOS ||
             defaultTargetPlatform == TargetPlatform.macOS);
-    final hideNavBarRoutes = <String>{
-      '/menu/about',
-      '/menu/settings',
-      '/menu/themes',
-    };
-    // A full-height editor can claim the bar away while it is open (see
-    // [NavBarSuppressor]); route-based hiding alone cannot see it, because such
-    // an editor lives inline inside a sheet rather than on its own route.
+    // Inline editors can hide navigation through [NavBarSuppressor].
     final navSuppressed = ref.watch(navBarSuppressionProvider).isNotEmpty;
-    if (navSuppressed) _clearNavHeight();
-    final inChat = location.startsWith('/chat/');
-    final showTabs =
-        !navSuppressed &&
-        !inChat &&
-        !hideNavBarRoutes.any((r) => location.startsWith(r));
-    // A phone held sideways moves the tabs to a rail down one side (the right
-    // unless the user picked the left): a bottom bar would take a fifth of the
-    // short side away from the lists.
     final landscape = isPhoneLandscape(context);
-    final showNavBar = showTabs && !landscape;
-    final showRail = showTabs && landscape;
+    final useLandscapeRail =
+        landscape && defaultTargetPlatform != TargetPlatform.android;
+    final showNavBar = !navSuppressed && !useLandscapeRail;
+    final showRail = !navSuppressed && useLandscapeRail;
     final railLeft = ref.watch(
       appSettingsProvider.select((s) => s.value?.navRailLeft ?? false),
     );
     // Screens pad their bottoms by the bar's height; the rail takes none.
-    if (showRail) _clearNavHeight();
+    if (!showNavBar) _clearNavHeight();
     final padding = MediaQuery.paddingOf(context);
     // Sideways, the content keeps clear of both side insets (a notch or camera
     // cutout sits on one of them) — the rail's side by the rail, which sits
     // inside its inset, the other by a plain gap — so no screen has to deal
     // with them itself. The content stops short of the pill, not of the rail's
-    // outer gap: the screens carry their own side padding. The chat is the
-    // exception: its background runs edge to edge and its column keeps clear
-    // of the cutouts on its own (see `ChatColumnWidth`).
-    final insetSides = landscape && !inChat;
+    // outer gap: the screens carry their own side padding.
+    final insetSides = landscape;
     final railRoom = showRail
         ? glassNavRailExtent(context, left: railLeft) - kGlassNavRailMargin
         : 0.0;
@@ -243,11 +216,17 @@ class _PersistentHeader extends ConsumerWidget {
     // down, in step with any chrome the screen pins beneath it (e.g. the
     // character list's tabs row), mirroring the chat header's hide-on-scroll.
     final hidden = ref.watch(shellHeaderHiddenProvider(branchIndex));
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final hideDuration = reduceMotion
+        ? Duration.zero
+        : const Duration(milliseconds: 300);
 
     // Only the app-bar row cross-fades on a screen switch; the `below` slot is
     // hoisted out below so it animates on its own (see [AnimatedHeaderBelow]).
     final appBar = AnimatedSwitcher(
-      duration: const Duration(milliseconds: 220),
+      duration: reduceMotion
+          ? Duration.zero
+          : const Duration(milliseconds: 220),
       switchInCurve: Curves.easeOutCubic,
       switchOutCurve: Curves.easeOutCubic,
       transitionBuilder: (child, animation) =>
@@ -317,11 +296,11 @@ class _PersistentHeader extends ConsumerWidget {
       ignoring: hidden,
       child: AnimatedSlide(
         offset: hidden ? const Offset(0, -1.4) : Offset.zero,
-        duration: const Duration(milliseconds: 300),
+        duration: hideDuration,
         curve: Curves.easeOutCubic,
         child: AnimatedOpacity(
           opacity: hidden ? 0.0 : 1.0,
-          duration: const Duration(milliseconds: 300),
+          duration: hideDuration,
           curve: Curves.easeOutCubic,
           child: content,
         ),
@@ -332,7 +311,7 @@ class _PersistentHeader extends ConsumerWidget {
 
 /// Cross-fade branch container, ported from the Vue `<Transition name="fade">`
 /// used in `src/App.vue`. While switching branches both old and new are
-/// visible — old fades 1 → 0 and new fades 0 → 1 simultaneously over 200ms
+/// visible — old fades 1 → 0 and new fades 0 → 1 simultaneously over 150ms
 /// with a CSS `ease` curve.
 class FadeBranchContainer extends StatefulWidget {
   final int currentIndex;
@@ -352,7 +331,7 @@ class _FadeBranchContainerState extends State<FadeBranchContainer>
     with SingleTickerProviderStateMixin {
   // CSS `ease` ≈ cubic-bezier(0.25, 0.1, 0.25, 1.0)
   static const _curve = Cubic(0.25, 0.1, 0.25, 1.0);
-  static const _duration = Duration(milliseconds: 200);
+  static const _duration = Duration(milliseconds: 150);
 
   late final AnimationController _controller;
   late int _displayIndex;
@@ -376,7 +355,11 @@ class _FadeBranchContainerState extends State<FadeBranchContainer>
     if (widget.currentIndex != _displayIndex) {
       _previousIndex = _displayIndex;
       _displayIndex = widget.currentIndex;
-      _controller.forward(from: 0.0);
+      if (MediaQuery.disableAnimationsOf(context)) {
+        _controller.value = 1.0;
+      } else {
+        _controller.forward(from: 0.0);
+      }
     }
   }
 
@@ -424,12 +407,18 @@ class _FadeBranchContainerState extends State<FadeBranchContainer>
     // moves between idle / fading / detached — re-parenting re-attaches the
     // native surface and flashes a stale frame.
     return IgnorePointer(
-      ignoring: !isCurrent || animating,
-      child: Offstage(
-        offstage: offstage,
-        child: TickerMode(
-          enabled: involved,
-          child: Opacity(opacity: opacity, child: child),
+      ignoring: !isCurrent,
+      child: ExcludeFocus(
+        excluding: !isCurrent,
+        child: ExcludeSemantics(
+          excluding: !isCurrent,
+          child: Offstage(
+            offstage: offstage,
+            child: TickerMode(
+              enabled: involved,
+              child: Opacity(opacity: opacity, child: child),
+            ),
+          ),
         ),
       ),
     );

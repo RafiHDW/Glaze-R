@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../utils/id_generator.dart';
-import '../../shared/shell/desktop/desktop_layout_provider.dart';
 import '../../features/character_list/character_detail_screen.dart';
 import '../../features/character_list/character_editor_screen.dart';
 import '../../features/character_list/character_list_screen.dart';
@@ -42,7 +41,7 @@ CustomTransitionPage<void> _overlayPage({
     child: child,
     // This page's own enter/exit stays instant (zero duration, ignoring
     // `animation`) — that's the point of `_overlayPage`. But `secondaryAnimation`
-    // drives THIS route while a child route (e.g. /menu/settings) is pushed on
+    // drives THIS route while a child route (e.g. /settings/app) is pushed on
     // top of it, using the child route's own transition duration. Discarding it
     // (as a plain `child` passthrough) left this page fully opaque underneath
     // the child's push transition, so it wasn't covered until the child's
@@ -55,9 +54,9 @@ CustomTransitionPage<void> _overlayPage({
   );
 }
 
-/// Transparent cross-fade page for overlay sub-routes (e.g. `/menu/settings`).
+/// Transparent cross-fade page for overlay sub-routes (e.g. `/settings/app`).
 ///
-/// The parent overlay (`_overlayPage`, e.g. `/menu`) fades itself out via
+/// The parent overlay (`_overlayPage`, e.g. `/settings`) fades itself out via
 /// `secondaryAnimation` while a child is pushed on top. That fade-out only
 /// reads visually if the incoming child is transparent during its transition.
 /// `_adaptivePage` (MaterialPage) uses the platform's default
@@ -102,24 +101,23 @@ Page<void> _adaptivePage({
   return MaterialPage<void>(key: state.pageKey, child: child);
 }
 
-/// Constructs a [GoRouter] with the given [navigatorKey].
-///
-/// Extracted so tests can call `buildRouter(GlobalKey())` to get a fresh
-/// router with a fresh key per test — sharing [rootNavigatorKey] across
-/// tests causes GoRouter to silently skip navigation after the first test.
-GoRouter buildRouter(
-  GlobalKey<NavigatorState> navigatorKey, {
-  bool Function()? isForceMobile,
-}) => GoRouter(
+const _legacyLocations = {
+  '/menu': '/settings',
+  '/menu/settings': '/settings/app',
+  '/menu/themes': '/settings/appearance',
+  '/menu/about': '/settings/about',
+  '/menu/logs': '/settings/about/logs',
+  '/menu/logs/view': '/settings/about/logs/view',
+  '/menu/glossary': '/tools/glossary',
+  '/tools/api': '/settings/api',
+};
+
+/// Constructs a router with its own navigator key so tests can isolate it.
+GoRouter buildRouter(GlobalKey<NavigatorState> navigatorKey) => GoRouter(
   navigatorKey: navigatorKey,
   redirect: (context, state) {
-    if (state.matchedLocation == '/') {
-      final forceMobile = isForceMobile?.call() ?? false;
-      if (!forceMobile && isDesktopViewportSize(MediaQuery.sizeOf(context))) {
-        return '/characters';
-      }
-    }
-    return null;
+    final path = _legacyLocations[state.uri.path];
+    return path == null ? null : state.uri.replace(path: path).toString();
   },
   onException: (_, state, router) {
     final uri = state.uri;
@@ -169,13 +167,6 @@ GoRouter buildRouter(
                       _overlayPage(state: state, child: const ToolsScreen()),
                   routes: [
                     GoRoute(
-                      path: 'api',
-                      pageBuilder: (_, state) => _fadePage(
-                        state: state,
-                        child: const ApiSettingsScreen(startExpanded: true),
-                      ),
-                    ),
-                    GoRoute(
                       path: 'personas',
                       pageBuilder: (_, state) => _fadePage(
                         state: state,
@@ -203,6 +194,13 @@ GoRouter buildRouter(
                         child: const LorebookListScreen(startExpanded: true),
                       ),
                     ),
+                    GoRoute(
+                      path: 'glossary',
+                      pageBuilder: (_, state) => _fadePage(
+                        state: state,
+                        child: const GlossarySheet(startExpanded: true),
+                      ),
+                    ),
                   ],
                 ),
               ],
@@ -210,23 +208,28 @@ GoRouter buildRouter(
             StatefulShellBranch(
               routes: [
                 GoRoute(
-                  path: '/menu',
+                  path: '/settings',
                   pageBuilder: (_, state) =>
                       _overlayPage(state: state, child: const MenuScreen()),
                   routes: [
                     GoRoute(
-                      path: 'settings',
+                      path: 'app',
                       pageBuilder: (_, state) => _fadePage(
                         state: state,
-                        // `?highlight=` deep-links a More-tab search hit
-                        // straight to the row that matched.
                         child: AppSettingsScreen(
                           highlightId: state.uri.queryParameters['highlight'],
                         ),
                       ),
                     ),
                     GoRoute(
-                      path: 'themes',
+                      path: 'api',
+                      pageBuilder: (_, state) => _fadePage(
+                        state: state,
+                        child: const ApiSettingsScreen(startExpanded: true),
+                      ),
+                    ),
+                    GoRoute(
+                      path: 'appearance',
                       pageBuilder: (_, state) => _fadePage(
                         state: state,
                         child: const ThemePresetScreen(),
@@ -236,29 +239,26 @@ GoRouter buildRouter(
                       path: 'about',
                       pageBuilder: (_, state) =>
                           _fadePage(state: state, child: const AboutScreen()),
-                    ),
-                    GoRoute(
-                      path: 'logs',
-                      pageBuilder: (_, state) =>
-                          _fadePage(state: state, child: const LogsScreen()),
                       routes: [
                         GoRoute(
-                          path: 'view',
+                          path: 'logs',
                           pageBuilder: (_, state) => _fadePage(
                             state: state,
-                            child: LogViewerScreen(
-                              path: state.uri.queryParameters['path'] ?? '',
-                            ),
+                            child: const LogsScreen(),
                           ),
+                          routes: [
+                            GoRoute(
+                              path: 'view',
+                              pageBuilder: (_, state) => _fadePage(
+                                state: state,
+                                child: LogViewerScreen(
+                                  path: state.uri.queryParameters['path'] ?? '',
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ],
-                    ),
-                    GoRoute(
-                      path: 'glossary',
-                      pageBuilder: (_, state) => _fadePage(
-                        state: state,
-                        child: const GlossarySheet(startExpanded: true),
-                      ),
                     ),
                   ],
                 ),
@@ -331,8 +331,5 @@ GoRouter buildRouter(
 );
 
 final routerProvider = Provider<GoRouter>(
-  (ref) => buildRouter(
-    rootNavigatorKey,
-    isForceMobile: () => ref.read(forceMobileLayoutProvider),
-  ),
+  (ref) => buildRouter(rootNavigatorKey),
 );

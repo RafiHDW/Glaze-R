@@ -43,50 +43,65 @@ void main() {
   }
 
   group('first-run wizard', () {
-    testWidgets('uses the wide wizard, not the phone flow', (tester) async {
-      await pumpDesktop(tester, const OnboardingScreen());
+    testWidgets(
+      'uses the wide wizard, not the phone flow',
+      (tester) async {
+        await pumpDesktop(tester, const OnboardingScreen());
 
-      expect(find.byType(OnboardingDesktopWizard), findsOneWidget);
-      expect(find.text('Welcome\nto Glaze'), findsOneWidget);
-      expect(find.byType(BottomSheet), findsNothing);
-    });
+        expect(find.byType(OnboardingDesktopWizard), findsOneWidget);
+        expect(find.text('Welcome\nto Glaze'), findsOneWidget);
+        expect(find.byType(BottomSheet), findsNothing);
+      },
+      variant: const TargetPlatformVariant({TargetPlatform.windows}),
+    );
 
-    testWidgets('advances and goes back through the slides', (tester) async {
-      await pumpDesktop(tester, const OnboardingScreen());
+    testWidgets(
+      'advances and goes back through the slides',
+      (tester) async {
+        await pumpDesktop(tester, const OnboardingScreen());
 
-      await tester.tap(find.text('Next'));
-      await settleRoute(tester);
-      expect(find.text('Glaze Features'), findsOneWidget);
+        await tester.tap(find.text('Next'));
+        await settleRoute(tester);
+        expect(find.text('Glaze Features'), findsOneWidget);
 
-      // Back returns to the first slide.
-      await tester.tap(find.byIcon(Icons.arrow_back).first);
-      await settleRoute(tester);
-      expect(find.text('Welcome\nto Glaze'), findsOneWidget);
-    });
+        // Back returns to the first slide.
+        await tester.tap(find.byIcon(Icons.arrow_back).first);
+        await settleRoute(tester);
+        expect(find.text('Welcome\nto Glaze'), findsOneWidget);
+      },
+      variant: const TargetPlatformVariant({TargetPlatform.windows}),
+    );
 
-    testWidgets('lays out at the narrowest desktop window', (tester) async {
-      // 768px is the desktop breakpoint; just past it is the tightest window
-      // the wide wizard has to fit into.
-      await pumpLocalized(
-        tester,
-        const DesktopScope(isDesktop: true, child: OnboardingScreen()),
-        locale: const Locale('en'),
-        surfaceSize: const Size(800, 600),
-      );
+    testWidgets(
+      'lays out at the narrowest desktop window',
+      (tester) async {
+        // The native Windows window can be resized to 720 logical pixels.
+        await pumpLocalized(
+          tester,
+          const DesktopScope(isDesktop: true, child: OnboardingScreen()),
+          locale: const Locale('en'),
+          surfaceSize: const Size(720, 600),
+        );
 
-      expect(find.byType(OnboardingDesktopWizard), findsOneWidget);
-    });
+        expect(find.byType(OnboardingDesktopWizard), findsOneWidget);
+      },
+      variant: const TargetPlatformVariant({TargetPlatform.windows}),
+    );
 
-    testWidgets('skip confirmation opens as a desktop window', (tester) async {
-      await pumpDesktop(tester, const OnboardingScreen());
+    testWidgets(
+      'skip confirmation opens as a desktop window',
+      (tester) async {
+        await pumpDesktop(tester, const OnboardingScreen());
 
-      await tester.tap(find.text('Skip Onboarding'));
-      await settleRoute(tester);
+        await tester.tap(find.text('Skip Onboarding'));
+        await settleRoute(tester);
 
-      expect(find.text('Skip Onboarding?'), findsOneWidget);
-      expect(find.byType(GlazeSheetWindow), findsOneWidget);
-      expect(find.byType(BottomSheet), findsNothing);
-    });
+        expect(find.text('Skip Onboarding?'), findsOneWidget);
+        expect(find.byType(GlazeSheetWindow), findsOneWidget);
+        expect(find.byType(BottomSheet), findsNothing);
+      },
+      variant: const TargetPlatformVariant({TargetPlatform.windows}),
+    );
   });
 
   group('catalog explainer', () {

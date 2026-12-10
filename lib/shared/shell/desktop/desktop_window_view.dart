@@ -350,7 +350,7 @@ class _WindowFrame extends ConsumerWidget {
 /// Title of [viewId] for when its screen has not published a header (yet) —
 /// also what the dock labels a window with.
 String desktopWindowTitle(String viewId) => switch (desktopViewName(viewId)) {
-  'menu' => 'menu_menu_title'.tr(),
+  'menu' => 'section_settings'.tr(),
   'settings' => 'menu_app_settings'.tr(),
   'theme-settings' => 'theme_title'.tr(),
   'third-party-providers' => 'third_party_providers_title'.tr(),
@@ -369,7 +369,7 @@ String desktopWindowTitle(String viewId) => switch (desktopViewName(viewId)) {
 };
 
 IconData _windowIcon(String viewId) => switch (desktopViewName(viewId)) {
-  'menu' => Icons.menu_rounded,
+  'menu' => Icons.settings_rounded,
   'settings' => Icons.settings_rounded,
   'theme-settings' => Icons.palette_rounded,
   'third-party-providers' => Icons.extension_rounded,

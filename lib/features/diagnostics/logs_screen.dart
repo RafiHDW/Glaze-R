@@ -142,7 +142,7 @@ class _LogsScreenState extends ConsumerState<LogsScreen> {
       useShellHeader: true,
       headerBranchIndex: 3,
       extendBodyBehindHeader: true,
-      onBack: () => context.go('/menu/about'),
+      onBack: () => context.go('/settings/about'),
       showBackground: false,
       body: crashes == null || sessions == null
           ? const Center(child: GlazeSpinner(size: 32))

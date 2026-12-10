@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 
+import 'nav_retap_provider.dart';
+
 /// Immutable description of what a shell screen wants the persistent header to
 /// show. Screens publish this into [shellHeaderProvider]; [ShellScreen] renders
 /// a single header from the topmost config of the active branch.
@@ -55,14 +57,14 @@ class ShellHeaderConfig {
 /// or null if it is not one of the four persistent-header branches.
 int? shellBranchForLocation(String location) {
   final segments = Uri.parse(location).pathSegments;
-  if (segments.isEmpty) return 0; // '/'
+  if (segments.isEmpty) return kDialogsBranchIndex;
   switch (segments.first) {
     case 'characters':
-      return 1;
+      return kCharactersBranchIndex;
     case 'tools':
-      return 2;
-    case 'menu':
-      return 3;
+      return kToolsBranchIndex;
+    case 'settings':
+      return kSettingsBranchIndex;
     default:
       return null;
   }

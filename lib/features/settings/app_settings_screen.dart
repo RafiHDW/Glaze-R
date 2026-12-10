@@ -133,7 +133,7 @@ class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen> {
       useShellHeader: true,
       headerBranchIndex: 3,
       extendBodyBehindHeader: true,
-      onBack: () => context.go('/menu'),
+      onBack: () => context.go('/settings'),
       showBackground: false,
       actions: [
         SizedBox(

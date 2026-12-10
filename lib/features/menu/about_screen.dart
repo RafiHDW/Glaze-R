@@ -11,6 +11,7 @@ import '../../core/constants/app_version.dart';
 import '../../core/services/update_check_coordinator.dart';
 import '../../core/state/dev_mode_provider.dart';
 import '../../shared/shell/desktop/desktop_floating_provider.dart';
+import '../../shared/shell/nav_height_provider.dart';
 import '../../shared/shell/shell_header_provider.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../shared/widgets/glaze_scaffold.dart';
@@ -38,16 +39,17 @@ class AboutScreen extends ConsumerWidget {
     final topPad = DetachedShellHost.of(context)
         ? 0.0
         : MediaQuery.of(context).padding.top + 74.0;
+    final bottomPad = ref.watch(navHeightProvider) + 40;
 
     return GlazeScaffold(
       title: 'menu_about'.tr(),
       useShellHeader: true,
       headerBranchIndex: 3,
       extendBodyBehindHeader: true,
-      onBack: () => context.go('/menu'),
+      onBack: () => context.go('/settings'),
       showBackground: false,
       body: ListView(
-        padding: EdgeInsets.fromLTRB(0, topPad + 8, 0, 40),
+        padding: EdgeInsets.fromLTRB(0, topPad + 8, 0, bottomPad),
         children: [
           const _HeroCard(),
           const _UpdatesSection(),

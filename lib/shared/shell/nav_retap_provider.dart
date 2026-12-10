@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 const int kDialogsBranchIndex = 0;
 const int kCharactersBranchIndex = 1;
 const int kToolsBranchIndex = 2;
-const int kMenuBranchIndex = 3;
+const int kSettingsBranchIndex = 3;
 
 /// Signal emitted when the user taps a navbar tab whose branch is **already
 /// active** (a "re-tap"). Each branch's root screen listens for its own

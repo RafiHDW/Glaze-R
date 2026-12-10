@@ -13,9 +13,9 @@ import 'desktop_window_geometry.dart';
 /// A view id may carry arguments as a query, `settings?highlight=language`;
 /// [desktopViewName] is the id without them.
 const desktopFloatingViews = <String, String?>{
-  'menu': '/menu',
-  'settings': '/menu/settings',
-  'theme-settings': '/menu/themes',
+  'menu': '/settings',
+  'settings': '/settings/app',
+  'theme-settings': '/settings/appearance',
   'third-party-providers': null,
   'plugins': null,
   // `?id=<plugin>`.
@@ -31,12 +31,12 @@ const desktopFloatingViews = <String, String?>{
   'lorebook-editor': null,
   // `?id=<script>&scope=global|preset|studio[&preset=<id>]`.
   'regex-editor': null,
-  'about': '/menu/about',
-  'logs': '/menu/logs',
+  'about': '/settings/about',
+  'logs': '/settings/about/logs',
   // `?path=<file>`.
   'log-view': null,
   'sync': '/sync',
-  'backup': '/menu/settings',
+  'backup': '/settings/app',
 };
 
 /// One floating window: its own navigation stack plus where it sits.

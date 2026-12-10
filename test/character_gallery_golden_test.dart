@@ -87,10 +87,7 @@ void main() {
     String golden,
   ) async {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
-    final router = buildRouter(
-      GlobalKey<NavigatorState>(),
-      isForceMobile: () => true,
-    );
+    final router = buildRouter(GlobalKey<NavigatorState>());
     final container = ProviderContainer(
       overrides: [
         appDbProvider.overrideWithValue(db),

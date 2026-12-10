@@ -24,7 +24,7 @@ const double _stripWidth = 64;
 const double _stripBackHeight = 56;
 
 class DesktopRightSidebar extends ConsumerStatefulWidget {
-  /// See [DesktopLeftSidebar.width].
+  /// Width available for the contextual panel or its collapsed strip.
   final double width;
 
   const DesktopRightSidebar({super.key, required this.width});
@@ -93,30 +93,17 @@ class _DesktopRightSidebarState extends ConsumerState<DesktopRightSidebar>
     });
     final location = GoRouterState.of(context).uri;
     final charId = _extractCharId(location);
-    // A panel needs room, so borrow the expanded width while one is open and
-    // give it back when it closes (Vue's wasAutoExpanded dance).
-    if (panel != null && controller.collapsed) {
-      WidgetsBinding.instance.addPostFrameCallback(
-        (_) => controller.autoExpand(),
-      );
-    }
-    if (panel == null && controller.wasAutoExpanded) {
-      WidgetsBinding.instance.addPostFrameCallback(
-        (_) => controller.restoreCollapse(),
-      );
-    }
 
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) => DesktopSidebarSurface(
         width: width,
         edge: SidebarEdge.right,
-        animate: !controller.dragging,
+        animate:
+            !controller.dragging && !MediaQuery.disableAnimationsOf(context),
         child: Stack(
           children: [
-            Positioned.fill(
-              child: _buildBody(context, panel, charId),
-            ),
+            Positioned.fill(child: _buildBody(context, panel, charId)),
             Positioned(
               top: 0,
               bottom: 0,
