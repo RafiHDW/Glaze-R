@@ -155,6 +155,7 @@ GoRouter buildRouter(GlobalKey<NavigatorState> navigatorKey) => GoRouter(
                   path: '/characters',
                   builder: (_, state) => CharacterListScreen(
                     initialCharacterId: state.uri.queryParameters['open'],
+                    initialTab: state.uri.queryParameters['tab'],
                   ),
                 ),
               ],

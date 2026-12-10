@@ -13,7 +13,7 @@ import 'package:glaze_flutter/features/onboarding/onboarding_models.dart';
 /// cover the two halves of that move: the slide exists where there is a
 /// permission to ask for, and nowhere else.
 void main() {
-  test('the notifications slide sits between the layout and the last slide', () {
+  test('the notifications slide sits between character setup and the last slide', () {
     final slides = buildOnboardingSlides(includeNotifications: true)
         .map((s) => s.type)
         .toList();
@@ -21,7 +21,7 @@ void main() {
     expect(slides, contains(OnboardingSlideType.notifications));
     expect(
       slides.indexOf(OnboardingSlideType.notifications),
-      slides.indexOf(OnboardingSlideType.layout) + 1,
+      slides.indexOf(OnboardingSlideType.character) + 1,
       reason: 'the ask belongs after the flow is otherwise configured',
     );
     expect(slides.last, OnboardingSlideType.allSet);

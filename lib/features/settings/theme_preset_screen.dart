@@ -8,24 +8,12 @@ import '../../shared/shell/shell_header_provider.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../shared/theme/theme_preset.dart';
 import '../../shared/theme/theme_provider.dart';
-import '../../shared/utils/color_utils.dart';
+import '../../shared/widgets/accent_swatch.dart';
 import '../../shared/widgets/glaze_scaffold.dart';
 import '../../shared/widgets/menu_group.dart';
 import 'widgets/theme_color_picker.dart';
 
-/// Curated accent colors shown as quick swatches in the Theme screen.
-const List<String> kAccentSwatches = [
-  '#C42A4A',
-  '#E0555D',
-  '#FF2D55',
-  '#FFA000',
-  '#4BB34B',
-  '#00A896',
-  '#007AFF',
-  '#5856D6',
-  '#8858C9',
-  '#64748B',
-];
+export '../../shared/widgets/accent_swatch.dart' show kAccentSwatches;
 
 /// Simplified Theme & Accent screen: Light/Dark/System mode, customizable
 /// accent color swatches + custom picker, and chat layout.
@@ -132,13 +120,13 @@ class ThemePresetScreen extends ConsumerWidget {
             runSpacing: 4,
             children: [
               for (final hex in kAccentSwatches)
-                _AccentSwatch(
+                AccentSwatch(
                   color: parseHexColor(hex),
                   label: hex,
                   selected: !isMaterialYou && currentHex == hex,
                   onTap: () => notifier.setAccentHex(hex),
                 ),
-              _AccentSwatch(
+              AccentSwatch(
                 label: 'theme_accent_color'.tr(),
                 icon: Icons.colorize_rounded,
                 color: customSelected
@@ -236,67 +224,6 @@ class ThemePresetScreen extends ConsumerWidget {
           ref.read(themeProvider.notifier).setAccentHex(hex);
         }
       },
-    );
-  }
-}
-
-class _AccentSwatch extends StatelessWidget {
-  const _AccentSwatch({
-    required this.color,
-    required this.label,
-    required this.selected,
-    required this.onTap,
-    this.icon,
-  });
-
-  final Color color;
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-  final IconData? icon;
-
-  @override
-  Widget build(BuildContext context) {
-    final mark = icon ?? (selected ? Icons.check_rounded : null);
-    return Semantics(
-      label: label,
-      button: true,
-      selected: selected,
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkResponse(
-          onTap: onTap,
-          radius: 24,
-          highlightShape: BoxShape.circle,
-          customBorder: const CircleBorder(),
-          focusColor: context.cs.primary.withValues(alpha: 0.20),
-          mouseCursor: SystemMouseCursors.click,
-          child: SizedBox.square(
-            dimension: 48,
-            child: Center(
-              child: Ink(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: color,
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: selected ? context.cs.onSurface : context.cs.outline,
-                    width: selected ? 2.5 : 1,
-                  ),
-                ),
-                child: mark == null
-                    ? null
-                    : Icon(
-                        mark,
-                        size: 18,
-                        color: highContrastForeground(color),
-                      ),
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

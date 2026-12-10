@@ -3,7 +3,6 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:easy_localization/easy_localization.dart';
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wechat_assets_picker/wechat_assets_picker.dart';
@@ -38,21 +37,25 @@ import '../catalog/third_party_providers_provider.dart';
 import '../catalog/widgets/widgets.dart';
 import '../picks/widgets/picks_grid.dart';
 import '../settings/app_settings_provider.dart';
+import 'character_file_import_helper.dart';
 import 'character_sort.dart';
 import 'dropped_files_provider.dart';
-import 'character_import_persistence_provider.dart';
 import 'character_detail_screen.dart';
 import 'character_editor_screen.dart';
 import 'character_selection_provider.dart';
 import 'filtered_characters_provider.dart';
-import 'widgets/import_progress_dialog.dart';
 import 'widgets/widgets.dart';
 import '../../shared/widgets/glaze_sheet.dart';
 
 class CharacterListScreen extends ConsumerStatefulWidget {
   final String? initialCharacterId;
+  final String? initialTab;
 
-  const CharacterListScreen({super.key, this.initialCharacterId});
+  const CharacterListScreen({
+    super.key,
+    this.initialCharacterId,
+    this.initialTab,
+  });
 
   @override
   ConsumerState<CharacterListScreen> createState() =>
@@ -120,6 +123,9 @@ class _CharacterListScreenState extends ConsumerState<CharacterListScreen>
   void initState() {
     super.initState();
     _scheduleThumbnailBackfill();
+    if (widget.initialTab == 'discover' && ref.read(catalogVisibleProvider)) {
+      _tabIndex = 1;
+    }
     // The hidden flag lives in a branch-scoped provider that outlives this
     // screen, so a list left scrolled down would re-open with its header still
     // slid away. Opening the screen always starts from a visible header.
@@ -345,6 +351,15 @@ class _CharacterListScreenState extends ConsumerState<CharacterListScreen>
       _openingInitialCharacter = false;
       _maybeOpenInitialCharacter();
     }
+    if (oldWidget.initialTab != widget.initialTab &&
+        widget.initialTab == 'discover' &&
+        ref.read(catalogVisibleProvider) &&
+        _tabIndex != 1) {
+      setState(() => _switchTab(1));
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) refreshShellHeader();
+      });
+    }
   }
 
   void _maybeOpenInitialCharacter() {
@@ -448,7 +463,7 @@ class _CharacterListScreenState extends ConsumerState<CharacterListScreen>
     ref.listen(droppedCharacterFilesProvider, (_, paths) {
       if (paths.isEmpty) return;
       ref.read(droppedCharacterFilesProvider.notifier).state = const [];
-      _runBulkImport(context, ref, [
+      runCharacterBulkImport(context, ref, [
         for (final path in paths)
           CharacterImportSource(
             name: path.split(Platform.pathSeparator).last,
@@ -1427,10 +1442,10 @@ class _CharacterListScreenState extends ConsumerState<CharacterListScreen>
         if (source == _ImportSource.gallery) {
           await _importFromGallery(context, ref);
         } else {
-          await _importFromFiles(context, ref);
+          await pickAndImportCharacterFiles(context, ref);
         }
       } else {
-        await _importFromFiles(context, ref);
+        await pickAndImportCharacterFiles(context, ref);
       }
     } catch (e) {
       if (!context.mounted) return;
@@ -1492,7 +1507,7 @@ class _CharacterListScreenState extends ConsumerState<CharacterListScreen>
     }
 
     if (!context.mounted) return;
-    await _runBulkImport(context, ref, sources);
+    await runCharacterBulkImport(context, ref, sources);
   }
 
   /// Reads the untouched original bytes of a gallery [asset] so embedded PNG
@@ -1503,121 +1518,6 @@ class _CharacterListScreenState extends ConsumerState<CharacterListScreen>
     if (origin != null) return origin;
     final file = await asset.originFile;
     return file?.readAsBytes();
-  }
-
-  Future<void> _importFromFiles(BuildContext context, WidgetRef ref) async {
-    final result = await FilePicker.pickFiles(
-      type: Platform.isIOS ? FileType.any : FileType.custom,
-      allowedExtensions: Platform.isIOS
-          ? null
-          : ['png', 'json', 'charx', 'zip'],
-      allowMultiple: true,
-      // Deliberately NOT `withData: true`: the picker would load every selected
-      // file into memory before returning, and a few hundred cards blow the
-      // heap before a single one is parsed. The runner reads them one at a time
-      // from disk instead (bytes remain the fallback for a pathless pick).
-      withData: false,
-    );
-    if (!context.mounted) return;
-    if (result == null || result.files.isEmpty) return;
-
-    final sources = <CharacterImportSource>[];
-    for (final file in result.files) {
-      final path = file.path;
-      final bytes = file.bytes;
-      if (path != null && path.isNotEmpty) {
-        sources.add(CharacterImportSource(name: file.name, path: path));
-      } else if (bytes != null) {
-        sources.add(
-          CharacterImportSource(name: file.name, openBytes: () async => bytes),
-        );
-      }
-    }
-    if (sources.isEmpty) return;
-
-    await _runBulkImport(context, ref, sources);
-  }
-
-  /// Runs a mass import serially behind a progress dialog.
-  ///
-  /// One card at a time: read, parse, persist, release — the runner yields to
-  /// the event loop between cards, so the dialog keeps repainting and Cancel
-  /// keeps responding no matter how many files were picked.
-  Future<void> _runBulkImport(
-    BuildContext context,
-    WidgetRef ref,
-    List<CharacterImportSource> sources,
-  ) async {
-    if (sources.isEmpty) return;
-
-    final service = await ref.read(characterBulkImportServiceFactoryProvider)();
-    if (!context.mounted) return;
-
-    final progress = ValueNotifier<CharacterBulkImportProgress>(
-      CharacterBulkImportProgress(
-        completed: 0,
-        total: sources.length,
-        imported: 0,
-        failed: 0,
-        currentName: sources.first.name,
-      ),
-    );
-    var cancelled = false;
-    var dialogOpen = false;
-    var dialogClosed = false;
-    final navigator = Navigator.of(context, rootNavigator: true);
-
-    // A couple of cards import faster than a dialog can animate in; only put one
-    // up for runs long enough to be worth showing.
-    if (sources.length > 1) {
-      dialogOpen = true;
-      unawaited(
-        showImportProgressDialog(
-          context,
-          progress: progress,
-          onCancel: () => cancelled = true,
-        ).whenComplete(() => dialogClosed = true),
-      );
-    }
-
-    CharacterBulkImportReport report;
-    try {
-      report = await service.run(
-        sources,
-        onProgress: (value) => progress.value = value,
-        isCancelled: () => cancelled,
-      );
-    } finally {
-      // Guarded: popping a dialog that is already gone would take the screen
-      // underneath it with it.
-      if (dialogOpen && !dialogClosed) navigator.pop();
-      // The dialog is still animating out with a listener attached, so let it
-      // finish before the notifier goes away.
-      unawaited(
-        Future<void>.delayed(
-          const Duration(milliseconds: 400),
-          progress.dispose,
-        ),
-      );
-    }
-
-    if (!context.mounted) return;
-    if (report.imported > 0) {
-      final summary = StringBuffer(
-        '${'import_success'.tr()}: ${report.imported} '
-        '${'count_characters'.plural(report.imported)}',
-      );
-      if (report.failed > 0) {
-        final failed = 'import_failed_count'.tr(args: ['${report.failed}']);
-        summary.write(' — $failed');
-      }
-      if (report.cancelled) summary.write(' (${'import_cancelled'.tr()})');
-      GlazeToast.show(context, summary.toString());
-    } else if (report.cancelled) {
-      GlazeToast.show(context, 'import_cancelled'.tr());
-    } else if (report.lastError != null) {
-      GlazeToast.show(context, report.lastError!);
-    }
   }
 }
 
