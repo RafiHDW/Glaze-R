@@ -12,6 +12,8 @@ import { createSkin } from './skin.js';
 
 const ICON = {
   back: I.arrow_back_ios_new_rounded,
+  preset: I.description,
+  api: I.cloud,
   search: I.search,
   searchRounded: I.search_rounded,
   close: I.close,
@@ -28,6 +30,8 @@ export function createHeader(ctx) {
     session: '',
     avatar: null,
     search: null,
+    preset: null,
+    api: null,
   };
   // What the user did here before Flutter answered: the field opened by a tap
   // stays open until Flutter's state says otherwise.
@@ -101,6 +105,16 @@ export function createHeader(ctx) {
     setClass(clearBtn, q ? 'gc-iconbtn' : 'gc-iconbtn gc-hidden');
     ctx.send('searchQuery', { q, inline: false });
   });
+
+  const presetBtn = h('button', 'gc-iconbtn gc-hdr-quick gc-hidden', actions);
+  icon(ICON.preset, 20, presetBtn);
+  attachTooltip(presetBtn, ctx, () => (state.preset && state.preset.tip) || '');
+  onTap(presetBtn, () => ctx.send('openPresetSwitcher'));
+
+  const apiBtn = h('button', 'gc-iconbtn gc-hdr-quick gc-hidden', actions);
+  icon(ICON.api, 20, apiBtn);
+  attachTooltip(apiBtn, ctx, () => (state.api && state.api.tip) || '');
+  onTap(apiBtn, () => ctx.send('openApiSwitcher'));
 
   const searchBtn = h('button', 'gc-iconbtn', actions);
   icon(ICON.search, 24, searchBtn);
@@ -246,8 +260,14 @@ export function createHeader(ctx) {
     S.setAttribute(input, 'placeholder', (s && s.hint) || '');
     setClass(clearBtn, S.getInputValue(input) ? 'gc-iconbtn' : 'gc-iconbtn gc-hidden');
 
-    // The search action sits at the end of the bar on a phone, and goes away
-    // while the field is open — GlazeAppBar keeps its 4px tail either way.
+    // The quick-switch and search actions sit at the end of the bar on a
+    // phone, and go away while the search field is open.
+    setClass(presetBtn, classes('gc-iconbtn gc-hdr-quick', {
+      'gc-hidden': desktop || mobileOpen || !state.preset,
+    }));
+    setClass(apiBtn, classes('gc-iconbtn gc-hdr-quick', {
+      'gc-hidden': desktop || mobileOpen || !state.api,
+    }));
     setClass(searchBtn, classes('gc-iconbtn', { 'gc-hidden': desktop || !s || mobileOpen }));
 
     skin.update(skinData());

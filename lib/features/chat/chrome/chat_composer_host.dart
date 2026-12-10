@@ -81,12 +81,10 @@ class ChatComposerHost extends ConsumerStatefulWidget {
   final bool isSelectionMode;
   final int selectedCount;
   final VoidCallback? onCancelSelection;
-  final VoidCallback? onHideSelected;
   final VoidCallback? onDeleteSelected;
   final bool canDeleteSelected;
   final VoidCallback? onSelectAbove;
   final VoidCallback? onSelectBelow;
-  final bool allSelectedHidden;
   final bool isEditingMessage;
   final String charId;
   final Future<bool> Function()? beforeGeneration;
@@ -119,12 +117,10 @@ class ChatComposerHost extends ConsumerStatefulWidget {
     this.isSelectionMode = false,
     this.selectedCount = 0,
     this.onCancelSelection,
-    this.onHideSelected,
     this.onDeleteSelected,
     this.canDeleteSelected = false,
     this.onSelectAbove,
     this.onSelectBelow,
-    this.allSelectedHidden = false,
     this.isEditingMessage = false,
     this.beforeGeneration,
   });
@@ -225,9 +221,6 @@ class _ChatComposerHostState extends ConsumerState<ChatComposerHost> {
       'selCancel': (_) => widget.onCancelSelection?.call(),
       'selAbove': (_) => widget.onSelectAbove?.call(),
       'selBelow': (_) => widget.onSelectBelow?.call(),
-      'selHide': (_) {
-        if (widget.selectedCount > 0) widget.onHideSelected?.call();
-      },
       'selDelete': (_) {
         if (widget.selectedCount > 0 && widget.canDeleteSelected) {
           widget.onDeleteSelected?.call();
@@ -991,7 +984,6 @@ class _ChatComposerHostState extends ConsumerState<ChatComposerHost> {
       'selection': {
         'label': '${widget.selectedCount} ${'selected_count'.tr()}',
         'any': widget.selectedCount > 0,
-        'allHidden': widget.allSelectedHidden,
         'canDelete': widget.canDeleteSelected,
       },
       // The SafeArea the search and selection bars sat in.

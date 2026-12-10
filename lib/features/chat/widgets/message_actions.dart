@@ -1,6 +1,5 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -13,12 +12,57 @@ import '../chat_provider.dart';
 import '../editing_message_provider.dart';
 import 'message_delete_confirmation.dart';
 
+/// Opens the inline editor for [messageId] when the chat is idle.
+void startEditingMessage(WidgetRef ref, String charId, String messageId) {
+  final state = ref.read(chatProvider(charId)).value;
+  if (state == null ||
+      state.isGenerating ||
+      state.isGeneratingImage ||
+      state.isPostGenRunning) {
+    // Said, not swallowed: a flag left up after a run is how editing
+    // "stops working" for good, and a silent return hid which one.
+    debugPrint(
+      '[edit] not opened: busy (generating=${state?.isGenerating} '
+      'image=${state?.isGeneratingImage} '
+      'postGen=${state?.isPostGenRunning})',
+    );
+    GlazeToast.showWithoutContext(
+      'edit_unavailable_busy'.tr(),
+      isWarning: true,
+      duration: 4000,
+    );
+    return;
+  }
+  final editing = ref.read(editingMessageIdProvider(charId).notifier);
+  // Already pointed at this message means the tap is not changing the value,
+  // and a same-value write notifies nobody — cycle through null so the
+  // listener stops the stale session and opens a fresh editor.
+  if (editing.state == messageId) editing.state = null;
+  editing.state = messageId;
+}
+
+/// Confirms and deletes the message at [messageIndex] when the chat is idle.
+Future<void> deleteMessageWithConfirmation(
+  BuildContext context,
+  WidgetRef ref, {
+  required String charId,
+  required String? sessionId,
+  required int messageIndex,
+}) async {
+  final state = ref.read(chatProvider(charId)).value;
+  if (state == null || state.isGenerating) return;
+  if (!await confirmMessageDeletion(context, ref, sessionId: sessionId)) {
+    return;
+  }
+  if (!context.mounted) return;
+  await ref.read(chatProvider(charId).notifier).deleteMessage(messageIndex);
+}
+
 void showMessageContextMenu({
   required BuildContext context,
   required WidgetRef ref,
   required String charId,
   required String? sessionId,
-  required String content,
   required int messageIndex,
   required String messageId,
   required bool isUser,
@@ -53,7 +97,7 @@ void showMessageContextMenu({
       session.historyAnchorId == messageId;
 
   final items = <BottomSheetItem>[
-    if (isTypingTarget)
+    if (isTypingTarget || isActivelyGenerating)
       BottomSheetItem(
         icon: Icons.stop_circle,
         iconColor: Colors.orange,
@@ -64,52 +108,6 @@ void showMessageContextMenu({
         },
       )
     else ...[
-      if (!isActivelyGenerating)
-        BottomSheetItem(
-          icon: Icons.copy,
-          label: 'Copy',
-          onTap: () {
-            Clipboard.setData(ClipboardData(text: content));
-            Navigator.of(context, rootNavigator: true).pop();
-          },
-        ),
-      if (!isError && !isGenerating)
-        BottomSheetItem(
-          icon: Icons.edit,
-          label: 'Edit',
-          onTap: () {
-            Navigator.of(context, rootNavigator: true).pop();
-            final state = ref.read(chatProvider(charId)).value;
-            if (state == null ||
-                state.isGenerating ||
-                state.isGeneratingImage ||
-                state.isPostGenRunning) {
-              // Said, not swallowed: a flag left up after a run is how
-              // editing "stops working" for good, and a silent return hid
-              // which one.
-              debugPrint(
-                '[edit] not opened: busy (generating=${state?.isGenerating} '
-                'image=${state?.isGeneratingImage} '
-                'postGen=${state?.isPostGenRunning})',
-              );
-              GlazeToast.showWithoutContext(
-                'edit_unavailable_busy'.tr(),
-                isWarning: true,
-                duration: 4000,
-              );
-              return;
-            }
-            final editing = ref.read(editingMessageIdProvider(charId).notifier);
-            // Already pointed at this message means the tap is not changing the
-            // value, and a same-value write notifies nobody — so the WebView
-            // never gets another `startEdit`. That is the "tap edit again does
-            // nothing" report: the editor UI was lost (keyboard dismissed, list
-            // re-rendered) while the provider stayed set. Cycle through null so
-            // the listener stops the stale session and opens a fresh editor.
-            if (editing.state == messageId) editing.state = null;
-            editing.state = messageId;
-          },
-        ),
       if ((!isUser && isLast && !isGenerating) || isError)
         BottomSheetItem(
           icon: Icons.refresh,
@@ -120,16 +118,6 @@ void showMessageContextMenu({
             await ref
                 .read(chatProvider(charId).notifier)
                 .regenerateLastAssistant();
-          },
-        ),
-      if (isActivelyGenerating)
-        BottomSheetItem(
-          icon: Icons.stop_circle,
-          iconColor: Colors.orange,
-          label: 'Stop Generating',
-          onTap: () {
-            Navigator.of(context, rootNavigator: true).pop();
-            ref.read(chatProvider(charId).notifier).abortGeneration();
           },
         ),
       if (!isError && !isActivelyGenerating)
@@ -167,16 +155,6 @@ void showMessageContextMenu({
             }
           },
         ),
-      BottomSheetItem(
-        icon: isHidden ? Icons.visibility : Icons.visibility_off,
-        label: isHidden ? 'Unhide' : 'Hide',
-        onTap: () {
-          Navigator.of(context, rootNavigator: true).pop();
-          ref
-              .read(chatProvider(charId).notifier)
-              .toggleMessageHidden(messageIndex);
-        },
-      ),
       if (canDeleteSwipe && !isGenerating)
         BottomSheetItem(
           icon: Icons.delete_sweep_outlined,
@@ -201,28 +179,9 @@ void showMessageContextMenu({
                 .deleteActiveAgentSwipe(messageIndex);
           },
         ),
-      if (!isGenerating)
-        BottomSheetItem(
-          icon: Icons.delete,
-          label: 'Delete',
-          isDestructive: true,
-          onTap: () async {
-            Navigator.of(context, rootNavigator: true).pop();
-            if (!await confirmMessageDeletion(
-              context,
-              ref,
-              sessionId: sessionId,
-            )) {
-              return;
-            }
-            if (!context.mounted) return;
-            await ref
-                .read(chatProvider(charId).notifier)
-                .deleteMessage(messageIndex);
-          },
-        ),
     ],
   ];
 
+  if (items.isEmpty) return;
   GlazeBottomSheet.show<void>(context, items: items);
 }

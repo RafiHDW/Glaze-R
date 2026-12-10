@@ -322,6 +322,8 @@ class ChatBridgeController {
   void Function(String id, String text)? onEditSave;
   void Function(String id)? onEditCancel;
   void Function(String id, bool focused)? onEditFocusChange;
+  void Function(String id)? onEditMessage;
+  void Function(String id)? onDeleteMessage;
   void Function(String id, String guidanceText)? onGuidedSwipe;
   void Function(String id)? onMemoryClick;
   void Function(String id)? onToggleHidden;
@@ -634,6 +636,10 @@ class ChatBridgeController {
         onImgDownload?.call(s);
       case 'onEditCancel':
         onEditCancel?.call(s);
+      case 'onEditMessage':
+        onEditMessage?.call(s);
+      case 'onDeleteMessage':
+        onDeleteMessage?.call(s);
       case 'onMemoryClick':
         onMemoryClick?.call(s);
       case 'onToggleHidden':

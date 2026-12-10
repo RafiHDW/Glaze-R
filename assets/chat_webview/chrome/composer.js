@@ -603,10 +603,6 @@ export function createComposer(ctx) {
     circle(bar, ICON.keyboard_double_arrow_up, textColor, () => true, () => ctx.send('selAbove'));
     css(h('div', '', bar), 'width', '6px');
     circle(bar, ICON.keyboard_double_arrow_down, textColor, () => true, () => ctx.send('selBelow'));
-    css(h('div', '', bar), 'width', '6px');
-    circle(bar, s.allHidden ? ICON.visibility : ICON.visibility_off,
-      s.any ? rgba(theme.accent) : rgba(theme.text2, 0.5),
-      () => !!s.any, () => ctx.send('selHide'));
     if (s.canDelete) {
       css(h('div', '', bar), 'width', '6px');
       circle(bar, ICON.delete, '#FF5252', () => !!s.any, () => ctx.send('selDelete'));

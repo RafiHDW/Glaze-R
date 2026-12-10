@@ -417,20 +417,17 @@ export class InteractionDispatch {
       'stop': (e, el) => bridge._sendToFlutter('onStop', []),
       'regenerate': (e, el) => bridge._sendToFlutter('onRegenerate', [el.dataset.messageId, el.dataset.mode || 'magic']),
       'toggle-guided': (e, el) => bridge._swipeHandler.toggleGuidedSwipe(el.dataset.messageId),
-      'rerun-cleaner': (e, el) => bridge._sendToFlutter('onRerunCleaner', [el.dataset.messageId]),
-      'translate': (e, el) => {
-        const id = el.dataset.messageId;
-        const section = bridge._translationSection(id);
-        if (!section || !bridge.translationEnabled || id === '__streaming__') return;
-        if (section.classList.contains('error') || section.classList.contains('editing')) return;
-        // Flutter owns the request; the section's state says which way the
-        // tap goes, so a stale tap cannot start a second request.
-        const action = section.classList.contains('translating') ? 'cancel'
-          : section.classList.contains('translated') ? 'original' : 'translate';
-        bridge._sendToFlutter('onTranslateMessage', [JSON.stringify({
-          id, action, text: section.dataset.rawText || '',
-        })]);
+      'copy-message': (e, el) => {
+        const section = el.closest('.message-section');
+        if (!section) return;
+        const text = bridge._extractText(section);
+        bridge._sendToFlutter('onSelectionAction', [JSON.stringify({ action: 'copy', text })]);
+        clearTimeout(el._copiedTimer);
+        el.dataset.copied = '1';
+        el._copiedTimer = setTimeout(() => { delete el.dataset.copied; }, 1200);
       },
+      'edit-message': (e, el) => bridge._sendToFlutter('onEditMessage', [el.dataset.messageId]),
+      'delete-message': (e, el) => bridge._sendToFlutter('onDeleteMessage', [el.dataset.messageId]),
       'edit-save': (e, el) => bridge._editController.handleSave(el),
       'edit-cancel': (e, el) => bridge._editController.handleCancel(el),
       'open-actions': (e, el) => {

@@ -2774,19 +2774,6 @@ void main() {
         expect(body, isNot(contains('isPostGenRunning')));
       },
     );
-
-    test('incremental controls restore the rerun-cleaner button', () {
-      final marker = '_syncMessageControls(section, msg) {';
-      final idx = bridgeControllerJs.indexOf(marker);
-      expect(idx, isNot(-1));
-      final body = _extractBlockBody(bridgeControllerJs, idx);
-      expect(
-        body,
-        contains("rerun.className = 'msg-rerun-cleaner tavo-action-bar-button'"),
-      );
-      expect(body, contains("rerun.dataset.action = 'rerun-cleaner'"));
-      expect(body, contains('agentSwipeTotal >= 1'));
-    });
   });
 
   group('scroll-to-top button (chat_bridge_controller.js)', () {
@@ -2930,6 +2917,25 @@ void main() {
           '.message-section.selection-mode .msg-actions-btn {\n  visibility: hidden;\n}',
         ),
       );
+      expect(
+        stylessCss,
+        contains(
+          '.message-section.selection-mode .msg-inline-action {\n  visibility: hidden;\n}',
+        ),
+      );
+    });
+
+    test('inline copy, edit, delete actions are always built without hide or translate chrome', () {
+      expect(rendererMessageJs, contains("action: 'copy-message'"));
+      expect(rendererMessageJs, contains("action: 'edit-message'"));
+      expect(rendererMessageJs, contains("action: 'delete-message'"));
+      expect(rendererMessageJs, isNot(contains('msg-hidden-badge')));
+      expect(rendererMessageJs, isNot(contains('msg-translate-btn')));
+      expect(rendererMessageJs, isNot(contains('msg-rerun-cleaner')));
+      expect(interactionDispatchJs, contains("'copy-message':"));
+      expect(interactionDispatchJs, contains("'edit-message':"));
+      expect(interactionDispatchJs, contains("'delete-message':"));
+      expect(_asset('chrome/composer.js'), isNot(contains('selHide')));
     });
   });
 
