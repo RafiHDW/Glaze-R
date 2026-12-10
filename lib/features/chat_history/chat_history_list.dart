@@ -18,8 +18,7 @@ import '../../core/state/character_provider.dart'
     show
         avatarVersionProvider,
         characterSessionCountsProvider,
-        charactersProvider,
-        revealHiddenCharactersProvider;
+        charactersProvider;
 import '../../core/platform/haptics.dart';
 import '../../core/state/chat_session_ops_provider.dart';
 import '../../shared/utils/variant_label.dart';
@@ -1274,12 +1273,9 @@ class _GroupHeader extends ConsumerWidget {
   /// point of starting a new session — is offered too.
   List<Character> _groupVariants(WidgetRef ref, String groupId) {
     final all = ref.read(charactersProvider).value ?? const <Character>[];
-    final revealHidden = ref.read(revealHiddenCharactersProvider);
     return all
         .where(
-          (c) =>
-              (c.variantGroupId.isEmpty ? c.id : c.variantGroupId) == groupId &&
-              (revealHidden || !c.hidden),
+          (c) => (c.variantGroupId.isEmpty ? c.id : c.variantGroupId) == groupId,
         )
         .toList()
       ..sort((a, b) => a.variantOrder.compareTo(b.variantOrder));

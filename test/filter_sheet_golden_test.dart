@@ -12,7 +12,6 @@ import 'package:glaze_flutter/features/catalog/catalog_models.dart';
 import 'package:glaze_flutter/features/catalog/services/catalog_http.dart';
 import 'package:glaze_flutter/features/catalog/services/chub_provider.dart';
 import 'package:glaze_flutter/features/catalog/widgets/catalog_filter_sheet.dart';
-import 'package:glaze_flutter/features/character_list/widgets/character_filter_sheet.dart';
 import 'package:glaze_flutter/features/presets/widgets/preset_filter_sheet.dart';
 import 'package:glaze_flutter/shared/theme/app_colors.dart';
 import 'package:glaze_flutter/shared/theme/app_theme.dart';
@@ -266,18 +265,6 @@ void main() {
       ),
     );
     await shoot('chub_default');
-  }, skip: !_runGoldens);
-
-  testWidgets('character filters', (tester) async {
-    await open(
-      tester,
-      (_) => CharacterFilterSheet(
-        filters: const CharacterListFilters(),
-        allTags: _chubTags.take(70).toList(),
-        onApply: (_) {},
-      ),
-    );
-    await shoot('characters');
   }, skip: !_runGoldens);
 
   testWidgets('preset filters', (tester) async {

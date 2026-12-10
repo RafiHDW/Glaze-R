@@ -20,26 +20,19 @@ class InfiniteCharactersKey {
   final CharacterSortField sort;
   final CharacterSortDir dir;
 
-  /// When true the page query includes hidden characters (the user revealed
-  /// them via the secret gesture). Part of the key so toggling reveal rebuilds
-  /// the provider with a fresh query.
-  final bool showHidden;
-
   const InfiniteCharactersKey({
     required this.sort,
     required this.dir,
-    this.showHidden = false,
   });
 
   @override
   bool operator ==(Object other) =>
       other is InfiniteCharactersKey &&
       other.sort == sort &&
-      other.dir == dir &&
-      other.showHidden == showHidden;
+      other.dir == dir;
 
   @override
-  int get hashCode => Object.hash(sort, dir, showHidden);
+  int get hashCode => Object.hash(sort, dir);
 }
 
 /// Default key for the My Characters grid: newest first.
@@ -140,53 +133,6 @@ void bumpAvatarVersion(dynamic ref) {
   ref.read(avatarVersionProvider.notifier).state++;
 }
 
-/// Number of taps on the "Characters" header title required to toggle
-/// reveal-hidden mode.
-const int kRevealHiddenTapCount = 3;
-
-/// Window in which those taps must occur.
-const Duration kRevealHiddenTapWindow = Duration(milliseconds: 1000);
-
-/// Whether hidden characters are currently revealed in the My Characters list.
-///
-/// Session-only (resets to `false` on app restart) so hidden characters re-hide
-/// themselves automatically — the gesture must be repeated to reveal them again.
-/// Toggled by [RevealHiddenNotifier.registerHeaderTap] when the user taps the
-/// "Characters" header title [kRevealHiddenTapCount] times within
-/// [kRevealHiddenTapWindow], or by [RevealHiddenNotifier.toggle] from the
-/// desktop hotkey.
-final revealHiddenCharactersProvider =
-    NotifierProvider<RevealHiddenNotifier, bool>(RevealHiddenNotifier.new);
-
-class RevealHiddenNotifier extends Notifier<bool> {
-  final List<int> _tapTimes = <int>[];
-
-  @override
-  bool build() => false;
-
-  /// Records a tap on the "Characters" header title. Returns the new reveal
-  /// state when the gesture completes (toggle happened), or `null` when it
-  /// didn't.
-  bool? registerHeaderTap() {
-    final now = DateTime.now().millisecondsSinceEpoch;
-    _tapTimes.add(now);
-    _tapTimes.removeWhere(
-      (t) => now - t > kRevealHiddenTapWindow.inMilliseconds,
-    );
-    if (_tapTimes.length >= kRevealHiddenTapCount) {
-      return toggle();
-    }
-    return null;
-  }
-
-  /// Flips reveal-hidden mode and returns the new state.
-  bool toggle() {
-    _tapTimes.clear();
-    state = !state;
-    return state;
-  }
-}
-
 class InfiniteCharactersNotifier
     extends AsyncNotifier<InfiniteCharactersState> {
   InfiniteCharactersNotifier(this.arg);
@@ -205,14 +151,14 @@ class InfiniteCharactersNotifier
     await _countSub?.cancel();
 
     final initialCount = await repo
-        .watchTotalCount(includeHidden: arg.showHidden)
+        .watchTotalCount(includeHidden: true)
         .first;
     final initialItems = await repo.getPage(
       limit: _loadedLimit,
       offset: 0,
       sort: arg.sort,
       dir: arg.dir,
-      includeHidden: arg.showHidden,
+      includeHidden: true,
     );
 
     state = AsyncData(
@@ -243,7 +189,7 @@ class InfiniteCharactersNotifier
           offset: 0,
           sort: arg.sort,
           dir: arg.dir,
-          includeHidden: arg.showHidden,
+          includeHidden: true,
         )
         .listen(
           (data) {
@@ -267,7 +213,7 @@ class InfiniteCharactersNotifier
     final repo = ref.read(characterRepoProvider);
     _countSub?.cancel();
     _countSub = repo
-        .watchTotalCount(includeHidden: arg.showHidden)
+        .watchTotalCount(includeHidden: true)
         .listen(
           (count) {
             final current = state.value;
@@ -437,31 +383,9 @@ class CharactersNotifier extends AsyncNotifier<List<Character>> {
     ref.invalidateSelf();
   }
 
-  /// Hides or reveals a character's whole variation group. Resolves the group
-  /// from [charId] so callers can pass any member (including a standalone card).
-  Future<void> setHidden(String charId, bool hidden) async {
-    final repo = ref.read(characterRepoProvider);
-    final char = await repo.getById(charId);
-    final groupId = (char == null || char.variantGroupId.isEmpty)
-        ? charId
-        : char.variantGroupId;
-    await repo.setHidden(groupId, hidden);
-    ref.invalidateSelf();
-  }
-
   Future<void> delete(String id) async {
     final repo = ref.read(characterRepoProvider);
     await repo.delete(id);
-    ref.invalidateSelf();
-  }
-
-  /// Hides or reveals every character in [charIds] at once. Batched in one DB
-  /// transaction (via [CharacterRepo.setHiddenMany]) so the grid rebuilds a
-  /// single time — the cards leave together instead of one-by-one.
-  Future<void> setHiddenMany(Set<String> charIds, bool hidden) async {
-    if (charIds.isEmpty) return;
-    final repo = ref.read(characterRepoProvider);
-    await repo.setHiddenMany(charIds, hidden);
     ref.invalidateSelf();
   }
 

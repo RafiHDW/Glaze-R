@@ -50,7 +50,6 @@ void main() {
       'allow_message_scripts',
       'show_our_picks',
       'open_card_after_import',
-      'use_standard_randomizer',
       'virtual_keyboard_send',
       'add_block_at_top',
       'battery_saver_ui',

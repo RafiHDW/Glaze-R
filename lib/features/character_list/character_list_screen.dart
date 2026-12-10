@@ -45,7 +45,6 @@ import 'character_detail_screen.dart';
 import 'character_editor_screen.dart';
 import 'character_selection_provider.dart';
 import 'filtered_characters_provider.dart';
-import 'reveal_hidden_hotkey.dart';
 import 'widgets/import_progress_dialog.dart';
 import 'widgets/widgets.dart';
 import '../../shared/widgets/glaze_sheet.dart';
@@ -66,7 +65,7 @@ class _CharacterListScreenState extends ConsumerState<CharacterListScreen>
   SortDir _sortDir = SortDir.desc;
   int _tabIndex = 0;
   String _searchQuery = '';
-  CharacterListFilters _filters = const CharacterListFilters();
+  bool _favOnly = false;
   String? _currentFolderId;
   String _picksTitle = 'Our Picks';
   bool _picksCanGoBack = false;
@@ -197,13 +196,6 @@ class _CharacterListScreenState extends ConsumerState<CharacterListScreen>
   @override
   int get headerBranchIndex => 1;
 
-  void _onTitleTap() {
-    final revealed = ref
-        .read(revealHiddenCharactersProvider.notifier)
-        .registerHeaderTap();
-    if (revealed != null) announceRevealHidden(revealed);
-  }
-
   @override
   ShellHeaderConfig buildShellHeader() {
     final catalogVisible = ref.read(catalogVisibleProvider);
@@ -221,9 +213,6 @@ class _CharacterListScreenState extends ConsumerState<CharacterListScreen>
           ? null
           : (inPicks ? _picksTitle : (folderTitle ?? 'header_characters'.tr())),
       titleWidget: inSearch ? _buildSearchField(context) : null,
-      // Secret gesture: a quick triple tap on "Characters" toggles hidden
-      // characters. Only on the top-level title, not a folder's name.
-      onTitleTap: inSearch || inFolder ? null : _onTitleTap,
       showBack: inFolder,
       onBack: inFolder ? _handleFolderBack : null,
       actions: inPicks || _searchInStrip
@@ -671,7 +660,7 @@ class _CharacterListScreenState extends ConsumerState<CharacterListScreen>
       return _buildFolderContents(context, topPad, navHeight);
     }
 
-    final specialsVisible = _searchQuery.isEmpty && !_filters.isActive;
+    final specialsVisible = _searchQuery.isEmpty && !_favOnly;
     final showOurPicks =
         specialsVisible &&
         (ref.watch(appSettingsProvider).value?.showOurPicks ?? true);
@@ -683,7 +672,7 @@ class _CharacterListScreenState extends ConsumerState<CharacterListScreen>
         );
     final showFavorites = specialsVisible && hasFavorites;
 
-    if (_searchQuery.isNotEmpty || _filters.isActive) {
+    if (_searchQuery.isNotEmpty || _favOnly) {
       return _buildFilteredResults(context, topPad, navHeight);
     }
 
@@ -692,7 +681,6 @@ class _CharacterListScreenState extends ConsumerState<CharacterListScreen>
     final key = InfiniteCharactersKey(
       sort: _sortField,
       dir: _sortDirEnum,
-      showHidden: ref.watch(revealHiddenCharactersProvider),
     );
     final infinite = ref.watch(infiniteCharactersProvider(key));
 
@@ -733,8 +721,8 @@ class _CharacterListScreenState extends ConsumerState<CharacterListScreen>
             topPadding: topPad,
             bottomPadding: navHeight + 20,
             scrollbarTopPadding: _scrollbarTopPadding,
-            filterCount: _filters.activeCount,
-            onFilterTap: () => _showCharacterFilterSheet(context),
+            favOnly: _favOnly,
+            onFavOnlyToggle: () => setState(() => _favOnly = !_favOnly),
             // The grid only holds the loaded page; let the dice draw from the
             // full unfiltered library instead of just the rendered cards.
             randomPool: () => ref.read(filteredCharactersProvider(_query())),
@@ -797,11 +785,7 @@ class _CharacterListScreenState extends ConsumerState<CharacterListScreen>
   CharacterQuery _query({String? folderId, bool forceFavOnly = false}) =>
       CharacterQuery(
         search: _searchQuery,
-        favOnly: forceFavOnly || _filters.favOnly,
-        tags: _filters.tagNames.toList()..sort(),
-        minTokens: _filters.minTokens,
-        maxTokens: _filters.maxTokens,
-        hasTokenFilter: _filters.hasTokenFilter,
+        favOnly: forceFavOnly || _favOnly,
         sortBy: _sortBy,
         sortDir: _sortDir,
         folderId: folderId,
@@ -838,15 +822,11 @@ class _CharacterListScreenState extends ConsumerState<CharacterListScreen>
                         'no_characters'.tr(),
                         style: TextStyle(color: context.cs.onSurfaceVariant),
                       ),
-                      if (_filters.isActive)
+                      if (_favOnly)
                         GlazeActionButton(
-                          icon: Icons.filter_alt_off_rounded,
-                          label: 'catalog_clear_tags'.tr(
-                            namedArgs: {'count': '${_filters.activeCount}'},
-                          ),
-                          onTap: () => setState(
-                            () => _filters = const CharacterListFilters(),
-                          ),
+                          icon: Icons.favorite_border_rounded,
+                          label: 'section_favorites'.tr(),
+                          onTap: () => setState(() => _favOnly = false),
                         ),
                     ],
                   ),
@@ -863,8 +843,8 @@ class _CharacterListScreenState extends ConsumerState<CharacterListScreen>
           topPadding: topPad,
           bottomPadding: navHeight + 20,
           scrollbarTopPadding: _scrollbarTopPadding,
-          filterCount: _filters.activeCount,
-          onFilterTap: () => _showCharacterFilterSheet(context),
+          favOnly: _favOnly,
+          onFavOnlyToggle: () => setState(() => _favOnly = !_favOnly),
           onSortDirToggle: () => setState(() {
             _sortDir = _sortDir == SortDir.asc ? SortDir.desc : SortDir.asc;
           }),
@@ -941,8 +921,10 @@ class _CharacterListScreenState extends ConsumerState<CharacterListScreen>
           topPadding: topPad,
           bottomPadding: navHeight + 20,
           scrollbarTopPadding: _scrollbarTopPadding,
-          filterCount: _filters.activeCount,
-          onFilterTap: () => _showCharacterFilterSheet(context),
+          favOnly: isFavorites ? false : _favOnly,
+          onFavOnlyToggle: isFavorites
+              ? null
+              : () => setState(() => _favOnly = !_favOnly),
           folderId: isFavorites ? null : folderId,
           onSortDirToggle: () => setState(() {
             _sortDir = _sortDir == SortDir.asc ? SortDir.desc : SortDir.asc;
@@ -950,28 +932,6 @@ class _CharacterListScreenState extends ConsumerState<CharacterListScreen>
           onSortTypeChanged: (t) => setState(() => _sortBy = t),
         );
       },
-    );
-  }
-
-  void _showCharacterFilterSheet(BuildContext context) {
-    final all = ref.read(charactersProvider).value ?? const [];
-    final tagSet = <String>{};
-    for (final c in all) {
-      tagSet.addAll(c.tags);
-    }
-    final allTags = tagSet.toList()..sort();
-
-    showGlazeSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useRootNavigator: true,
-      useSafeArea: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => CharacterFilterSheet(
-        filters: _filters,
-        allTags: allTags,
-        onApply: (f) => setState(() => _filters = f),
-      ),
     );
   }
 
@@ -1280,14 +1240,6 @@ class _CharacterListScreenState extends ConsumerState<CharacterListScreen>
           },
         ),
         BottomSheetItem(
-          icon: Icons.visibility_off_outlined,
-          label: 'action_hide'.tr(),
-          onTap: () {
-            Navigator.of(context, rootNavigator: true).pop();
-            _hideSelected(context, selection);
-          },
-        ),
-        BottomSheetItem(
           icon: Icons.delete_rounded,
           label: 'action_delete'.tr(),
           isDestructive: true,
@@ -1382,22 +1334,6 @@ class _CharacterListScreenState extends ConsumerState<CharacterListScreen>
     if (!context.mounted) return;
     ref.read(characterSelectionProvider.notifier).clear();
     GlazeToast.show(context, 'action_add_fav'.tr());
-  }
-
-  Future<void> _hideSelected(
-    BuildContext context,
-    CharacterSelectionState selection,
-  ) async {
-    final ids = {...selection.ids};
-    // Batched: all hidden in one transaction → the grid rebuilds once and the
-    // cards leave together instead of blinking out one-by-one.
-    await ref.read(charactersProvider.notifier).setHiddenMany(ids, true);
-    if (!context.mounted) return;
-    ref.read(characterSelectionProvider.notifier).clear();
-    GlazeToast.show(context, 'chars_hidden_toast'.plural(ids.length));
-    if (ids.isNotEmpty) {
-      await maybeShowCharacterHidingOnboarding(context);
-    }
   }
 
   void _addSelectedToFolder(

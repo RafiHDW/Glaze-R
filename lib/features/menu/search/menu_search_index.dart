@@ -247,14 +247,6 @@ List<MenuSearchEntry> buildSettingsSearchIndex() {
       const ['import', 'card', 'импорт', 'карточка'],
       groupKey: 'settings_group_characters',
     ),
-    row(
-      'use_standard_randomizer',
-      'menu_use_standard_randomizer',
-      'desc_use_standard_randomizer',
-      Icons.casino_outlined,
-      const ['random', 'случайный', 'рандом'],
-      groupKey: 'settings_group_characters',
-    ),
     // ── Input & feedback ────────────────────────────────────────────────────
     if (Haptics.isConfigurable)
       row(
@@ -317,14 +309,6 @@ List<MenuSearchEntry> buildSettingsSearchIndex() {
       'desc_force_mobile_layout',
       Icons.phone_android_rounded,
       const ['desktop', 'mobile', 'мобильный', 'десктоп'],
-      groupKey: 'settings_group_desktop',
-    ),
-    row(
-      'reveal_hidden_hotkey',
-      'menu_reveal_hidden_hotkey',
-      'desc_reveal_hidden_hotkey',
-      Icons.keyboard_outlined,
-      const ['hotkey', 'shortcut', 'hidden', 'хоткей', 'сочетание', 'скрытые'],
       groupKey: 'settings_group_desktop',
     ),
     // ── General ─────────────────────────────────────────────────────────────

@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:glaze_flutter/features/catalog/widgets/catalog_onboarding_sheet.dart';
-import 'package:glaze_flutter/features/character_list/widgets/character_hiding_onboarding_sheet.dart';
 import 'package:glaze_flutter/features/onboarding/onboarding_screen.dart';
 import 'package:glaze_flutter/features/onboarding/widgets/onboarding_desktop_wizard.dart';
 import 'package:glaze_flutter/shared/shell/desktop/desktop_layout_provider.dart';
@@ -112,41 +111,6 @@ void main() {
       expect(find.byType(GlazeStepperSheet), findsOneWidget);
       expect(find.text('Characters from across the web'), findsOneWidget);
       expect(find.byType(BottomSheet), findsNothing);
-    });
-  });
-
-  group('character-hiding explainer', () {
-    testWidgets('opens chrome-less (no title bar / close button)', (
-      tester,
-    ) async {
-      await pumpDesktop(
-        tester,
-        Builder(
-          builder: (context) => Center(
-            child: ElevatedButton(
-              key: const ValueKey('open'),
-              onPressed: () =>
-                  unawaited(maybeShowCharacterHidingOnboarding(context)),
-              child: const Text('open'),
-            ),
-          ),
-        ),
-      );
-
-      await tester.tap(find.byKey(const ValueKey('open')));
-      await settleRoute(tester);
-
-      expect(find.text('Character hidden'), findsOneWidget);
-      final window = tester.widget<GlazeSheetWindow>(
-        find.byType(GlazeSheetWindow),
-      );
-      expect(
-        window.chrome,
-        isFalse,
-        reason: 'the explainer supplies its own chrome and dims the app behind '
-            'it; a titled window would add a close button to a sheet that is '
-            'deliberately non-dismissible for a few seconds',
-      );
     });
   });
 }

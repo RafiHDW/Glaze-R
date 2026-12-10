@@ -54,7 +54,6 @@ import 'character_update_from_file_helper.dart';
 import '../../shared/shell/desktop/desktop_layout_provider.dart';
 import '../character_gallery/widgets/character_gallery_view.dart';
 import 'widgets/character_variations_sheet.dart';
-import 'widgets/character_hiding_onboarding_sheet.dart';
 import '../../shared/widgets/glaze_sheet.dart';
 
 // ─── Colour tokens ─────────────────────────────────────────────────────────
@@ -423,7 +422,6 @@ class _CharacterDetailScreenState extends ConsumerState<CharacterDetailScreen> {
   void _openActionsMenu() {
     final rootNav = Navigator.of(context, rootNavigator: true);
     final char = ref.read(characterByIdProvider(widget.charId));
-    final isHidden = char?.hidden ?? false;
     final catalogUrl = char?.extensions['catalogUrl'];
     final hasCatalogUrl = catalogUrl is String && catalogUrl.isNotEmpty;
     final variantCount = _variantCount(char);
@@ -457,16 +455,6 @@ class _CharacterDetailScreenState extends ConsumerState<CharacterDetailScreen> {
             rootNav.pop();
             if (!mounted) return;
             _openEditor();
-          },
-        ),
-        BottomSheetItem(
-          icon: isHidden
-              ? Icons.visibility_outlined
-              : Icons.visibility_off_outlined,
-          label: isHidden ? 'action_unhide'.tr() : 'action_hide'.tr(),
-          onTap: () {
-            rootNav.pop();
-            _toggleHidden(isHidden);
           },
         ),
         BottomSheetItem(
@@ -615,20 +603,6 @@ class _CharacterDetailScreenState extends ConsumerState<CharacterDetailScreen> {
         ],
       ),
     );
-  }
-
-  Future<void> _toggleHidden(bool wasHidden) async {
-    await ref
-        .read(charactersProvider.notifier)
-        .setHidden(widget.charId, !wasHidden);
-    if (!mounted) return;
-    GlazeToast.show(
-      context,
-      wasHidden ? 'char_unhidden_toast'.tr() : 'char_hidden_toast'.tr(),
-    );
-    if (!wasHidden) {
-      await maybeShowCharacterHidingOnboarding(context);
-    }
   }
 
   /// Label of the variation this sheet shows, or null when the character has no
