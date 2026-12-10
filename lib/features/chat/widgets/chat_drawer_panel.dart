@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../shared/theme/app_colors.dart';
+import '../../../shared/theme/theme_preset.dart';
+import '../../../shared/theme/theme_provider.dart';
 import '../../../shared/widgets/glaze_tab_bar.dart';
 import '../state/chat_drawer_editing_provider.dart';
 import '../state/chat_drawer_tab.dart';
@@ -83,8 +85,12 @@ class _ChatDrawerPanelState extends ConsumerState<ChatDrawerPanel> {
     final editing = ref.watch(chatDrawerEditingProvider);
     final rail = widget.listLayout && widget.rail;
 
+    final solid = ref.watch(
+      themeProvider.select((theme) => theme.activePreset.usesSolidSurfaces),
+    );
     return DrawerPanelScaffold(
-      disableEffects: widget.disableEffects,
+      disableEffects: widget.disableEffects || solid,
+      scrimColor: solid ? context.cs.surfaceContainer : null,
       onDismiss: widget.onClose,
       showTopBorder: widget.showTopBorder,
       showHandle: !widget.listLayout,

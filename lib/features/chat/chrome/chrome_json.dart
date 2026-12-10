@@ -86,20 +86,19 @@ Map<String, Object?> chromeTheme(
 }) {
   final cs = context.cs;
   final borderBase = preset.borderParsed ?? cs.onSurface;
-  // GlassSurface's fill: its tint (the theme's highest surface container by
-  // default) at the preset's element opacity, opaque in battery saver.
-  final alpha = batterySaver ? 1.0 : preset.elementOpacity.clamp(0.0, 1.0);
+  // Match the shared surface fill and preserve custom preset effects.
+  final alpha = batterySaver ? 1.0 : preset.surfaceOpacity.clamp(0.0, 1.0);
   Color tintOf(Color? tint) => tint == null
       ? cs.surfaceContainerHighest.withValues(alpha: alpha)
       : tint.withValues(alpha: (tint.a * alpha).clamp(0.0, 1.0));
-  final header = tintOf(null);
+  final header = preset.usesSolidSurfaces ? cs.surfaceContainer : tintOf(null);
   final surface = tintOf(cs.surface);
   final blur =
       !batterySaver &&
       !PerfDebug.noGlassBlur &&
-      preset.elementBlur > 0 &&
+      preset.surfaceBlur > 0 &&
       surface.a < 1.0;
-  final noise = !batterySaver && !PerfDebug.noNoise && preset.noiseOpacity > 0;
+  final noise = !batterySaver && !PerfDebug.noNoise && preset.surfaceNoise > 0;
   final dark = Theme.of(context).brightness == Brightness.dark;
   final scale = context.glazeUiScale;
   return {
@@ -109,6 +108,7 @@ Map<String, Object?> chromeTheme(
     'outlineVariant': chromeColor(cs.outlineVariant),
     'outline': chromeColor(cs.outline),
     'surfaceHigh': chromeColor(cs.surfaceContainerHighest),
+    'drawerTint': preset.usesSolidSurfaces ? chromeColor(header) : null,
     // The cards under the header and the scroll buttons paint the plain
     // surface, nearly opaque, as the Flutter widgets they replaced did.
     'surface': chromeColor(cs.surface),
@@ -124,8 +124,8 @@ Map<String, Object?> chromeTheme(
     'fillHeader': chromeColor(header),
     'fillSurface': chromeColor(surface),
     'blur': blur,
-    'blurSigma': preset.elementBlur,
-    'noiseOpacity': noise ? preset.noiseOpacity : 0,
+    'blurSigma': preset.surfaceBlur,
+    'noiseOpacity': noise ? preset.surfaceNoise : 0,
     'noiseIntensity': noise ? preset.noiseIntensity : 0,
     'batterySaver': batterySaver,
     'desktop': desktop,

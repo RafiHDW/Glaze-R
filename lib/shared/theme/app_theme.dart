@@ -5,6 +5,7 @@ import 'package:gpt_markdown/gpt_markdown.dart';
 
 import '../utils/color_utils.dart';
 import 'app_colors.dart';
+import 'messenger_palette.dart';
 import 'theme_preset.dart';
 import 'ui_scale.dart';
 
@@ -13,7 +14,6 @@ const String kInterFontFamily = 'Inter';
 TextTheme _applySafe(
   TextTheme theme, {
   required Color bodyColor,
-  required Color displayColor,
   required double fontSizeFactor,
   required double letterSpacingDelta,
   required FontWeight fontWeight,
@@ -256,211 +256,27 @@ class AppTheme {
   static ColorScheme colorSchemeFor(
     ThemePreset preset, {
     required bool isDark,
-  }) => _buildColorScheme(preset, isDark: isDark);
+    ColorScheme? dynamicScheme,
+  }) {
+    if (!preset.usesSolidSurfaces) {
+      return _buildColorScheme(preset, isDark: isDark);
+    }
+    final systemScheme = preset.isMaterialYou
+        ? _materialYouScheme(dynamicScheme, isDark: isDark)
+        : null;
+    return messengerColorScheme(
+      brightness: isDark ? Brightness.dark : Brightness.light,
+      accent: systemScheme?.primary ?? preset.accent,
+      systemScheme: systemScheme,
+    );
+  }
 
   static ThemeData dark(
     ThemePreset preset, {
     String? fontFamily,
     ColorScheme? dynamicScheme,
   }) {
-    final isMaterialYou = preset.isMaterialYou;
-    final corner = preset.cornerScale.clamp(0.0, 4.0);
-    final avatar = preset.avatarRoundness.clamp(0.0, 1.0);
-    final colorScheme = isMaterialYou
-        ? _materialYouScheme(dynamicScheme, isDark: true)
-        : _buildColorScheme(preset, isDark: true);
-    final effectiveFont = fontFamily;
-    final uiSize = preset.uiFontSizeValue;
-    final uiSpacing = preset.uiLetterSpacing;
-    final uiWeight = preset.uiFontWeightValue;
-    final scaleFactor = preset.uiFontSize is num ? uiSize / 15.0 : 1.0;
-    final glazeColors = isMaterialYou
-        ? GlazeColors.fromColorScheme(colorScheme)
-        : GlazeColors.fromPreset(preset, isDark: true);
-    final btnBg = _ensureButtonContrast(
-      colorScheme.primary,
-      colorScheme.surface,
-      isDark: true,
-    );
-    final btnFg = btnBg.computeLuminance() > 0.35
-        ? const Color(0xFF1A1A1B)
-        : const Color(0xFFE1E3E6);
-
-    final base = FlexThemeData.dark(
-      colorScheme: colorScheme,
-      useMaterial3: true,
-      blendLevel: 0,
-      subThemesData: FlexSubThemesData(
-        inputDecoratorIsFilled: true,
-        inputDecoratorBorderType: FlexInputBorderType.outline,
-        cardRadius: 16 * corner,
-        dialogRadius: 16 * corner,
-      ),
-      visualDensity: VisualDensity.compact,
-      fontFamily: effectiveFont,
-    );
-
-    final theme = base.copyWith(
-      colorScheme: colorScheme,
-      scaffoldBackgroundColor: colorScheme.surface,
-      canvasColor: colorScheme.surface,
-      textSelectionTheme: TextSelectionThemeData(
-        cursorColor: colorScheme.primary,
-        selectionHandleColor: colorScheme.primary,
-        selectionColor: colorScheme.primary.withValues(alpha: 0.3),
-      ),
-      dialogTheme: DialogThemeData(
-        backgroundColor: colorScheme.surfaceContainerHighest,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16 * corner)),
-      ),
-      bottomSheetTheme: BottomSheetThemeData(
-        backgroundColor: colorScheme.surfaceContainerHighest,
-        modalBackgroundColor: colorScheme.surfaceContainerHighest,
-        surfaceTintColor: colorScheme.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20 * corner)),
-        ),
-        // `showModalBottomSheet` falls back to this when a call site passes no
-        // constraints of its own, so one line here caps every sheet in the app.
-        // Without it a sheet spans the whole window on desktop — a full-width
-        // band across a 1080p monitor to pick "Rename" — while on phones the
-        // cap never binds.
-        constraints: kSheetMaxWidthConstraints,
-      ),
-      popupMenuTheme: PopupMenuThemeData(
-        color: colorScheme.surfaceContainerHighest,
-        surfaceTintColor: colorScheme.surface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12 * corner)),
-      ),
-      appBarTheme: AppBarTheme(
-        backgroundColor: Colors.transparent,
-        foregroundColor: colorScheme.onSurface,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-      ),
-      cardTheme: CardThemeData(
-        color: colorScheme.surfaceContainerHighest,
-        elevation: 0,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16 * corner),
-          side: BorderSide(color: colorScheme.outline),
-        ),
-      ),
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: colorScheme.surfaceContainerHighest,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12 * corner),
-          borderSide: BorderSide(color: colorScheme.outline),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12 * corner),
-          borderSide: BorderSide(color: colorScheme.outline),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12 * corner),
-          borderSide: BorderSide(color: colorScheme.primary),
-        ),
-      ),
-      elevatedButtonTheme: ElevatedButtonThemeData(
-        style: ElevatedButton.styleFrom(
-          backgroundColor: btnBg,
-          foregroundColor: btnFg,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8 * corner),
-          ),
-        ),
-      ),
-      filledButtonTheme: FilledButtonThemeData(
-        style: (base.filledButtonTheme.style ?? const ButtonStyle()).copyWith(
-          shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(20 * corner)),
-          ),
-        ),
-      ),
-      outlinedButtonTheme: OutlinedButtonThemeData(
-        style: (base.outlinedButtonTheme.style ?? const ButtonStyle()).copyWith(
-          shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(20 * corner)),
-          ),
-        ),
-      ),
-      textButtonTheme: TextButtonThemeData(
-        style: (base.textButtonTheme.style ?? const ButtonStyle()).copyWith(
-          foregroundColor: WidgetStatePropertyAll(colorScheme.onSurface),
-          shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(20 * corner)),
-          ),
-        ),
-      ),
-      iconButtonTheme: IconButtonThemeData(
-        style: (base.iconButtonTheme.style ?? const ButtonStyle()).copyWith(
-          shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(20 * corner)),
-          ),
-        ),
-      ),
-      switchTheme: SwitchThemeData(
-        thumbColor: WidgetStateProperty.all(Colors.white),
-        trackColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) return colorScheme.primary;
-          return colorScheme.onSurface.withValues(alpha: 0.3);
-        }),
-        trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
-      ),
-      iconTheme: IconThemeData(color: colorScheme.onSurface),
-      textTheme: _applySafe(
-        base.textTheme.apply(fontFamily: effectiveFont),
-        bodyColor: colorScheme.onSurface,
-        displayColor: colorScheme.onSurface,
-        fontSizeFactor: scaleFactor,
-        letterSpacingDelta: uiSpacing,
-        fontWeight: uiWeight,
-      ),
-      extensions: [
-        GlazeUiScale(cornerScale: corner, avatarRoundness: avatar),
-        glazeColors,
-        GptMarkdownThemeData(
-          brightness: Brightness.dark,
-          highlightColor: colorScheme.primary.withAlpha(40),
-          linkColor: colorScheme.primary,
-          linkHoverColor: colorScheme.primary.withAlpha(180),
-          hrLineColor: colorScheme.outline,
-          h1: TextStyle(
-            color: colorScheme.onSurface,
-            fontSize: 24,
-            fontWeight: FontWeight.bold,
-          ),
-          h2: TextStyle(
-            color: colorScheme.onSurface,
-            fontSize: 22,
-            fontWeight: FontWeight.bold,
-          ),
-          h3: TextStyle(
-            color: colorScheme.onSurface,
-            fontSize: 20,
-            fontWeight: FontWeight.w600,
-          ),
-          h4: TextStyle(
-            color: colorScheme.onSurface,
-            fontSize: 18,
-            fontWeight: FontWeight.w600,
-          ),
-          h5: TextStyle(
-            color: colorScheme.onSurfaceVariant,
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
-          ),
-          h6: TextStyle(
-            color: colorScheme.onSurfaceVariant,
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ],
-    );
-
-    return _withPointerCursors(theme);
+    return _build(preset, true, fontFamily, dynamicScheme);
   }
 
   static ThemeData light(
@@ -468,41 +284,54 @@ class AppTheme {
     String? fontFamily,
     ColorScheme? dynamicScheme,
   }) {
-    final isMaterialYou = preset.isMaterialYou;
+    return _build(preset, false, fontFamily, dynamicScheme);
+  }
+
+  static ThemeData _build(
+    ThemePreset preset,
+    bool isDark,
+    String? fontFamily,
+    ColorScheme? dynamicScheme,
+  ) {
+    final solid = preset.usesSolidSurfaces;
     final corner = preset.cornerScale.clamp(0.0, 4.0);
     final avatar = preset.avatarRoundness.clamp(0.0, 1.0);
-    final colorScheme = isMaterialYou
-        ? _materialYouScheme(dynamicScheme, isDark: false)
-        : _buildColorScheme(preset, isDark: false);
-    final effectiveFont = fontFamily;
+    final colorScheme = colorSchemeFor(
+      preset,
+      isDark: isDark,
+      dynamicScheme: dynamicScheme,
+    );
     final uiSize = preset.uiFontSizeValue;
     final uiSpacing = preset.uiLetterSpacing;
     final uiWeight = preset.uiFontWeightValue;
     final scaleFactor = preset.uiFontSize is num ? uiSize / 15.0 : 1.0;
-    final glazeColors = isMaterialYou
-        ? GlazeColors.fromColorScheme(colorScheme)
-        : GlazeColors.fromPreset(preset, isDark: false);
-    final btnBg = _ensureButtonContrast(
-      colorScheme.primary,
-      colorScheme.surface,
-      isDark: false,
+    final glazeColors = GlazeColors.fromPreset(
+      preset,
+      isDark: isDark,
+      solidScheme: solid ? colorScheme : null,
     );
-    final btnFg = btnBg.computeLuminance() > 0.35
-        ? const Color(0xFF1A1A1B)
-        : const Color(0xFFE1E3E6);
+    final btnBg = solid
+        ? colorScheme.primary
+        : _ensureButtonContrast(
+            colorScheme.primary,
+            colorScheme.surface,
+            isDark: isDark,
+          );
+    final btnFg = solid ? colorScheme.onPrimary : highContrastForeground(btnBg);
 
-    final base = FlexThemeData.light(
+    final buildBase = isDark ? FlexThemeData.dark : FlexThemeData.light;
+    final base = buildBase(
       colorScheme: colorScheme,
       useMaterial3: true,
       blendLevel: 0,
       subThemesData: FlexSubThemesData(
         inputDecoratorIsFilled: true,
         inputDecoratorBorderType: FlexInputBorderType.outline,
-        cardRadius: 16 * corner,
-        dialogRadius: 16 * corner,
+        cardRadius: kGlazeCardRadius * corner,
+        dialogRadius: kGlazeCardRadius * corner,
       ),
       visualDensity: VisualDensity.compact,
-      fontFamily: effectiveFont,
+      fontFamily: fontFamily,
     );
 
     final theme = base.copyWith(
@@ -516,14 +345,18 @@ class AppTheme {
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: colorScheme.surfaceContainerHighest,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16 * corner)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(kGlazeCardRadius * corner),
+        ),
       ),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: colorScheme.surfaceContainerHighest,
         modalBackgroundColor: colorScheme.surfaceContainerHighest,
         surfaceTintColor: colorScheme.surface,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20 * corner)),
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(kGlazeSheetRadius * corner),
+          ),
         ),
         // `showModalBottomSheet` falls back to this when a call site passes no
         // constraints of its own, so one line here caps every sheet in the app.
@@ -535,7 +368,9 @@ class AppTheme {
       popupMenuTheme: PopupMenuThemeData(
         color: colorScheme.surfaceContainerHighest,
         surfaceTintColor: colorScheme.surface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12 * corner)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(kGlazeControlRadius * corner),
+        ),
       ),
       appBarTheme: AppBarTheme(
         backgroundColor: Colors.transparent,
@@ -544,26 +379,32 @@ class AppTheme {
         scrolledUnderElevation: 0,
       ),
       cardTheme: CardThemeData(
-        color: colorScheme.surface,
+        color: solid
+            ? colorScheme.surfaceContainer
+            : (isDark
+                  ? colorScheme.surfaceContainerHighest
+                  : colorScheme.surface),
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16 * corner),
-          side: BorderSide(color: colorScheme.outline),
+          borderRadius: BorderRadius.circular(kGlazeCardRadius * corner),
+          side: BorderSide(
+            color: solid ? colorScheme.outlineVariant : colorScheme.outline,
+          ),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: colorScheme.surfaceContainerHighest,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12 * corner),
+          borderRadius: BorderRadius.circular(kGlazeControlRadius * corner),
           borderSide: BorderSide(color: colorScheme.outline),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12 * corner),
+          borderRadius: BorderRadius.circular(kGlazeControlRadius * corner),
           borderSide: BorderSide(color: colorScheme.outline),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12 * corner),
+          borderRadius: BorderRadius.circular(kGlazeControlRadius * corner),
           borderSide: BorderSide(color: colorScheme.primary),
         ),
       ),
@@ -579,14 +420,18 @@ class AppTheme {
       filledButtonTheme: FilledButtonThemeData(
         style: (base.filledButtonTheme.style ?? const ButtonStyle()).copyWith(
           shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(20 * corner)),
+            RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(kGlazeSheetRadius * corner),
+            ),
           ),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: (base.outlinedButtonTheme.style ?? const ButtonStyle()).copyWith(
           shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(20 * corner)),
+            RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(kGlazeSheetRadius * corner),
+            ),
           ),
         ),
       ),
@@ -594,19 +439,28 @@ class AppTheme {
         style: (base.textButtonTheme.style ?? const ButtonStyle()).copyWith(
           foregroundColor: WidgetStatePropertyAll(colorScheme.onSurface),
           shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(20 * corner)),
+            RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(kGlazeSheetRadius * corner),
+            ),
           ),
         ),
       ),
       iconButtonTheme: IconButtonThemeData(
         style: (base.iconButtonTheme.style ?? const ButtonStyle()).copyWith(
           shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(20 * corner)),
+            RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(kGlazeSheetRadius * corner),
+            ),
           ),
         ),
       ),
       switchTheme: SwitchThemeData(
-        thumbColor: WidgetStateProperty.all(Colors.white),
+        thumbColor: WidgetStateProperty.resolveWith((states) {
+          if (solid && states.contains(WidgetState.selected)) {
+            return colorScheme.onPrimary;
+          }
+          return Colors.white;
+        }),
         trackColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) return colorScheme.primary;
           return colorScheme.onSurface.withValues(alpha: 0.3);
@@ -615,9 +469,8 @@ class AppTheme {
       ),
       iconTheme: IconThemeData(color: colorScheme.onSurface),
       textTheme: _applySafe(
-        base.textTheme.apply(fontFamily: effectiveFont),
+        base.textTheme.apply(fontFamily: fontFamily),
         bodyColor: colorScheme.onSurface,
-        displayColor: colorScheme.onSurface,
         fontSizeFactor: scaleFactor,
         letterSpacingDelta: uiSpacing,
         fontWeight: uiWeight,
@@ -626,7 +479,7 @@ class AppTheme {
         GlazeUiScale(cornerScale: corner, avatarRoundness: avatar),
         glazeColors,
         GptMarkdownThemeData(
-          brightness: Brightness.light,
+          brightness: colorScheme.brightness,
           highlightColor: colorScheme.primary.withAlpha(40),
           linkColor: colorScheme.primary,
           linkHoverColor: colorScheme.primary.withAlpha(180),

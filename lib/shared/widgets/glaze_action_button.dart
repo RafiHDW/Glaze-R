@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
+import '../theme/ui_scale.dart';
+import '../utils/color_utils.dart';
 import 'glass_surface.dart';
 import 'glaze_spinner.dart';
 
@@ -58,11 +60,13 @@ class GlazeActionButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final enabled = onTap != null && !busy;
+    final primary = tone == GlazeActionTone.primary;
     final accent = switch (tone) {
       GlazeActionTone.primary => context.cs.primary,
       GlazeActionTone.neutral => context.cs.onSurface,
       GlazeActionTone.destructive => context.cs.error,
     };
+    final foreground = primary ? highContrastForeground(accent) : accent;
     final content = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       child: Row(
@@ -72,8 +76,8 @@ class GlazeActionButton extends StatelessWidget {
           SizedBox.square(
             dimension: 16,
             child: busy
-                ? const GlazeSpinner()
-                : Icon(icon, size: 16, color: accent),
+                ? GlazeSpinner(color: foreground, glow: false)
+                : Icon(icon, size: 16, color: foreground),
           ),
           const SizedBox(width: 8),
           Flexible(
@@ -84,23 +88,28 @@ class GlazeActionButton extends StatelessWidget {
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
-                color: accent,
+                color: foreground,
               ),
             ),
           ),
         ],
       ),
     );
-    return Opacity(
-      opacity: enabled ? 1 : 0.4,
-      child: GlassSurface(
-        borderRadius: BorderRadius.circular(14),
-        tint: tone == GlazeActionTone.primary
-            ? context.cs.primary.withValues(alpha: 0.18)
-            : context.cs.surface,
-        border: Border.all(color: accent.withValues(alpha: 0.22)),
-        onTap: enabled ? onTap : null,
-        child: content,
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      child: Opacity(
+        opacity: enabled || busy ? 1 : 0.4,
+        child: GlassSurface(
+          borderRadius: BorderRadius.circular(kGlazeControlRadius),
+          tint: primary ? accent : context.cs.surfaceContainer,
+          border: primary ? null : Border.all(color: context.cs.outline),
+          onTap: enabled ? onTap : null,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: content,
+          ),
+        ),
       ),
     );
   }

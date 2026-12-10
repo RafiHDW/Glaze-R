@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/platform/desktop_window.dart';
 import '../theme/app_colors.dart';
+import '../theme/theme_preset.dart';
+import '../theme/theme_provider.dart';
 import '../theme/ui_scale.dart';
 import '../shell/desktop/sidebar_sheet_provider.dart';
 import '../shell/nav_height_provider.dart';
@@ -772,6 +774,10 @@ class _SheetViewState extends ConsumerState<SheetView>
     final batterySaver = ref.watch(
       appSettingsProvider.select((s) => s.value?.batterySaver ?? false),
     );
+    final solid = ref.watch(
+      themeProvider.select((s) => s.activePreset.usesSolidSurfaces),
+    );
+    final disableHeaderBlur = batterySaver || solid;
     final isKeyboardOpen = bottomInset > 0;
 
     if (isKeyboardOpen != _keyboardOpen) {
@@ -789,7 +795,7 @@ class _SheetViewState extends ConsumerState<SheetView>
     // handle (there is nowhere to drag it to), the corner radius owned by the
     // window and the title bar handed to the host via [DetachedShellHost].
     if (GlazeSheetWindowScope.of(context)) {
-      return _buildWindow(context, bottomInset, batterySaver);
+      return _buildWindow(context, bottomInset, disableHeaderBlur);
     }
 
     if (!_inModalSheet) {
@@ -855,7 +861,7 @@ class _SheetViewState extends ConsumerState<SheetView>
                   );
 
                   return TopEdgeBlur(
-                    enabled: _hasHeader && !batterySaver,
+                    enabled: _hasHeader && !disableHeaderBlur,
                     height: _hasHeader ? extraTop + 8 : 0,
                     sigma: 24,
                     // A chrome-drawing host (a floating window) renders the
@@ -1023,7 +1029,7 @@ class _SheetViewState extends ConsumerState<SheetView>
     final content = _sheetContent(
       context,
       bottomInset,
-      batterySaver,
+      disableHeaderBlur,
       opaque: true,
     );
 
@@ -1089,7 +1095,7 @@ class _SheetViewState extends ConsumerState<SheetView>
   Widget _buildWindow(
     BuildContext context,
     double bottomInset,
-    bool batterySaver,
+    bool disableHeaderBlur,
   ) {
     if (_hasHeader) {
       _measureHeader();
@@ -1109,7 +1115,7 @@ class _SheetViewState extends ConsumerState<SheetView>
         child: _sheetContent(
           context,
           bottomInset,
-          batterySaver,
+          disableHeaderBlur,
           opaque: !_inWindow,
         ),
       ),
@@ -1119,7 +1125,7 @@ class _SheetViewState extends ConsumerState<SheetView>
   Widget _sheetContent(
     BuildContext context,
     double bottomInset,
-    bool batterySaver, {
+    bool disableHeaderBlur, {
     bool opaque = false,
   }) {
     final isKeyboardOpen = _keyboardOpen;
@@ -1135,7 +1141,7 @@ class _SheetViewState extends ConsumerState<SheetView>
         context,
         bottomInset,
         isKeyboardOpen,
-        batterySaver,
+        disableHeaderBlur,
       ),
     );
     return ColoredBox(
@@ -1236,7 +1242,7 @@ class _SheetViewState extends ConsumerState<SheetView>
     BuildContext context,
     double bottomInset,
     bool isKeyboardOpen,
-    bool batterySaver,
+    bool disableHeaderBlur,
   ) {
     // TopEdgeBlur stays mounted permanently and is merely toggled via
     // `enabled`, so the scroll body's Element (and any focused TextField's
@@ -1249,7 +1255,7 @@ class _SheetViewState extends ConsumerState<SheetView>
     // painted a stale tint band across the top of the window. No pinned header,
     // no tint.
     return TopEdgeBlur(
-      enabled: widget.enableHeaderBlur && _hasHeader && !batterySaver,
+      enabled: widget.enableHeaderBlur && _hasHeader && !disableHeaderBlur,
       height: _hasHeader ? _headerH + 8 : 0,
       sigma: 24,
       tintColor: _hasHeader

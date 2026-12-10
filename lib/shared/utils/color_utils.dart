@@ -8,6 +8,15 @@ double contrastRatio(Color a, Color b) {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
+/// Black or white, whichever has the higher WCAG contrast on an opaque fill.
+Color highContrastForeground(Color fill) {
+  const black = Color(0xFF000000);
+  const white = Color(0xFFFFFFFF);
+  return contrastRatio(black, fill) >= contrastRatio(white, fill)
+      ? black
+      : white;
+}
+
 Color ensureContrast(Color accent, Color surface) {
   if (contrastRatio(accent, surface) >= 4.5) return accent;
   final hsl = HSLColor.fromColor(accent);
@@ -30,9 +39,7 @@ Color ensureContrast(Color accent, Color surface) {
 
 Color contrastFor(Color bg, {bool secondary = false}) {
   final lum = bg.computeLuminance();
-  final light = secondary
-      ? const Color(0xFFB0B8C1)
-      : const Color(0xFFE1E3E6);
+  final light = secondary ? const Color(0xFFB0B8C1) : const Color(0xFFE1E3E6);
   final dark = const Color(0xFF1A1A1B);
   return lum > 0.5 ? dark : light;
 }

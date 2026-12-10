@@ -284,6 +284,14 @@ extension ThemePresetX on ThemePreset {
   /// Built-in standard themes that always exist and cannot be deleted.
   bool get isBuiltIn => id == 'default' || id == kMaterialYouPresetId;
 
+  /// Built-ins use the solid appearance. Imported presets keep their effects.
+  bool get usesSolidSurfaces => isBuiltIn;
+
+  double get surfaceOpacity => usesSolidSurfaces ? 1.0 : elementOpacity;
+  double get surfaceBlur => usesSolidSurfaces ? 0.0 : elementBlur;
+  double get surfaceNoise => usesSolidSurfaces ? 0.0 : noiseOpacity;
+  double get backgroundNoiseOpacity => usesSolidSurfaces ? 0.0 : bgNoiseOpacity;
+
   /// The brightness the preset is drawn in: the one set in the editor, or the
   /// device's for a "same as device" preset ([kThemeModeSystem]).
   Brightness brightnessOn(Brightness device) => switch (themeMode) {

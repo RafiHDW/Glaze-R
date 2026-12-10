@@ -358,7 +358,7 @@ export const CHROME_CSS = `
   -webkit-mask-image: linear-gradient(to bottom, #000 50%, transparent 100%); mask-image: linear-gradient(to bottom, #000 50%, transparent 100%); }
 .gc-drw-edge.gc-flat { -webkit-backdrop-filter: none; backdrop-filter: none; }
 .gc-drw-tint { position: absolute; top: 0; left: 0; right: 0; height: 68px; pointer-events: none;
-  background: linear-gradient(to bottom, rgba(30,30,30,0.88) 0%, rgba(30,30,30,0.88) 50%, rgba(30,30,30,0) 100%); }
+  background: linear-gradient(to bottom, var(--gc-drawer-tint) 0%, var(--gc-drawer-tint) 50%, var(--gc-drawer-tint-clear) 100%); }
 .gc-drw-head { position: absolute; top: 0; left: 0; right: 0; padding: 20px 20px 0 20px; display: flex; align-items: center; }
 .gc-tabs { flex: 1 1 0; min-width: 0; display: flex; align-items: center; }
 .gc-tab { flex: 0 1 auto; min-width: 0; padding: 6px 0; cursor: pointer; }

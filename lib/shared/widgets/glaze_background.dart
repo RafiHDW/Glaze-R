@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../features/settings/app_settings_provider.dart';
 import '../theme/app_colors.dart';
 import '../theme/theme_font_provider.dart';
+import '../theme/theme_preset.dart';
 import '../theme/theme_provider.dart';
 import 'blurred_image.dart';
 import 'card_backdrop.dart';
@@ -52,11 +53,11 @@ class GlazeBackground extends ConsumerWidget {
                 ),
               ),
           ],
-          if (!batterySaver && preset.bgNoiseOpacity > 0)
+          if (!batterySaver && preset.backgroundNoiseOpacity > 0)
             Positioned.fill(
               child: IgnorePointer(
                 child: NoiseOverlay(
-                  opacity: preset.bgNoiseOpacity,
+                  opacity: preset.backgroundNoiseOpacity,
                   intensity: preset.bgNoiseIntensity,
                 ),
               ),
@@ -70,7 +71,7 @@ class GlazeBackground extends ConsumerWidget {
           // [CardBackdrop] instead bakes the background blurred once so that
           // surfaces opting in with `GlassSurface.backdropSample` can read it
           // as a texture instead of each blurring the backdrop per frame.
-          bytes != null && preset.elementBlur > 0 && !batterySaver
+          bytes != null && preset.surfaceBlur > 0 && !batterySaver
               ? CardBackdrop(
                   image: MemoryImage(bytes),
                   // What a card actually has under it is the image blurred by
@@ -80,7 +81,7 @@ class GlazeBackground extends ConsumerWidget {
                   // visibly sharper than its blurring neighbours.
                   sigma: CardBackdrop.combineSigma(
                     preset.bgBlur,
-                    preset.elementBlur,
+                    preset.surfaceBlur,
                   ),
                   // Baked in, because the sample paints over the dim the stack
                   // above already drew and would otherwise lose it.

@@ -64,7 +64,9 @@ class _MenuCollapsibleSectionState extends State<MenuCollapsibleSection> {
   @override
   Widget build(BuildContext context) {
     final flat = menuGroupsFlat(context);
-    final radius = flat ? BorderRadius.zero : BorderRadius.circular(20);
+    final radius = flat
+        ? BorderRadius.zero
+        : BorderRadius.circular(kGlazeCardRadius);
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -329,7 +331,7 @@ class MenuGroup extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
       child: GlassSurface(
         enableRipple: true,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(kGlazeCardRadius),
         border: Border.all(color: context.cs.outlineVariant),
         // A group card only ever has the static app background behind it (the
         // list itself does not paint anything under a card), so it can read the
@@ -517,9 +519,7 @@ class _MenuItemState extends State<MenuItem> {
                     Text(
                       widget.subtitle!,
                       style: TextStyle(
-                        color: context.cs.onSurfaceVariant.withValues(
-                          alpha: 0.45,
-                        ),
+                        color: context.cs.onSurfaceVariant,
                         fontSize: 12,
                         fontWeight: FontWeight.w400,
                       ),
@@ -743,15 +743,15 @@ class MenuFieldItem extends StatelessWidget {
               fillColor: context.inputFill,
               suffixIcon: suffix,
               border: OutlineInputBorder(
-                borderRadius: context.glazeBorderRadius(12),
+                borderRadius: context.glazeBorderRadius(kGlazeControlRadius),
                 borderSide: BorderSide(color: context.cs.outlineVariant),
               ),
               enabledBorder: OutlineInputBorder(
-                borderRadius: context.glazeBorderRadius(12),
+                borderRadius: context.glazeBorderRadius(kGlazeControlRadius),
                 borderSide: BorderSide(color: context.cs.outlineVariant),
               ),
               focusedBorder: OutlineInputBorder(
-                borderRadius: context.glazeBorderRadius(12),
+                borderRadius: context.glazeBorderRadius(kGlazeControlRadius),
                 borderSide: BorderSide(
                   color: context.cs.primary.withValues(alpha: 0.5),
                   width: 1.5,
@@ -1344,7 +1344,7 @@ class MenuSelectorItem extends StatelessWidget {
                     constraints: const BoxConstraints(minHeight: 48),
                     decoration: BoxDecoration(
                       color: context.inputFill,
-                      borderRadius: context.glazeBorderRadius(12),
+                      borderRadius: context.glazeBorderRadius(kGlazeControlRadius),
                       border: Border.all(color: context.cs.outlineVariant),
                     ),
                     child: Row(

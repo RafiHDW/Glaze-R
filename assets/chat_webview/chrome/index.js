@@ -394,6 +394,9 @@ function applyTheme(t) {
   v('--gc-guide-bw', px(S.mathMax(1, border.w || 0)));
   v('--gc-fill-header', rgba(theme.fillHeader));
   v('--gc-fill-surface', rgba(theme.fillSurface));
+  const drawerTint = theme.drawerTint ?? [30, 30, 30, 1];
+  v('--gc-drawer-tint', rgba(drawerTint, 0.88));
+  v('--gc-drawer-tint-clear', rgba(drawerTint, 0));
   v('--gc-backdrop', theme.blur && !theme.batterySaver && theme.blurSigma > 0
     ? `blur(${theme.blurSigma}px)` : 'none');
   // Shadow every inherited variable the stylesheet reads as a fallback.

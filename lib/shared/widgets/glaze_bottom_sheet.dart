@@ -7,6 +7,8 @@ import '../shell/desktop/desktop_layout_provider.dart';
 import '../shell/desktop/sidebar_sheet_provider.dart';
 import '../../core/platform/haptics.dart';
 import '../theme/app_colors.dart';
+import '../theme/theme_preset.dart';
+import '../theme/theme_provider.dart';
 import '../../features/settings/app_settings_provider.dart';
 import 'glass_surface.dart';
 import 'glaze_action_button.dart';
@@ -599,6 +601,9 @@ class _GlazeBottomSheetContentState
     final batterySaver = ref.watch(
       appSettingsProvider.select((s) => s.value?.batterySaver ?? false),
     );
+    final solid = ref.watch(
+      themeProvider.select((s) => s.activePreset.usesSolidSurfaces),
+    );
 
     _measureHeader();
     _measureBody(safeBottom);
@@ -653,7 +658,7 @@ class _GlazeBottomSheetContentState
           child: Stack(
             children: [
               TopEdgeBlur(
-                enabled: !batterySaver,
+                enabled: !batterySaver && !solid,
                 height: _headerH + 8,
                 sigma: 24,
                 tintColor: context.cs.surface.withValues(alpha: 0.88),

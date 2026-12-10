@@ -1453,7 +1453,9 @@ class ChatWebViewWidgetState extends ConsumerState<ChatWebViewWidget>
   Map<String, String> _buildThemeMap() {
     final themeSettings = ref.read(themeProvider);
     final preset = themeSettings.activePreset;
-    final directColors = !preset.isMaterialYou;
+    final directScheme = preset.isMaterialYou
+        ? null
+        : AppTheme.colorSchemeFor(preset, isDark: themeSettings.isDark);
     final theme = ChatWebViewThemeBuilder.build(
       context,
       ChatWebViewThemeInput(
@@ -1478,12 +1480,15 @@ class ChatWebViewWidgetState extends ConsumerState<ChatWebViewWidget>
         avatarScale: widget.avatarScale,
         avatarStyle: widget.avatarStyle,
         avatarBannerCrop: widget.avatarBannerCrop,
-        glazeColors: directColors
-            ? GlazeColors.fromPreset(preset, isDark: themeSettings.isDark)
-            : null,
-        colorScheme: directColors
-            ? AppTheme.colorSchemeFor(preset, isDark: themeSettings.isDark)
-            : null,
+        solidSurfaces: preset.usesSolidSurfaces,
+        glazeColors: directScheme == null
+            ? null
+            : GlazeColors.fromPreset(
+                preset,
+                isDark: themeSettings.isDark,
+                solidScheme: preset.usesSolidSurfaces ? directScheme : null,
+              ),
+        colorScheme: directScheme,
       ),
     );
     return {

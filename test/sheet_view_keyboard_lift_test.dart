@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -91,14 +93,18 @@ void main() {
     expect(sheetHeight(tester), moreOrLessEquals(collapsed, epsilon: 0.01));
   });
 
-  testWidgets('the edge blur stays on while the keyboard moves', (
+  testWidgets('an imported theme keeps its blur while the keyboard moves', (
     tester,
   ) async {
-    // Battery saver is on by default (AppSettings.batterySaver), and that is
-    // what switches the blur off — so turn it off to have a blur to watch.
+    // The built-in theme is solid. Use a legacy glass preset and turn off
+    // battery saver so there is a blur to watch.
     SharedPreferences.setMockInitialValues({
       'batterySaver': false,
       'batterySaverMode': 'off',
+      'theme_active_preset': 'custom_glass',
+      'theme_presets': jsonEncode([
+        {'id': 'custom_glass', 'name': 'Glass fixture', 'noiseOpacity': 0},
+      ]),
     });
     await pumpSheet(tester);
     bool blurOn() =>
