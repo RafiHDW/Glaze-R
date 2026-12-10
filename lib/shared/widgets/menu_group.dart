@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 
 import '../../core/platform/haptics.dart';
 import '../theme/app_colors.dart';
+import '../theme/surface_colors.dart';
 import '../shell/desktop/sidebar_sheet_provider.dart';
 import '../shell/shell_header_provider.dart';
 import 'glass_surface.dart';
@@ -14,6 +15,8 @@ import 'glaze_switch.dart';
 import '../theme/ui_scale.dart';
 
 enum MenuGroupHeaderVariant { standard, accentCaps }
+
+enum MenuGroupStyle { automatic, quiet }
 
 /// Whether menu groups at [context] drop their cards and run flat: inside a
 /// host that already frames them — a desktop window ([DetachedShellHost]'s
@@ -204,7 +207,9 @@ class FlatGroupSurface extends StatelessWidget {
       child: Container(
         decoration: BoxDecoration(
           color: color,
-          border: Border(bottom: BorderSide(color: context.cs.outlineVariant)),
+          border: Border(
+            bottom: BorderSide(color: context.surfaces.quietHairlineBorder),
+          ),
         ),
         foregroundDecoration: accent == null || accent.a == 0
             ? null
@@ -265,6 +270,9 @@ class MenuGroup extends StatelessWidget {
   final Widget? headerTrailing;
   final List<Widget> items;
   final MenuGroupHeaderVariant headerVariant;
+
+  /// Quiet groups draw a hairline between rows without a card or side gutters.
+  final MenuGroupStyle style;
   final IconData? headerIcon;
 
   /// Arbitrary widget shown in place of [headerIcon], for a branded mark that
@@ -283,6 +291,7 @@ class MenuGroup extends StatelessWidget {
     this.headerTrailing,
     required this.items,
     this.headerVariant = MenuGroupHeaderVariant.standard,
+    this.style = MenuGroupStyle.automatic,
     this.headerIcon,
     this.headerIconWidget,
     this.compact = false,
@@ -291,16 +300,30 @@ class MenuGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hasItems = items.isNotEmpty;
+    final flat = style == MenuGroupStyle.quiet || menuGroupsFlat(context);
+    final separator = Border(
+      bottom: BorderSide(color: context.surfaces.quietHairlineBorder),
+    );
     final body = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: flat
+          ? CrossAxisAlignment.stretch
+          : CrossAxisAlignment.start,
       children: [
         if (header != null) _buildHeader(context, hasItems: hasItems),
-        ...items,
+        for (final (index, item) in items.indexed)
+          if (flat && index < items.length - 1)
+            DecoratedBox(
+              position: DecorationPosition.foreground,
+              decoration: BoxDecoration(border: separator),
+              child: item,
+            )
+          else
+            item,
         // The trailing gap only separates the last row from the card's bottom
         // edge. An items-less group (the Catalog master switch, say) has no
         // row to separate from, and its header already carries the matching
         // bottom padding — the gap would only pad the hint's own line twice.
-        if (hasItems) const SizedBox(height: 6),
+        if (hasItems && !flat) const SizedBox(height: 6),
       ],
     );
 
@@ -311,9 +334,7 @@ class MenuGroup extends StatelessWidget {
     if (nesting != null) {
       return DecoratedBox(
         decoration: BoxDecoration(
-          border: nesting.showDivider
-              ? Border(bottom: BorderSide(color: context.cs.outlineVariant))
-              : null,
+          border: nesting.showDivider ? separator : null,
         ),
         child: body,
       );
@@ -323,7 +344,7 @@ class MenuGroup extends StatelessWidget {
     // group that keeps its own card reads as a card inside a card. There it
     // runs edge to edge — no side gutters, no left/right edges, no rounding —
     // and only the rule under it separates one group from the next.
-    if (menuGroupsFlat(context)) {
+    if (flat) {
       return FlatGroupSurface(child: body);
     }
 
@@ -378,14 +399,15 @@ class MenuGroup extends StatelessWidget {
                     Flexible(
                       child: Text(
                         isAccentCaps ? header!.toUpperCase() : header!,
-                        style: TextStyle(
-                          color: isAccentCaps
-                              ? context.cs.primary
-                              : context.cs.onSurface,
-                          fontWeight: FontWeight.w700,
-                          fontSize: isAccentCaps ? 13 : 18,
-                          letterSpacing: isAccentCaps ? 0.3 : null,
-                        ),
+                        style: isAccentCaps
+                            ? Theme.of(context).textTheme.labelSmall?.copyWith(
+                                color: context.cs.primary,
+                              )
+                            : const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 18,
+                                letterSpacing: -0.45,
+                              ),
                       ),
                     ),
                     if (helpTerm != null) HelpTip(term: helpTerm!),

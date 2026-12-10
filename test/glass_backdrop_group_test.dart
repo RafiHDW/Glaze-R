@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:glaze_flutter/shared/theme/theme_provider.dart';
+import 'package:glaze_flutter/shared/theme/theme_preset.dart';
 import 'package:glaze_flutter/shared/widgets/glass_surface.dart';
 import 'package:glaze_flutter/shared/widgets/glaze_tab_bar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -16,18 +17,16 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// in a group and, more importantly, who does not.
 void main() {
   late ProviderContainer container;
+  const preset = ThemePreset(id: 'custom_glass', name: 'Glass fixture');
   setUp(() async {
     // Backdrop grouping is exercised by imported glass themes. The built-in
     // appearance no longer creates backdrop filters.
     SharedPreferences.setMockInitialValues({
-      'theme_active_preset': 'custom_glass',
-      'theme_presets': jsonEncode([
-        {'id': 'custom_glass', 'name': 'Glass fixture', 'noiseOpacity': 0},
-      ]),
+      'theme_presets': jsonEncode([preset.copyWith(noiseOpacity: 0).toJson()]),
     });
     container = ProviderContainer();
     addTearDown(container.dispose);
-    await container.read(themeProvider.notifier).flushPersistence();
+    await container.read(themeProvider.notifier).applyPreset(preset);
   });
 
   Widget chip(String label) => SizedBox(

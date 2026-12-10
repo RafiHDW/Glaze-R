@@ -1,4 +1,4 @@
-import 'dart:ui';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,13 +6,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/debug/perf_debug.dart';
 import '../../features/settings/app_settings_provider.dart';
 import '../theme/app_colors.dart';
+import '../theme/surface_colors.dart';
 import '../theme/theme_preset.dart';
 import '../theme/theme_provider.dart';
 import '../theme/ui_scale.dart';
-import '../utils/color_utils.dart';
 import 'glow_ripple.dart';
 import 'noise_overlay.dart';
 import 'card_backdrop.dart';
+
+enum GlassSurfaceStyle { card, pill, primaryPill }
 
 /// Rounded surface for cards and chrome. Built-in themes draw it solid, and
 /// custom themes can still supply a translucent fill, blur, and texture.
@@ -21,6 +23,7 @@ class GlassSurface extends ConsumerWidget {
   final BorderRadius borderRadius;
   final Color? tint;
   final BoxBorder? border;
+  final GlassSurfaceStyle style;
 
   /// Paints [border] *over* the child instead of behind it.
   ///
@@ -80,6 +83,7 @@ class GlassSurface extends ConsumerWidget {
     required this.borderRadius,
     this.tint,
     this.border,
+    this.style = GlassSurfaceStyle.card,
     this.borderOnTop = false,
     this.boxShadow,
     this.onTap,
@@ -119,16 +123,21 @@ class GlassSurface extends ConsumerWidget {
     // sheets and windows alike.
     final borderRadius = context.scaleBorderRadius(this.borderRadius);
     final solid = preset.usesSolidSurfaces;
+    final colors = context.surfaces;
     final alpha = batterySaver ? 1.0 : preset.surfaceOpacity.clamp(0.0, 1.0);
     final defaultBase = solid
         ? context.cs.surfaceContainer
         : context.cs.surfaceContainerHighest;
-    final effectiveTint = tint;
-    final tinted = effectiveTint == null
-        ? defaultBase.withValues(alpha: alpha)
-        : effectiveTint.withValues(
-            alpha: (effectiveTint.a * alpha).clamp(0.0, 1.0),
-          );
+    final tinted = switch (style) {
+      GlassSurfaceStyle.card => (tint ?? defaultBase).withValues(
+        alpha: (tint?.a ?? 1) * alpha,
+      ),
+      GlassSurfaceStyle.pill =>
+        solid || batterySaver
+            ? colors.glassPillBg.withValues(alpha: 1)
+            : colors.glassPillBg,
+      GlassSurfaceStyle.primaryPill => colors.ctaPrimaryBg,
+    };
     // When what is behind this surface is a known opaque colour, compositing
     // the tint against it here gives the same pixels with none of the work:
     // no per-frame blend, nothing behind to read, and — through the check
@@ -143,7 +152,9 @@ class GlassSurface extends ConsumerWidget {
     // dropped here: it would sample the platform-view hole rather than the web
     // content, and cost a blur pass every frame for nothing.
     final blur =
-        (batterySaver ||
+        (solid ||
+            style != GlassSurfaceStyle.card ||
+            batterySaver ||
             PerfDebug.noGlassBlur ||
             blurViaWebView ||
             // A fully opaque fill hides the backdrop, so the blur would be
@@ -154,18 +165,24 @@ class GlassSurface extends ConsumerWidget {
         : preset.surfaceBlur;
 
     final hasTapHandler = onTap != null || onLongPress != null;
-    final content = solid && hasTapHandler
-        ? InkWell(
+    final primary = style == GlassSurfaceStyle.primaryPill;
+    final usesDefaultBorder = border == null && !primary;
+    final content = hasTapHandler
+        ? _GlassSurfaceInk(
             borderRadius: borderRadius,
             onTap: onTap,
             onLongPress: onLongPress,
-            focusColor: highContrastForeground(fillColor).withValues(
-              alpha: 0.16,
-            ),
+            borderColor: usesDefaultBorder ? colors.hairlineBorder : null,
+            activeBorderColor: colors.activeHairlineBorder,
+            hoverColor: primary ? colors.accentHover : context.cs.onSurface,
+            primary: primary,
             child: child,
           )
         : child;
-    final backgroundBorder = borderOnTop ? null : border;
+    final staticBorder = usesDefaultBorder && !hasTapHandler
+        ? Border.all(color: colors.hairlineBorder)
+        : border;
+    final backgroundBorder = borderOnTop ? null : staticBorder;
     final filled = DecoratedBox(
       decoration: BoxDecoration(
         color: fillColor,
@@ -223,16 +240,25 @@ class GlassSurface extends ConsumerWidget {
     // Drawn last, on top of the child, when the caller asked for it. Borders
     // paint inside their box, so this covers exactly the same pixels the
     // background border would have.
-    final framed = (borderOnTop && border != null)
+    final highlighted = primary
+        ? withNoise
+        : CustomPaint(
+            foregroundPainter: _SpecularEdge(
+              borderRadius,
+              colors.specularHighlight,
+            ),
+            child: withNoise,
+          );
+    final framed = (borderOnTop && staticBorder != null)
         ? DecoratedBox(
             position: DecorationPosition.foreground,
             decoration: BoxDecoration(
               borderRadius: borderRadius,
-              border: border,
+              border: staticBorder,
             ),
-            child: withNoise,
+            child: highlighted,
           )
-        : withNoise;
+        : highlighted;
 
     final sample = (backdropSample && !batterySaver && blur > 0)
         ? CardBackdrop.of(context)
@@ -254,7 +280,7 @@ class GlassSurface extends ConsumerWidget {
               child: sample != null
                   ? CardBackdropSample(data: sample, child: framed)
                   : BackdropFilter(
-                      filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+                      filter: ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur),
                       backdropGroupKey: groupKey,
                       child: framed,
                     ),
@@ -262,19 +288,10 @@ class GlassSurface extends ConsumerWidget {
           : framed,
     );
 
-    if (solid) return surface;
-    if (hasTapHandler) {
-      return GlowInkWell(
-        onTap: onTap,
-        onLongPress: onLongPress,
-        borderRadius: borderRadius,
-        glowColor: glowColor ?? context.cs.primary,
-        radiusFactor: rippleRadiusFactor,
-        intensity: rippleIntensity,
-        child: surface,
-      );
-    }
-    if (enableRipple && !batterySaver) {
+    if (!solid &&
+        style == GlassSurfaceStyle.card &&
+        (hasTapHandler || enableRipple) &&
+        !batterySaver) {
       return GlowRippleOverlay(
         glowColor: glowColor ?? context.cs.primary,
         borderRadius: borderRadius,
@@ -285,6 +302,117 @@ class GlassSurface extends ConsumerWidget {
     }
     return surface;
   }
+}
+
+class _GlassSurfaceInk extends StatefulWidget {
+  final BorderRadius borderRadius;
+  final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+  final Color? borderColor;
+  final Color activeBorderColor;
+  final Color hoverColor;
+  final bool primary;
+  final Widget child;
+
+  const _GlassSurfaceInk({
+    required this.borderRadius,
+    required this.onTap,
+    required this.onLongPress,
+    required this.borderColor,
+    required this.activeBorderColor,
+    required this.hoverColor,
+    required this.primary,
+    required this.child,
+  });
+
+  @override
+  State<_GlassSurfaceInk> createState() => _GlassSurfaceInkState();
+}
+
+class _GlassSurfaceInkState extends State<_GlassSurfaceInk> {
+  final _states = WidgetStatesController();
+
+  @override
+  void dispose() {
+    _states.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      statesController: _states,
+      mouseCursor: SystemMouseCursors.click,
+      borderRadius: widget.borderRadius,
+      onTap: widget.onTap,
+      onLongPress: widget.onLongPress,
+      splashFactory: NoSplash.splashFactory,
+      overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+      child: ValueListenableBuilder(
+        valueListenable: _states,
+        child: widget.child,
+        builder: (context, states, child) {
+          final pressed = states.contains(WidgetState.pressed);
+          final focused = states.contains(WidgetState.focused);
+          final active =
+              pressed || focused || states.contains(WidgetState.hovered);
+          final alpha = pressed
+              ? (widget.primary ? 0.24 : 0.10)
+              : active
+              ? (widget.primary ? 0.14 : 0.06)
+              : 0.0;
+          final borderColor = widget.borderColor;
+          return AnimatedContainer(
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 160),
+            curve: const Cubic(0.16, 1.0, 0.3, 1.0),
+            decoration: BoxDecoration(
+              color: widget.hoverColor.withValues(alpha: alpha),
+              borderRadius: widget.borderRadius,
+            ),
+            foregroundDecoration: borderColor == null
+                ? null
+                : BoxDecoration(
+                    border: Border.all(
+                      color: active ? widget.activeBorderColor : borderColor,
+                    ),
+                    borderRadius: widget.borderRadius,
+                  ),
+            child: child,
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _SpecularEdge extends CustomPainter {
+  final BorderRadius radius;
+  final Color color;
+
+  const _SpecularEdge(this.radius, this.color);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.shortestSide < 3) return;
+    final edge = radius.toRRect(Offset.zero & size).scaleRadii().deflate(1.5);
+    canvas.drawRRect(
+      edge,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..shader = ui.Gradient.linear(
+          const Offset(0, 1.5),
+          const Offset(0, 5),
+          [color, color.withValues(alpha: 0)],
+        ),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_SpecularEdge oldDelegate) =>
+      radius != oldDelegate.radius || color != oldDelegate.color;
 }
 
 /// Marks a subtree whose [GlassSurface]s share a single backdrop capture: the

@@ -1,20 +1,162 @@
+import 'dart:convert';
+import 'dart:ui' show PointerDeviceKind;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:glaze_flutter/features/chat/chrome/chrome_json.dart';
 import 'package:glaze_flutter/features/settings/theme_preset_screen.dart';
 import 'package:glaze_flutter/shared/theme/app_colors.dart';
 import 'package:glaze_flutter/shared/theme/app_theme.dart';
+import 'package:glaze_flutter/shared/theme/surface_colors.dart';
+import 'package:glaze_flutter/shared/theme/theme_font_provider.dart';
 import 'package:glaze_flutter/shared/theme/theme_preset.dart';
+import 'package:glaze_flutter/shared/theme/theme_provider.dart';
+import 'package:glaze_flutter/shared/theme/ui_scale.dart';
 import 'package:glaze_flutter/shared/utils/color_utils.dart';
 import 'package:glaze_flutter/shared/widgets/glass_surface.dart';
 import 'package:glaze_flutter/shared/widgets/glaze_action_button.dart';
+import 'package:glaze_flutter/shared/widgets/menu_group.dart';
 import 'package:glaze_flutter/shared/widgets/noise_overlay.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _defaultPreset = ThemePreset(id: 'default', name: 'Default');
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test(
+    'Glaze uses the bundled Neue Montreal faces and editorial type scale',
+    () async {
+      final manifest =
+          jsonDecode(await rootBundle.loadString('FontManifest.json'))
+              as List<dynamic>;
+      final families = manifest.cast<Map<String, dynamic>>();
+      expect(
+        families.map((entry) => entry['family']),
+        contains(kInterFontFamily),
+      );
+      final glaze = families.singleWhere(
+        (entry) => entry['family'] == kNeueMontrealFontFamily,
+      );
+      final faces = (glaze['fonts'] as List<dynamic>)
+          .cast<Map<String, dynamic>>();
+      expect(faces, hasLength(8));
+      for (final weight in [300, 400, 500, 700]) {
+        for (final style in ['normal', 'italic']) {
+          final face = faces.singleWhere(
+            (entry) =>
+                entry['weight'] == weight &&
+                (entry['style'] ?? 'normal') == style,
+          );
+          final bytes = await rootBundle.load(face['asset'] as String);
+          expect(bytes.getUint32(0), 0x4F54544F, reason: '$weight $style OTF');
+        }
+      }
+
+      final text = AppTheme.dark(_defaultPreset).textTheme;
+      expect(text.bodyMedium!.fontFamily, kNeueMontrealFontFamily);
+      expect(text.bodyMedium!.fontFamilyFallback, [kInterFontFamily]);
+      expect(text.displayLarge!.color, Colors.white);
+      expect(
+        text.displayLarge!.letterSpacing,
+        closeTo(text.displayLarge!.fontSize! * -0.035, 0.001),
+      );
+      expect(
+        text.titleMedium!.letterSpacing,
+        closeTo(text.titleMedium!.fontSize! * -0.025, 0.001),
+      );
+      expect(text.labelSmall!.fontSize, 10);
+      expect(text.labelSmall!.letterSpacing, 1.2);
+      expect(text.labelSmall!.fontWeight, FontWeight.w700);
+      final system = AppTheme.light(
+        _defaultPreset.copyWith(uiFontMode: 'system'),
+      );
+      expect(
+        system.textTheme.bodyMedium!.fontFamily,
+        isNot(kNeueMontrealFontFamily),
+      );
+    },
+  );
+
+  test(
+    'the native font is available immediately and honors the system override',
+    () {
+      SharedPreferences.setMockInitialValues({});
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      expect(
+        container.read(uiFontFamilyProvider).value,
+        kNeueMontrealFontFamily,
+      );
+      container.read(themeProvider.notifier).setIgnoreCustomFont(true);
+      expect(container.read(uiFontFamilyProvider).value, isNull);
+    },
+  );
+
+  test('v2 surface colors and radii resolve in both modes', () {
+    final dark = AppTheme.dark(_defaultPreset);
+    final colors = dark.extension<GlazeSurfaceColors>()!;
+    expect(colors.canvas, const Color(0xFF040607));
+    expect(colors.elevatedSurface, const Color(0xFF0B0E11));
+    expect(dark.colorScheme.surfaceContainer, const Color(0xFF111519));
+    expect(dark.colorScheme.onSurface, const Color(0xFFF4F4F5));
+    expect(dark.colorScheme.onSurfaceVariant, const Color(0xFF98A2B3));
+    expect(colors.glassPillBg, const Color(0xFF0F1214));
+    expect(colors.hairlineBorder.a, closeTo(0.10, 0.001));
+    expect(colors.activeHairlineBorder.a, closeTo(0.20, 0.001));
+    expect(colors.quietHairlineBorder.a, closeTo(0.07, 0.001));
+    expect(colors.specularHighlight.a, closeTo(0.12, 0.001));
+    expect(colors.ctaPrimaryBg, Colors.white);
+    expect(colors.ctaPrimaryFg, const Color(0xFF09090B));
+
+    final light = AppTheme.light(
+      _defaultPreset,
+    ).extension<GlazeSurfaceColors>()!;
+    expect(light.canvas.computeLuminance(), greaterThan(0.9));
+    expect(light.glassPillBg.a, 1);
+    for (final surfaces in [colors, light]) {
+      expect(
+        contrastRatio(surfaces.ctaPrimaryFg, surfaces.ctaPrimaryBg),
+        greaterThanOrEqualTo(4.5),
+      );
+    }
+    final imported = _defaultPreset.copyWith(id: 'glass', elementOpacity: 0.6);
+    final glass = AppTheme.dark(imported).extension<GlazeSurfaceColors>()!;
+    expect(glass.glassPillBg, colors.glassPillBg.withValues(alpha: 0.6));
+    expect(
+      colors.lerp(light, 0.5).canvas,
+      Color.lerp(colors.canvas, light.canvas, 0.5),
+    );
+
+    final scale = dark.extension<GlazeUiScale>()!;
+    expect(scale.radius(kGlazeControlRadius), 10);
+    expect(scale.radius(kGlazeCardRadius), 16);
+    expect(scale.radius(kGlazeSheetRadius), 22);
+    expect(scale.radius(kGlazePillRadius), 999);
+    expect(scale.copyWith(cornerScale: 0).radius(kGlazePillRadius), 0);
+    expect(scale.copyWith(avatarRoundness: 0.5).avatarRadius(40), 10);
+  });
+
+  test(
+    'the accent picker offers the v2 swatches and their brighter hover colors',
+    () {
+      for (final (swatch, base, hover) in [
+        ('#3B82F6', const Color(0xFF3B82F6), const Color(0xFF60A5FA)),
+        ('#F59E0B', const Color(0xFFF59E0B), const Color(0xFFFBBF24)),
+        ('#10B981', const Color(0xFF10B981), const Color(0xFF34D399)),
+      ]) {
+        expect(kAccentSwatches.take(8), contains(swatch));
+        final theme = AppTheme.dark(
+          _defaultPreset.copyWith(accentColor: swatch),
+        );
+        expect(theme.colorScheme.primary, base);
+        expect(theme.extension<GlazeSurfaceColors>()!.accentHover, hover);
+      }
+    },
+  );
+
   test('Light and Dark keep text legible across selectable accents', () {
     for (final dark in [false, true]) {
       for (final accent in [
@@ -126,14 +268,96 @@ void main() {
       tester.getSize(find.byType(GlassSurface)).height,
       greaterThanOrEqualTo(48),
     );
-    final fill = tester.widget<DecoratedBox>(
+    final surface = tester.widget<GlassSurface>(find.byType(GlassSurface));
+    expect(surface.borderRadius, BorderRadius.circular(999));
+    expect(surface.style, GlassSurfaceStyle.primaryPill);
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is DecoratedBox &&
+            widget.decoration is BoxDecoration &&
+            (widget.decoration as BoxDecoration).color == Colors.white,
+      ),
+      findsOneWidget,
+    );
+    expect(
+      tester.widget<Text>(find.text('Apply')).style!.color,
+      const Color(0xFF09090B),
+    );
+
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(tester.getCenter(find.text('Apply')));
+    await tester.pumpAndSettle();
+    final hover = tester.widget<AnimatedContainer>(
       find.descendant(
         of: find.byType(GlassSurface),
-        matching: find.byType(DecoratedBox),
+        matching: find.byType(AnimatedContainer),
       ),
     );
-    expect((fill.decoration as BoxDecoration).color, theme.colorScheme.primary);
+    expect(hover.curve, const Cubic(0.16, 1, 0.3, 1));
+    expect(
+      (hover.decoration! as BoxDecoration).color,
+      theme.extension<GlazeSurfaceColors>()!.accentHover.withValues(
+        alpha: 0.14,
+      ),
+    );
     await tester.tap(find.text('Apply'));
     expect(taps, 1);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    expect(taps, 2);
   });
+
+  testWidgets(
+    'quiet groups and icon pills use hairlines without backdrop filters',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final theme = AppTheme.dark(_defaultPreset);
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            theme: theme,
+            home: Scaffold(
+              body: Column(
+                children: [
+                  GlazeActionButton.iconOnly(
+                    icon: Icons.add,
+                    label: 'Add',
+                    onTap: () {},
+                  ),
+                  const MenuGroup(
+                    style: MenuGroupStyle.quiet,
+                    items: [Text('First'), Text('Second')],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      final pill = find.byType(GlassSurface);
+      expect(tester.getSize(pill), const Size(40, 40));
+      expect(tester.widget<GlassSurface>(pill).style, GlassSurfaceStyle.pill);
+      expect(find.byTooltip('Add'), findsOneWidget);
+      expect(find.byType(BackdropFilter), findsNothing);
+
+      final hairline = theme
+          .extension<GlazeSurfaceColors>()!
+          .quietHairlineBorder;
+      final rules = find.byWidgetPredicate((widget) {
+        if (widget is! DecoratedBox || widget.decoration is! BoxDecoration) {
+          return false;
+        }
+        return (widget.decoration as BoxDecoration).border ==
+            Border(bottom: BorderSide(color: hairline));
+      });
+      expect(rules, findsNWidgets(2));
+      expect(
+        tester.getSize(rules.at(0)).width,
+        tester.getSize(rules.at(1)).width,
+      );
+    },
+  );
 }

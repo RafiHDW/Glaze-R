@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 
-const double kGlazeControlRadius = 12;
+const double kGlazeControlRadius = 10;
 const double kGlazeCardRadius = 16;
-const double kGlazeSheetRadius = 20;
+const double kGlazeSheetRadius = 22;
+const double kGlazePillRadius = 999;
 
 /// App-wide rounding controls from the Appearance settings.
 ///

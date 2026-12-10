@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:glaze_flutter/shared/theme/theme_preset.dart';
+import 'package:glaze_flutter/shared/theme/theme_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:glaze_flutter/shared/widgets/sheet_view.dart';
@@ -23,6 +25,7 @@ void main() {
     WidgetTester tester, {
     bool startExpanded = false,
     Widget body = const Text('sheet body'),
+    ThemePreset? preset,
   }) async {
     tester.view.physicalSize = const Size(700, full);
     tester.view.devicePixelRatio = 1;
@@ -58,6 +61,15 @@ void main() {
         ),
       ),
     );
+    if (preset != null) {
+      final container = ProviderScope.containerOf(
+        tester.element(find.text('Open')),
+        listen: false,
+      );
+      await tester.runAsync(
+        () => container.read(themeProvider.notifier).applyPreset(preset),
+      );
+    }
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
   }
@@ -98,15 +110,17 @@ void main() {
   ) async {
     // The built-in theme is solid. Use a legacy glass preset and turn off
     // battery saver so there is a blur to watch.
+    const preset = ThemePreset(
+      id: 'custom_glass',
+      name: 'Glass fixture',
+      noiseOpacity: 0,
+    );
     SharedPreferences.setMockInitialValues({
       'batterySaver': false,
       'batterySaverMode': 'off',
-      'theme_active_preset': 'custom_glass',
-      'theme_presets': jsonEncode([
-        {'id': 'custom_glass', 'name': 'Glass fixture', 'noiseOpacity': 0},
-      ]),
+      'theme_presets': jsonEncode([preset.toJson()]),
     });
-    await pumpSheet(tester);
+    await pumpSheet(tester, preset: preset);
     bool blurOn() =>
         tester.widget<TopEdgeBlur>(find.byType(TopEdgeBlur)).enabled;
     expect(blurOn(), isTrue);

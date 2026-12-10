@@ -8,8 +8,8 @@ import '../shell/desktop/desktop_floating_provider.dart';
 import '../shell/shell_header_provider.dart';
 import '../shell/title_bar_header.dart';
 import '../theme/app_colors.dart';
-import '../theme/ui_scale.dart';
 import 'glass_surface.dart';
+import 'glaze_action_button.dart';
 import 'glaze_background.dart';
 
 /// Hide-on-scroll animation of the floating header. Exposed so overlays that
@@ -491,7 +491,7 @@ class _GlazeLogo extends StatelessWidget {
 
 // ─── Shared ghost pill button ──────────────────────────────────────────────
 
-/// Accent-tinted ghost pill button — matches Glaze's `tabs-add-btn` style.
+/// Secondary toolbar action using the shared pill style.
 class GlazePillButton extends StatelessWidget {
   final IconData icon;
   final String label;
@@ -506,37 +506,6 @@ class GlazePillButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          height: 36,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          decoration: BoxDecoration(
-            color: context.cs.primary.withValues(alpha: 0.15),
-            borderRadius: context.glazeBorderRadius(20),
-            border: Border.all(
-              color: context.cs.primary.withValues(alpha: 0.2),
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 16, color: context.cs.primary),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: context.cs.primary,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+    return GlazeActionButton(icon: icon, label: label, onTap: onTap);
   }
 }
