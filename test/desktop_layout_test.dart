@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:glaze_flutter/features/settings/app_settings_provider.dart';
 import 'package:glaze_flutter/features/settings/app_settings_screen.dart';
 import 'package:glaze_flutter/shared/shell/desktop/desktop_floating_provider.dart';
 import 'package:glaze_flutter/shared/shell/desktop/desktop_layout_provider.dart';
@@ -157,6 +158,36 @@ void main() {
         debugDefaultTargetPlatformOverride = null;
       }
     });
+
+    testWidgets(
+      'Windows ignores saved forceMobileLayout preference',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({'gz_force_mobile_layout': true});
+        final container = ProviderContainer();
+        addTearDown(container.dispose);
+
+        await tester.runAsync(() async {
+          await container.read(appSettingsProvider.future);
+        });
+        expect(container.read(forceMobileLayoutProvider), isFalse);
+      },
+      variant: const TargetPlatformVariant({TargetPlatform.windows}),
+    );
+
+    testWidgets(
+      'non-Windows still honors saved forceMobileLayout preference',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({'gz_force_mobile_layout': true});
+        final container = ProviderContainer();
+        addTearDown(container.dispose);
+
+        await tester.runAsync(() async {
+          await container.read(appSettingsProvider.future);
+        });
+        expect(container.read(forceMobileLayoutProvider), isTrue);
+      },
+      variant: const TargetPlatformVariant({TargetPlatform.iOS}),
+    );
   });
 
   group('responsive grid', () {

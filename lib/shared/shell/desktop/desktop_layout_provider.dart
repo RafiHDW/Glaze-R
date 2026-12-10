@@ -5,6 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../features/settings/app_settings_provider.dart';
 
 final forceMobileLayoutProvider = Provider<bool>((ref) {
+  // The settings toggle was removed during shell unification, so ignore any
+  // previously saved value on Windows to keep desktop users from being stuck
+  // in the phone layout.
+  if (defaultTargetPlatform == TargetPlatform.windows) return false;
   final settings = ref.watch(appSettingsProvider);
   return settings.value?.forceMobileLayout ?? false;
 });
