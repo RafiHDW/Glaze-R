@@ -6,48 +6,62 @@ import 'package:gpt_markdown/gpt_markdown.dart';
 import '../utils/color_utils.dart';
 import 'app_colors.dart';
 import 'messenger_palette.dart';
+import 'surface_colors.dart';
 import 'theme_preset.dart';
 import 'ui_scale.dart';
 
 const String kInterFontFamily = 'Inter';
+const String kNeueMontrealFontFamily = 'NeueMontreal';
 
 TextTheme _applySafe(
   TextTheme theme, {
   required Color bodyColor,
+  required Color heroColor,
   required double fontSizeFactor,
   required double letterSpacingDelta,
   required FontWeight fontWeight,
+  required bool usesNeueMontreal,
 }) {
-  TextStyle? scale(TextStyle? s) {
+  TextStyle? scale(TextStyle? s, {double? tracking, bool hero = false}) {
     if (s == null) return null;
+    final size = s.fontSize == null ? null : s.fontSize! * fontSizeFactor;
+    final spacing = tracking != null && size != null
+        ? size * tracking
+        : (s.letterSpacing ?? 0);
     return s.copyWith(
-      color: s.color ?? bodyColor,
-      fontSize: s.fontSize != null ? s.fontSize! * fontSizeFactor : null,
-      letterSpacing: (s.letterSpacing ?? 0) + letterSpacingDelta,
+      color: hero ? heroColor : bodyColor,
+      fontSize: size,
+      letterSpacing: spacing + letterSpacingDelta,
       fontWeight: fontWeight,
-      // The bundled Inter font is a variable font loaded at runtime, which
-      // ignores `fontWeight` — its weight axis must be driven explicitly via
-      // `fontVariations`. Harmless for static fonts (the axis is simply unused).
-      fontVariations: [FontVariation('wght', fontWeight.value.toDouble())],
+      fontVariations: usesNeueMontreal
+          ? const []
+          : [FontVariation('wght', fontWeight.value.toDouble())],
     );
   }
 
   return TextTheme(
-    displayLarge: scale(theme.displayLarge),
-    displayMedium: scale(theme.displayMedium),
-    displaySmall: scale(theme.displaySmall),
-    headlineLarge: scale(theme.headlineLarge),
-    headlineMedium: scale(theme.headlineMedium),
-    headlineSmall: scale(theme.headlineSmall),
-    titleLarge: scale(theme.titleLarge),
-    titleMedium: scale(theme.titleMedium),
-    titleSmall: scale(theme.titleSmall),
+    displayLarge: scale(theme.displayLarge, tracking: -0.035, hero: true),
+    displayMedium: scale(theme.displayMedium, tracking: -0.035, hero: true),
+    displaySmall: scale(theme.displaySmall, tracking: -0.035, hero: true),
+    headlineLarge: scale(theme.headlineLarge, tracking: -0.03),
+    headlineMedium: scale(theme.headlineMedium, tracking: -0.03),
+    headlineSmall: scale(theme.headlineSmall, tracking: -0.03),
+    titleLarge: scale(theme.titleLarge, tracking: -0.025),
+    titleMedium: scale(theme.titleMedium, tracking: -0.025),
+    titleSmall: scale(theme.titleSmall, tracking: -0.025),
     bodyLarge: scale(theme.bodyLarge),
     bodyMedium: scale(theme.bodyMedium),
     bodySmall: scale(theme.bodySmall),
     labelLarge: scale(theme.labelLarge),
     labelMedium: scale(theme.labelMedium),
-    labelSmall: scale(theme.labelSmall),
+    labelSmall: scale(theme.labelSmall)?.copyWith(
+      fontSize: 10 * fontSizeFactor,
+      letterSpacing: 1.2 + letterSpacingDelta,
+      fontWeight: FontWeight.w700,
+      fontVariations: usesNeueMontreal
+          ? const []
+          : const [FontVariation('wght', 700)],
+    ),
   );
 }
 
@@ -273,7 +287,7 @@ class AppTheme {
 
   static ThemeData dark(
     ThemePreset preset, {
-    String? fontFamily,
+    String? fontFamily = kNeueMontrealFontFamily,
     ColorScheme? dynamicScheme,
   }) {
     return _build(preset, true, fontFamily, dynamicScheme);
@@ -281,7 +295,7 @@ class AppTheme {
 
   static ThemeData light(
     ThemePreset preset, {
-    String? fontFamily,
+    String? fontFamily = kNeueMontrealFontFamily,
     ColorScheme? dynamicScheme,
   }) {
     return _build(preset, false, fontFamily, dynamicScheme);
@@ -290,16 +304,26 @@ class AppTheme {
   static ThemeData _build(
     ThemePreset preset,
     bool isDark,
-    String? fontFamily,
+    String? requestedFontFamily,
     ColorScheme? dynamicScheme,
   ) {
     final solid = preset.usesSolidSurfaces;
+    final fontFamily =
+        requestedFontFamily == kNeueMontrealFontFamily &&
+            preset.uiFontMode != 'glaze'
+        ? null
+        : requestedFontFamily;
+    final usesNeueMontreal = fontFamily == kNeueMontrealFontFamily;
     final corner = preset.cornerScale.clamp(0.0, 4.0);
     final avatar = preset.avatarRoundness.clamp(0.0, 1.0);
     final colorScheme = colorSchemeFor(
       preset,
       isDark: isDark,
       dynamicScheme: dynamicScheme,
+    );
+    final surfaces = GlazeSurfaceColors.fromScheme(
+      colorScheme,
+      glassOpacity: preset.surfaceOpacity < 1 ? preset.surfaceOpacity : null,
     );
     final uiSize = preset.uiFontSizeValue;
     final uiSpacing = preset.uiLetterSpacing;
@@ -336,22 +360,22 @@ class AppTheme {
 
     final theme = base.copyWith(
       colorScheme: colorScheme,
-      scaffoldBackgroundColor: colorScheme.surface,
-      canvasColor: colorScheme.surface,
+      scaffoldBackgroundColor: surfaces.canvas,
+      canvasColor: surfaces.canvas,
       textSelectionTheme: TextSelectionThemeData(
         cursorColor: colorScheme.primary,
         selectionHandleColor: colorScheme.primary,
         selectionColor: colorScheme.primary.withValues(alpha: 0.3),
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: colorScheme.surfaceContainerHighest,
+        backgroundColor: surfaces.elevatedSurface,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(kGlazeCardRadius * corner),
+          borderRadius: BorderRadius.circular(kGlazeSheetRadius * corner),
         ),
       ),
       bottomSheetTheme: BottomSheetThemeData(
-        backgroundColor: colorScheme.surfaceContainerHighest,
-        modalBackgroundColor: colorScheme.surfaceContainerHighest,
+        backgroundColor: surfaces.elevatedSurface,
+        modalBackgroundColor: surfaces.elevatedSurface,
         surfaceTintColor: colorScheme.surface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(
@@ -397,11 +421,11 @@ class AppTheme {
         fillColor: colorScheme.surfaceContainerHighest,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(kGlazeControlRadius * corner),
-          borderSide: BorderSide(color: colorScheme.outline),
+          borderSide: BorderSide(color: surfaces.hairlineBorder),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(kGlazeControlRadius * corner),
-          borderSide: BorderSide(color: colorScheme.outline),
+          borderSide: BorderSide(color: surfaces.hairlineBorder),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(kGlazeControlRadius * corner),
@@ -469,14 +493,24 @@ class AppTheme {
       ),
       iconTheme: IconThemeData(color: colorScheme.onSurface),
       textTheme: _applySafe(
-        base.textTheme.apply(fontFamily: fontFamily),
+        base.typography.englishLike
+            .merge(base.textTheme)
+            .apply(
+              fontFamily: fontFamily,
+              fontFamilyFallback: usesNeueMontreal
+                  ? const [kInterFontFamily]
+                  : null,
+            ),
         bodyColor: colorScheme.onSurface,
+        heroColor: solid && isDark ? Colors.white : colorScheme.onSurface,
         fontSizeFactor: scaleFactor,
         letterSpacingDelta: uiSpacing,
         fontWeight: uiWeight,
+        usesNeueMontreal: usesNeueMontreal,
       ),
       extensions: [
         GlazeUiScale(cornerScale: corner, avatarRoundness: avatar),
+        surfaces,
         glazeColors,
         GptMarkdownThemeData(
           brightness: colorScheme.brightness,

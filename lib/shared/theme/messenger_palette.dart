@@ -2,6 +2,26 @@ import 'package:flutter/material.dart';
 
 import '../utils/color_utils.dart';
 
+const glazeDarkCanvas = Color(0xFF040607);
+const glazeDarkElevated = Color(0xFF0B0E11);
+const glazeDarkCard = Color(0xFF111519);
+const glazeDarkInset = Color(0xFF0F1214);
+const glazeDarkInk = Color(0xFFF4F4F5);
+const glazeDarkMutedInk = Color(0xFF98A2B3);
+const glazeDarkHairline = Color.from(alpha: 0.10, red: 1, green: 1, blue: 1);
+const glazeLightHairline = Color.from(alpha: 0.10, red: 0, green: 0, blue: 0);
+
+const glazeBlueHex = '#3B82F6';
+const glazeAmberHex = '#F59E0B';
+const glazeEmeraldHex = '#10B981';
+
+Color glazeBrightAccent(Color seed) => switch (seed.toARGB32()) {
+  0xFF3B82F6 => const Color(0xFF60A5FA),
+  0xFFF59E0B => const Color(0xFFFBBF24),
+  0xFF10B981 => const Color(0xFF34D399),
+  _ => seed,
+};
+
 /// Solid, neutral surfaces for the built-in appearance modes.
 ColorScheme messengerColorScheme({
   required Brightness brightness,
@@ -9,17 +29,16 @@ ColorScheme messengerColorScheme({
   ColorScheme? systemScheme,
 }) {
   final dark = brightness == Brightness.dark;
-  final surface = dark ? const Color(0xFF151619) : const Color(0xFFF5F5F7);
-  final card = dark ? const Color(0xFF22242A) : Colors.white;
-  final inset = dark ? const Color(0xFF2C2F36) : const Color(0xFFE8E9ED);
-  final onSurface = dark ? const Color(0xFFF3F4F6) : const Color(0xFF191A1E);
-  final onSurfaceVariant = dark
-      ? const Color(0xFFBAC0CA)
-      : const Color(0xFF525967);
-  // Inset is the lightest neutral in Dark mode and darkest in Light mode.
+  final surface = dark ? glazeDarkCanvas : const Color(0xFFF7F8FA);
+  final elevated = dark ? glazeDarkElevated : const Color(0xFFF0F2F5);
+  final card = dark ? glazeDarkCard : Colors.white;
+  final inset = dark ? glazeDarkInset : const Color(0xFFEBEEF2);
+  final onSurface = dark ? glazeDarkInk : const Color(0xFF191A1E);
+  final onSurfaceVariant = dark ? glazeDarkMutedInk : const Color(0xFF525967);
+  final contrastSurface = dark ? card : inset;
   // Clearing 4.5:1 here keeps accent text legible across the neutral surfaces.
   final seed = accent.withValues(alpha: 1);
-  final primary = ensureContrast(seed, inset);
+  final primary = ensureContrast(seed, contrastSurface);
   final primaryContainer = Color.alphaBlend(
     primary.withValues(alpha: 0.12),
     card,
@@ -30,32 +49,26 @@ ColorScheme messengerColorScheme({
       .copyWith(
         surface: surface,
         surfaceDim: dark ? surface : inset,
-        surfaceBright: dark ? inset : card,
-        surfaceContainerLowest: dark ? const Color(0xFF101114) : card,
-        surfaceContainerLow: surface,
+        surfaceBright: card,
+        surfaceContainerLowest: dark ? surface : card,
+        surfaceContainerLow: elevated,
         surfaceContainer: card,
-        surfaceContainerHigh: card,
+        surfaceContainerHigh: elevated,
         surfaceContainerHighest: inset,
         onSurface: onSurface,
         onSurfaceVariant: onSurfaceVariant,
         surfaceTint: Colors.transparent,
         outline: dark ? const Color(0xFF858B97) : const Color(0xFF767D8A),
-        outlineVariant: dark
-            ? const Color(0xFF373A42)
-            : const Color(0xFFD6D9E1),
-        inverseSurface: dark
-            ? const Color(0xFFF3F4F6)
-            : const Color(0xFF22242A),
-        onInverseSurface: dark
-            ? const Color(0xFF191A1E)
-            : const Color(0xFFF3F4F6),
+        outlineVariant: dark ? glazeDarkHairline : glazeLightHairline,
+        inverseSurface: dark ? glazeDarkInk : glazeDarkCard,
+        onInverseSurface: dark ? glazeDarkCard : glazeDarkInk,
         primary: primary,
         onPrimary: highContrastForeground(primary),
         primaryContainer: primaryContainer,
         onPrimaryContainer: onSurface,
         inversePrimary: ensureContrast(
           seed,
-          dark ? const Color(0xFFF3F4F6) : const Color(0xFF22242A),
+          dark ? glazeDarkInk : glazeDarkCard,
         ),
         error: dark ? const Color(0xFFFFB4AB) : const Color(0xFF9E2926),
         onError: dark ? const Color(0xFF520806) : Colors.white,

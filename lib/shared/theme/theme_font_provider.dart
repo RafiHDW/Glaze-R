@@ -7,11 +7,11 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/platform/wallpaper.dart';
+import 'app_theme.dart';
 import 'google_font_cache_service.dart';
 import '../theme/theme_provider.dart';
 import '../theme/theme_preset.dart';
 
-const String _kInterFontFamily = 'Inter';
 const String _kInterAssetPath = 'assets/fonts/InterVariable.ttf';
 
 String? _cachedInterDataUrl;
@@ -159,7 +159,7 @@ final _resolvedChatFontProvider = FutureProvider<_ResolvedFont>((ref) async {
   final mode = _effectiveChatFontMode(preset);
   if (mode == 'glaze') {
     final data = await _loadInterDataUrl();
-    return _ResolvedFont(family: _kInterFontFamily, data: data);
+    return _ResolvedFont(family: kInterFontFamily, data: data);
   }
   if (mode == 'custom') {
     if (!preset.hasChatFont || preset.chatFontName == null) {
@@ -189,30 +189,39 @@ final chatFontDataProvider = Provider<AsyncValue<String?>>((ref) {
   return ref.watch(_resolvedChatFontProvider).whenData((r) => r.data);
 });
 
-/// Resolves both UI family name and chat-chrome font payload atomically.
+/// Resolves custom UI fonts and the legacy chat chrome font payload.
 final _resolvedUiFontProvider = FutureProvider<_ResolvedFont>((ref) async {
-  final settings = ref.watch(themeProvider);
-  if (settings.ignoreCustomFont) return const _ResolvedFont();
-  final preset = settings.activePreset;
-  final mode = preset.uiFontMode;
+  final (ignored, mode, customFont, customFontName, googleFontName) = ref.watch(
+    themeProvider.select((settings) {
+      final preset = settings.activePreset;
+      return (
+        settings.ignoreCustomFont,
+        preset.uiFontMode,
+        preset.customFont,
+        preset.customFontName,
+        preset.googleFontName,
+      );
+    }),
+  );
+  if (ignored) return const _ResolvedFont();
   if (mode == 'glaze') {
     final data = await _loadInterDataUrl();
-    return _ResolvedFont(family: _kInterFontFamily, data: data);
+    return _ResolvedFont(family: kInterFontFamily, data: data);
   }
   if (mode == 'custom') {
-    if (!preset.hasCustomFont || preset.customFontName == null) {
+    if (customFont == null || customFont.isEmpty || customFontName == null) {
       return const _ResolvedFont();
     }
-    final family = await _loadFontFromBase64(
-      preset.customFont!,
-      preset.customFontName!,
-    );
-    return _ResolvedFont(family: family, data: preset.customFont);
+    final family = await _loadFontFromBase64(customFont, customFontName);
+    return _ResolvedFont(family: family, data: customFont);
   }
   if (mode == 'google') {
-    final fontName = preset.googleFontName;
-    if (fontName == null || fontName.isEmpty) return const _ResolvedFont();
-    final loaded = await GoogleFontCacheService.instance.loadFont(fontName);
+    if (googleFontName == null || googleFontName.isEmpty) {
+      return const _ResolvedFont();
+    }
+    final loaded = await GoogleFontCacheService.instance.loadFont(
+      googleFontName,
+    );
     if (loaded == null) return const _ResolvedFont();
     return _ResolvedFont(family: loaded.family, data: loaded.webViewPayload);
   }
@@ -220,6 +229,13 @@ final _resolvedUiFontProvider = FutureProvider<_ResolvedFont>((ref) async {
 });
 
 final uiFontFamilyProvider = Provider<AsyncValue<String?>>((ref) {
+  final (ignored, mode) = ref.watch(
+    themeProvider.select(
+      (s) => (s.ignoreCustomFont, s.activePreset.uiFontMode),
+    ),
+  );
+  if (ignored) return const AsyncData(null);
+  if (mode == 'glaze') return const AsyncData(kNeueMontrealFontFamily);
   return ref.watch(_resolvedUiFontProvider).whenData((r) => r.family);
 });
 
