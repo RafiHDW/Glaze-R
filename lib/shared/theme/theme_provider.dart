@@ -217,53 +217,70 @@ class ThemeNotifier extends StateNotifier<ThemeSettings> {
   }
 
   /// Sets the app's theme mode ([kThemeModeLight], [kThemeModeDark], or
-  /// [kThemeModeSystem]) on the active preset and persists it.
-  Future<void> setThemeMode(String mode) async {
-    await _awaitReady();
-    if (_disposed) return;
-    final updatedPreset = state.activePreset.copyWith(themeMode: mode);
-    final updatedPresets = state.presets
-        .map((p) => p.id == updatedPreset.id ? updatedPreset : p)
-        .toList();
-    state = _resolve(
-      state.copyWith(
-        followSystem: false,
-        selectedPresetId: updatedPreset.id,
-        presets: updatedPresets,
-      ),
-    );
-    _pendingPresets = updatedPresets;
-    final epoch = ++_debounceEpoch;
-    unawaited(_persistAfterDebounce(epoch));
-    await _saveSlots();
-  }
+  /// [kThemeModeSystem]) on the active built-in preset and persists it.
+  /// If a non-built-in preset is active, switches back to Default first so
+  /// solid surfaces and light/dark mode take effect.
+  Future<void> setThemeMode(String mode) => _updateBuiltInSetting(
+    requireDefault: false,
+    alwaysClearFollowSystem: true,
+    transform: (p) => p.copyWith(themeMode: mode),
+  );
 
-  /// Sets the accent color hex (e.g. `#C42A4A`) on the active preset and
-  /// persists it. If Material You is active, switches to the Default preset so
-  /// the chosen accent color takes effect immediately.
-  Future<void> setAccentHex(String hex) async {
+  /// Sets the accent color hex (e.g. `#C42A4A`) on the Default preset and
+  /// persists it. If Material You or a non-built-in preset is active, switches
+  /// to the Default preset so the chosen accent color takes effect immediately.
+  Future<void> setAccentHex(String hex) => _updateBuiltInSetting(
+    requireDefault: true,
+    alwaysClearFollowSystem: true,
+    transform: (p) => p.copyWith(accentColor: hex),
+  );
+
+  /// Sets the chat layout (`'default'` or `'bubble'`) on the active built-in
+  /// preset and persists it. If a non-built-in preset is active, switches to
+  /// the Default preset so custom message templates do not override it.
+  Future<void> setChatLayout(String layout) => _updateBuiltInSetting(
+    requireDefault: false,
+    alwaysClearFollowSystem: false,
+    transform: (p) => p.copyWith(chatLayout: layout),
+  );
+
+  Future<void> _updateBuiltInSetting({
+    required bool requireDefault,
+    required bool alwaysClearFollowSystem,
+    required ThemePreset Function(ThemePreset target) transform,
+  }) async {
     await _awaitReady();
     if (_disposed) return;
-    final target = state.activePreset.isMaterialYou
+    final current = state.activePreset;
+    final switchingToDefault = requireDefault
+        ? current.id != _kDefaultPresetId
+        : !current.isBuiltIn;
+    final target = switchingToDefault
         ? _presetOrDefault(state.presets, _kDefaultPresetId)
-        : state.activePreset;
-    final updatedPreset = target.copyWith(accentColor: hex);
+        : current;
+    final updatedPreset = transform(target);
     final updatedPresets = state.presets
         .map((p) => p.id == updatedPreset.id ? updatedPreset : p)
         .toList();
-    final switchingFromMaterialYou = state.activePreset.isMaterialYou;
+    final clearFollow = alwaysClearFollowSystem || switchingToDefault;
+    final wasFollowing = state.followSystem;
+    final prevSelectedId = state.selectedPresetId;
+    final nextSelectedId = clearFollow ? updatedPreset.id : prevSelectedId;
     state = _resolve(
       state.copyWith(
-        followSystem: false,
-        selectedPresetId: updatedPreset.id,
+        followSystem: clearFollow ? false : wasFollowing,
+        selectedPresetId: nextSelectedId,
         presets: updatedPresets,
       ),
     );
     _pendingPresets = updatedPresets;
     final epoch = ++_debounceEpoch;
     unawaited(_persistAfterDebounce(epoch));
-    if (switchingFromMaterialYou) {
-      await _sequenceWrite(() => _storage!.setActive(updatedPreset.id));
+    if (nextSelectedId != prevSelectedId) {
+      await _sequenceWrite(() => _storage!.setActive(nextSelectedId));
+    }
+    if (clearFollow && (wasFollowing || alwaysClearFollowSystem)) {
+      await _saveSlots();
     }
   }
 

@@ -134,9 +134,20 @@ class ThemePresetStorage implements SyncThemePresetStore, ThemePresetStore {
     _builtinsChanged = true;
   }
 
+  bool _isBuiltInPresetId(String id) =>
+      id == 'default' || id == kMaterialYouPresetId;
+
+  String _builtInIdOrDefault(String id) =>
+      _isBuiltInPresetId(id) ? id : 'default';
+
   @override
   Future<String> loadActiveId() async {
-    return _prefs.getString(_activeKey) ?? 'default';
+    final id = _prefs.getString(_activeKey) ?? 'default';
+    if (_isBuiltInPresetId(id)) return id;
+    // Glaze-R has no preset picker to leave custom/imported themes (e.g. from
+    // an older backup), so fall back to the built-in Default preset on load.
+    await saveActiveId('default');
+    return 'default';
   }
 
   @override
@@ -156,11 +167,17 @@ class ThemePresetStorage implements SyncThemePresetStore, ThemePresetStore {
     final light = _prefs.getString(_lightSlotKey);
     final dark = _prefs.getString(_darkSlotKey);
     if (light == null || dark == null) return null;
-    return ThemeSlots(
+    final normalizedLight = _builtInIdOrDefault(light);
+    final normalizedDark = _builtInIdOrDefault(dark);
+    final slots = ThemeSlots(
       followSystem: _prefs.getBool(_followSystemKey) ?? false,
-      lightPresetId: light,
-      darkPresetId: dark,
+      lightPresetId: normalizedLight,
+      darkPresetId: normalizedDark,
     );
+    if (normalizedLight != light || normalizedDark != dark) {
+      await saveSlots(slots);
+    }
+    return slots;
   }
 
   @override

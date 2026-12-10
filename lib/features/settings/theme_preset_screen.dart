@@ -182,9 +182,7 @@ class ThemePresetScreen extends ConsumerWidget {
           size: 20,
           color: selected ? context.cs.primary : context.cs.onSurfaceVariant,
         ),
-        onTap: () => ref
-            .read(themeProvider.notifier)
-            .updatePreset(activePreset.copyWith(chatLayout: layout)),
+        onTap: () => ref.read(themeProvider.notifier).setChatLayout(layout),
       );
     }
 
