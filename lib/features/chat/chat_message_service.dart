@@ -10,7 +10,6 @@ import '../../core/models/tracker_snapshot.dart';
 import '../../core/utils/time_helpers.dart';
 import '../../core/state/db_provider.dart';
 import '../../core/db/repositories/lorebook_use_manifest_repo.dart';
-import '../extensions/providers/info_blocks_provider.dart';
 import 'chat_session_service.dart';
 import 'services/variation_error_state.dart';
 
@@ -215,7 +214,6 @@ class ChatMessageService {
     final checkpointRepo = _ref.read(
       ledgerReconciliationCheckpointRepoProvider,
     );
-    final infoBlocksRepo = _ref.read(infoBlocksRepoProvider);
     final chatRepo = _ref.read(chatRepoProvider);
     final updated = plan.session;
     final invalidatedMessageIds = plan.invalidatedMessageIds;
@@ -264,10 +262,6 @@ class ChatMessageService {
       await knowledgeRepo.retractForMessages(session.id, invalidatedMessageIds);
       await memoryBookRepo.deleteForMessages(session.id, invalidatedMessageIds);
       await snapshotRepo.deleteForMessages(session.id, invalidatedMessageIds);
-      await infoBlocksRepo.deleteByMessageIds(
-        session.id,
-        invalidatedMessageIds,
-      );
       await _deleteManifestProvenanceForMessages(
         sessionId: session.id,
         messageIds: invalidatedMessageIds,
@@ -301,13 +295,6 @@ class ChatMessageService {
           .deleteBySource('chat_message', session.id);
     } catch (e) {
       debugPrint('[ChatMessageService] failed to clear message index: $e');
-    }
-
-    // ExtBlock panels are keyed by message id. The transaction deleted the
-    // rows for every invalidated message; reload the provider so a deleted
-    // message's panel cannot be re-rendered from the in-memory cache.
-    if (invalidatedMessageIds.isNotEmpty) {
-      await _ref.read(infoBlocksProvider(session.id).notifier).refresh();
     }
 
     final durable = await chatRepo.getById(session.id) ?? updated;
@@ -690,7 +677,6 @@ class ChatMessageService {
     final snapshots = _ref.read(trackerSnapshotRepoProvider);
     final facts = _ref.read(characterKnowledgeFactRepoProvider);
     final memory = _ref.read(memoryBookRepoProvider);
-    final blocks = _ref.read(infoBlocksRepoProvider);
     final manifests = _ref.read(lorebookUseManifestRepoProvider);
     late ChatSession updatedSession;
     late ChatMessage updatedMessage;
@@ -762,11 +748,6 @@ class ChatMessageService {
           messageId: messageId,
           removedSwipeId: removedSwipeId,
         );
-        await blocks.deleteSwipeAndShift(
-          sessionId: session.id,
-          messageId: messageId,
-          removedSwipeId: removedSwipeId,
-        );
       } else {
         // Blue-index compaction has the same identity problem, scoped to this
         // green variation. Drop its immutable provenance before shifting.
@@ -795,12 +776,6 @@ class ChatMessageService {
           removedAgentSwipeId: removedAgentSwipeId,
         );
         await memory.deleteAgentSwipeAndShift(
-          sessionId: session.id,
-          messageId: messageId,
-          swipeId: removedSwipeId,
-          removedAgentSwipeId: removedAgentSwipeId,
-        );
-        await blocks.deleteAgentSwipeAndShift(
           sessionId: session.id,
           messageId: messageId,
           swipeId: removedSwipeId,
@@ -840,7 +815,6 @@ class ChatMessageService {
 
     ChatSessionService.updateCache(updatedSession);
     _ref.invalidate(memoryBookProvider(session.id));
-    await _ref.read(infoBlocksProvider(session.id).notifier).refresh();
     return updatedSession;
   }
 

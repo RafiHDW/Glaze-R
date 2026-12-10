@@ -9,8 +9,6 @@ import '../../../core/state/lorebook_provider.dart';
 import '../../../core/state/active_selection_provider.dart';
 import '../../../core/state/db_provider.dart';
 import '../../../core/state/summary_providers.dart';
-import '../../extensions/providers/extension_presets_provider.dart';
-import '../../extensions/providers/extensions_settings_provider.dart';
 import '../../settings/api_list_provider.dart';
 import '../chat_provider.dart';
 import '../state/cached_token_breakdown.dart';
@@ -60,8 +58,6 @@ class MagicDrawerStatsService {
     final summaryService = _ref.read(summaryServiceProvider);
     final activePersonaId = _ref.read(activePersonaIdProvider);
     final chatApi = _ref.read(activeApiConfigProvider);
-    final extSettings = _ref.read(extensionsSettingsProvider);
-    final extPresets = _ref.read(extensionPresetsProvider);
     final cached = _ref.read(cachedTokenBreakdownProvider(charId));
     final activations = _ref.read(lorebookActivationsProvider);
 
@@ -137,13 +133,6 @@ class MagicDrawerStatsService {
     _ensureActive();
     final messageCount = session?.messages.length ?? 0;
 
-    final extActivePresetName = extSettings.activePresetId == null
-        ? null
-        : extPresets
-              .where((p) => p.id == extSettings.activePresetId)
-              .firstOrNull
-              ?.name;
-
     final approxHistoryTokens = session != null
         ? session.messages
               .where((m) => !m.isHidden && !m.isTyping)
@@ -194,7 +183,6 @@ class MagicDrawerStatsService {
           ((cached?.sourceTokens['lorebook'] ?? 0) +
           (cached?.macroTokens['lorebooks'] ?? 0)),
       summaryContent: summaryContent,
-      extBlocksActivePresetName: extActivePresetName,
     );
   }
 }

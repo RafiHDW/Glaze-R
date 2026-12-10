@@ -1,8 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:dio/dio.dart';
-import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
@@ -11,7 +9,6 @@ import '../../../core/models/character.dart';
 import '../../../core/models/chat_message.dart';
 import '../../../core/models/persona.dart';
 import '../../../core/models/preset.dart';
-import '../../extensions/services/js_bridge_service.dart';
 import '../../../core/utils/image_tag_markup.dart';
 import 'chat_webview_environment.dart';
 import 'chat_message_mapper.dart';
@@ -37,11 +34,7 @@ import 'chat_overlay_blur_region.dart';
 /// Inbound callbacks (JS -> Dart) are exposed as nullable function
 /// properties on the host and registered via [setupHandlers].
 class ChatBridgeController {
-  static Set<String> get supportedExtensionMethods =>
-      JsBridgeMethodRegistry.methodsFor(JsBridgeHostProfile.visual);
-
   final InAppWebViewController _controller;
-  final JsBridgeService _jsBridgeService;
   final Map<String, Completer<dynamic>> _pendingRequests = {};
 
   String? currentCharName;
@@ -89,20 +82,6 @@ class ChatBridgeController {
   Map<String, String> _regexSessionVars = const {};
   Map<String, String> _regexGlobalVars = const {};
 
-  /// The ExtBlocks text shown inside a message (see `inlineExtBlocksText`),
-  /// supplied by the chat widget, which can read the blocks.
-  String Function(ChatMessage message)? inlineExtBlocksFor;
-
-  /// Runs a script written for the original ExtBlocks on the ExtBlocks page
-  /// instead of the one-shot sandbox; set while the page is up, which is only
-  /// when the active preset may use it (see `ext_blocks_page.dart`).
-  Future<String> Function(
-    String script,
-    Map<String, dynamic> context,
-    CancelToken? cancelToken,
-  )?
-  extBlocksPageRun;
-
   /// Origin marker ("Created on" / "Branched on") for the current session,
   /// prepended by [MessageBridgeCommands.setMessages] as the first synthetic
   /// separator of a full batch. Refreshed on every rebuild before messages
@@ -115,7 +94,7 @@ class ChatBridgeController {
   late final LayoutBridgeCommands layout = LayoutBridgeCommands(this);
   late final MemoryBridgeCommands memory = MemoryBridgeCommands(this);
 
-  ChatBridgeController(this._controller, this._jsBridgeService) {
+  ChatBridgeController(this._controller) {
     setupHandlers();
   }
 
@@ -133,10 +112,6 @@ class ChatBridgeController {
   Persona? get regexPersona => _regexPersona;
   Map<String, String> get regexSessionVars => _regexSessionVars;
   Map<String, String> get regexGlobalVars => _regexGlobalVars;
-  JsBridgeService get extensionBridgeService => _jsBridgeService;
-
-  String inlineExtBlocks(ChatMessage message) =>
-      inlineExtBlocksFor?.call(message) ?? '';
 
   List<TriggeredEntry> triggeredRegexesFor(String messageId) =>
       _triggeredRegexesByMessageId[messageId] ?? const [];
@@ -381,39 +356,6 @@ class ChatBridgeController {
   onImgVariant;
   void Function()? onImgCancel;
   void Function()? onStop;
-  void Function(String messageId)? onExtBlocksRunAll;
-  void Function(String blockId, String messageId)? onExtBlockStop;
-  void Function(String blockId, String messageId)? onExtBlockRegen;
-  void Function(String blockId, String messageId)? onExtBlockRegenImage;
-  void Function(String blockId, String messageId)? onExtBlockEdit;
-  void Function(String blockId, String messageId)? onExtBlockDelete;
-
-  /// The reader paged an ext-block card's picture to another image of its
-  /// block: [imageIndex] is the picture among the block's image blocks,
-  /// [variantIndex] the image now on screen.
-  void Function(
-    String blockId,
-    String messageId,
-    int imageIndex,
-    int variantIndex,
-  )?
-  onExtBlockImgVariant;
-
-  /// Called when an interactive panel reports its content height changed.
-  /// `panelId` identifies the panel, `messageId` the assistant message it
-  /// belongs to, `heightPx` the new height in CSS pixels.
-  void Function(String panelId, String messageId, double heightPx)?
-  onPanelResize;
-
-  /// Called when an interactive panel emits a custom event (action button,
-  /// form submit, etc.). The `payload` shape is panel-defined.
-  void Function(
-    String panelId,
-    String messageId,
-    String event,
-    Map<String, dynamic> payload,
-  )?
-  onPanelEvent;
 
   /// Plugin runtime entry point for `glaze.*` calls relayed by
   /// `assets/chat_webview/plugins/plugin_host.js`. The host stamps the
@@ -625,19 +567,6 @@ class ChatBridgeController {
       callback: (JavaScriptHandlerFunctionData data) =>
           _dispatchChromeIntent(data.args),
     );
-    _controller.addJavaScriptHandler(
-      handlerName: 'glazeBridge',
-      callback: (JavaScriptHandlerFunctionData data) async {
-        final args = data.args;
-        final raw = args.isNotEmpty ? args.first : const <String, dynamic>{};
-        final request = raw is Map<String, dynamic>
-            ? raw
-            : raw is Map
-            ? Map<String, dynamic>.from(raw)
-            : const <String, dynamic>{};
-        return _jsBridgeService.dispatch(request);
-      },
-    );
   }
 
   dynamic _dispatch(String name, HandlerSpec spec, List<dynamic> args) {
@@ -715,8 +644,6 @@ class ChatBridgeController {
         onInjectClick?.call(s);
       case 'onOutputLimitClick':
         onOutputLimitClick?.call(s);
-      case 'onExtBlocksRunAll':
-        onExtBlocksRunAll?.call(s);
       case 'onRerunCleaner':
         onRerunCleaner?.call(s);
     }
@@ -749,11 +676,6 @@ class ChatBridgeController {
             data['action'] as String? ?? 'copy',
             restoreImgResults(data['text'] as String? ?? ''),
           );
-        case 'onPanelResize':
-          final panelId = data['panelId'] as String? ?? '';
-          final height = (data['height'] as num?)?.toDouble() ?? 0.0;
-          if (panelId.isEmpty) return;
-          onPanelResize?.call(panelId, '', height);
         case 'onImgOptions':
           onImgOptions?.call(
             data['src'] as String? ?? '',
@@ -769,32 +691,6 @@ class ChatBridgeController {
             return;
           }
           onImgVariant?.call(messageId, blockIndex, variantIndex);
-        case 'onExtBlockImgVariant':
-          final blockId = data['blockId'] as String? ?? '';
-          final messageId = data['messageId'] as String? ?? '';
-          final imageIndex = _blockIndex(data['imgIndex']);
-          final variantIndex = _blockIndex(data['variantIndex']);
-          if (blockId.isEmpty ||
-              messageId.isEmpty ||
-              imageIndex == null ||
-              variantIndex == null) {
-            return;
-          }
-          onExtBlockImgVariant?.call(
-            blockId,
-            messageId,
-            imageIndex,
-            variantIndex,
-          );
-        case 'onPanelEvent':
-          final panelId = data['panelId'] as String? ?? '';
-          final event = data['event'] as String? ?? 'action';
-          final payloadRaw = data['payload'];
-          final payload = payloadRaw is Map
-              ? Map<String, dynamic>.from(payloadRaw)
-              : <String, dynamic>{};
-          if (panelId.isEmpty) return;
-          onPanelEvent?.call(panelId, '', event, payload);
       }
     } catch (_) {}
   }
@@ -870,16 +766,6 @@ class ChatBridgeController {
         onImgFind?.call(instr, msgId, blockIndex);
       case 'onImgRegen':
         onImgRegen?.call(instr, msgId, blockIndex);
-      case 'onExtBlockStop':
-        onExtBlockStop?.call(instr, msgId);
-      case 'onExtBlockRegen':
-        onExtBlockRegen?.call(instr, msgId);
-      case 'onExtBlockRegenImage':
-        onExtBlockRegenImage?.call(instr, msgId);
-      case 'onExtBlockEdit':
-        onExtBlockEdit?.call(instr, msgId);
-      case 'onExtBlockDelete':
-        onExtBlockDelete?.call(instr, msgId);
     }
   }
 
@@ -1072,241 +958,4 @@ class ChatBridgeController {
 
   Future<void> patchMemoryStatuses(Map<String, String?> statuses) =>
       callJs('patchMemoryStatuses', jsonEncode(statuses));
-
-  // External Blocks
-
-  /// Sends block panel data to JS so the inline panel renders/updates.
-  Future<void> showExtBlocksPanel(
-    String messageId,
-    List<Map<String, dynamic>> blocks, {
-    bool canRunAll = false,
-  }) async {
-    final resolvedBlocks = await Future.wait(
-      blocks.map(_resolveExtBlockContent),
-    );
-    final payload = jsonEncode({
-      'messageId': messageId,
-      'blocks': resolvedBlocks,
-      'canRunAll': canRunAll,
-      'imageGenLabel': 'image_gen_generating'.tr(),
-    });
-    await callJs('showExtBlocksPanel', payload);
-  }
-
-  Future<void> hideExtBlocksPanel(String messageId) async {
-    await callJs('hideExtBlocksPanel', messageId);
-  }
-
-  /// Updates only one block's body in an existing panel (streaming).
-  /// Returns false when the panel or block row is missing — caller should
-  /// fall back to [showExtBlocksPanel].
-  Future<bool> patchExtBlockContent({
-    required String messageId,
-    required String blockId,
-    required String content,
-    required String status,
-  }) async {
-    final resolvedContent = await resolveImgResults(content);
-    final payload = jsonEncode({
-      'messageId': messageId,
-      'blockId': blockId,
-      'content': resolvedContent,
-      'status': status,
-    });
-    final result = await evalJsWithResult(
-      'window.bridge?.patchExtBlockContent(${escapeJsonStr(payload)})',
-    );
-    return result == true || result == 'true';
-  }
-
-  Future<Map<String, dynamic>> _resolveExtBlockContent(
-    Map<String, dynamic> block,
-  ) async {
-    final copy = Map<String, dynamic>.from(block);
-    final content = copy['content'];
-    if (content is String) {
-      copy['content'] = await resolveImgResults(content);
-    }
-    return copy;
-  }
-
-  Future<void> updateBlockStatus(String messageId, String? status) async {
-    // Badge UX removed — block status is shown inline in the ext-blocks panel.
-  }
-
-  // ── Interactive panels ────────────────────────────────────────────────
-
-  /// Opens a persistent sandboxed iframe island under [messageId] and renders
-  /// [html] inside it. Returns the panelId assigned by JS, or `null` when
-  /// the message isn't currently in the DOM.
-  ///
-  /// [options] is a free-form JSON object. Recognised keys:
-  ///   - `title`: aria-label / accessibility hint for the iframe
-  ///   - `minHeight`: starting height in pixels (default 120, clamped 60..2000)
-  ///   - `key`: opening a panel with the key of one already open under the
-  ///     same message replaces that panel
-  Future<String?> openInteractivePanel({
-    required String messageId,
-    required String html,
-    Map<String, dynamic> options = const {},
-  }) async {
-    await _ensureGlazeSdkLoaded();
-    final raw = await evalJsWithResult(
-      'window.bridge?.openPanel(${escapeJsonStr(messageId)}, ${escapeJsonStr(html)}, ${escapeJsonStr(jsonEncode(options))})',
-    );
-    if (raw is String && raw.isNotEmpty) return raw;
-    return null;
-  }
-
-  /// Closes an open panel. No-op if the panel doesn't exist.
-  Future<void> closeInteractivePanel(String panelId) async {
-    if (panelId.isEmpty) return;
-    await callJs('closePanel', panelId);
-  }
-
-  /// Closes all panels currently open in the WebView. Called on session
-  /// switch and full reset to avoid leaking iframes between sessions.
-  Future<void> closeAllInteractivePanels() async {
-    await evalJs('window.bridge?._panelHost?.closeAll()');
-  }
-
-  /// Pushes a `glaze:panel-push` message to the panel iframe (no response
-  /// expected). Useful for live updates from Dart.
-  Future<bool> postToInteractivePanel({
-    required String panelId,
-    required String method,
-    Map<String, dynamic> params = const {},
-  }) async {
-    if (panelId.isEmpty) return false;
-    final result = await evalJsWithResult(
-      'window.bridge?.postToPanel(${escapeJsonStr(panelId)}, ${escapeJsonStr(method)}, ${escapeJsonStr(jsonEncode(params))})',
-    );
-    return result == true || result == 'true';
-  }
-
-  Future<void> _ensureGlazeSdkLoaded() async {
-    final existing = await evalJsWithResult('typeof window.__glazeSdkSource');
-    if (existing == 'string') return;
-    final sdkSource = await rootBundle.loadString(
-      'assets/chat_webview/glaze_sdk.js',
-    );
-    await _controller.evaluateJavascript(
-      source: 'window.__glazeSdkSource = ${escapeJsonStr(sdkSource)};',
-    );
-  }
-
-  /// The `context` a script block is called with: the last
-  /// [contextMessageCount] messages (all when negative), the character, the
-  /// previous block's output, and the original extension's scope.
-  static Map<String, dynamic> jsBlockContext({
-    required List<ChatMessage> messages,
-    required Character? character,
-    required String? sessionId,
-    required String? previousOutput,
-    int contextMessageCount = 10,
-    Map<String, dynamic>? extBlocks,
-  }) {
-    final int take = contextMessageCount < 0
-        ? messages.length
-        : contextMessageCount;
-    final startIdx = (messages.length - take).clamp(0, messages.length);
-    return <String, dynamic>{
-      'messages': [
-        for (final m in messages.sublist(startIdx))
-          {'role': m.role, 'text': m.content},
-      ],
-      'sessionId': sessionId,
-      'characterId': character?.id,
-      'character': character != null
-          ? {
-              'name': character.name,
-              'description': character.description ?? '',
-              'personality': character.personality ?? '',
-              'scenario': character.scenario ?? '',
-            }
-          : null,
-      'previousOutput': previousOutput,
-      // A script written for the original extension finds its variables and
-      // SillyTavern's chat here (see `extBlocksScriptScope`).
-      'extBlocks': ?extBlocks,
-    };
-  }
-
-  /// Runs [script] inside a sandboxed iframe in the Chat WebView and returns
-  /// the string result. Throws on timeout (>60 s) or script error.
-  ///
-  /// Context passed to the script:
-  ///   - messages: last [contextMessageCount] messages (role + text)
-  ///   - character: name, description, personality, scenario
-  ///   - previousOutput: output of the previous block in the chain (or null)
-  Future<String> runJsBlock({
-    required String script,
-    required List<ChatMessage> messages,
-    required Character? character,
-    required String? sessionId,
-    required String? previousOutput,
-    int contextMessageCount = 10,
-    CancelToken? cancelToken,
-    Map<String, dynamic>? extBlocks,
-  }) async {
-    if (cancelToken?.isCancelled == true) {
-      throw Exception('Cancelled before JS execution');
-    }
-
-    final contextMap = jsBlockContext(
-      messages: messages,
-      character: character,
-      sessionId: sessionId,
-      previousOutput: previousOutput,
-      contextMessageCount: contextMessageCount,
-      extBlocks: extBlocks,
-    );
-    // A script of the original keeps what it draws and stores on the page.
-    final page = extBlocksPageRun;
-    if (extBlocks != null && page != null) {
-      return page(script, contextMap, cancelToken);
-    }
-
-    // Chat text may hold `</script>`; the sandbox embeds this in a script tag.
-    final contextJson = jsonEncode(contextMap).replaceAll('<', r'\u003c');
-
-    final sdkSource = await rootBundle.loadString(
-      'assets/chat_webview/glaze_sdk.js',
-    );
-    await _controller.evaluateJavascript(
-      source: 'window.__glazeSdkSource = ${escapeJsonStr(sdkSource)};',
-    );
-    if (extBlocks != null) {
-      final compatSource = await rootBundle.loadString(
-        'assets/chat_webview/extblocks_compat.js',
-      );
-      await _controller.evaluateJavascript(
-        source:
-            'window.__extBlocksCompatSource = ${escapeJsonStr(compatSource)};',
-      );
-    }
-
-    // A script of the original ExtBlocks may wait on block generation; the
-    // sandbox gives it 595 s.
-    final limit = Duration(seconds: extBlocks == null ? 60 : 600);
-
-    // callAsyncJavaScript returns the JS Promise result.
-    // bridge.runSandboxedScript returns a Promise<string>.
-    final result = await _controller
-        .callAsyncJavaScript(
-          functionBody: '''
-        return window.bridge.runSandboxedScript(script, contextJson);
-      ''',
-          arguments: {'script': script, 'contextJson': contextJson},
-        )
-        .timeout(
-          limit,
-          onTimeout: () => throw TimeoutException('JS runner timed out', limit),
-        );
-
-    if (result == null) return '';
-    final value = result.value;
-    if (value is String) return value;
-    return value?.toString() ?? '';
-  }
 }

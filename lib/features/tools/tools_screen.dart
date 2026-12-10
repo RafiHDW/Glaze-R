@@ -22,7 +22,6 @@ import '../../shared/widgets/glass_surface.dart';
 import '../../shared/widgets/glaze_bottom_sheet.dart';
 import '../chat/widgets/chat_stats_sheet.dart';
 import '../chat/widgets/magic_drawer_widgets.dart' show MagicCardBadge;
-import '../extensions/widgets/ext_blocks_settings_sheet.dart';
 import '../personas/persona_list_provider.dart';
 import '../presets/preset_image.dart';
 import '../presets/preset_list_provider.dart';
@@ -272,15 +271,6 @@ class _ToolsScreenState extends ConsumerState<ToolsScreen>
     await _saveLayout();
   }
 
-  /// Opens the same External Blocks sheet as chat Quick Access.
-  Future<void> _openExtBlocks() => showGlazeSheet<void>(
-    context: context,
-    useRootNavigator: true,
-    backgroundColor: Colors.transparent,
-    isScrollControlled: true,
-    builder: (_) => const ExtBlocksSettingsSheet(),
-  );
-
   /// From the sidebar, a tool opens as a sidebar panel; from the route it
   /// pushes `/tools/<id>` as before.
   void _openTool(BuildContext context, WidgetRef ref, String id) {
@@ -309,8 +299,6 @@ class _ToolsScreenState extends ConsumerState<ToolsScreen>
           backgroundColor: Colors.transparent,
           builder: (_) => const ChatStatsSheet(initialCharId: ''),
         );
-      case 'ext-blocks':
-        _openExtBlocks();
       case 'plugins':
         openPluginsScreen(context);
     }

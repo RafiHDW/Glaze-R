@@ -52,7 +52,6 @@ enum PostGenTask {
   cardEvolutionObservation,
   cardRewriter,
   ledger,
-  extBlocks,
 }
 
 enum PostGenTaskPhase { idle, running, done, error }

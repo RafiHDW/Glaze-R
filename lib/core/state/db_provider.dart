@@ -47,8 +47,6 @@ import '../db/repositories/applied_canon_transition_repo.dart';
 import '../db/repositories/canon_transition_fact_ref_repo.dart';
 import '../db/repositories/manual_rewrite_apply_repo.dart';
 import '../db/repositories/manual_rewrite_job_repo.dart';
-import '../db/repositories/extension_presets_repository.dart';
-import '../db/repositories/info_blocks_repository.dart';
 import '../db/repositories/session_deletion_repo.dart';
 import '../db/repositories/character_deletion_repo.dart';
 import '../models/memory_book.dart';
@@ -410,14 +408,4 @@ final cardEvolutionRepoProvider = Provider<CardEvolutionRepo>((ref) {
     jobRepo: ref.watch(manualRewriteJobRepoProvider),
     lorebookEvolutionRepo: ref.watch(sessionLorebookEvolutionRepoProvider),
   );
-});
-
-final extensionPresetsRepoProvider = Provider<ExtensionPresetsRepository>((
-  ref,
-) {
-  return ExtensionPresetsRepository(ref.watch(appDbProvider));
-});
-
-final infoBlocksRepoProvider = Provider<InfoBlocksRepository>((ref) {
-  return InfoBlocksRepository(ref.watch(appDbProvider));
 });

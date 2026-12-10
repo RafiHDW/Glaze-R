@@ -47,7 +47,8 @@ class TriggerBusy extends TriggerResult {
   bool get accepted => false;
 
   @override
-  String get code => busyKind == 'memory_draft' ? 'memory_draft_busy' : 'chat_busy';
+  String get code =>
+      busyKind == 'memory_draft' ? 'memory_draft_busy' : 'chat_busy';
 
   @override
   String get message => busyKind == 'memory_draft'
@@ -76,12 +77,17 @@ class TriggerNoSession extends TriggerResult {
   String get code => 'no_session';
 
   @override
-  String get message => 'No active chat session is available for this character.';
+  String get message =>
+      'No active chat session is available for this character.';
 
   final TriggerMode mode;
 
   @override
-  Map<String, dynamic> toMap() => {'accepted': false, 'reason': 'no_session', 'mode': mode.name};
+  Map<String, dynamic> toMap() => {
+    'accepted': false,
+    'reason': 'no_session',
+    'mode': mode.name,
+  };
 }
 
 class TriggerError extends TriggerResult {
@@ -99,5 +105,10 @@ class TriggerError extends TriggerResult {
   final TriggerMode mode;
 
   @override
-  Map<String, dynamic> toMap() => {'accepted': false, 'reason': 'error', 'message': message, 'mode': mode.name};
+  Map<String, dynamic> toMap() => {
+    'accepted': false,
+    'reason': 'error',
+    'message': message,
+    'mode': mode.name,
+  };
 }

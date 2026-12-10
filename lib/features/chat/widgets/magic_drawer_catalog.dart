@@ -81,12 +81,6 @@ List<MagicDrawerItemDef> buildMagicDrawerItems() => [
     category: MagicDrawerCategory.library,
   ),
   MagicDrawerItemDef(
-    id: 'ext-blocks',
-    label: 'ext_blocks_title'.tr(),
-    icon: Icons.extension_outlined,
-    category: MagicDrawerCategory.config,
-  ),
-  MagicDrawerItemDef(
     id: 'plugins',
     label: 'plugins_title'.tr(),
     icon: Icons.widgets_outlined,

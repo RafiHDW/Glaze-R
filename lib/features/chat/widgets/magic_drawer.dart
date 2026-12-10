@@ -25,10 +25,6 @@ import '../services/magic_drawer_stats_service.dart';
 import 'magic_drawer_widgets.dart';
 import '../state/cached_token_breakdown.dart';
 import '../state/magic_drawer_stats_cache.dart';
-import '../../extensions/models/extension_preset.dart';
-import '../../extensions/models/extensions_settings.dart';
-import '../../extensions/providers/extension_presets_provider.dart';
-import '../../extensions/providers/extensions_settings_provider.dart';
 import '../../plugins/providers/plugin_library_provider.dart';
 import '../../plugins/widgets/plugin_action_cards.dart';
 
@@ -249,8 +245,6 @@ class _MagicDrawerPanelState extends ConsumerState<MagicDrawerPanel> {
   /// put the card back exactly where it was.
   List<MagicDrawerCardItem> _displayItems(
     List<MagicDrawerItemDef> defs,
-    ExtensionsSettings extSettings,
-    List<ExtensionPreset> extPresets,
     Set<String> pinnedIds,
   ) {
     final list = _itemIds
@@ -260,7 +254,7 @@ class _MagicDrawerPanelState extends ConsumerState<MagicDrawerPanel> {
         .map(
           (def) => MagicDrawerCardItem(
             def: def,
-            status: _statusFor(def.id, extSettings, extPresets),
+            status: _statusFor(def.id),
           ),
         )
         .toList();
@@ -270,15 +264,9 @@ class _MagicDrawerPanelState extends ConsumerState<MagicDrawerPanel> {
   bool _canAddMore(List<MagicDrawerItemDef> defs) =>
       defs.any((item) => !_itemIds.contains(item.id));
 
-  String? _statusFor(
-    String id,
-    ExtensionsSettings extSettings,
-    List<ExtensionPreset> extPresets,
-  ) => magicDrawerStatusFor(
+  String? _statusFor(String id) => magicDrawerStatusFor(
     id,
     _stats,
-    extSettings: extSettings,
-    extPresets: extPresets,
     pluginsStatus: id == 'plugins' ? _pluginsStatus() : null,
   );
 
@@ -401,39 +389,14 @@ class _MagicDrawerPanelState extends ConsumerState<MagicDrawerPanel> {
     ref.listen(lorebookActivationsProvider, (prev, next) {
       if (prev != next) _scheduleRefresh();
     });
-    ref.listen(extensionsSettingsProvider, (prev, next) {
-      if (prev == null) {
-        _scheduleRefresh();
-        return;
-      }
-      if (prev.activePresetId != next.activePresetId) {
-        _scheduleRefresh();
-      }
-    });
-    ref.listen(extensionPresetsProvider, (prev, next) {
-      // Active preset name may have changed (renamed/edited).
-      final pl = prev ?? const [];
-      if (pl.length != next.length) {
-        _scheduleRefresh();
-      } else {
-        for (int i = 0; i < pl.length; i++) {
-          if (pl[i].name != next[i].name) {
-            _scheduleRefresh();
-            break;
-          }
-        }
-      }
-    });
 
-    final extSettings = ref.watch(extensionsSettingsProvider);
-    final extPresets = ref.watch(extensionPresetsProvider);
     final pinnedIds = {
       for (final pin
           in ref.watch(composerPinsProvider).value ?? const <ComposerPin>[])
         if (pin.kind == ComposerPinKind.tool) pin.refId,
     };
     final defs = _visibleItems(context);
-    final items = _displayItems(defs, extSettings, extPresets, pinnedIds);
+    final items = _displayItems(defs, pinnedIds);
     final canAdd = _canAddMore(defs);
     final strip = widget.iconOnly;
     // Flush with the edges: the list's rows, and the strip that replaces them.

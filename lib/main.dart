@@ -15,7 +15,6 @@ import 'core/services/dev_mode_flag_migration.dart';
 import 'core/services/preset_seeder.dart';
 import 'features/catalog/services/janitor_webview_proxy.dart';
 import 'features/catalog/services/janny_webview_proxy.dart';
-import 'features/extensions/services/js_engine_service.dart';
 
 final _appKey = GlobalKey<_RestartableAppState>();
 
@@ -128,7 +127,6 @@ Future<void> _disposeWindowsWebViews() async {
   await Future.wait([
     JanitorWebViewProxy.instance.closeForAppExit(),
     JannyWebViewProxy.instance.closeForAppExit(),
-    JsEngineService.disposeSharedInstance(),
   ]);
 }
 

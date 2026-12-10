@@ -137,13 +137,6 @@ List<ToolsTileDef> buildToolsTileCatalog() => [
     defaultSize: ToolsTileSize.small,
   ),
   ToolsTileDef(
-    id: 'ext-blocks',
-    titleKey: 'ext_blocks_title',
-    subtitleKey: 'tools_ext_blocks_subtitle',
-    icon: Icons.extension_outlined,
-    defaultSize: ToolsTileSize.small,
-  ),
-  ToolsTileDef(
     id: 'plugins',
     titleKey: 'menu_plugins',
     subtitleKey: 'tools_plugins_subtitle',

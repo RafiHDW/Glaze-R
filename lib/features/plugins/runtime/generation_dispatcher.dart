@@ -5,13 +5,12 @@ import '../../../core/utils/error_format.dart';
 import '../../chat/chat_provider.dart';
 import '../../chat/chat_state.dart';
 import '../../chat/editing_message_provider.dart';
-import '../models/trigger_mode.dart';
-import '../models/trigger_result.dart';
+import 'trigger_mode.dart';
+import 'trigger_result.dart';
 
-/// Dispatcher that the JS extension bridge uses to start / continue /
-/// regenerate a chat generation. The dispatcher is the only place where
-/// extension code talks to [ChatNotifier] — it enforces all of the chat
-/// generation invariants that the regular UI flow enforces:
+/// Dispatcher that plugins use to start / continue / regenerate a chat
+/// generation. Enforces all chat generation invariants that the regular UI
+/// flow enforces:
 ///
 /// - INV-C1: at most one active generation per `charId`. The call is
 ///   rejected (not auto-aborted) when `isGenerating == true` so the JS
@@ -89,7 +88,7 @@ class GenerationDispatcher {
     return TriggerAccepted(mode: resolved, reason: reason);
   }
 
-  /// Read-only variant used by the handler for `validate` paths.
+  /// Read-only variant used for `validate` paths.
   /// Returns the resolved mode (or null when the chat is busy / no session
   /// is available) without actually starting a generation.
   TriggerMode? peekResolvedMode({required String charId, String? rawMode}) {

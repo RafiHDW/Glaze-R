@@ -41,11 +41,6 @@ final syncServiceProvider = FutureProvider<SyncService>((ref) async {
     embeddingRepo: ref.watch(embeddingRepoProvider),
     imageStorage: imageStorage,
     themePresetRepo: themeStorage,
-    extensionPresetRepo: ExtensionPresetSyncStore(
-      ref.watch(extensionPresetsRepoProvider),
-    ),
-    extensionsSettingsStore: ExtensionsSettingsSyncStore(),
-    infoBlockStore: InfoBlockSyncStore(ref.watch(infoBlocksRepoProvider)),
     trackerSnapshotStore: TrackerSnapshotSyncStore(
       ref.watch(trackerSnapshotRepoProvider),
     ),

@@ -23,7 +23,6 @@ void main() {
       oldMessages: [message],
       newMessages: [message],
       streamingId: '__streaming__',
-      onSyncExtBlockPanels: () async {},
       appendMessage: (_) async {},
       buildStreamingPlaceholder: () => message,
     );
@@ -45,7 +44,6 @@ void main() {
       oldMessages: [message],
       newMessages: [message],
       streamingId: '__streaming__',
-      onSyncExtBlockPanels: () async {},
       appendMessage: (_) async {},
       buildStreamingPlaceholder: () => message,
     );
@@ -546,7 +544,6 @@ void main() {
           oldMessages: [_assistant('a1')],
           newMessages: [_assistant('a1'), _user('u1')],
           streamingId: '__streaming__',
-          onSyncExtBlockPanels: () async {},
           appendMessage: (_) async {},
           buildStreamingPlaceholder: () => _assistant('__streaming__'),
         );
@@ -575,7 +572,6 @@ void main() {
         oldMessages: const [],
         newMessages: const [],
         streamingId: '__streaming__',
-        onSyncExtBlockPanels: () async {},
         appendMessage: (_) async {},
         buildStreamingPlaceholder: () => _assistant('__streaming__'),
       );
@@ -610,7 +606,6 @@ void main() {
         oldMessages: [_assistant('a1')],
         newMessages: [edited],
         streamingId: '__streaming__',
-        onSyncExtBlockPanels: () async {},
         appendMessage: (_) async {},
         buildStreamingPlaceholder: () => _assistant('__streaming__'),
       );
@@ -672,7 +667,6 @@ void main() {
         oldMessages: [newer],
         newMessages: [older, newer],
         streamingId: '__streaming__',
-        onSyncExtBlockPanels: () async {},
         appendMessage: (_) async {},
         buildStreamingPlaceholder: () => _assistant('__streaming__'),
       );
@@ -716,7 +710,6 @@ void main() {
         oldMessages: [newer],
         newMessages: [older, newer],
         streamingId: '__streaming__',
-        onSyncExtBlockPanels: () async {},
         appendMessage: (_) async {},
         buildStreamingPlaceholder: () => _assistant('__streaming__'),
       );
@@ -748,7 +741,6 @@ void main() {
         oldMessages: [_assistant('a1')],
         newMessages: [edited],
         streamingId: '__streaming__',
-        onSyncExtBlockPanels: () async {},
         appendMessage: (_) async {},
         buildStreamingPlaceholder: () => _assistant('__streaming__'),
       );
@@ -813,7 +805,6 @@ void main() {
         oldMessages: [_assistant('old')],
         newMessages: [_assistant('new')],
         streamingId: '__streaming__',
-        onSyncExtBlockPanels: () async {},
         appendMessage: (_) async {},
         buildStreamingPlaceholder: () => _assistant('__streaming__'),
       );
@@ -845,7 +836,6 @@ void main() {
           oldMessages: [message],
           newMessages: [message],
           streamingId: '__streaming__',
-          onSyncExtBlockPanels: () async {},
           appendMessage: (_) async {},
           buildStreamingPlaceholder: () => _assistant('__streaming__'),
         );
@@ -882,7 +872,6 @@ void main() {
         oldMessages: [message],
         newMessages: [message],
         streamingId: '__streaming__',
-        onSyncExtBlockPanels: () async {},
         appendMessage: (_) async {},
         buildStreamingPlaceholder: () => _assistant('__streaming__'),
       );
@@ -916,7 +905,6 @@ void main() {
         oldMessages: [greeting, user],
         newMessages: [greeting, user],
         streamingId: '__streaming__',
-        onSyncExtBlockPanels: () async {},
         appendMessage: (_) async {},
         buildStreamingPlaceholder: () => _assistant('__streaming__'),
       );
@@ -952,7 +940,6 @@ void main() {
         oldMessages: [greeting],
         newMessages: [greeting, user],
         streamingId: '__streaming__',
-        onSyncExtBlockPanels: () async {},
         appendMessage: (_) async {},
         buildStreamingPlaceholder: () => _assistant('__streaming__'),
       );
@@ -986,7 +973,6 @@ void main() {
         oldMessages: [greeting],
         newMessages: [greeting, user],
         streamingId: '__streaming__',
-        onSyncExtBlockPanels: () async {},
         appendMessage: (_) async {},
         buildStreamingPlaceholder: () => _assistant('__streaming__'),
       );
@@ -1019,7 +1005,6 @@ void main() {
         oldMessages: [greeting, user],
         newMessages: [greeting, user],
         streamingId: '__streaming__',
-        onSyncExtBlockPanels: () async {},
         appendMessage: (_) async {},
         buildStreamingPlaceholder: () => _assistant('__streaming__'),
       );
@@ -1049,7 +1034,6 @@ void main() {
         oldMessages: [greeting],
         newMessages: [greeting],
         streamingId: '__streaming__',
-        onSyncExtBlockPanels: () async {},
         appendMessage: (_) async {},
         buildStreamingPlaceholder: () => _assistant('__streaming__'),
       );
@@ -1081,7 +1065,6 @@ void main() {
         oldMessages: [greeting, user],
         newMessages: [greeting, user],
         streamingId: '__streaming__',
-        onSyncExtBlockPanels: () async {},
         appendMessage: (_) async {},
         buildStreamingPlaceholder: () => _assistant('__streaming__'),
       );
@@ -1108,7 +1091,6 @@ void main() {
         oldMessages: [greeting, user],
         newMessages: [greeting, user],
         streamingId: '__streaming__',
-        onSyncExtBlockPanels: () async {},
         appendMessage: (_) async {},
         buildStreamingPlaceholder: () => _assistant('__streaming__'),
       );
@@ -1136,7 +1118,6 @@ void main() {
         oldMessages: [message],
         newMessages: [message],
         streamingId: '__streaming__',
-        onSyncExtBlockPanels: () async {},
         appendMessage: (_) async {},
         buildStreamingPlaceholder: () => _assistant('__streaming__'),
       );
@@ -1171,7 +1152,6 @@ void main() {
           oldMessages: const [],
           newMessages: const [],
           streamingId: '__streaming__',
-          onSyncExtBlockPanels: () async {},
           appendMessage: (_) async {},
           buildStreamingPlaceholder: () => _assistant('__streaming__'),
         );
@@ -1220,7 +1200,6 @@ void main() {
         oldMessages: [message],
         newMessages: [message],
         streamingId: '__streaming__',
-        onSyncExtBlockPanels: () async {},
         appendMessage: (_) async {},
         buildStreamingPlaceholder: () => _assistant('__streaming__'),
       );

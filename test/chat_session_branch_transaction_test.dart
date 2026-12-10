@@ -30,8 +30,6 @@ import 'package:glaze_flutter/core/state/db_provider.dart';
 import 'package:glaze_flutter/core/state/shared_prefs_provider.dart';
 import 'package:glaze_flutter/core/services/card_rewriter/card_rewriter_contracts.dart';
 import 'package:glaze_flutter/features/chat/chat_session_service.dart';
-import 'package:glaze_flutter/features/extensions/models/block_run_status.dart';
-import 'package:glaze_flutter/features/extensions/models/info_block.dart';
 
 final _serviceProvider = Provider(ChatSessionService.new);
 
@@ -239,49 +237,6 @@ void main() {
             ),
           );
       await container
-          .read(infoBlocksRepoProvider)
-          .insert(
-            const InfoBlock(
-              id: 'kept-block',
-              sessionId: 'c1_0',
-              messageId: 'm1',
-              blockId: 'block',
-              blockName: 'Block',
-              blockType: 'text',
-              content: 'kept',
-              createdAt: 1,
-            ),
-          );
-      await container
-          .read(infoBlocksRepoProvider)
-          .insert(
-            const InfoBlock(
-              id: 'running-block',
-              sessionId: 'c1_0',
-              messageId: 'm1',
-              blockId: 'block',
-              blockName: 'Block',
-              blockType: 'text',
-              content: 'partial',
-              createdAt: 2,
-              status: BlockRunStatus.running,
-            ),
-          );
-      await container
-          .read(infoBlocksRepoProvider)
-          .insert(
-            const InfoBlock(
-              id: 'future-block',
-              sessionId: 'c1_0',
-              messageId: 'm2',
-              blockId: 'block',
-              blockName: 'Block',
-              blockType: 'text',
-              content: 'future',
-              createdAt: 3,
-            ),
-          );
-      await container
           .read(summaryRepoProvider)
           .put(
             sessionId: 'c1_0',
@@ -408,11 +363,6 @@ void main() {
         contains('kept-fact@${branch.id}'),
       );
       expect(journals.single.beforeImagesJson, isNot(contains('future-fact')));
-      expect(
-        (await container.read(infoBlocksRepoProvider).getBySessionId(branch.id))
-            .map((block) => block.content),
-        ['kept'],
-      );
       final summary = await container.read(summaryRepoProvider).get(branch.id);
       expect(summary?.content, isEmpty);
       expect(summary?.messageCount, 0);

@@ -62,7 +62,6 @@ class MessageBridgeCommands {
           persona: _host.regexPersona,
           sessionVars: _host.regexSessionVars,
           globalVars: _host.regexGlobalVars,
-          inlineExtBlocks: _host.inlineExtBlocks(messages[i]),
           regexed: regexed?[i],
         );
         _resolveMappedFileUrls(map);
@@ -112,7 +111,6 @@ class MessageBridgeCommands {
       persona: _host.regexPersona,
       sessionVars: _host.regexSessionVars,
       globalVars: _host.regexGlobalVars,
-      inlineExtBlocks: _host.inlineExtBlocks(message),
       regexed: regexed?.single,
     );
     _resolveMappedFileUrls(map);
@@ -139,7 +137,6 @@ class MessageBridgeCommands {
         persona: _host.regexPersona,
         sessionVars: _host.regexSessionVars,
         globalVars: _host.regexGlobalVars,
-        inlineExtBlocks: _host.inlineExtBlocks(messages[i]),
         regexed: regexed?[i],
       );
       _resolveMappedFileUrls(map);
@@ -172,7 +169,6 @@ class MessageBridgeCommands {
         persona: _host.regexPersona,
         sessionVars: _host.regexSessionVars,
         globalVars: _host.regexGlobalVars,
-        inlineExtBlocks: _host.inlineExtBlocks(messages[i]),
         regexed: regexed?[i],
       );
       _resolveMappedFileUrls(map);
@@ -205,7 +201,6 @@ class MessageBridgeCommands {
       persona: _host.regexPersona,
       sessionVars: _host.regexSessionVars,
       globalVars: _host.regexGlobalVars,
-      inlineExtBlocks: _host.inlineExtBlocks(message),
       regexed: regexed?.single,
     );
     _resolveMappedFileUrls(map);
@@ -278,7 +273,6 @@ class MessageBridgeCommands {
             persona: persona,
             sessionVars: sessionVars,
             globalVars: globalVars,
-            inlineExtBlocks: _host.inlineExtBlocks(m),
           ),
           placement: ChatMessageMapper.regexPlacement(m),
         ),

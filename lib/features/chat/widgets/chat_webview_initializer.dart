@@ -14,7 +14,6 @@ import '../bridge/chat_overlay_blur_region.dart';
 import '../chat_provider.dart';
 import '../state/context_window_marker.dart';
 import '../state/generation_phase_provider.dart';
-import 'chat_webview_inline_ext_blocks.dart';
 
 /// Snapshot of the [ChatWebViewWidget] fields needed by
 /// [ChatWebViewInitializer]. Pure data — no `BuildContext` or
@@ -134,7 +133,6 @@ class ChatWebViewInitializer {
     required this.bridge,
     required this.input,
     required this.onReady,
-    required this.onSyncExtBlockPanels,
     required this.applyTheme,
   });
 
@@ -142,7 +140,6 @@ class ChatWebViewInitializer {
   final ChatBridgeController bridge;
   final ChatWebViewInitInput input;
   final VoidCallback onReady;
-  final Future<void> Function() onSyncExtBlockPanels;
   final Future<void> Function() applyTheme;
 
   /// The display-regex list the first paint was mapped with, captured right
@@ -170,11 +167,6 @@ class ChatWebViewInitializer {
           ref.read(chatProvider(input.charId)).value?.session?.sessionVars ??
           const {},
       globalVars: ref.read(globalVarsProvider),
-    );
-    bridge.inlineExtBlocksFor = inlineExtBlocksReader(
-      ref,
-      input.sessionId,
-      charId: input.charId,
     );
 
     await _setIdentity();
@@ -325,9 +317,6 @@ class ChatWebViewInitializer {
       ),
     );
     onReady();
-
-    // Push initial ext-block panels on first load.
-    unawaited(onSyncExtBlockPanels());
   }
 
   /// The display scripts the first paint has to carry.

@@ -430,13 +430,6 @@ class ChatSessionService {
             messageIds: messageIds,
           );
       await _ref
-          .read(infoBlocksRepoProvider)
-          .copyForSessionBranch(
-            fromSessionId: current.id,
-            toSessionId: branch.id,
-            messageIds: messageIds,
-          );
-      await _ref
           .read(summaryRepoProvider)
           .copyForSessionBranch(
             fromSessionId: current.id,

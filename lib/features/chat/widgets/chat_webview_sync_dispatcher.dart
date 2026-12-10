@@ -168,7 +168,6 @@ class ChatWebViewSyncDispatcher {
     required List<ChatMessage> oldMessages,
     required List<ChatMessage> newMessages,
     required String streamingId,
-    required Future<void> Function() onSyncExtBlockPanels,
     required Future<void> Function(ChatMessage) appendMessage,
     required ChatMessage Function() buildStreamingPlaceholder,
     bool ready = true,
@@ -263,7 +262,6 @@ class ChatWebViewSyncDispatcher {
       }
       state.streamingSent = false;
       state.regenStreamingSent = false;
-      unawaited(onSyncExtBlockPanels());
     } else if (!current.isBusy) {
       state.streamingSent = false;
       state.regenStreamingSent = false;

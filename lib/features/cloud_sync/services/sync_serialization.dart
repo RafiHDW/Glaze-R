@@ -5,7 +5,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/models/chat_message.dart';
 import '../../../core/models/memory_book.dart';
-import '../../../features/extensions/models/info_block.dart';
 import '../../../core/utils/image_tag_markup.dart';
 import '../../chat/composer_empty_action_provider.dart';
 import '../../chat/composer_pins_provider.dart';
@@ -170,30 +169,6 @@ class SyncSerialization {
         return copy;
       }).toList(),
     );
-  }
-
-  static Map<String, dynamic> infoBlocksPayload(List<InfoBlock> blocks) {
-    return {
-      '__infoBlocks': true,
-      'items': blocks.map(normalizeInfoBlockForSync).toList(),
-    };
-  }
-
-  /// Normalizes an InfoBlock for cloud storage: a finished image is replaced
-  /// by the instruction that produced it, so the block can be regenerated on
-  /// pull and no device-local path ever leaves the device. A block holding no
-  /// image is stored as-is.
-  ///
-  /// The test is the content, not the block's type. It used to be
-  /// `blockType == 'imageGen'`, which was safe only while images could come
-  /// from nothing else; now that any generated block can draw one, that check
-  /// would upload the file paths of every block the old image type did not
-  /// cover.
-  static Map<String, dynamic> normalizeInfoBlockForSync(InfoBlock block) {
-    final json = block.toJson();
-    final normalized = normalizeImageGenContent(block.content);
-    if (normalized == block.content) return json;
-    return Map<String, dynamic>.from(json)..['content'] = normalized;
   }
 
   /// Replaces [IMG:RESULT:/abs/path|json] → [IMG:GEN:json]

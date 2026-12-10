@@ -14,8 +14,6 @@ import 'package:glaze_flutter/core/models/chat_message.dart';
 import 'package:glaze_flutter/core/models/preset.dart';
 import 'package:glaze_flutter/core/state/active_selection_provider.dart';
 import 'package:glaze_flutter/core/state/db_provider.dart';
-import 'package:glaze_flutter/features/chat/providers/prompt_build_providers.dart';
-import 'package:glaze_flutter/features/extensions/services/runtime_prompt_injection_service.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -96,26 +94,6 @@ void main() {
       expect(second.runtimePromptBlocks.single.id, 'runtime');
     },
   );
-
-  test('runtime prompt adapter returns an immutable detached mapping', () {
-    final source = <RuntimePromptInjection>[
-      const RuntimePromptInjection(
-        id: 'one',
-        content: 'Content',
-        depth: 3,
-        role: 'assistant',
-      ),
-    ];
-
-    final mapped = mapRuntimePromptBlocks(source);
-    source.clear();
-
-    expect(mapped.single.id, 'one');
-    expect(mapped.single.content, 'Content');
-    expect(mapped.single.depth, 3);
-    expect(mapped.single.role, 'assistant');
-    expect(() => mapped.add(mapped.single), throwsUnsupportedError);
-  });
 
   test(
     'builder initializes APIs but an override bypasses the active read',

@@ -78,7 +78,6 @@ class MagicDrawerStats {
   final String memoryInjectionTarget;
   final Map<String, dynamic> memoryCoverage;
   final List<dynamic> triggeredMemories;
-  final String? extBlocksActivePresetName;
 
   const MagicDrawerStats({
     this.character,
@@ -108,7 +107,6 @@ class MagicDrawerStats {
     this.memoryInjectionTarget = 'hard_block',
     this.memoryCoverage = const {},
     this.triggeredMemories = const [],
-    this.extBlocksActivePresetName,
   });
 
   MagicDrawerStats copyWith({
@@ -151,7 +149,6 @@ class MagicDrawerStats {
       memoryInjectionTarget: memoryInjectionTarget,
       memoryCoverage: memoryCoverage,
       triggeredMemories: triggeredMemories,
-      extBlocksActivePresetName: extBlocksActivePresetName,
     );
   }
 }

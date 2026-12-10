@@ -10,8 +10,6 @@ import '../../../core/state/active_selection_provider.dart';
 import '../../../core/state/lorebook_provider.dart';
 import '../../../core/state/summary_providers.dart';
 import '../../../shared/widgets/glaze_bottom_sheet.dart';
-import '../../extensions/providers/extension_presets_provider.dart';
-import '../../extensions/providers/extensions_settings_provider.dart';
 import '../../plugins/providers/plugin_library_provider.dart';
 import '../../plugins/widgets/plugin_action_cards.dart';
 import '../chat_provider.dart';
@@ -312,18 +310,6 @@ class _ChatDrawerHostState extends ConsumerState<ChatDrawerHost> {
     on(activePersonaIdProvider, (p, n) => p != n);
     on(personaConnectionsProvider, (p, n) => p != n);
     on(lorebookActivationsProvider, (p, n) => p != n);
-    on(
-      extensionsSettingsProvider,
-      (p, n) => p == null || p.activePresetId != n.activePresetId,
-    );
-    on(extensionPresetsProvider, (p, n) {
-      final pl = p ?? const [];
-      if (pl.length != n.length) return true;
-      for (var i = 0; i < pl.length; i++) {
-        if (pl[i].name != n[i].name) return true;
-      }
-      return false;
-    });
   }
 
   Future<void> _removeItem(String id) async {
@@ -448,8 +434,6 @@ class _ChatDrawerHostState extends ConsumerState<ChatDrawerHost> {
   };
 
   Map<String, Object?> _toolsState() {
-    final extSettings = ref.watch(extensionsSettingsProvider);
-    final extPresets = ref.watch(extensionPresetsProvider);
     final pinnedIds = {
       for (final pin
           in ref.watch(composerPinsProvider).value ?? const <ComposerPin>[])
@@ -480,8 +464,6 @@ class _ChatDrawerHostState extends ConsumerState<ChatDrawerHost> {
               'status': magicDrawerStatusFor(
                 def.id,
                 _stats,
-                extSettings: extSettings,
-                extPresets: extPresets,
                 pluginsStatus: pluginsStatus,
               ),
               'badge': 'delete',
