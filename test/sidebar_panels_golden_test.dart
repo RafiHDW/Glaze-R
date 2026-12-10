@@ -54,10 +54,7 @@ Future<void> _loadFonts() async {
 }
 
 ProviderContainer _desktopContainer(AppDatabase db) {
-  final router = buildRouter(
-    GlobalKey<NavigatorState>(),
-    isForceMobile: () => false,
-  );
+  final router = buildRouter(GlobalKey<NavigatorState>());
   return ProviderContainer(
     overrides: [
       appDbProvider.overrideWithValue(db),
@@ -199,6 +196,7 @@ void main() {
     testWidgets(
       'sidebar panel: ${tool.id}',
       (tester) => shoot(tester, tool.panel, 'sidebar_panel_${tool.id}'),
+      variant: const TargetPlatformVariant({TargetPlatform.windows}),
       skip: !_runGoldens,
     );
   }
@@ -212,6 +210,7 @@ void main() {
         'sidebar_panel_chat_$id',
         location: '/chat/$_charId',
       ),
+      variant: const TargetPlatformVariant({TargetPlatform.windows}),
       skip: !_runGoldens,
     );
   }

@@ -86,7 +86,7 @@ Future<ProviderContainer> _container(
     overrides: [
       appDbProvider.overrideWithValue(db),
       routerProvider.overrideWithValue(
-        buildRouter(GlobalKey<NavigatorState>(), isForceMobile: () => !desktop),
+        buildRouter(GlobalKey<NavigatorState>()),
       ),
     ],
   );
@@ -203,46 +203,51 @@ void main() {
     await _finish(tester);
   }, skip: !_runGoldens);
 
-  testWidgets('desktop sidebar', (tester) async {
-    SharedPreferences.setMockInitialValues({
-      'onboarding_complete': true,
-      'gz_force_mobile_layout': false,
-      ..._prefs,
-    });
-    final container = await _container(tester, desktop: true);
-    await tester.binding.setSurfaceSize(const Size(1440, 900));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    await pumpGlazeApp(
-      tester,
-      container: container,
-      prefsSeed: {..._prefs, 'gz_force_mobile_layout': false},
-    );
-    // The Tools hub the sidebar shows before a panel opens overflows its
-    // header by a fraction of a pixel at this width (on nightly, for every
-    // panel in sidebar_panels_golden_test.dart too). Not this screen's row —
-    // let that one report through until the panel is up.
-    final onError = FlutterError.onError;
-    FlutterError.onError = (details) {
-      if (!details.toString().contains('A RenderFlex overflowed')) {
-        onError?.call(details);
-      }
-    };
-    container.read(routerProvider).go('/characters');
-    await pumpNavigation(tester);
-    container.read(rightSidebarPanelProvider.notifier).state =
-        sidebarToolPanel('regex');
-    await pumpNavigation(tester);
-    FlutterError.onError = onError;
-    await _settle(tester);
-    await _shoot(tester, 'desktop_root');
+  testWidgets(
+    'desktop sidebar',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'onboarding_complete': true,
+        'gz_force_mobile_layout': false,
+        ..._prefs,
+      });
+      final container = await _container(tester, desktop: true);
+      await tester.binding.setSurfaceSize(const Size(1440, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await pumpGlazeApp(
+        tester,
+        container: container,
+        prefsSeed: {..._prefs, 'gz_force_mobile_layout': false},
+      );
+      // The Tools hub the sidebar shows before a panel opens overflows its
+      // header by a fraction of a pixel at this width (on nightly, for every
+      // panel in sidebar_panels_golden_test.dart too). Not this screen's row —
+      // let that one report through until the panel is up.
+      final onError = FlutterError.onError;
+      FlutterError.onError = (details) {
+        if (!details.toString().contains('A RenderFlex overflowed')) {
+          onError?.call(details);
+        }
+      };
+      container.read(routerProvider).go('/characters');
+      await pumpNavigation(tester);
+      container.read(rightSidebarPanelProvider.notifier).state =
+          sidebarToolPanel('regex');
+      await pumpNavigation(tester);
+      FlutterError.onError = onError;
+      await _settle(tester);
+      await _shoot(tester, 'desktop_root');
 
-    await tester.tap(find.text('Shino'));
-    await _settle(tester);
-    await tester.longPress(find.text('Narration colour'));
-    await _settle(tester);
-    await tester.tap(find.text('Scene break'));
-    await _settle(tester);
-    await _shoot(tester, 'desktop_selecting');
-    await _finish(tester);
-  }, skip: !_runGoldens);
+      await tester.tap(find.text('Shino'));
+      await _settle(tester);
+      await tester.longPress(find.text('Narration colour'));
+      await _settle(tester);
+      await tester.tap(find.text('Scene break'));
+      await _settle(tester);
+      await _shoot(tester, 'desktop_selecting');
+      await _finish(tester);
+    },
+    variant: const TargetPlatformVariant({TargetPlatform.windows}),
+    skip: !_runGoldens,
+  );
 }

@@ -515,7 +515,7 @@ class _SyncSheetState extends ConsumerState<SyncSheet> {
     if (Navigator.of(context).canPop()) {
       Navigator.of(context).pop();
     } else {
-      context.go('/menu');
+      context.go('/tools');
     }
   }
 

@@ -12,7 +12,7 @@ import 'menu_search_entry.dart';
 /// with the settings groups in `features/settings/widgets/app_settings_groups.dart`:
 /// an entry pointing at a row that no longer exists is worse than no entry at all.
 List<MenuSearchEntry> buildSettingsSearchIndex() {
-  final settings = ['menu_menu_title'.tr(), 'section_settings'.tr()];
+  final settings = ['section_settings'.tr()];
 
   /// A row that lives on the settings screen. [id] is its highlight id: the
   /// settings screen flashes it in place, the More tab deep-links to it.
@@ -34,7 +34,7 @@ List<MenuSearchEntry> buildSettingsSearchIndex() {
       context,
       Uri(path: 'settings', queryParameters: {'highlight': id}).toString(),
       route: Uri(
-        path: '/menu/settings',
+        path: '/settings/app',
         queryParameters: {'highlight': id},
       ).toString(),
       push: true,

@@ -5,11 +5,7 @@ import '../backup/backup_screen.dart';
 import '../cloud_sync/widgets/sync_sheet.dart';
 import '../../shared/widgets/glaze_sheet.dart';
 
-/// Openers for the More tab destinations that are sheets rather than routes.
-///
-/// They live here because both the menu list and the menu search results need
-/// to reach them, and a search hit must open exactly what the menu row opens.
-
+/// Opens the local backup tools from the hub or another host screen.
 Future<void> openBackupsSheet(BuildContext context) =>
     showGlazeSheet<void>(
       context: context,

@@ -11,6 +11,7 @@ import '../../widgets/glass_surface.dart';
 import '../../widgets/glaze_background.dart';
 import '../../widgets/glaze_scaffold.dart' show GlazeAppBar;
 import '../animated_header_below.dart';
+import '../nav_retap_provider.dart';
 import '../shell_header_provider.dart';
 import '../title_bar_header.dart';
 import 'desktop_active_surface_provider.dart';
@@ -48,42 +49,46 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
     final cached = ref.read(sharedPreferencesProvider).value;
     _leftController = LeftSidebarController.fromPrefs(cached);
     _rightController = RightSidebarController.fromPrefs(cached);
+    ref.listenManual(
+      rightSidebarOccupiedProvider,
+      (_, occupied) => _updateRightSidebarForPanel(occupied),
+      fireImmediately: true,
+    );
     if (cached == null) _adoptStoredWidths();
   }
 
   Future<void> _adoptStoredWidths() async {
     final prefs = await ref.read(sharedPreferencesProvider.future);
     if (!mounted) return;
-    setState(() {
-      _leftController.applyPrefs(prefs);
-      _rightController.applyPrefs(prefs);
-    });
+    _leftController.applyPrefs(prefs);
+    _rightController.applyPrefs(prefs);
+    _updateRightSidebarForPanel(ref.read(rightSidebarOccupiedProvider));
   }
 
-  /// On desktop the `/` branch (chat history) is already the left sidebar, so a
-  /// window that grows past the breakpoint — or a user turning "force mobile
-  /// layout" off — would be left staring at a duplicate list in the middle
-  /// column. The router's redirect only fires on navigation, so migrate here
-  /// too, exactly as the Vue app's `checkDesktop()` did.
-  void _migrateRootRoute(BuildContext context) {
-    if (GoRouterState.of(context).uri.path != '/') return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      if (GoRouterState.of(context).uri.path != '/') return;
-      context.go('/characters');
-    });
+  void _updateRightSidebarForPanel(bool occupied) {
+    if (occupied) {
+      _rightController.autoExpand();
+    } else {
+      _rightController.restoreCollapse();
+    }
+  }
+
+  @override
+  void dispose() {
+    _leftController.dispose();
+    _rightController.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final forceMobile = ref.watch(forceMobileLayoutProvider);
-    // Watched here, not inside the LayoutBuilder: that builder runs during
-    // layout rather than build, where `ref.watch` does not register a
-    // dependency and the layout would not react to the panel opening.
-    final hasPanel = ref.watch(rightSidebarPanelProvider) != null;
+    final hasPanel = ref.watch(rightSidebarOccupiedProvider);
 
-    // The sidebars render the widths [_fitSidebars] works out here, so a drag
-    // on either grip has to rebuild this layout, not just the sidebar dragged.
+    final location = GoRouterState.of(context).uri.path;
+    final inChat = location.startsWith('/chat/');
+
+    // Resizing either chat panel changes the room available to the conversation.
     return ListenableBuilder(
       listenable: Listenable.merge([_leftController, _rightController]),
       builder: (context, _) => LayoutBuilder(
@@ -97,8 +102,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
             return DesktopScope(isDesktop: false, child: widget.child);
           }
 
-          _migrateRootRoute(context);
-
+          final widths = _sidebarWidths(width, inChat, hasPanel);
           return DesktopScope(
             isDesktop: true,
             child: ProviderScope(
@@ -110,7 +114,12 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
                   _rightController,
                 ),
               ],
-              child: _buildDesktopLayout(context, width, hasPanel),
+              child: _buildDesktopLayout(
+                context,
+                currentIndex: _currentIndex(location, inChat),
+                recentWidth: widths.recent,
+                rightWidth: widths.right,
+              ),
             ),
           );
         },
@@ -118,26 +127,11 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
     );
   }
 
-  /// Which sidebar entry should read as active, derived from the route (plus
-  /// the floating-window state, which does not change the route).
-  String _currentView(BuildContext context) {
-    if (ref.watch(desktopWindowsProvider).any((w) => !w.minimized)) {
-      return 'menu';
-    }
-    final segments = GoRouterState.of(context).uri.pathSegments;
-    if (segments.isEmpty) return 'dialogs';
-    switch (segments.first) {
-      case 'characters':
-        return 'characters';
-      case 'chat':
-        return 'chat';
-      case 'tools':
-        return 'tools';
-      case 'menu':
-        return 'menu';
-      default:
-        return '';
-    }
+  int? _currentIndex(String location, bool inChat) {
+    if (inChat) return kDialogsBranchIndex;
+    if (location.startsWith('/character/')) return kCharactersBranchIndex;
+    if (location == '/sync') return kToolsBranchIndex;
+    return shellBranchForLocation(location);
   }
 
   /// Desktop keyboard handling for the overlays in this stack.
@@ -192,54 +186,38 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
   /// Minimum the middle column must keep before a sidebar gives up width.
   static const double _middleMinWidth = 420;
 
-  /// Fits both sidebars into [total], shrinking them to their icon strips when
-  /// the window cannot afford the widths the user dragged them to.
-  ///
-  /// The breakpoint is 768px (as in the Vue app), but two 280/300px sidebars
-  /// leave barely 200px of content there — the character grid's header row
-  /// overflowed outright. The right sidebar yields first, then the left.
-  ({double left, double right}) _fitSidebars(double total, bool hasPanel) {
-    double snap(double value) =>
-        value < kSidebarCollapseThreshold ? kSidebarCollapsedWidth : value;
-
-    var left = _leftController.width;
-    // A mounted tool panel needs a floor, whatever width the sidebar was
-    // dragged to (Vue auto-expanded the sidebar when a sheet opened in it).
-    var right = hasPanel
+  ({double recent, double right}) _sidebarWidths(
+    double total,
+    bool inChat,
+    bool hasPanel,
+  ) {
+    if (!inChat && !hasPanel) return (recent: 0, right: 0);
+    final available = total - DesktopLeftSidebar.width - _middleMinWidth;
+    final preferredRecent = inChat ? _leftController.width : 0.0;
+    final preferredRight = hasPanel
         ? math.max(
             _rightController.width,
             RightSidebarController.widthWithPanel,
           )
         : _rightController.width;
-    if (total - left - right >= _middleMinWidth) {
-      return (left: left, right: right);
-    }
+    final right = _fitSidebar(preferredRight, available - preferredRecent);
+    final recent = inChat
+        ? _fitSidebar(preferredRecent, available - right)
+        : 0.0;
+    return (recent: recent, right: right);
+  }
 
-    right = snap(
-      math.max(
-        kSidebarCollapsedWidth,
-        math.min(right, total - _middleMinWidth - left),
-      ),
-    );
-    if (total - left - right >= _middleMinWidth) {
-      return (left: left, right: right);
-    }
-
-    left = snap(
-      math.max(
-        kSidebarCollapsedWidth,
-        math.min(left, total - _middleMinWidth - right),
-      ),
-    );
-    return (left: left, right: right);
+  double _fitSidebar(double preferred, double limit) {
+    final fitted = math.min(preferred, limit);
+    return fitted < kSidebarCollapseThreshold ? kSidebarCollapsedWidth : fitted;
   }
 
   Widget _buildDesktopLayout(
-    BuildContext context,
-    double availableWidth,
-    bool hasPanel,
-  ) {
-    final widths = _fitSidebars(availableWidth, hasPanel);
+    BuildContext context, {
+    required int? currentIndex,
+    required double recentWidth,
+    required double rightWidth,
+  }) {
     // The app draws edge-to-edge, so the status bar floats over the content.
     // Inset the desktop chrome by its height — on a tablet held in landscape it
     // would otherwise cover the header row. [GlazeBackground] stays full-bleed
@@ -271,28 +249,34 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
                         .activate(kDesktopMainSurface),
                     child: Row(
                       children: [
-                        DesktopLeftSidebar(
-                          currentView: _currentView(context),
-                          width: widths.left,
-                        ),
+                        DesktopLeftSidebar(currentIndex: currentIndex),
+                        if (recentWidth > 0)
+                          DesktopRecentChats(width: recentWidth),
                         Expanded(
+                          key: const ValueKey('desktop-content'),
                           child: RepaintBoundary(
-                            child: _middleColumn(
-                              Stack(
-                                children: [
-                                  widget.child,
-                                  Positioned(
-                                    top: 0,
-                                    left: 0,
-                                    right: 0,
-                                    child: _DesktopHeader(),
-                                  ),
-                                ],
+                            // Route transitions block previous semantics in their
+                            // container. Keep that boundary inside the main pane.
+                            child: Semantics(
+                              container: true,
+                              child: _middleColumn(
+                                Stack(
+                                  children: [
+                                    widget.child,
+                                    Positioned(
+                                      top: 0,
+                                      left: 0,
+                                      right: 0,
+                                      child: _DesktopHeader(),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                           ),
                         ),
-                        DesktopRightSidebar(width: widths.right),
+                        if (rightWidth > 0)
+                          DesktopRightSidebar(width: rightWidth),
                       ],
                     ),
                   ),
@@ -361,7 +345,9 @@ class _DesktopHeader extends ConsumerWidget {
     // Only the app-bar row cross-fades on a screen switch; the `below` slot is
     // hoisted out below so it animates on its own (see [AnimatedHeaderBelow]).
     final appBar = AnimatedSwitcher(
-      duration: const Duration(milliseconds: 220),
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 220),
       switchInCurve: Curves.easeOutCubic,
       switchOutCurve: Curves.easeOutCubic,
       transitionBuilder: (child, animation) =>

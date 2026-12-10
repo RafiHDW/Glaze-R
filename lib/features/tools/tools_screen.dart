@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/models/preset.dart';
 import '../../core/state/active_selection_provider.dart';
 import '../../core/state/db_provider.dart';
+import '../../shared/shell/desktop/desktop_floating_provider.dart';
 import '../../shared/shell/desktop/sidebar_sheet_provider.dart';
 import '../../shared/shell/desktop/sidebar_tool_panels.dart';
 import '../../shared/shell/nav_height_provider.dart';
@@ -18,6 +19,7 @@ import '../../shared/widgets/glass_surface.dart';
 import '../../shared/widgets/glaze_sheet.dart';
 import '../../shared/widgets/menu_group.dart';
 import '../chat/widgets/chat_stats_sheet.dart';
+import '../menu/menu_actions.dart';
 import '../personas/persona_list_provider.dart';
 import '../plugins/screens/plugins_screen.dart';
 import '../presets/preset_list_provider.dart';
@@ -216,12 +218,6 @@ class _ToolsScreenState extends ConsumerState<ToolsScreen>
                 onTap: () => _openTool(context, ref, 'presets'),
               ),
               MenuItem(
-                icon: Icons.cloud_outlined,
-                label: 'tab_api'.tr(),
-                subtitle: 'tools_api_subtitle'.tr(),
-                onTap: () => _openTool(context, ref, 'api'),
-              ),
-              MenuItem(
                 icon: Icons.menu_book_outlined,
                 label: 'menu_lorebooks'.tr(),
                 subtitle: 'tools_lorebooks_subtitle'.tr(),
@@ -244,6 +240,32 @@ class _ToolsScreenState extends ConsumerState<ToolsScreen>
                 label: 'stats_title'.tr(),
                 subtitle: 'stats_subtitle'.tr(),
                 onTap: () => _openStats(context),
+              ),
+              MenuItem(
+                icon: Icons.help_outline_rounded,
+                label: 'menu_glossary'.tr(),
+                subtitle: 'menu_glossary_hint'.tr(),
+                onTap: () => context.push('/tools/glossary'),
+              ),
+              MenuItem(
+                icon: Icons.backup_outlined,
+                label: 'menu_backups'.tr(),
+                subtitle: 'menu_backups_hint'.tr(),
+                onTap: () {
+                  if (!floatOnDesktop(context, 'backup')) {
+                    openBackupsSheet(context);
+                  }
+                },
+              ),
+              MenuItem(
+                icon: Icons.sync_rounded,
+                label: 'menu_cloud_sync'.tr(),
+                subtitle: 'menu_cloud_sync_hint'.tr(),
+                onTap: () {
+                  if (!floatOnDesktop(context, 'sync')) {
+                    openCloudSyncSheet(context);
+                  }
+                },
               ),
             ],
           ),

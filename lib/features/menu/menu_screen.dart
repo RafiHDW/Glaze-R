@@ -8,9 +8,6 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../plugins/screens/plugins_screen.dart';
-import '../../shared/shell/desktop/desktop_layout_provider.dart';
-import '../../shared/shell/desktop/desktop_glossary_popup.dart';
 import '../../shared/shell/desktop/desktop_floating_provider.dart';
 import '../../core/models/chat_message.dart';
 import '../chat/widgets/triggered_items_sheet.dart';
@@ -54,7 +51,7 @@ class _MenuScreenState extends ConsumerState<MenuScreen> with ShellHeaderMixin {
 
   @override
   ShellHeaderConfig buildShellHeader() =>
-      ShellHeaderConfig(title: 'menu_menu_title'.tr());
+      ShellHeaderConfig(title: 'section_settings'.tr());
 
   @override
   void dispose() {
@@ -155,10 +152,10 @@ class _MenuScreenState extends ConsumerState<MenuScreen> with ShellHeaderMixin {
         : MediaQuery.of(context).padding.top + 66.0;
     final lang = ref.watch(appSettingsProvider).value?.language ?? 'en';
 
-    // Re-tap on the active Menu navbar tab → scroll to top (sub-routes are
+    // Re-tap on the active Settings tab → scroll to top (sub-routes are
     // already popped by the shell's goBranch(initialLocation: true)).
     ref.listen(navReTapProvider, (_, next) {
-      if (next.branchIndex != kMenuBranchIndex) return;
+      if (next.branchIndex != kSettingsBranchIndex) return;
       _scrollToTop();
     });
 
@@ -180,9 +177,19 @@ class _MenuScreenState extends ConsumerState<MenuScreen> with ShellHeaderMixin {
               padding: listPadding,
               children: [
                 MenuGroup(
-                  header: 'section_settings'.tr(),
-                  headerIcon: Icons.settings_rounded,
                   items: [
+                    MenuItem(
+                      icon: Icons.cloud_outlined,
+                      label: 'tab_api'.tr(),
+                      subtitle: 'tools_api_subtitle'.tr(),
+                      onTap: () => context.push('/settings/api'),
+                    ),
+                    MenuItem(
+                      icon: Icons.palette_outlined,
+                      label: 'section_appearance'.tr(),
+                      onTap: () =>
+                          goOrFloat(context, 'theme-settings', push: true),
+                    ),
                     MenuItem(
                       icon: Icons.settings_outlined,
                       label: 'menu_app_settings'.tr(),
@@ -194,34 +201,6 @@ class _MenuScreenState extends ConsumerState<MenuScreen> with ShellHeaderMixin {
                       label: 'menu_third_party_providers'.tr(),
                       subtitle: 'menu_third_party_providers_hint'.tr(),
                       onTap: () => openThirdPartyProvidersScreen(context),
-                    ),
-                    MenuItem(
-                      icon: Icons.widgets_outlined,
-                      label: 'menu_plugins'.tr(),
-                      subtitle: 'menu_plugins_hint'.tr(),
-                      onTap: () => openPluginsScreen(context),
-                    ),
-                  ],
-                ),
-                MenuGroup(
-                  header: 'section_data'.tr(),
-                  headerIcon: Icons.storage_rounded,
-                  items: [
-                    MenuItem(
-                      icon: Icons.backup_outlined,
-                      label: 'menu_backups'.tr(),
-                      subtitle: 'menu_backups_hint'.tr(),
-                      onTap: () => isDesktopLayout(context)
-                          ? goOrFloat(context, 'backup', push: true)
-                          : openBackupsSheet(context),
-                    ),
-                    MenuItem(
-                      icon: Icons.sync_rounded,
-                      label: 'menu_cloud_sync'.tr(),
-                      subtitle: 'menu_cloud_sync_hint'.tr(),
-                      onTap: () => isDesktopLayout(context)
-                          ? goOrFloat(context, 'sync', push: true)
-                          : openCloudSyncSheet(context),
                     ),
                   ],
                 ),
@@ -442,23 +421,6 @@ class _MenuScreenState extends ConsumerState<MenuScreen> with ShellHeaderMixin {
                       label: 'onboarding_replay'.tr(),
                       subtitle: 'onboarding_replay_hint'.tr(),
                       onTap: () => replayOnboarding(context),
-                    ),
-                    MenuItem(
-                      icon: Icons.menu_book_rounded,
-                      label: 'menu_glossary'.tr(),
-                      subtitle: 'menu_glossary_hint'.tr(),
-                      onTap: () {
-                        if (!isDesktopLayout(context)) {
-                          context.push('/menu/glossary');
-                        } else if (ref.read(glossaryPopupVisibleProvider)) {
-                          ref
-                                  .read(glossaryPopupVisibleProvider.notifier)
-                                  .state =
-                              false;
-                        } else {
-                          openGlossaryPopup(ref);
-                        }
-                      },
                     ),
                   ],
                 ),

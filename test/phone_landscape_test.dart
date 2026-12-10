@@ -20,8 +20,8 @@ import 'package:glaze_flutter/shared/widgets/glass_surface.dart';
 import 'helpers/pump_glaze_app.dart';
 import 'helpers/test_container.dart';
 
-/// A phone turned sideways: the tabs move from the bottom bar to a side rail,
-/// the content keeps clear of the cutout, and the layout stays the phone one.
+/// Landscape navigation keeps content clear of the cutout. Android keeps
+/// the bottom bar, and sideways iPhones keep the side rail.
 ///
 /// Screenshots for design review:
 ///   GLAZE_GOLDENS=1 flutter test --update-goldens test/phone_landscape_test.dart
@@ -175,54 +175,58 @@ void main() {
     await _loadFonts();
   });
 
-  testWidgets('sideways phone shows the side rail instead of the bottom bar', (
-    tester,
-  ) async {
-    final container = await _pump(
-      tester,
-      size: _landscape,
-      padding: _landscapePadding,
-    );
-    await _go(tester, container, '/characters');
+  testWidgets(
+    'sideways iPhone keeps its side rail',
+    (tester) async {
+      final container = await _pump(
+        tester,
+        size: _landscape,
+        padding: _landscapePadding,
+      );
+      await _go(tester, container, '/characters');
 
-    expect(find.byType(GlassNavRail), findsOneWidget);
-    expect(find.byType(GlassNavBar), findsNothing);
-    // On the right by default, running the full height inside the safe area.
-    final pill = _pill(tester);
-    expect(pill.right, _landscape.width - kGlassNavRailMargin);
-    expect(pill.top, 24 + kGlassNavRailMargin);
-    expect(pill.bottom, _landscape.height - 12 - kGlassNavRailMargin);
-    // The tabs spread along it: the first sits in the top quarter, the last
-    // in the bottom one.
-    final first = tester.getCenter(find.text('tab_dialogs'.tr()));
-    final last = tester.getCenter(find.text('tab_more'.tr()));
-    expect(first.dy, lessThan(pill.top + pill.height / 4));
-    expect(last.dy, greaterThan(pill.bottom - pill.height / 4));
+      expect(find.byType(GlassNavRail), findsOneWidget);
+      expect(find.byType(GlassNavBar), findsNothing);
+      // On the right by default, running the full height inside the safe area.
+      final pill = _pill(tester);
+      expect(pill.right, _landscape.width - kGlassNavRailMargin);
+      expect(pill.top, 24 + kGlassNavRailMargin);
+      expect(pill.bottom, _landscape.height - 12 - kGlassNavRailMargin);
+      // The tabs spread along it: the first sits in the top quarter, the last
+      // in the bottom one.
+      final first = tester.getCenter(find.text('tab_dialogs'.tr()));
+      final last = tester.getCenter(find.text('section_settings'.tr()));
+      expect(first.dy, lessThan(pill.top + pill.height / 4));
+      expect(last.dy, greaterThan(pill.bottom - pill.height / 4));
 
-    // Tapping a rail tab switches branch.
-    await tester.tap(find.text('tab_tools'.tr()));
-    await pumpNavigation(tester);
-    expect(
-      container.read(routerProvider).routeInformationProvider.value.uri.path,
-      '/tools',
-    );
-  });
+      // Tapping a rail tab switches branch.
+      await tester.tap(find.text('tab_tools'.tr()));
+      await pumpNavigation(tester);
+      expect(
+        container.read(routerProvider).routeInformationProvider.value.uri.path,
+        '/tools',
+      );
+    },
+    variant: const TargetPlatformVariant({TargetPlatform.iOS}),
+  );
 
-  testWidgets('the rail can move to the left, clear of the cutout', (
-    tester,
-  ) async {
-    final container = await _pump(
-      tester,
-      size: _landscape,
-      padding: _landscapePadding,
-      railLeft: true,
-    );
-    await _go(tester, container, '/characters');
+  testWidgets(
+    'the rail can move to the left, clear of the cutout',
+    (tester) async {
+      final container = await _pump(
+        tester,
+        size: _landscape,
+        padding: _landscapePadding,
+        railLeft: true,
+      );
+      await _go(tester, container, '/characters');
 
-    final pill = _pill(tester);
-    expect(pill.left, 32 + kGlassNavRailMargin);
-    expect(pill.right, lessThan(_landscape.width / 2));
-  });
+      final pill = _pill(tester);
+      expect(pill.left, 32 + kGlassNavRailMargin);
+      expect(pill.right, lessThan(_landscape.width / 2));
+    },
+    variant: const TargetPlatformVariant({TargetPlatform.iOS}),
+  );
 
   testWidgets('upright phone keeps the bottom bar', (tester) async {
     final container = await _pump(
@@ -234,6 +238,21 @@ void main() {
 
     expect(find.byType(GlassNavBar), findsOneWidget);
     expect(find.byType(GlassNavRail), findsNothing);
+  });
+
+  testWidgets('sideways Android keeps bottom navigation clear of cutouts', (
+    tester,
+  ) async {
+    await _pump(tester, size: _landscape, padding: _landscapePadding);
+    expect(find.byType(GlassNavRail), findsNothing);
+    final bar = find.descendant(
+      of: find.byType(GlassNavBar),
+      matching: find.byType(GlassSurface),
+    );
+    final bounds = tester.getRect(bar);
+    expect(bounds.left, greaterThan(32));
+    expect(bounds.right, lessThan(_landscape.width));
+    expect(bounds.bottom, lessThanOrEqualTo(_landscape.height - 12));
   });
 
   testWidgets('an open keyboard is not handed down to the shell screens', (
@@ -260,8 +279,8 @@ void main() {
       'characters': '/characters',
       'chats': '/',
       'tools': '/tools',
-      'more': '/menu',
-      'settings': '/menu/settings',
+      'more': '/settings',
+      'settings': '/settings/app',
     };
     for (final MapEntry(key: name, value: location) in shots.entries) {
       testWidgets('landscape $name', (tester) async {
@@ -278,19 +297,26 @@ void main() {
       }, skip: !_runGoldens);
     }
 
-    testWidgets('landscape characters, rail on the left', (tester) async {
-      final container = await _pump(
-        tester,
-        size: _landscape,
-        padding: _landscapePadding,
-        railLeft: true,
-      );
-      await _go(tester, container, '/characters');
-      await expectLater(
-        find.byType(MaterialApp),
-        matchesGoldenFile('goldens/landscape/landscape_characters_rail_left.png'),
-      );
-    }, skip: !_runGoldens);
+    testWidgets(
+      'landscape characters, rail on the left',
+      (tester) async {
+        final container = await _pump(
+          tester,
+          size: _landscape,
+          padding: _landscapePadding,
+          railLeft: true,
+        );
+        await _go(tester, container, '/characters');
+        await expectLater(
+          find.byType(MaterialApp),
+          matchesGoldenFile(
+            'goldens/landscape/landscape_characters_rail_left.png',
+          ),
+        );
+      },
+      variant: const TargetPlatformVariant({TargetPlatform.iOS}),
+      skip: !_runGoldens,
+    );
 
     testWidgets('portrait characters, for comparison', (tester) async {
       final container = await _pump(

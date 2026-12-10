@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../shell/nav_height_provider.dart';
 import '../theme/app_colors.dart';
+import '../theme/ui_scale.dart';
 import 'glass_surface.dart';
 import 'nav_tab_button.dart';
 
@@ -25,39 +26,34 @@ class GlassNavBar extends ConsumerStatefulWidget {
 class _GlassNavBarState extends ConsumerState<GlassNavBar> {
   final _key = GlobalKey();
 
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
-  }
-
   void _measure() {
     final box = _key.currentContext?.findRenderObject() as RenderBox?;
     if (box != null && mounted) {
-      ref.read(navHeightProvider.notifier).state = box.size.height;
+      final height = ref.read(navHeightProvider.notifier);
+      if (height.state != box.size.height) height.state = box.size.height;
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final bottomPad = MediaQuery.of(context).padding.bottom;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
+    final safePadding = MediaQuery.paddingOf(context);
     final isIosLikeTargetPlatform =
         !kIsWeb &&
         (defaultTargetPlatform == TargetPlatform.iOS ||
             defaultTargetPlatform == TargetPlatform.macOS);
 
     final row = Padding(
-      padding: const EdgeInsets.symmetric(vertical: 7),
+      padding: const EdgeInsets.all(4),
       // Every tab takes an equal share of the bar, so a long label or a
       // large system font can never push the tabs past the right edge.
       child: Row(
         children: [
           for (final button in _buttons(
-            context,
             ref,
             currentIndex: widget.currentIndex,
             onTap: widget.onTap,
-            padding: const EdgeInsets.symmetric(horizontal: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
             expand: true,
           ))
             Expanded(child: button),
@@ -68,14 +64,13 @@ class _GlassNavBarState extends ConsumerState<GlassNavBar> {
     return Padding(
       key: _key,
       padding: EdgeInsets.fromLTRB(
-        16,
+        12 + safePadding.left,
         0,
-        16,
-        (isIosLikeTargetPlatform ? 6 : 16) + bottomPad,
+        12 + safePadding.right,
+        (isIosLikeTargetPlatform ? 6 : 8) + safePadding.bottom,
       ),
       child: GlassSurface(
-        enableRipple: true,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(kGlazeSheetRadius),
         border: Border.all(color: context.cs.outlineVariant),
         child: row,
       ),
@@ -125,7 +120,6 @@ class GlassNavRail extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final padding = MediaQuery.paddingOf(context);
     final buttons = _buttons(
-      context,
       ref,
       currentIndex: currentIndex,
       onTap: onTap,
@@ -140,8 +134,7 @@ class GlassNavRail extends ConsumerWidget {
         padding.bottom + kGlassNavRailMargin,
       ),
       child: GlassSurface(
-        enableRipple: true,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(kGlazeSheetRadius),
         border: Border.all(color: context.cs.outlineVariant),
         child: SizedBox(
           width: kGlassNavRailWidth,
@@ -160,9 +153,7 @@ class GlassNavRail extends ConsumerWidget {
               return SingleChildScrollView(
                 physics: const ClampingScrollPhysics(),
                 child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    minHeight: constraints.maxHeight,
-                  ),
+                  constraints: BoxConstraints(minHeight: constraints.maxHeight),
                   child: column,
                 ),
               );
@@ -175,7 +166,6 @@ class GlassNavRail extends ConsumerWidget {
 }
 
 List<Widget> _buttons(
-  BuildContext context,
   WidgetRef ref, {
   required int currentIndex,
   required ValueChanged<int> onTap,
@@ -187,7 +177,6 @@ List<Widget> _buttons(
     isActive: i == currentIndex,
     padding: padding,
     onTap: () => handleNavTabTap(
-      context,
       ref,
       index: i,
       currentIndex: currentIndex,

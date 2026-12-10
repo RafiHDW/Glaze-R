@@ -18,6 +18,9 @@ class AnimatedHeaderBelow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      return below ?? const SizedBox.shrink();
+    }
     return AnimatedSize(
       duration: const Duration(milliseconds: 260),
       curve: Curves.easeOutCubic,

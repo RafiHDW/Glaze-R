@@ -69,30 +69,19 @@ const double kDesktopWidthBreakpoint = 768;
 /// while phones stay around 360-430.
 const double kTabletShortestSideBreakpoint = 600;
 
-/// Whether the current platform is a touch phone/tablet OS rather than a
-/// desktop one. Only these get the portrait-tablet exception below.
-bool get _isTouchPlatform =>
-    defaultTargetPlatform == TargetPlatform.android ||
-    defaultTargetPlatform == TargetPlatform.iOS;
-
 /// Whether a viewport of [size] should use the desktop layout, ignoring the
 /// "force mobile layout" setting.
 ///
-/// True for any window wider than [kDesktopWidthBreakpoint] — except on a touch
-/// screen that is either a phone or a tablet held in portrait:
-///
-/// * A phone turned sideways is often wider than the breakpoint (a 915x412
-///   landscape screen), but far too short for three columns of desktop chrome.
-///   It keeps the phone layout in its landscape form instead — see
-///   `isPhoneLandscape`.
-/// * The three-column layout is a landscape arrangement, so a tablet stays on
-///   the phone layout when upright and switches to desktop once rotated.
-///
-/// Desktop windows are exempt, so a tall window on a portrait monitor is still
-/// a desktop.
+/// Android uses bottom navigation at every width. On iOS, only a wide tablet
+/// held in landscape uses the desktop layout.
 bool isDesktopViewportSize(Size size) {
-  if (size.width < kDesktopWidthBreakpoint) return false;
-  if (!_isTouchPlatform) return true;
+  // The native Windows window can be resized down to 720 logical pixels.
+  if (defaultTargetPlatform == TargetPlatform.windows) return true;
+  if (defaultTargetPlatform == TargetPlatform.android ||
+      size.width < kDesktopWidthBreakpoint) {
+    return false;
+  }
+  if (defaultTargetPlatform != TargetPlatform.iOS) return true;
   final tablet = size.shortestSide >= kTabletShortestSideBreakpoint;
   return tablet && size.width >= size.height;
 }

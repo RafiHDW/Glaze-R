@@ -30,7 +30,7 @@ class LogViewerScreen extends ConsumerStatefulWidget {
     context,
     Uri(path: 'log-view', queryParameters: {'path': file.path}).toString(),
     route: Uri(
-      path: '/menu/logs/view',
+      path: '/settings/about/logs/view',
       queryParameters: {'path': file.path},
     ).toString(),
     push: true,
@@ -81,7 +81,7 @@ class _LogViewerScreenState extends ConsumerState<LogViewerScreen> {
       headerBranchIndex: 3,
       extendBodyBehindHeader: true,
       showBackground: false,
-      onBack: () => context.go('/menu/logs'),
+      onBack: () => context.go('/settings/about/logs'),
       actions: [
         IconButton(
           tooltip: 'logs_copy'.tr(),

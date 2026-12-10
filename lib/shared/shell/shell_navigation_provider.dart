@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:go_router/go_router.dart';
 
+import 'shell_header_provider.dart';
+
 /// The live [StatefulNavigationShell], published by [ShellScreen] so widgets
 /// that sit *outside* the shell can still drive branch navigation.
 ///
@@ -19,8 +21,8 @@ final shellNavigationProvider = StateProvider<StatefulNavigationShell?>(
 /// Switches to [branchIndex] the way [GlassNavBar] does: restore the branch's
 /// last location, or reset it to the branch root when it is already current.
 ///
-/// Falls back to [fallbackLocation] when the shell has not published itself yet
-/// (the very first frame, or a test that mounts a screen standalone).
+/// Uses [fallbackLocation] when entering the shell from a standalone route or
+/// when the shell has yet to publish itself.
 void goShellBranch(
   BuildContext context,
   WidgetRef ref,
@@ -28,7 +30,8 @@ void goShellBranch(
   required String fallbackLocation,
 }) {
   final shell = ref.read(shellNavigationProvider);
-  if (shell == null) {
+  if (shell == null ||
+      shellBranchForLocation(GoRouterState.of(context).uri.path) == null) {
     context.go(fallbackLocation);
     return;
   }

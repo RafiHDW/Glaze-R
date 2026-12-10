@@ -24,7 +24,7 @@ void main() {
       overrides: [
         appDbProvider.overrideWithValue(db),
         routerProvider.overrideWithValue(
-          buildRouter(GlobalKey<NavigatorState>(), isForceMobile: () => true),
+          buildRouter(GlobalKey<NavigatorState>()),
         ),
       ],
     );
