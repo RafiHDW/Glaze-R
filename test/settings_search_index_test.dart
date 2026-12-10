@@ -26,15 +26,14 @@ void main() {
     }
   });
 
-  test('every platform-independent settings row is indexed', () {
+  test('core settings rows are indexed on every platform', () {
     final ids = buildSettingsSearchIndex()
         .map((e) => e.settingId)
         .whereType<String>()
         .toSet();
 
-    // The rows that exist on every platform and window size. Haptics,
-    // message vibration and the notifications row are platform-gated, so they
-    // are deliberately absent from this list.
+    // The index includes core rows on every platform, even when the settings
+    // screen only shows Enter to Send in a wide window.
     const expected = {
       'theme_mode',
       'chat_layout',
@@ -56,5 +55,13 @@ void main() {
       isTrue,
       reason: '${expected.difference(ids)}',
     );
+
+    const removed = {
+      'open_card_after_import',
+      'use_standard_randomizer',
+      'force_mobile_layout',
+      'reveal_hidden_hotkey',
+    };
+    expect(ids.intersection(removed), isEmpty);
   });
 }

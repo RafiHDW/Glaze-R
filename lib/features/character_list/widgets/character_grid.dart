@@ -2,7 +2,6 @@ import 'dart:math';
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../shared/widgets/responsive_grid.dart';
 import '../../../core/models/character.dart';
@@ -11,11 +10,9 @@ import '../../../shared/theme/app_colors.dart';
 import '../../../shared/widgets/glaze_bottom_sheet.dart';
 import '../../../shared/widgets/glass_surface.dart';
 import '../../../shared/widgets/glaze_spinner.dart';
-import '../../settings/app_settings_provider.dart';
 import '../character_detail_screen.dart';
 import '../character_sort.dart';
 import 'character_card.dart';
-import 'randomizing_card_overlay.dart';
 import '../../../shared/widgets/glaze_sheet.dart';
 
 class CharacterGrid extends StatelessWidget {
@@ -35,8 +32,8 @@ class CharacterGrid extends StatelessWidget {
   final double scrollbarTopPadding;
   final bool isLoadingMore;
   final bool hasMore;
-  final int filterCount;
-  final VoidCallback? onFilterTap;
+  final bool favOnly;
+  final VoidCallback? onFavOnlyToggle;
 
   /// Optional sliver inserted right after the top padding (e.g. the folders
   /// section).
@@ -76,8 +73,8 @@ class CharacterGrid extends StatelessWidget {
     this.scrollbarTopPadding = 0,
     this.isLoadingMore = false,
     this.hasMore = false,
-    this.filterCount = 0,
-    this.onFilterTap,
+    this.favOnly = false,
+    this.onFavOnlyToggle,
     this.headerSliver,
     this.folderId,
     this.randomPool,
@@ -90,19 +87,8 @@ class CharacterGrid extends StatelessWidget {
   /// [randomPool]); falls back to the rendered cards when no resolver is given.
   List<Character> _randomPool() => randomPool?.call() ?? characters;
 
-  /// Opens the randomizing discovery overlay over the full matching set: a
-  /// holographic card the user can swipe right (start a new chat) or left (skip
-  /// to the next random card).
-  void _openRandomizing(BuildContext context) {
-    final pool = _randomPool();
-    if (pool.isEmpty) return;
-    showRandomizingCardOverlay(context, pool);
-  }
-
-  /// Classic shuffle: opens one random character straight in the detail sheet.
-  /// Mirrors the card's tap behaviour (modal sheet + route-return nav). Used
-  /// when "use standard randomizer" is enabled in settings.
-  Future<void> _openStandardRandom(BuildContext context) async {
+  /// Opens one random character straight in the detail sheet.
+  Future<void> _openRandom(BuildContext context) async {
     final pool = _randomPool();
     if (pool.isEmpty) return;
     final picked = pool[Random().nextInt(pool.length)];
@@ -148,23 +134,9 @@ class CharacterGrid extends StatelessWidget {
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         if (characters.isNotEmpty && onPick == null)
-          Consumer(
-            builder: (context, ref, _) {
-              final standard = ref.watch(
-                appSettingsProvider.select(
-                  (s) => s.value?.useStandardRandomizer ?? false,
-                ),
-              );
-              return _DiceButton(
-                standard: standard,
-                onTap: () => standard
-                    ? _openStandardRandom(context)
-                    : _openRandomizing(context),
-              );
-            },
-          ),
-        if (onFilterTap != null)
-          _FilterButton(count: filterCount, onTap: onFilterTap!),
+          _DiceButton(onTap: () => _openRandom(context)),
+        if (onFavOnlyToggle != null)
+          _FavoritesFilterButton(active: favOnly, onTap: onFavOnlyToggle!),
         if (isDesktop) ...[
           sortTypePill,
           sortDirButton,
@@ -315,11 +287,7 @@ class _SortDirButton extends StatelessWidget {
 class _DiceButton extends StatelessWidget {
   final VoidCallback onTap;
 
-  /// Classic shuffle uses the dice icon; the randomizing (Holocard) overlay
-  /// uses the stacked-cards icon.
-  final bool standard;
-
-  const _DiceButton({required this.onTap, this.standard = false});
+  const _DiceButton({required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -334,7 +302,7 @@ class _DiceButton extends StatelessWidget {
           border: Border.all(color: context.cs.primary.withValues(alpha: 0.18)),
           child: Center(
             child: Icon(
-              standard ? Icons.casino_rounded : Icons.style_rounded,
+              Icons.casino_rounded,
               size: 18,
               color: context.cs.primary,
             ),
@@ -345,68 +313,41 @@ class _DiceButton extends StatelessWidget {
   }
 }
 
-class _FilterButton extends StatelessWidget {
-  final int count;
+class _FavoritesFilterButton extends StatelessWidget {
+  final bool active;
   final VoidCallback onTap;
 
-  const _FilterButton({required this.count, required this.onTap});
+  const _FavoritesFilterButton({required this.active, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    return MouseRegion(cursor: SystemMouseCursors.click, child: GestureDetector(
-      onTap: onTap,
-      child: SizedBox(
-        width: 32,
-        height: 32,
-        child: Stack(
-          clipBehavior: Clip.none,
-          alignment: Alignment.center,
-          children: [
-            GlassSurface(
-              borderRadius: BorderRadius.circular(16),
-              tint: context.cs.surface,
-              border: Border.all(
-                color: context.cs.primary.withValues(alpha: 0.18),
-              ),
-              child: Center(
-                child: Icon(
-                  Icons.filter_list_rounded,
-                  size: 18,
-                  color: context.cs.primary,
-                ),
+    final cs = context.cs;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        onTap: onTap,
+        child: SizedBox(
+          width: 32,
+          height: 32,
+          child: GlassSurface(
+            borderRadius: BorderRadius.circular(16),
+            tint: active ? cs.primary : cs.surface,
+            border: Border.all(
+              color: active
+                  ? cs.primary
+                  : cs.primary.withValues(alpha: 0.18),
+            ),
+            child: Center(
+              child: Icon(
+                active ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                size: 17,
+                color: active ? cs.onPrimary : cs.primary,
               ),
             ),
-            if (count > 0)
-              Positioned(
-                top: -2,
-                right: -2,
-                child: Container(
-                  constraints: const BoxConstraints(
-                    minWidth: 16,
-                    minHeight: 16,
-                  ),
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  decoration: BoxDecoration(
-                    color: context.cs.primary,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Center(
-                    child: Text(
-                      '$count',
-                      style: const TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
-                        height: 1.0,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-          ],
+          ),
         ),
       ),
-    ));
+    );
   }
 }
 

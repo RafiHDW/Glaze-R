@@ -156,7 +156,9 @@ void main() {
     expect(result, isTrue);
   });
 
-  testWidgets('message context menu opens the confirmation', (tester) async {
+  testWidgets('message context menu omits Copy, Edit, Delete, and Hide', (
+    tester,
+  ) async {
     await _pumpButton(
       tester,
       settings: const AppSettings(),
@@ -166,7 +168,6 @@ void main() {
           ref: ref,
           charId: 'c1',
           sessionId: null,
-          content: 'body',
           messageIndex: 1,
           messageId: 'm1',
           isUser: true,
@@ -185,9 +186,27 @@ void main() {
 
     await tester.tap(find.text('go'));
     await tester.pumpAndSettle();
-    expect(find.text('Delete'), findsOneWidget);
 
-    await tester.tap(find.text('Delete'));
+    expect(find.text('Branch'), findsOneWidget);
+    expect(find.text('Copy'), findsNothing);
+    expect(find.text('Edit'), findsNothing);
+    expect(find.text('Delete'), findsNothing);
+    expect(find.text('Hide'), findsNothing);
+    expect(find.text('Unhide'), findsNothing);
+  });
+
+  testWidgets('inline delete opens the confirmation', (tester) async {
+    await _pumpButton(
+      tester,
+      settings: const AppSettings(),
+      onPressed: (context, ref) async {
+        await confirmMessageDeletion(context, ref);
+        return false;
+      },
+      onResult: (_) {},
+    );
+
+    await tester.tap(find.text('go'));
     await tester.pumpAndSettle();
     expect(find.text('delete_messages_title'), findsOneWidget);
   });

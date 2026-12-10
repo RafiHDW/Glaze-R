@@ -23,6 +23,17 @@ const kEmbeddingPresetMode = 'embedding';
 
 final activeApiPresetIdProvider = StateProvider<String?>((ref) => null);
 
+/// Sets and persists the active chat API preset id.
+Future<void> setActiveApiConfig(WidgetRef ref, String? id) async {
+  ref.read(activeApiPresetIdProvider.notifier).state = id;
+  final prefs = await ref.read(sharedPreferencesProvider.future);
+  if (id != null) {
+    await prefs.setString('activeApiConfigId', id);
+  } else {
+    await prefs.remove('activeApiConfigId');
+  }
+}
+
 /// The embedding preset the vector side runs on — picked on the API screen's
 /// Embeddings screen and stored apart from [activeApiPresetIdProvider].
 ///

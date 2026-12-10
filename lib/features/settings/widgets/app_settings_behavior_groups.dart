@@ -100,9 +100,8 @@ class ChatGroup extends SettingsGroup {
           label: 'menu_confirm_message_delete'.tr(),
           description: 'desc_confirm_message_delete'.tr(),
           value: settings.confirmMessageDelete,
-          onChanged: (v) => notifierOf(
-            ref,
-          ).save(settings.copyWith(confirmMessageDelete: v)),
+          onChanged: (v) =>
+              notifierOf(ref).save(settings.copyWith(confirmMessageDelete: v)),
         ),
         toggle(
           id: 'allow_message_scripts',

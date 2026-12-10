@@ -1,25 +1,20 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/llm/character_tokens.dart';
 import '../../core/models/character.dart';
 import '../../core/state/character_folder_provider.dart';
 import '../../core/state/character_provider.dart';
 import 'character_sort.dart';
 
 /// Immutable description of a My-Characters query: which characters to keep
-/// (search + filters + optional folder) and how to order them. Value equality
-/// lets [filteredCharactersProvider] cache the result and recompute only when
-/// the inputs actually change — keeping the (potentially O(n log n)) filter +
-/// sort out of the widget build method.
+/// (search + favorites toggle + optional folder) and how to order them. Value
+/// equality lets [filteredCharactersProvider] cache the result and recompute
+/// only when the inputs actually change — keeping the (potentially O(n log n))
+/// filter + sort out of the widget build method.
 @immutable
 class CharacterQuery {
   final String search;
   final bool favOnly;
-  final List<String> tags; // kept sorted by the caller
-  final int minTokens;
-  final int maxTokens;
-  final bool hasTokenFilter;
   final SortType sortBy;
   final SortDir sortDir;
   final String? folderId;
@@ -27,10 +22,6 @@ class CharacterQuery {
   const CharacterQuery({
     required this.search,
     required this.favOnly,
-    required this.tags,
-    required this.minTokens,
-    required this.maxTokens,
-    required this.hasTokenFilter,
     required this.sortBy,
     required this.sortDir,
     this.folderId,
@@ -41,25 +32,17 @@ class CharacterQuery {
       other is CharacterQuery &&
       other.search == search &&
       other.favOnly == favOnly &&
-      other.minTokens == minTokens &&
-      other.maxTokens == maxTokens &&
-      other.hasTokenFilter == hasTokenFilter &&
       other.sortBy == sortBy &&
       other.sortDir == sortDir &&
-      other.folderId == folderId &&
-      listEquals(other.tags, tags);
+      other.folderId == folderId;
 
   @override
   int get hashCode => Object.hash(
     search,
     favOnly,
-    minTokens,
-    maxTokens,
-    hasTokenFilter,
     sortBy,
     sortDir,
     folderId,
-    Object.hashAll(tags),
   );
 }
 
@@ -70,14 +53,11 @@ class CharacterQuery {
 final filteredCharactersProvider = Provider.autoDispose
     .family<List<Character>, CharacterQuery>((ref, q) {
       final all = ref.watch(charactersProvider).value ?? const <Character>[];
-      final showHidden = ref.watch(revealHiddenCharactersProvider);
 
       // Collapse variation groups to one representative card. Matching happens
       // against the whole group (union of tags, OR of `fav`, every variation
       // name), but the card itself stays the untouched representative row.
       Iterable<GroupView> list = _collapseGroups(all);
-      // Hidden characters stay out of search/filter results unless revealed.
-      if (!showHidden) list = list.where((g) => !g.rep.hidden);
       if (q.folderId != null) {
         final memberships =
             ref.watch(folderMembershipsProvider).value ??
@@ -154,23 +134,15 @@ bool _passes(CharacterQuery q, GroupView g) {
   if (q.search.isNotEmpty) {
     final query = q.search.toLowerCase();
     final displayName = c.displayName?.toLowerCase() ?? '';
-    // Variation names match too, so a group is reachable by the name of any of
-    // its variations — the chat list has always searched them (they were baked
-    // into the row title), the library silently did not.
+    // Match character name, display name, any variation name, or any tag.
     final matchesSearch =
         c.name.toLowerCase().contains(query) ||
         displayName.contains(query) ||
-        g.variantNames.any((n) => n.toLowerCase().contains(query));
+        g.variantNames.any((n) => n.toLowerCase().contains(query)) ||
+        g.tags.any((t) => t.toLowerCase().contains(query));
     if (!matchesSearch) return false;
   }
   if (q.favOnly && !g.fav) return false;
-  if (q.tags.isNotEmpty) {
-    if (!q.tags.every(g.tags.contains)) return false;
-  }
-  if (q.hasTokenFilter) {
-    final tokens = c.tokenCount > 0 ? c.tokenCount : estimateCharacterTokens(c);
-    if (tokens < q.minTokens || tokens > q.maxTokens) return false;
-  }
   return true;
 }
 

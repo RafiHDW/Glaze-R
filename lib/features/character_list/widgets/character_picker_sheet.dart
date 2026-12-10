@@ -12,7 +12,6 @@ import '../../../shared/widgets/picker_search_field.dart';
 import '../../../shared/widgets/sheet_view.dart';
 import '../character_sort.dart';
 import '../filtered_characters_provider.dart';
-import 'character_filter_sheet.dart';
 import 'character_folders_section.dart';
 import 'character_grid.dart';
 import 'character_variations_sheet.dart';
@@ -76,7 +75,7 @@ class _CharacterPickerSheetState extends ConsumerState<CharacterPickerSheet> {
   // library is usually seen in.
   SortType _sortBy = SortType.date;
   SortDir _sortDir = SortDir.desc;
-  CharacterListFilters _filters = const CharacterListFilters();
+  bool _favOnly = false;
   String _search = '';
   String? _folderId;
   final TextEditingController _searchCtrl = TextEditingController();
@@ -89,11 +88,7 @@ class _CharacterPickerSheetState extends ConsumerState<CharacterPickerSheet> {
 
   CharacterQuery get _query => CharacterQuery(
     search: _search,
-    favOnly: _folderId == kFavoritesFolderId || _filters.favOnly,
-    tags: _filters.tagNames.toList()..sort(),
-    minTokens: _filters.minTokens,
-    maxTokens: _filters.maxTokens,
-    hasTokenFilter: _filters.hasTokenFilter,
+    favOnly: _folderId == kFavoritesFolderId || _favOnly,
     sortBy: _sortBy,
     sortDir: _sortDir,
     folderId: _folderId == kFavoritesFolderId ? null : _folderId,
@@ -152,25 +147,6 @@ class _CharacterPickerSheetState extends ConsumerState<CharacterPickerSheet> {
     nav.pop(card);
   }
 
-  void _openFilters() {
-    final all = ref.read(charactersProvider).value ?? const <Character>[];
-    final allTags = {for (final c in all) ...c.tags}.toList()..sort();
-    showGlazeSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useRootNavigator: true,
-      useSafeArea: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => CharacterFilterSheet(
-        filters: _filters,
-        allTags: allTags,
-        onApply: (f) {
-          if (mounted) setState(() => _filters = f);
-        },
-      ),
-    );
-  }
-
   String? _folderTitle() {
     final id = _folderId;
     if (id == null) return null;
@@ -213,7 +189,7 @@ class _CharacterPickerSheetState extends ConsumerState<CharacterPickerSheet> {
     );
 
     final atRoot = _folderId == null;
-    final showFolders = atRoot && _search.isEmpty && !_filters.isActive;
+    final showFolders = atRoot && _search.isEmpty && !_favOnly;
     final hasFavorites = all.any((c) => c.fav);
 
     return CharacterGrid(
@@ -223,8 +199,10 @@ class _CharacterPickerSheetState extends ConsumerState<CharacterPickerSheet> {
       sortDir: _sortDir,
       topPadding: inset.top,
       bottomPadding: inset.bottom + 20,
-      filterCount: _filters.activeCount,
-      onFilterTap: _openFilters,
+      favOnly: _folderId == kFavoritesFolderId ? false : _favOnly,
+      onFavOnlyToggle: _folderId == kFavoritesFolderId
+          ? null
+          : () => setState(() => _favOnly = !_favOnly),
       onSortDirToggle: () => setState(() {
         _sortDir = _sortDir == SortDir.asc ? SortDir.desc : SortDir.asc;
       }),
@@ -244,7 +222,7 @@ class _CharacterPickerSheetState extends ConsumerState<CharacterPickerSheet> {
       emptyState: cards.isEmpty
           ? Center(
               child: Text(
-                _folderId != null && _search.isEmpty && !_filters.isActive
+                _folderId != null && _search.isEmpty && !_favOnly
                     ? 'folder_empty'.tr()
                     : 'no_characters'.tr(),
                 style: TextStyle(color: context.cs.onSurfaceVariant),

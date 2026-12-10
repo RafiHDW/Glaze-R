@@ -84,6 +84,14 @@ class ChatWebViewCallbacks {
     messageActions.onRerunCleaner?.call(id);
   }
 
+  void onEditMessage(String id) {
+    messageActions.onEditMessage?.call(id);
+  }
+
+  void onDeleteMessage(String id) {
+    messageActions.onDeleteMessage?.call(id);
+  }
+
   void onSelectionAction(String action, String text) {
     miscActions.onSelectionAction?.call(action, text);
   }
