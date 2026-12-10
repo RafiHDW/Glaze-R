@@ -2,7 +2,6 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/platform/haptics.dart';
-import '../../../core/platform/screen_orientation.dart';
 import '../../../core/platform/system_settings.dart';
 import '../../../shared/shell/desktop/desktop_floating_provider.dart';
 import 'menu_search_entry.dart';
@@ -44,22 +43,16 @@ List<MenuSearchEntry> buildSettingsSearchIndex() {
 
   return [
     // ── Appearance ──────────────────────────────────────────────────────────
-    MenuSearchEntry(
-      title: 'theme_presets'.tr(),
-      breadcrumb: [...settings, 'settings_group_appearance'.tr()],
-      icon: Icons.palette_outlined,
-      keywords: const ['theme', 'colors', 'тема', 'цвета', 'оформление'],
-      open: (context) => goOrFloat(context, 'theme-settings', push: true),
-    ),
     row(
-      'theme_follow_system',
-      'theme_follow_system',
-      'desc_theme_follow_system',
+      'theme_mode',
+      'theme_title',
+      null,
       Icons.brightness_6_outlined,
       const [
         'dark',
         'light',
         'system',
+        'theme',
         'тёмная',
         'светлая',
         'системная',
@@ -67,20 +60,19 @@ List<MenuSearchEntry> buildSettingsSearchIndex() {
       ],
       groupKey: 'settings_group_appearance',
     ),
+    MenuSearchEntry(
+      title: 'theme_accent_color'.tr(),
+      breadcrumb: [...settings, 'settings_group_appearance'.tr()],
+      icon: Icons.palette_outlined,
+      keywords: const ['accent', 'theme', 'colors', 'тема', 'цвета', 'акцент'],
+      open: (context) => goOrFloat(context, 'theme-settings', push: true),
+    ),
     row(
       'chat_layout',
       'menu_chat_layout',
       'desc_chat_layout',
       Icons.view_agenda_outlined,
       const ['bubble', 'layout', 'пузыри', 'вид', 'макет'],
-      groupKey: 'settings_group_appearance',
-    ),
-    row(
-      'show_help_tips',
-      'menu_show_help_tips',
-      'desc_show_help_tips',
-      Icons.help_outline_rounded,
-      const ['tooltips', 'hints', 'подсказки'],
       groupKey: 'settings_group_appearance',
     ),
     row(
@@ -99,24 +91,6 @@ List<MenuSearchEntry> buildSettingsSearchIndex() {
       ],
       groupKey: 'settings_group_appearance',
     ),
-    if (ScreenOrientation.isConfigurable)
-      row(
-        'nav_rail_left',
-        'menu_nav_rail_left',
-        'desc_nav_rail_left',
-        Icons.border_left_rounded,
-        const [
-          'tabs',
-          'navigation',
-          'landscape',
-          'left-handed',
-          'вкладки',
-          'навигация',
-          'альбомная',
-          'левша',
-        ],
-        groupKey: 'settings_group_appearance',
-      ),
     // ── Chat ────────────────────────────────────────────────────────────────
     row(
       'dialog_grouping',
@@ -150,59 +124,11 @@ List<MenuSearchEntry> buildSettingsSearchIndex() {
       groupKey: 'settings_group_chat',
     ),
     row(
-      'follow_composer_resize',
-      'menu_follow_composer_resize',
-      'desc_follow_composer_resize',
-      Icons.unfold_more_rounded,
-      const [
-        'scroll',
-        'input',
-        'composer',
-        'keyboard',
-        'прокрутка',
-        'поле ввода',
-        'композер',
-      ],
-      groupKey: 'settings_group_chat',
-    ),
-    row(
-      'show_msg_id',
-      'menu_show_msg_id',
-      'desc_show_msg_id',
-      Icons.tag_rounded,
-      const ['id', 'номер'],
-      groupKey: 'settings_group_chat',
-    ),
-    row(
-      'show_gen_time',
-      'menu_show_gen_time',
-      'desc_show_gen_time',
-      Icons.timer_outlined,
-      const ['time', 'время', 'генерация'],
-      groupKey: 'settings_group_chat',
-    ),
-    row(
-      'show_token_count',
-      'menu_show_token_count',
-      'desc_show_token_count',
-      Icons.numbers_rounded,
-      const ['tokens', 'токены'],
-      groupKey: 'settings_group_chat',
-    ),
-    row(
-      'show_tps',
-      'menu_show_tps',
-      'desc_show_tps',
-      Icons.bolt_rounded,
-      const ['tps', 'speed', 'скорость', 'токены в секунду'],
-      groupKey: 'settings_group_chat',
-    ),
-    row(
-      'show_context_card',
-      'menu_show_context_card',
-      'desc_show_context_card',
-      Icons.layers_outlined,
-      const ['coverage', 'memory', 'lorebook', 'покрытие', 'память', 'лорбук'],
+      'confirm_message_delete',
+      'menu_confirm_message_delete',
+      'desc_confirm_message_delete',
+      Icons.delete_outline_rounded,
+      const ['delete', 'confirm', 'удаление', 'подтверждение'],
       groupKey: 'settings_group_chat',
     ),
     row(
@@ -230,23 +156,6 @@ List<MenuSearchEntry> buildSettingsSearchIndex() {
       ],
       groupKey: 'settings_group_chat',
     ),
-    // ── Characters ──────────────────────────────────────────────────────────
-    row(
-      'show_our_picks',
-      'menu_show_our_picks',
-      'desc_show_our_picks',
-      Icons.star_outline_rounded,
-      const ['picks', 'подборка'],
-      groupKey: 'settings_group_characters',
-    ),
-    row(
-      'open_card_after_import',
-      'menu_open_card_after_import',
-      'desc_open_card_after_import',
-      Icons.file_download_outlined,
-      const ['import', 'card', 'импорт', 'карточка'],
-      groupKey: 'settings_group_characters',
-    ),
     // ── Input & feedback ────────────────────────────────────────────────────
     if (Haptics.isConfigurable)
       row(
@@ -257,15 +166,6 @@ List<MenuSearchEntry> buildSettingsSearchIndex() {
         const ['haptics', 'vibration', 'вибрация', 'отклик'],
         groupKey: 'settings_group_input',
       ),
-    if (Haptics.isMessageVibrationConfigurable)
-      row(
-        'message_vibration',
-        'menu_message_vibration',
-        'desc_message_vibration',
-        Icons.vibration_rounded,
-        const ['vibration', 'вибрация', 'сообщение'],
-        groupKey: 'settings_group_input',
-      ),
     row(
       'virtual_keyboard_send',
       'menu_virtual_keyboard_send',
@@ -274,14 +174,13 @@ List<MenuSearchEntry> buildSettingsSearchIndex() {
       const ['keyboard', 'send', 'клавиатура', 'отправка'],
       groupKey: 'settings_group_input',
     ),
-    // ── Prompts ─────────────────────────────────────────────────────────────
     row(
-      'add_block_at_top',
-      'menu_add_block_at_top',
-      'desc_add_block_at_top',
-      Icons.vertical_align_top_rounded,
-      const ['blocks', 'блоки', 'промпт'],
-      groupKey: 'settings_group_prompts',
+      'enter_to_send',
+      'menu_enter_to_send',
+      'desc_enter_to_send',
+      Icons.subdirectory_arrow_left_rounded,
+      const ['enter', 'send', 'ввод', 'отправка'],
+      groupKey: 'settings_group_input',
     ),
     // ── Performance ─────────────────────────────────────────────────────────
     row(
@@ -291,25 +190,6 @@ List<MenuSearchEntry> buildSettingsSearchIndex() {
       Icons.speed_rounded,
       const ['battery', 'performance', 'батарея', 'производительность'],
       groupKey: 'settings_group_performance',
-    ),
-    // ── Desktop ─────────────────────────────────────────────────────────────
-    // Indexed on every platform: the group is hidden on a narrow window, but a
-    // search is exactly how someone on a phone-sized window looks for it.
-    row(
-      'enter_to_send',
-      'menu_enter_to_send',
-      'desc_enter_to_send',
-      Icons.subdirectory_arrow_left_rounded,
-      const ['enter', 'send', 'ввод', 'отправка'],
-      groupKey: 'settings_group_desktop',
-    ),
-    row(
-      'force_mobile_layout',
-      'menu_force_mobile_layout',
-      'desc_force_mobile_layout',
-      Icons.phone_android_rounded,
-      const ['desktop', 'mobile', 'мобильный', 'десктоп'],
-      groupKey: 'settings_group_desktop',
     ),
     // ── General ─────────────────────────────────────────────────────────────
     row(
@@ -329,6 +209,14 @@ List<MenuSearchEntry> buildSettingsSearchIndex() {
         const ['notifications', 'уведомления'],
         groupKey: 'settings_group_general',
       ),
+    row(
+      'show_our_picks',
+      'menu_show_our_picks',
+      'desc_show_our_picks',
+      Icons.star_outline_rounded,
+      const ['picks', 'подборка'],
+      groupKey: 'settings_group_general',
+    ),
     // ── Advanced ────────────────────────────────────────────────────────────
     row(
       'reset_settings',

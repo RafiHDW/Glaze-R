@@ -675,15 +675,40 @@ class _ApiSettingsScreenState extends ConsumerState<ApiSettingsScreen> {
     );
   }
 
-  /// The preset pill plus its connection badge, above the LLM settings.
+  /// The preset pill, quick-add button, and connection badge above the LLM
+  /// settings.
   Widget _buildTopControls(List<ApiConfig> list, String presetName) {
     return ConnectionStatus(
       status: _llmStatus,
       errorMessage: _llmError,
       onRetry: _testLlmConnection,
-      child: PresetPill(
-        label: presetName,
-        onTap: list.isEmpty ? null : _showPresetSheet,
+      child: Flexible(
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: PresetPill(
+                label: presetName,
+                onTap: list.isEmpty ? null : _showPresetSheet,
+              ),
+            ),
+            const SizedBox(width: 4),
+            SizedBox(
+              width: 34,
+              height: 34,
+              child: IconButton(
+                padding: EdgeInsets.zero,
+                icon: Icon(
+                  Icons.add_rounded,
+                  size: 20,
+                  color: context.cs.primary,
+                ),
+                tooltip: 'settings_new_config_tooltip'.tr(),
+                onPressed: _createNewPreset,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -746,6 +771,8 @@ class _ApiSettingsScreenState extends ConsumerState<ApiSettingsScreen> {
           MenuCollapsibleSection(
             label: 'section_advanced'.tr(),
             children: [
+              _buildTimeoutsGroup(),
+              _buildContextAdvancedGroup(),
               _buildPromptPostProcessingGroup(),
               _buildCacheGroup(),
               _buildReasoningDeliveryGroup(),
@@ -853,6 +880,16 @@ class _ApiSettingsScreenState extends ConsumerState<ApiSettingsScreen> {
             _scheduleSave();
           },
         ),
+      ],
+    );
+  }
+
+  /// Timeout controls live inside Advanced so everyday connection setup stays
+  /// focused on endpoint, model, key, and streaming.
+  Widget _buildTimeoutsGroup() {
+    return MenuGroup(
+      compact: true,
+      items: [
         MenuFieldItem(
           label: 'label_first_chunk_timeout'.tr(),
           helpTerm: 'first-chunk-timeout',
@@ -874,12 +911,8 @@ class _ApiSettingsScreenState extends ConsumerState<ApiSettingsScreen> {
     );
   }
 
-  /// The window the prompt is cut against, and how it is cut.
-  ///
-  /// `contextSize` and `maxTokens` used to sit among the sampling knobs, which
-  /// put the two numbers that decide what the model *sees* next to the ones
-  /// that decide how it writes. They belong with the trim mode that spends
-  /// them.
+  /// The window the prompt is cut against: max reply tokens and total context
+  /// size. Trim mode and tokenizer live in Advanced below.
   Widget _buildContextGroup() {
     return MenuGroup(
       key: _contextGroupKey,
@@ -887,48 +920,6 @@ class _ApiSettingsScreenState extends ConsumerState<ApiSettingsScreen> {
       header: 'section_context'.tr(),
       helpTerm: 'history-trim',
       items: [
-        MenuSelectorItem(
-          label: 'label_history_trim_mode'.tr(),
-          helpTerm: 'history-trim',
-          currentValue: _historyTrimModeLabel(_historyTrimMode),
-          description: 'desc_history_trim_mode'.tr(),
-          onTap: _openHistoryTrimModeSelector,
-        ),
-        // Only stepped spends them; under sliding they would be two dead rows.
-        if (_historyTrimMode == HistoryTrimMode.stepped) ...[
-          MenuRangeItem(
-            label: 'label_history_trim_threshold'.tr(),
-            helpTerm: 'history-trim',
-            description: 'desc_history_trim_threshold'.tr(),
-            value: _historyTrimTriggerPercent.toDouble(),
-            min: 10,
-            max: 100,
-            divisions: 90,
-            decimalPlaces: 0,
-            editableValue: true,
-            unit: '%',
-            onChanged: (v) {
-              setState(() => _historyTrimTriggerPercent = v.round());
-              _scheduleSave();
-            },
-          ),
-          MenuRangeItem(
-            label: 'label_history_trim_step'.tr(),
-            helpTerm: 'step-size',
-            description: 'desc_history_trim_step'.tr(),
-            value: _historyTrimStepPercent.toDouble(),
-            min: 5,
-            max: 95,
-            divisions: 90,
-            decimalPlaces: 0,
-            editableValue: true,
-            unit: '%',
-            onChanged: (v) {
-              setState(() => _historyTrimStepPercent = v.round());
-              _scheduleSave();
-            },
-          ),
-        ],
         // Listens to both fields: the cap below moves with the context size.
         ListenableBuilder(
           listenable: Listenable.merge([_maxTokensCtrl, _contextSizeCtrl]),
@@ -976,6 +967,56 @@ class _ApiSettingsScreenState extends ConsumerState<ApiSettingsScreen> {
           listenable: Listenable.merge([_maxTokensCtrl, _contextSizeCtrl]),
           builder: (context, _) => _buildPresetFitWarning(),
         ),
+      ],
+    );
+  }
+
+  Widget _buildContextAdvancedGroup() {
+    return MenuGroup(
+      compact: true,
+      items: [
+        MenuSelectorItem(
+          label: 'label_history_trim_mode'.tr(),
+          helpTerm: 'history-trim',
+          currentValue: _historyTrimModeLabel(_historyTrimMode),
+          description: 'desc_history_trim_mode'.tr(),
+          onTap: _openHistoryTrimModeSelector,
+        ),
+        // Only stepped spends them; under sliding they would be two dead rows.
+        if (_historyTrimMode == HistoryTrimMode.stepped) ...[
+          MenuRangeItem(
+            label: 'label_history_trim_threshold'.tr(),
+            helpTerm: 'history-trim',
+            description: 'desc_history_trim_threshold'.tr(),
+            value: _historyTrimTriggerPercent.toDouble(),
+            min: 10,
+            max: 100,
+            divisions: 90,
+            decimalPlaces: 0,
+            editableValue: true,
+            unit: '%',
+            onChanged: (v) {
+              setState(() => _historyTrimTriggerPercent = v.round());
+              _scheduleSave();
+            },
+          ),
+          MenuRangeItem(
+            label: 'label_history_trim_step'.tr(),
+            helpTerm: 'step-size',
+            description: 'desc_history_trim_step'.tr(),
+            value: _historyTrimStepPercent.toDouble(),
+            min: 5,
+            max: 95,
+            divisions: 90,
+            decimalPlaces: 0,
+            editableValue: true,
+            unit: '%',
+            onChanged: (v) {
+              setState(() => _historyTrimStepPercent = v.round());
+              _scheduleSave();
+            },
+          ),
+        ],
         // Auto follows the model field as it is typed, not the saved row.
         ListenableBuilder(
           listenable: _modelCtrl,

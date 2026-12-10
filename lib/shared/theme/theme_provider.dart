@@ -38,15 +38,19 @@ class ThemeSettings {
     this.ignoreCustomFont = false,
   });
 
-  /// The brightness the app renders in: the active theme's own type. The
-  /// built-ins have no editable type, so they follow the device while the
-  /// slots do and stay dark otherwise, as they always have.
+  /// The brightness the app renders in: the active theme's own type, or the
+  /// device brightness while [followSystem] is on for built-in presets.
   Brightness get brightness {
-    if (activePreset.isBuiltIn) {
-      return followSystem ? platformBrightness : Brightness.dark;
+    if (activePreset.isBuiltIn && followSystem) {
+      return platformBrightness;
     }
     return activePreset.brightnessOn(platformBrightness);
   }
+
+  /// The effective theme mode shown in the simplified Appearance selector:
+  /// [kThemeModeLight], [kThemeModeDark], or [kThemeModeSystem].
+  String get effectiveThemeMode =>
+      followSystem ? kThemeModeSystem : activePreset.themeMode;
 
   bool get isDark => brightness == Brightness.dark;
 
@@ -212,6 +216,57 @@ class ThemeNotifier extends StateNotifier<ThemeSettings> {
     state = state.copyWith(accentColor: color);
   }
 
+  /// Sets the app's theme mode ([kThemeModeLight], [kThemeModeDark], or
+  /// [kThemeModeSystem]) on the active preset and persists it.
+  Future<void> setThemeMode(String mode) async {
+    await _awaitReady();
+    if (_disposed) return;
+    final updatedPreset = state.activePreset.copyWith(themeMode: mode);
+    final updatedPresets = state.presets
+        .map((p) => p.id == updatedPreset.id ? updatedPreset : p)
+        .toList();
+    state = _resolve(
+      state.copyWith(
+        followSystem: false,
+        selectedPresetId: updatedPreset.id,
+        presets: updatedPresets,
+      ),
+    );
+    _pendingPresets = updatedPresets;
+    final epoch = ++_debounceEpoch;
+    unawaited(_persistAfterDebounce(epoch));
+    await _saveSlots();
+  }
+
+  /// Sets the accent color hex (e.g. `#C42A4A`) on the active preset and
+  /// persists it. If Material You is active, switches to the Default preset so
+  /// the chosen accent color takes effect immediately.
+  Future<void> setAccentHex(String hex) async {
+    await _awaitReady();
+    if (_disposed) return;
+    final target = state.activePreset.isMaterialYou
+        ? _presetOrDefault(state.presets, _kDefaultPresetId)
+        : state.activePreset;
+    final updatedPreset = target.copyWith(accentColor: hex);
+    final updatedPresets = state.presets
+        .map((p) => p.id == updatedPreset.id ? updatedPreset : p)
+        .toList();
+    final switchingFromMaterialYou = state.activePreset.isMaterialYou;
+    state = _resolve(
+      state.copyWith(
+        followSystem: false,
+        selectedPresetId: updatedPreset.id,
+        presets: updatedPresets,
+      ),
+    );
+    _pendingPresets = updatedPresets;
+    final epoch = ++_debounceEpoch;
+    unawaited(_persistAfterDebounce(epoch));
+    if (switchingFromMaterialYou) {
+      await _sequenceWrite(() => _storage!.setActive(updatedPreset.id));
+    }
+  }
+
   /// Shows [preset]. While following the device it goes into the slot of the
   /// current device brightness, so the tap is never a no-op.
   Future<void> applyPreset(ThemePreset preset) async {
@@ -228,18 +283,32 @@ class ThemeNotifier extends StateNotifier<ThemeSettings> {
     if (state.followSystem) await _saveSlots();
   }
 
-  /// Back to the factory theme: Default, without following the device.
+  /// Back to the factory theme: Default (dark, cherry accent), without
+  /// following the device.
   Future<void> resetToDefault() async {
     await _awaitReady();
     if (_disposed) return;
+    final restoredPresets = state.presets
+        .map(
+          (p) => p.id == _kDefaultPresetId
+              ? p.copyWith(
+                  themeMode: kThemeModeDark,
+                  accentColor: '#C42A4A',
+                  chatLayout: 'default',
+                )
+              : p,
+        )
+        .toList();
     state = _resolve(
       state.copyWith(
         followSystem: false,
         selectedPresetId: _kDefaultPresetId,
         lightPresetId: _kDefaultPresetId,
         darkPresetId: _kDefaultPresetId,
+        presets: restoredPresets,
       ),
     );
+    await _sequenceWrite(() => _storage!.saveAll(restoredPresets));
     await _sequenceWrite(() => _storage!.setActive(_kDefaultPresetId));
     await _saveSlots();
   }

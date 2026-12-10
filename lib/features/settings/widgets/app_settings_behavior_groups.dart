@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/platform/haptics.dart';
+import '../../../shared/shell/desktop/desktop_layout_provider.dart';
 import '../../../shared/widgets/glaze_bottom_sheet.dart';
 import '../../../shared/widgets/menu_group.dart';
 import '../../chat/widgets/message_scripts_prompt_sheet.dart';
@@ -95,53 +96,12 @@ class ChatGroup extends SettingsGroup {
           ).save(settings.copyWith(disableStreamAutoScroll: !v)),
         ),
         toggle(
-          id: 'follow_composer_resize',
-          label: 'menu_follow_composer_resize'.tr(),
-          description: 'desc_follow_composer_resize'.tr(),
-          value: settings.followComposerResize,
+          id: 'confirm_message_delete',
+          label: 'menu_confirm_message_delete'.tr(),
+          description: 'desc_confirm_message_delete'.tr(),
+          value: settings.confirmMessageDelete,
           onChanged: (v) =>
-              notifierOf(ref).save(settings.copyWith(followComposerResize: v)),
-        ),
-        toggle(
-          id: 'show_msg_id',
-          label: 'menu_show_msg_id'.tr(),
-          description: 'desc_show_msg_id'.tr(),
-          value: !settings.hideMessageId,
-          onChanged: (v) =>
-              notifierOf(ref).save(settings.copyWith(hideMessageId: !v)),
-        ),
-        toggle(
-          id: 'show_gen_time',
-          label: 'menu_show_gen_time'.tr(),
-          description: 'desc_show_gen_time'.tr(),
-          value: !settings.hideGenerationTime,
-          onChanged: (v) =>
-              notifierOf(ref).save(settings.copyWith(hideGenerationTime: !v)),
-        ),
-        toggle(
-          id: 'show_token_count',
-          label: 'menu_show_token_count'.tr(),
-          description: 'desc_show_token_count'.tr(),
-          helpTerm: 'token',
-          value: !settings.hideTokenCount,
-          onChanged: (v) =>
-              notifierOf(ref).save(settings.copyWith(hideTokenCount: !v)),
-        ),
-        toggle(
-          id: 'show_tps',
-          label: 'menu_show_tps'.tr(),
-          description: 'desc_show_tps'.tr(),
-          value: !settings.hideTps,
-          onChanged: (v) =>
-              notifierOf(ref).save(settings.copyWith(hideTps: !v)),
-        ),
-        toggle(
-          id: 'show_context_card',
-          label: 'menu_show_context_card'.tr(),
-          description: 'desc_show_context_card'.tr(),
-          value: !settings.hideContextCard,
-          onChanged: (v) =>
-              notifierOf(ref).save(settings.copyWith(hideContextCard: !v)),
+              notifierOf(ref).save(settings.copyWith(confirmMessageDelete: v)),
         ),
         toggle(
           id: 'allow_message_scripts',
@@ -157,51 +117,6 @@ class ChatGroup extends SettingsGroup {
           value: settings.allowExternalMedia,
           onChanged: (v) =>
               notifierOf(ref).save(settings.copyWith(allowExternalMedia: v)),
-        ),
-        toggle(
-          id: 'confirm_message_delete',
-          label: 'menu_confirm_message_delete'.tr(),
-          description: 'desc_confirm_message_delete'.tr(),
-          value: settings.confirmMessageDelete,
-          onChanged: (v) => notifierOf(
-            ref,
-          ).save(settings.copyWith(confirmMessageDelete: v)),
-        ),
-      ],
-    );
-  }
-}
-
-// ── Characters ───────────────────────────────────────────────────────────────
-
-class CharactersGroup extends SettingsGroup {
-  const CharactersGroup({
-    super.key,
-    required super.settings,
-    required super.highlightId,
-  });
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return MenuGroup(
-      header: 'settings_group_characters'.tr(),
-      headerIcon: Icons.people_alt_outlined,
-      items: [
-        toggle(
-          id: 'show_our_picks',
-          label: 'menu_show_our_picks'.tr(),
-          description: 'desc_show_our_picks'.tr(),
-          value: settings.showOurPicks,
-          onChanged: (v) =>
-              notifierOf(ref).save(settings.copyWith(showOurPicks: v)),
-        ),
-        toggle(
-          id: 'open_card_after_import',
-          label: 'menu_open_card_after_import'.tr(),
-          description: 'desc_open_card_after_import'.tr(),
-          value: settings.openCardAfterImport,
-          onChanged: (v) =>
-              notifierOf(ref).save(settings.copyWith(openCardAfterImport: v)),
         ),
       ],
     );
@@ -232,15 +147,6 @@ class InputGroup extends SettingsGroup {
             onChanged: (v) =>
                 notifierOf(ref).save(settings.copyWith(hapticFeedback: v)),
           ),
-        if (Haptics.isMessageVibrationConfigurable)
-          toggle(
-            id: 'message_vibration',
-            label: 'menu_message_vibration'.tr(),
-            description: 'desc_message_vibration'.tr(),
-            value: settings.messageVibration,
-            onChanged: (v) =>
-                notifierOf(ref).save(settings.copyWith(messageVibration: v)),
-          ),
         toggle(
           id: 'virtual_keyboard_send',
           label: 'menu_virtual_keyboard_send'.tr(),
@@ -249,35 +155,15 @@ class InputGroup extends SettingsGroup {
           onChanged: (v) =>
               notifierOf(ref).save(settings.copyWith(virtualKeyboardSend: v)),
         ),
-      ],
-    );
-  }
-}
-
-// ── Prompts ──────────────────────────────────────────────────────────────────
-
-class PromptsGroup extends SettingsGroup {
-  const PromptsGroup({
-    super.key,
-    required super.settings,
-    required super.highlightId,
-  });
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return MenuGroup(
-      header: 'settings_group_prompts'.tr(),
-      headerIcon: Icons.view_list_outlined,
-      helpTerm: 'preset',
-      items: [
-        toggle(
-          id: 'add_block_at_top',
-          label: 'menu_add_block_at_top'.tr(),
-          description: 'desc_add_block_at_top'.tr(),
-          value: settings.addBlockAtTop,
-          onChanged: (v) =>
-              notifierOf(ref).save(settings.copyWith(addBlockAtTop: v)),
-        ),
+        if (isWideViewport(context))
+          toggle(
+            id: 'enter_to_send',
+            label: 'menu_enter_to_send'.tr(),
+            description: 'desc_enter_to_send'.tr(),
+            value: settings.enterToSend,
+            onChanged: (v) =>
+                notifierOf(ref).save(settings.copyWith(enterToSend: v)),
+          ),
       ],
     );
   }
@@ -318,42 +204,6 @@ class PerformanceGroup extends SettingsGroup {
                 : batterySaverModeLabel(settings.batterySaverMode),
             onTap: () => showBatterySaverModePicker(context, ref, settings),
           ),
-        ),
-      ],
-    );
-  }
-}
-
-// ── Desktop ──────────────────────────────────────────────────────────────────
-
-class DesktopGroup extends SettingsGroup {
-  const DesktopGroup({
-    super.key,
-    required super.settings,
-    required super.highlightId,
-  });
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return MenuGroup(
-      header: 'settings_group_desktop'.tr(),
-      headerIcon: Icons.desktop_windows_outlined,
-      items: [
-        toggle(
-          id: 'enter_to_send',
-          label: 'menu_enter_to_send'.tr(),
-          description: 'desc_enter_to_send'.tr(),
-          value: settings.enterToSend,
-          onChanged: (v) =>
-              notifierOf(ref).save(settings.copyWith(enterToSend: v)),
-        ),
-        toggle(
-          id: 'force_mobile_layout',
-          label: 'menu_force_mobile_layout'.tr(),
-          description: 'desc_force_mobile_layout'.tr(),
-          value: settings.forceMobileLayout,
-          onChanged: (v) =>
-              notifierOf(ref).save(settings.copyWith(forceMobileLayout: v)),
         ),
       ],
     );

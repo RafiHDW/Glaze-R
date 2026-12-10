@@ -26,36 +26,28 @@ void main() {
     }
   });
 
-  test('every platform-independent settings row is indexed', () {
+  test('core settings rows are indexed on every platform', () {
     final ids = buildSettingsSearchIndex()
         .map((e) => e.settingId)
         .whereType<String>()
         .toSet();
 
-    // The rows that exist on every platform and window size. Haptics,
-    // message vibration and the notifications row are platform-gated, so they
-    // are deliberately absent from this list.
+    // The index includes core rows on every platform, even when the settings
+    // screen only shows Enter to Send in a wide window.
     const expected = {
-      'theme_follow_system',
+      'theme_mode',
       'chat_layout',
-      'show_help_tips',
       'dialog_grouping',
       'swipe_regeneration',
       'stream_auto_scroll',
-      'follow_composer_resize',
-      'show_msg_id',
-      'show_gen_time',
-      'show_token_count',
-      'show_tps',
+      'confirm_message_delete',
       'allow_message_scripts',
-      'show_our_picks',
-      'open_card_after_import',
+      'allow_external_media',
       'virtual_keyboard_send',
-      'add_block_at_top',
-      'battery_saver_ui',
       'enter_to_send',
-      'force_mobile_layout',
+      'battery_saver_ui',
       'language',
+      'show_our_picks',
       'reset_settings',
     };
     expect(
@@ -63,5 +55,13 @@ void main() {
       isTrue,
       reason: '${expected.difference(ids)}',
     );
+
+    const removed = {
+      'open_card_after_import',
+      'use_standard_randomizer',
+      'force_mobile_layout',
+      'reveal_hidden_hotkey',
+    };
+    expect(ids.intersection(removed), isEmpty);
   });
 }

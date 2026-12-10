@@ -18,7 +18,6 @@ import '../../../features/personas/persona_list_screen.dart';
 import '../../../features/presets/preset_editor_screen.dart';
 import '../../../features/regex/regex_sheet.dart';
 import '../../../features/settings/app_settings_screen.dart';
-import '../../../features/settings/theme_editor_screen.dart';
 import '../../../features/settings/theme_preset_screen.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/glass_surface.dart';
@@ -353,8 +352,7 @@ class _WindowFrame extends ConsumerWidget {
 String desktopWindowTitle(String viewId) => switch (desktopViewName(viewId)) {
   'menu' => 'menu_menu_title'.tr(),
   'settings' => 'menu_app_settings'.tr(),
-  'theme-settings' => 'theme_presets'.tr(),
-  'theme-editor' => 'theme_edit_theme'.tr(),
+  'theme-settings' => 'theme_title'.tr(),
   'third-party-providers' => 'third_party_providers_title'.tr(),
   'plugins' || 'plugin-detail' => 'plugins_title'.tr(),
   'plugin-history' => 'plugins_history_title'.tr(),
@@ -374,7 +372,6 @@ IconData _windowIcon(String viewId) => switch (desktopViewName(viewId)) {
   'menu' => Icons.menu_rounded,
   'settings' => Icons.settings_rounded,
   'theme-settings' => Icons.palette_rounded,
-  'theme-editor' => Icons.format_paint_rounded,
   'third-party-providers' => Icons.extension_rounded,
   'plugins' || 'plugin-detail' => Icons.widgets_rounded,
   'plugin-history' => Icons.history_rounded,
@@ -400,7 +397,6 @@ Widget desktopWindowContent(String viewId) {
       highlightId: view.queryParameters['highlight'],
     ),
     'theme-settings' => const ThemePresetScreen(),
-    'theme-editor' => const ThemeEditorScreen(),
     'third-party-providers' => const ThirdPartyProvidersScreen(),
     'plugins' => const PluginsScreen(),
     'plugin-detail' => PluginDetailScreen(
