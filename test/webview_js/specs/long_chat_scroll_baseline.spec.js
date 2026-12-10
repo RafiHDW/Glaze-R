@@ -147,12 +147,12 @@ test.describe('Long-chat scroll baseline', () => {
   }) => {
     await bootChat(page);
 
-    // 1) Initial 20-message page open (matches ChatState.initialPageSize).
+    // 1) Initial 20-message page open (matches ChatState.initialPageSize + initializer scrollToBottom).
     const initialJson = JSON.stringify(
       buildCorpus(LONG_CHAT_COUNT - PAGE_SIZE, LONG_CHAT_COUNT),
     );
     const initialRenderMs = await measureBridgeCall(page, 'setMessages', initialJson);
-    await page.waitForTimeout(300);
+    await page.evaluate(() => window.bridge.scrollToBottom('auto'));
 
     const initialSnap = await listSnapshot(page);
     expect(initialSnap.messageItems).toBe(PAGE_SIZE);
@@ -163,7 +163,7 @@ test.describe('Long-chat scroll baseline', () => {
     // 2) Full 1,000-message load (measures worst-case itemMap retention + DOM window).
     const fullJson = JSON.stringify(buildCorpus(0, LONG_CHAT_COUNT));
     const cold1000Ms = await measureBridgeCall(page, 'setMessages', fullJson);
-    await page.waitForTimeout(450);
+    await page.evaluate(() => window.bridge.scrollToBottom('auto'));
 
     const loadedSnap = await listSnapshot(page);
     expect(loadedSnap.messageItems).toBe(LONG_CHAT_COUNT);
@@ -208,7 +208,6 @@ test.describe('Long-chat scroll baseline', () => {
     expect(topSnap.scrollTop).toBeLessThan(20);
 
     await page.evaluate(() => window.bridge.scrollToBottom('auto'));
-    await page.waitForTimeout(350);
     const bottomSnap = await listSnapshot(page);
     expect(bottomSnap.inView).toBeGreaterThan(0);
     expect(bottomSnap.pinnedToBottom).toBe(true);
