@@ -1,7 +1,6 @@
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:glaze_flutter/features/chat/bridge/chat_bridge_controller.dart';
-import 'package:glaze_flutter/features/extensions/services/js_bridge_service.dart';
 import 'package:glaze_flutter/features/plugins/runtime/plugin_bridge_service.dart';
 import 'package:glaze_flutter/features/plugins/runtime/plugin_chat_runtime.dart';
 import 'package:glaze_flutter/features/plugins/widgets/plugin_layer.dart';
@@ -22,11 +21,6 @@ class _FakePage implements InAppWebViewController {
     error: null,
   );
 
-  @override
-  dynamic noSuchMethod(Invocation invocation) => null;
-}
-
-class _NoJsBridge implements JsBridgeService {
   @override
   dynamic noSuchMethod(Invocation invocation) => null;
 }
@@ -73,7 +67,7 @@ void main() {
 
   Future<void> start({required bool withLayer}) async {
     log = [];
-    final chat = ChatBridgeController(_FakePage(page('chat')), _NoJsBridge());
+    final chat = ChatBridgeController(_FakePage(page('chat')));
     final layer = withLayer
         ? PluginLayerController(_FakePage(page('layer')))
         : null;

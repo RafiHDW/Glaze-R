@@ -13,7 +13,6 @@ import 'package:glaze_flutter/core/models/lorebook.dart';
 import 'package:glaze_flutter/core/state/db_provider.dart';
 import 'package:glaze_flutter/core/models/chat_message.dart';
 import 'package:glaze_flutter/features/chat/chat_message_service.dart';
-import 'package:glaze_flutter/features/extensions/models/info_block.dart';
 
 CharacterKnowledgeFact _fact({
   required String id,
@@ -38,23 +37,6 @@ CharacterKnowledgeFact _fact({
   sourceAgentSwipeId: agentSwipeId,
 );
 
-InfoBlock _block({
-  required String id,
-  required int swipeId,
-  required int agentSwipeId,
-}) => InfoBlock(
-  id: id,
-  sessionId: 's1',
-  messageId: 'm1',
-  swipeId: swipeId,
-  agentSwipeId: agentSwipeId,
-  blockId: id,
-  blockName: id,
-  blockType: 'infoblock',
-  content: id,
-  createdAt: 1,
-);
-
 final _messageServiceProvider = Provider(ChatMessageService.new);
 
 void main() {
@@ -77,7 +59,6 @@ void main() {
     final snapshots = container.read(trackerSnapshotRepoProvider);
     final facts = container.read(characterKnowledgeFactRepoProvider);
     final memory = container.read(memoryBookRepoProvider);
-    final blocks = container.read(infoBlocksRepoProvider);
 
     await snapshots.upsertTrackers(
       sessionId: 's1',
@@ -113,10 +94,6 @@ void main() {
         ],
       ),
     );
-    await blocks.insert(
-      _block(id: 'removed-block', swipeId: 0, agentSwipeId: 0),
-    );
-    await blocks.insert(_block(id: 'kept-block', swipeId: 1, agentSwipeId: 0));
 
     await db.transaction(() async {
       await snapshots.deleteSwipe(sessionId: 's1', messageId: 'm1', swipeId: 0);
@@ -131,11 +108,6 @@ void main() {
         removedSwipeId: 0,
       );
       await memory.deleteSwipeAndShift(
-        sessionId: 's1',
-        messageId: 'm1',
-        removedSwipeId: 0,
-      );
-      await blocks.deleteSwipeAndShift(
         sessionId: 's1',
         messageId: 'm1',
         removedSwipeId: 0,
@@ -164,9 +136,6 @@ void main() {
     final book = await memory.getBySessionId('s1');
     expect(book!.entries.single.id, 'kept-memory');
     expect(book.entries.single.sourceSwipeId, 0);
-    final remainingBlocks = await blocks.getBySessionId('s1');
-    expect(remainingBlocks.single.id, 'kept-block');
-    expect(remainingBlocks.single.swipeId, 0);
   });
 
   test(
@@ -175,7 +144,6 @@ void main() {
       final snapshots = container.read(trackerSnapshotRepoProvider);
       final facts = container.read(characterKnowledgeFactRepoProvider);
       final memory = container.read(memoryBookRepoProvider);
-      final blocks = container.read(infoBlocksRepoProvider);
 
       for (var agentSwipeId = 0; agentSwipeId < 3; agentSwipeId++) {
         await snapshots.upsertTrackers(
@@ -212,15 +180,6 @@ void main() {
           ],
         ),
       );
-      await blocks.insert(
-        _block(id: 'legacy-block', swipeId: 2, agentSwipeId: -1),
-      );
-      await blocks.insert(
-        _block(id: 'removed-block', swipeId: 2, agentSwipeId: 1),
-      );
-      await blocks.insert(
-        _block(id: 'kept-block', swipeId: 2, agentSwipeId: 2),
-      );
 
       await db.transaction(() async {
         await snapshots.deleteAnchor(
@@ -242,12 +201,6 @@ void main() {
           removedAgentSwipeId: 1,
         );
         await memory.deleteAgentSwipeAndShift(
-          sessionId: 's1',
-          messageId: 'm1',
-          swipeId: 2,
-          removedAgentSwipeId: 1,
-        );
-        await blocks.deleteAgentSwipeAndShift(
           sessionId: 's1',
           messageId: 'm1',
           swipeId: 2,
@@ -277,23 +230,6 @@ void main() {
       final book = await memory.getBySessionId('s1');
       expect(book!.pendingDrafts.single.id, 'kept-draft');
       expect(book.pendingDrafts.single.sourceAgentSwipeId, 1);
-      final remainingBlocks = await blocks.getBySessionId('s1');
-      expect(remainingBlocks.map((block) => block.id).toSet(), {
-        'legacy-block',
-        'kept-block',
-      });
-      expect(
-        remainingBlocks
-            .firstWhere((block) => block.id == 'legacy-block')
-            .agentSwipeId,
-        -1,
-      );
-      expect(
-        remainingBlocks
-            .firstWhere((block) => block.id == 'kept-block')
-            .agentSwipeId,
-        1,
-      );
     },
   );
 

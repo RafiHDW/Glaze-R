@@ -18,7 +18,6 @@ import '../../../core/llm/regex_service.dart';
 import '../../../core/state/active_selection_provider.dart';
 import '../../../core/state/summary_providers.dart';
 import '../../../shared/widgets/glaze_toast.dart';
-import '../../extensions/state/message_variables_notifier.dart';
 import '../../personas/persona_list_provider.dart';
 
 /// What became of an edit the reader saved
@@ -576,7 +575,6 @@ class ChatMessageOpsController {
     );
     if (!_ref.mounted) return;
     if (!_writes.isCurrentPublication(token)) return;
-    _ref.read(messageVariablesProvider.notifier).clearSession(cleared.id);
     _invalidateHistory();
     // The chat moved on while the clear was committing: the cleared session
     // is not the one on screen.

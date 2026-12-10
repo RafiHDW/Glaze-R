@@ -11,7 +11,6 @@ import '../../core/utils/sync_deletion_tracker.dart';
 import '../../shared/utils/time_formatter.dart';
 import '../chat/chat_provider.dart';
 import '../chat/chat_session_service.dart';
-import '../extensions/state/message_variables_notifier.dart';
 import '../plugins/providers/plugin_library_provider.dart';
 
 class ChatSessionInfo {
@@ -304,7 +303,6 @@ class ChatHistoryNotifier extends AsyncNotifier<List<ChatSessionInfo>> {
     if (clearedSession == null) return;
     ChatSessionService.updateCache(clearedSession);
     ref.invalidate(memoryBookProvider(sessionId));
-    ref.read(messageVariablesProvider.notifier).clearSession(sessionId);
     await SyncDeletionTracker.recordSessionRuntimeClear(sessionId);
   }
 

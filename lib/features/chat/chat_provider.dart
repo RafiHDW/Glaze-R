@@ -29,7 +29,6 @@ import 'services/impersonation_service.dart';
 import 'services/variation_error_state.dart';
 import 'state/chat_session_write_queue.dart';
 import 'state/generation_phase_provider.dart';
-import '../extensions/services/extension_post_gen_service.dart';
 import '../../core/plugins/plugin_hooks.dart';
 
 final chatProvider =
@@ -349,40 +348,14 @@ class ChatNotifier extends AsyncNotifier<ChatState> {
 
   Future<void> clearChat() => _messageOpsCtrl.clearChat();
 
-  Future<void> setSwipe(int messageIndex, int swipeId) async {
-    await _swipeCtrl.setSwipe(messageIndex, swipeId);
-    _dispatchSwipeScripts();
-  }
+  Future<void> setSwipe(int messageIndex, int swipeId) =>
+      _swipeCtrl.setSwipe(messageIndex, swipeId);
 
   Future<void> changeSwipe(
     int messageIndex,
     int dir, {
     bool fromSwipe = false,
-  }) async {
-    await _swipeCtrl.changeSwipe(messageIndex, dir, fromSwipe: fromSwipe);
-    _dispatchSwipeScripts();
-  }
-
-  /// Ext-block scripts that answer to a swipe. They run on every swipe, to an
-  /// existing variant or to a new one, as in the original extension, and do
-  /// not hold up the swipe itself.
-  void _dispatchSwipeScripts() {
-    if (!ref.mounted) return;
-    final session = state.value?.session;
-    if (session == null || session.id.isEmpty) return;
-    unawaited(
-      ref
-          .read(extensionPostGenServiceProvider)
-          .runSwipeScripts(
-            charId: arg,
-            sessionId: session.id,
-            messages: session.messages,
-          )
-          .catchError((Object e) {
-            debugPrint('[ChatNotifier] swipe scripts failed: $e');
-          }),
-    );
-  }
+  }) => _swipeCtrl.changeSwipe(messageIndex, dir, fromSwipe: fromSwipe);
 
   Future<void> changeAgentSwipe(
     int messageIndex,
@@ -734,19 +707,6 @@ class ChatNotifier extends AsyncNotifier<ChatState> {
         ),
       );
 
-      // Run the `afterUser` extension blocks before the reply, as the
-      // original extension does, so what they produce or inject reaches it.
-      // A block marked background does not hold this up; a failing one is
-      // logged and the reply goes ahead.
-      await _dispatchAfterUserBlocks(updatedSession);
-      if (!ref.mounted) return;
-      // Stopping while those blocks ran stops the reply too.
-      final afterUserBlocks = state.value;
-      if (afterUserBlocks == null ||
-          !afterUserBlocks.isGenerating ||
-          afterUserBlocks.session?.id != updatedSession.id) {
-        return;
-      }
       pluginHooks?.notify('send:after', {
         'chatId': updatedSession.id,
         'source': 'ui',
@@ -904,27 +864,6 @@ class ChatNotifier extends AsyncNotifier<ChatState> {
       const Duration(milliseconds: 200),
       onTimeout: () {},
     );
-  }
-
-  Future<void> _dispatchAfterUserBlocks(ChatSession session) async {
-    try {
-      if (!ref.mounted) return;
-      final charRepo = ref.read(characterRepoProvider);
-      final character = await charRepo.getById(arg);
-      if (!ref.mounted) return;
-      if (character == null) return;
-      final post = ref.read(extensionPostGenServiceProvider);
-      await post.runAfterUserBlocks(
-        charId: arg,
-        session: session,
-        character: character,
-        persona: ref.read(
-          effectivePersonaForChatProvider((charId: arg, sessionId: session.id)),
-        ),
-      );
-    } catch (e) {
-      debugPrint('[ChatNotifier] afterUser dispatch failed: $e');
-    }
   }
 
   Future<void> regenerateLastAssistant({String? guidanceText}) async {

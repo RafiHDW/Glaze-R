@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/llm/generation_phase.dart';
 import '../../core/models/chat_message.dart';
 import '../../core/plugins/plugin_hooks.dart';
-import '../extensions/services/extension_post_gen_service.dart';
 import 'chat_provider.dart' show streamingStateProvider;
 import 'state/generation_phase_provider.dart';
 import 'chat_session_service.dart';
@@ -135,7 +134,6 @@ class AbortHandler {
     _cancelToken = null;
     _imgGenCancelToken?.cancel();
     _imgGenCancelToken = null;
-    _ref.read(extensionPostGenServiceProvider).cancelBlocks();
     final abortGenId = _activeGenId;
 
     final current = _getState().value;

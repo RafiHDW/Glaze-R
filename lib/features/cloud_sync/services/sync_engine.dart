@@ -23,9 +23,6 @@ import '../../../core/application/session_deletion_store.dart';
 import '../../../core/application/character_deletion_store.dart';
 import '../../../shared/theme/theme_preset.dart';
 import '../sync_repo_interfaces.dart';
-import '../../../features/extensions/models/extension_preset.dart';
-import '../../../features/extensions/models/extensions_settings.dart';
-import '../../../features/extensions/models/info_block.dart';
 import '../../settings/app_settings_provider.dart';
 
 class SyncProgress {
@@ -49,9 +46,6 @@ class SyncEngine {
   final SyncEmbeddingStore _embeddingRepo;
   final SyncImageStore _imageStorage;
   final SyncThemePresetStore _themePresetRepo;
-  final SyncExtensionPresetStore _extensionPresetRepo;
-  final SyncExtensionsSettingsStore _extensionsSettingsStore;
-  final SyncInfoBlockStore _infoBlockStore;
   final SyncTrackerSnapshotStore _trackerSnapshotStore;
   final SyncTrackerValueStore _trackerValueStore;
   final SyncStudioConfigStore _studioConfigStore;
@@ -87,9 +81,6 @@ class SyncEngine {
     this._embeddingRepo,
     this._imageStorage,
     this._themePresetRepo,
-    this._extensionPresetRepo,
-    this._extensionsSettingsStore,
-    this._infoBlockStore,
     this._trackerSnapshotStore,
     this._trackerValueStore,
     this._studioConfigStore,
@@ -132,8 +123,6 @@ class SyncEngine {
     await _adapter.ensureFolder('$cloudBase/memory_books');
     await _adapter.ensureFolder('$cloudBase/persona_avatars');
     await _adapter.ensureFolder('$cloudBase/preset_images');
-    await _adapter.ensureFolder('$cloudBase/extension_presets');
-    await _adapter.ensureFolder('$cloudBase/info_blocks');
     await _adapter.ensureFolder('$cloudBase/tracker_snapshots');
     await _adapter.ensureFolder('$cloudBase/tracker_values');
     await _adapter.ensureFolder('$cloudBase/studio_configs');
@@ -1010,23 +999,11 @@ class SyncEngine {
             '__singleton': true,
             'items': all.map((t) => t.toJson()).toList(),
           };
-        case 'extension_preset':
-          final ep = await _extensionPresetRepo.getById(id);
-          if (ep == null) return null;
-          return ep.toJson();
-        case 'extensions_settings':
-          final s = await _extensionsSettingsStore.get();
-          return {'__singleton': true, 'settings': s.toJson()};
         case 'local_storage':
           return _readLocalStorage();
         case 'plugins':
           if (_pluginStore == null) return null;
           return {'__singleton': true, ...await _pluginStore.read()};
-        case 'info_block':
-          // id == sessionId for info_block entries
-          final blocks = await _infoBlockStore.getBySessionId(id);
-          if (blocks.isEmpty) return null;
-          return SyncSerialization.infoBlocksPayload(blocks);
         case 'tracker_snapshot':
           final snaps = await _trackerSnapshotStore.getBySessionId(id);
           return {'__trackerSnapshots': true, 'items': snaps};
@@ -1105,17 +1082,6 @@ class SyncEngine {
         case 'ui_themes':
           await _applyUiThemes(data);
           break;
-        case 'extension_preset':
-          await _extensionPresetRepo.put(ExtensionPreset.fromJson(data));
-          break;
-        case 'extensions_settings':
-          final settingsJson = data['settings'] as Map<String, dynamic>?;
-          if (settingsJson != null) {
-            await _extensionsSettingsStore.put(
-              ExtensionsSettings.fromJson(settingsJson),
-            );
-          }
-          break;
         case 'local_storage':
           await _applyLocalStorage(data);
           break;
@@ -1126,9 +1092,6 @@ class SyncEngine {
               (id) => _adapter.downloadBinary(pluginFilesCloudPath(id)),
             );
           }
-          break;
-        case 'info_block':
-          await _applyCloudInfoBlocks(id, data);
           break;
         case 'tracker_snapshot':
           await _applyCloudTrackerSnapshots(id, data);
@@ -1185,7 +1148,6 @@ class SyncEngine {
     } catch (_) {
       if (type == 'chat' ||
           type == 'lorebooks' ||
-          type == 'extension_preset' ||
           type == 'plugins' ||
           type == 'tracker_snapshot' ||
           type == 'tracker_value' ||
@@ -1193,26 +1155,6 @@ class SyncEngine {
           type == 'session_lorebook_overlays') {
         rethrow;
       }
-    }
-  }
-
-  Future<void> _applyCloudInfoBlocks(
-    String sessionId,
-    Map<String, dynamic> data,
-  ) async {
-    final List<Map<String, dynamic>> items;
-    if (data['__infoBlocks'] == true) {
-      items = (data['items'] as List).cast<Map<String, dynamic>>();
-    } else if (data.containsKey('items')) {
-      items = (data['items'] as List).cast<Map<String, dynamic>>();
-    } else {
-      return;
-    }
-
-    // Replace existing blocks for this session with the cloud version.
-    await _infoBlockStore.deleteBySessionId(sessionId);
-    for (final item in items) {
-      await _infoBlockStore.insert(InfoBlock.fromJson(item));
     }
   }
 
@@ -1478,13 +1420,6 @@ class SyncEngine {
           break;
         case 'local_storage':
           await _deleteLocalStorage();
-          break;
-        case 'extension_preset':
-          await _extensionPresetRepo.delete(id);
-          break;
-        case 'info_block':
-          // id == sessionId for info_block entries
-          await _infoBlockStore.deleteBySessionId(id);
           break;
         case 'tracker_snapshot':
           await _trackerSnapshotStore.deleteBySessionId(id);

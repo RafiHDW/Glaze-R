@@ -13,7 +13,6 @@ import '../../../shared/shell/desktop/sidebar_sheet_provider.dart';
 import '../../../shared/widgets/glaze_error_dialog.dart';
 import '../../../shared/widgets/glaze_toast.dart';
 import '../../character_list/character_detail_screen.dart';
-import '../../extensions/widgets/ext_blocks_settings_sheet.dart';
 import '../../glossary/glossary_sheet.dart';
 import '../../lorebooks/lorebook_list_screen.dart';
 import '../../personas/persona_list_screen.dart';
@@ -132,14 +131,6 @@ class DrawerItemLauncher {
         await showAuthorsNoteSheet(context, charId);
       case 'glossary':
         await GlossarySheet.show(context);
-      case 'ext-blocks':
-        await showGlazeSheet<void>(
-          context: context,
-          useRootNavigator: true,
-          backgroundColor: Colors.transparent,
-          isScrollControlled: true,
-          builder: (_) => ExtBlocksSettingsSheet(charId: charId),
-        );
       case 'plugins':
         await showGlazeSheet<void>(
           context: context,
@@ -178,7 +169,6 @@ class DrawerItemLauncher {
       ),
       'authors-note' => (_) => AuthorsNoteSheet(charId: charId),
       'glossary' => (_) => const GlossarySheet(startExpanded: true),
-      'ext-blocks' => (_) => ExtBlocksSettingsSheet(charId: charId),
       'plugins' => (_) => const PluginsSheet(startExpanded: true),
       _ => null,
     };

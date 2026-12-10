@@ -151,23 +151,6 @@ class _PostGenStatusCardState extends ConsumerState<PostGenStatusCard> {
           accent = Colors.redAccent;
           showSpinner = false;
         }
-      case PostGenTask.extBlocks:
-        if (state.phase == PostGenTaskPhase.running) {
-          label = 'Extension blocks running...';
-          icon = Icons.extension_outlined;
-          accent = cs.primary;
-          showSpinner = true;
-        } else if (state.phase == PostGenTaskPhase.done) {
-          label = state.detail ?? 'Extension blocks done';
-          icon = Icons.check_circle_outline;
-          accent = Colors.green;
-          showSpinner = false;
-        } else {
-          label = 'Extension blocks failed';
-          icon = Icons.error_outline;
-          accent = Colors.redAccent;
-          showSpinner = false;
-        }
       case PostGenTask.none:
         return const SizedBox.shrink();
     }

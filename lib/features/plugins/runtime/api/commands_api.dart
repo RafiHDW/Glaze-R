@@ -1,5 +1,5 @@
-import '../../../extensions/services/generation_dispatcher.dart';
-import '../../../extensions/models/trigger_result.dart';
+import '../generation_dispatcher.dart';
+import '../trigger_result.dart';
 import '../../models/plugin_manifest.dart';
 import '../plugin_api.dart';
 

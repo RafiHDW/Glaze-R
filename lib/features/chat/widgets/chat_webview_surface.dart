@@ -13,13 +13,11 @@ import '../../../core/diagnostics/app_log.dart';
 import '../../../shared/widgets/glaze_spinner.dart';
 import '../bridge/chat_bridge_controller.dart';
 import '../bridge/chat_bridge_registry.dart';
-import '../bridge/chat_webview_bridge_host.dart';
 import '../bridge/chat_webview_environment.dart';
 import '../bridge/chat_webview_keep_alive.dart';
 import '../bridge/chat_webview_settings.dart';
 import '../../settings/app_settings_provider.dart';
 import 'chat_webview_callbacks.dart';
-import 'chat_webview_ext_block_callbacks.dart';
 import 'chat_webview_scroll_relay.dart';
 import 'message_scripts_prompt_sheet.dart';
 import 'webview_callbacks.dart';
@@ -33,7 +31,6 @@ import 'webview_callbacks.dart';
 class ChatWebViewSurface extends ConsumerStatefulWidget {
   const ChatWebViewSurface({
     super.key,
-    required this.bridgeHost,
     required this.charId,
     required this.sessionId,
     required this.messageActions,
@@ -46,7 +43,6 @@ class ChatWebViewSurface extends ConsumerStatefulWidget {
     required this.isActive,
     required this.sessionSwitching,
     required this.ready,
-    required this.refreshPanel,
     required this.bgImageBytes,
     required this.bgBlur,
     required this.bgDim,
@@ -60,7 +56,6 @@ class ChatWebViewSurface extends ConsumerStatefulWidget {
     this.rebuildGeneration = 0,
   });
 
-  final ChatWebViewBridgeHost bridgeHost;
   final String charId;
   final String? sessionId;
   final MessageActionsCallbacks messageActions;
@@ -83,7 +78,6 @@ class ChatWebViewSurface extends ConsumerStatefulWidget {
   /// bottom — which read as the app lagging. One cover from the first frame
   /// to the first paint, faded out, reads as the chat loading.
   final bool ready;
-  final Future<void> Function(String sessionId, String messageId) refreshPanel;
   final Uint8List? bgImageBytes;
   final double bgBlur;
   final double bgDim;
@@ -201,9 +195,7 @@ class _ChatWebViewSurfaceState extends ConsumerState<ChatWebViewSurface> {
     if (!_callbackIsActive(epoch)) return;
     debugPrint('[perf] chat view: native view created');
     PerfDebug.chatWebViewSurfaceCreated();
-    final jsBridgeService = await widget.bridgeHost.buildJsBridgeService();
-    if (!_callbackIsActive(epoch) || jsBridgeService == null) return;
-    final bridge = ChatBridgeController(controller, jsBridgeService);
+    final bridge = ChatBridgeController(controller);
     await bridge.evalJs(_contentPolicyJs());
     if (!_callbackIsActive(epoch)) return;
     widget.onBridgeReady(bridge);
@@ -258,23 +250,6 @@ class _ChatWebViewSurfaceState extends ConsumerState<ChatWebViewSurface> {
     };
 
     if (!_callbackIsActive(epoch) || !mounted) return;
-    final extBlocks = ChatWebViewExtBlockCallbacks(
-      ref: ref,
-      charId: widget.charId,
-      sessionId: widget.sessionId,
-      // The mounted guard above protects this long-lived callback context.
-      // ignore: use_build_context_synchronously
-      context: context,
-      isMounted: () => _callbackIsActive(epoch),
-      refreshPanel: widget.refreshPanel,
-    );
-    bridge.onExtBlocksRunAll = extBlocks.onRunAll();
-    bridge.onExtBlockStop = extBlocks.onStop();
-    bridge.onExtBlockRegen = extBlocks.onRegen();
-    bridge.onExtBlockRegenImage = extBlocks.onRegenImage();
-    bridge.onExtBlockEdit = extBlocks.onEdit();
-    bridge.onExtBlockDelete = extBlocks.onDelete();
-    bridge.onExtBlockImgVariant = extBlocks.onImgVariant();
 
     final isAlive = await controller.isLoading() == false;
     if (isAlive && _callbackIsActive(epoch)) {

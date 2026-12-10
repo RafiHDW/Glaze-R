@@ -19,11 +19,9 @@ import '../../../../shared/theme/theme_provider.dart';
 import '../bridge/chat_bridge_controller.dart';
 import '../bridge/chat_overlay_blur_region.dart';
 import '../chrome/chat_chrome_channel.dart';
-import '../bridge/chat_webview_bridge_host.dart';
 import '../bridge/chat_webview_theme_builder.dart';
 import '../../../core/models/chat_message.dart';
 import '../../../shared/widgets/glaze_error_dialog.dart';
-import '../../extensions/services/panel_host_service.dart';
 import '../bridge/chat_bridge_registry.dart';
 import '../chat_provider.dart';
 import '../editing_message_provider.dart';
@@ -32,9 +30,7 @@ import 'chat_message_sync.dart';
 import 'chat_streaming_bridge_sync.dart';
 import 'chat_webview_build_listeners.dart';
 import 'chat_webview_callbacks.dart';
-import 'chat_webview_ext_block_callbacks.dart';
 import 'chat_webview_initializer.dart';
-import 'chat_webview_panel_refresher.dart';
 import 'chat_webview_recovery.dart';
 import 'chat_webview_scroll_relay.dart';
 import 'chat_webview_surface.dart';
@@ -42,7 +38,6 @@ import 'chat_webview_sync_dispatcher.dart';
 import 'message_scripts_prompt_sheet.dart';
 import 'webview_bridge_probe.dart';
 import 'webview_callbacks.dart';
-import 'chat_webview_inline_ext_blocks.dart';
 
 const String _kStreamingId = '__streaming__';
 
@@ -352,37 +347,6 @@ class ChatWebViewWidgetState extends ConsumerState<ChatWebViewWidget>
     );
   }
 
-  ChatWebViewPanelRefresher _panelRefresher() => ChatWebViewPanelRefresher(
-    ref: ref,
-    bridge: _bridge,
-    ready: () => _ready,
-    isMounted: () => mounted,
-    charId: widget.charId,
-    messages: () => widget.messages,
-  );
-
-  Future<void> _refreshExtBlocksPanel(String sessionId, String messageId) {
-    return _panelRefresher().refreshForMessage(sessionId, messageId);
-  }
-
-  Future<void> _syncExtBlockPanels() {
-    return _panelRefresher().syncForSession(widget.sessionId);
-  }
-
-  /// Owns the chat WebView's bridge-side dependencies: the
-  /// [JsBridgeService] handler implementations (generateText,
-  /// injectPrompt, uninjectPrompt, triggerGeneration, playAudio,
-  /// showToast, executeCommand), the permission gate, and the long-lived
-  /// helper instances (audio bridge, toast controller, command registry,
-  /// trigger handler, prompt injection notifier).
-  late final ChatWebViewBridgeHost _bridgeHost = ChatWebViewBridgeHost(
-    ref: ref,
-    overlayContextResolver: () => context,
-    currentSessionId: () => widget.sessionId,
-    currentCharacterId: () => widget.charId,
-    isActive: () => mounted && _lifecycleActive,
-  );
-
   @override
   void activate() {
     super.activate();
@@ -436,12 +400,6 @@ class ChatWebViewWidgetState extends ConsumerState<ChatWebViewWidget>
     PerfDebug.chatWebViewWidgetDisposed();
     // Unregister bridge so the service doesn't hold a stale reference.
     _clearBridgeRegistry?.call();
-    // Drop interactive panel state for this character so the singleton
-    // registry doesn't keep references to disposed bridge callbacks.
-    PanelHostService.instance.disposeAll(charId: widget.charId);
-    // Release long-lived resources owned by the bridge host (audio
-    // player, etc.). Errors are swallowed; teardown must not throw.
-    _bridgeHost.dispose().catchError((Object _) {});
     super.dispose();
   }
 
@@ -600,7 +558,6 @@ class ChatWebViewWidgetState extends ConsumerState<ChatWebViewWidget>
             unawaited(bridge.relayNativeWheel(true));
           }
         },
-        onSyncExtBlockPanels: _syncExtBlockPanels,
         applyTheme: _applyThemeToBridge,
       );
       await PerfDebug.slowAwait(
@@ -632,10 +589,6 @@ class ChatWebViewWidgetState extends ConsumerState<ChatWebViewWidget>
     // identity once the bridge is ready instead of leaving rendered user
     // messages as the default "You" until a later chat/persona switch.
     await _bridgeOp(_applyResolvedIdentity(), label: 'setIdentity');
-    // The provider listener for info_blocks can fire before the WebView DOM is
-    // ready. Do an awaited sync immediately after init so existing blocks from
-    // the DB are painted on the first chat open, not only after re-entering.
-    await _bridgeOp(_syncExtBlockPanels(), label: 'syncExtBlockPanels');
     final deferred = _deferredSwitchFrom;
     _deferredSwitchFrom = null;
     if (deferred != null) {
@@ -796,7 +749,6 @@ class ChatWebViewWidgetState extends ConsumerState<ChatWebViewWidget>
         label: 'setMessages',
       );
       await _reconcileActiveGenerationPresentation(bridge);
-      unawaited(_syncExtBlockPanels());
       await _bridgeOp(bridge.scrollToBottom(), label: 'scrollToBottom');
     } finally {
       _setSessionSwitching(false);
@@ -881,22 +833,6 @@ class ChatWebViewWidgetState extends ConsumerState<ChatWebViewWidget>
       if (!mounted) return;
       unawaited(maybeShowMessageScriptsPrompt(context, ref));
     };
-
-    final extBlocks = ChatWebViewExtBlockCallbacks(
-      ref: ref,
-      charId: widget.charId,
-      sessionId: widget.sessionId,
-      context: context,
-      isMounted: () => mounted,
-      refreshPanel: _refreshExtBlocksPanel,
-    );
-    bridge.onExtBlocksRunAll = extBlocks.onRunAll();
-    bridge.onExtBlockStop = extBlocks.onStop();
-    bridge.onExtBlockRegen = extBlocks.onRegen();
-    bridge.onExtBlockRegenImage = extBlocks.onRegenImage();
-    bridge.onExtBlockEdit = extBlocks.onEdit();
-    bridge.onExtBlockDelete = extBlocks.onDelete();
-    bridge.onExtBlockImgVariant = extBlocks.onImgVariant();
   }
 
   Future<void> applyIdentity({
@@ -981,11 +917,6 @@ class ChatWebViewWidgetState extends ConsumerState<ChatWebViewWidget>
       await _awaitPendingMessageMutation();
       if (!ownsSwitch()) return;
 
-      // Drop any interactive panels from the previous session before clearing
-      // the WebView DOM. JS-side `clearAll()` also closes panels, but the
-      // Dart-side registry has to be reset so the next `openPanel` call can
-      // bind fresh handlers on the (potentially new) bridge.
-      unawaited(PanelHostService.instance.disposeAll(charId: old.charId));
       _setSessionSwitching(true);
       // Same reasoning as on open: the replace below jumps the list, which the
       // header tracker would otherwise read as the user scrolling down.
@@ -1061,7 +992,6 @@ class ChatWebViewWidgetState extends ConsumerState<ChatWebViewWidget>
       if (!ownsSwitch()) return;
       await _reconcileActiveGenerationPresentation(bridge);
       if (!ownsSwitch()) return;
-      unawaited(_syncExtBlockPanels());
       await _bridgeOp(bridge.scrollToBottom(), label: 'scrollToBottom');
     } finally {
       if (ownsSwitch()) _setSessionSwitching(false);
@@ -1287,7 +1217,6 @@ class ChatWebViewWidgetState extends ConsumerState<ChatWebViewWidget>
       oldMessages: oldWidget.messages,
       newMessages: widget.messages,
       streamingId: _kStreamingId,
-      onSyncExtBlockPanels: _syncExtBlockPanels,
       appendMessage: (m) async {
         await _bridge?.appendMessage(m);
       },
@@ -1330,7 +1259,6 @@ class ChatWebViewWidgetState extends ConsumerState<ChatWebViewWidget>
     // still being persisted is not idle — see ChatMessageSync.sync's [busy].
     final busy = widget.isGenerating || widget.isSendPending;
     final sessionSwitching = _sessionSwitching;
-    if (result.runMessageSync) unawaited(_syncExtBlockPanels());
     if (bridge != null &&
         (result.runMessageSync ||
             result.rehighlightSearch ||
@@ -1461,11 +1389,6 @@ class ChatWebViewWidgetState extends ConsumerState<ChatWebViewWidget>
         sessionVars: session?.sessionVars ?? const {},
         globalVars: ref.watch(globalVarsProvider),
       );
-      _bridge!.inlineExtBlocksFor = inlineExtBlocksReader(
-        ref,
-        widget.sessionId,
-        charId: widget.charId,
-      );
       // Refresh the origin ("Created on" / "Branched on") marker before any
       // message sync dispatches, so a full setMessages picks up the current
       // session's creation/branch stamp.
@@ -1484,8 +1407,6 @@ class ChatWebViewWidgetState extends ConsumerState<ChatWebViewWidget>
       regenTargetId: widget.regenTargetId,
       continuationTargetId: widget.continuationTargetId,
       visibleStartIndex: widget.visibleStartIndex,
-      onRefreshExtBlocksPanel: _refreshExtBlocksPanel,
-      onSyncExtBlockPanels: _syncExtBlockPanels,
       onReconcileActiveGeneration: _reconcileActiveGenerationPresentation,
       onDomReset: _resetAfterDomRework,
       isCurrentBridge: (bridge) => identical(_bridge, bridge),
@@ -1500,7 +1421,6 @@ class ChatWebViewWidgetState extends ConsumerState<ChatWebViewWidget>
     };
 
     return ChatWebViewSurface(
-      bridgeHost: _bridgeHost,
       charId: widget.charId,
       sessionId: widget.sessionId,
       messageActions: widget.messageActions,
@@ -1514,7 +1434,6 @@ class ChatWebViewWidgetState extends ConsumerState<ChatWebViewWidget>
           mounted && _lifecycleActive && epoch == _lifecycleEpoch,
       sessionSwitching: _sessionSwitching,
       ready: _ready || _bridgeFailureNotified,
-      refreshPanel: _refreshExtBlocksPanel,
       bgImageBytes: bgImageBytes,
       bgBlur: widget.bgBlur,
       bgDim: widget.bgDim,

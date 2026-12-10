@@ -1,7 +1,5 @@
 import 'package:easy_localization/easy_localization.dart';
 
-import '../../extensions/models/extension_preset.dart';
-import '../../extensions/models/extensions_settings.dart';
 import 'magic_drawer_models.dart';
 
 /// The status line under a Tools card — what the card's feature currently
@@ -11,8 +9,6 @@ import 'magic_drawer_models.dart';
 String? magicDrawerStatusFor(
   String id,
   MagicDrawerStats stats, {
-  required ExtensionsSettings extSettings,
-  required List<ExtensionPreset> extPresets,
   String? pluginsStatus,
 }) {
   return switch (id) {
@@ -49,14 +45,6 @@ String? magicDrawerStatusFor(
               stats.session!.authorsNote!.content.isNotEmpty
           ? '${stats.session!.authorsNote!.content.length} chars'
           : 'placeholder_empty'.tr(),
-    'ext-blocks' =>
-      extSettings.activePresetId == null
-          ? 'No preset'
-          : extPresets
-                    .where((p) => p.id == extSettings.activePresetId)
-                    .firstOrNull
-                    ?.name ??
-                'No preset',
     'plugins' => pluginsStatus,
     _ => null,
   };

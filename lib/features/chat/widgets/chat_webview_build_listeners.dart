@@ -1,7 +1,5 @@
 import 'dart:async';
 
-import 'package:collection/collection.dart';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/llm/generation_phase.dart';
@@ -10,12 +8,6 @@ import '../../../core/models/preset.dart';
 import '../../../core/state/active_regex_provider.dart';
 import '../../../core/state/character_provider.dart';
 import '../../../core/state/persona_resolution.dart';
-import '../../extensions/models/extension_preset.dart';
-import '../../extensions/models/info_block.dart';
-import '../../extensions/providers/extension_presets_provider.dart';
-import '../../extensions/providers/extensions_settings_provider.dart';
-import '../../extensions/providers/info_blocks_provider.dart';
-import '../../extensions/services/card_blocks.dart';
 import '../bridge/chat_bridge_controller.dart';
 import '../chat_provider.dart';
 import '../chat_state.dart';
@@ -25,7 +17,6 @@ import '../state/context_window_marker.dart';
 import '../state/generation_phase_provider.dart';
 import 'chat_message_sync.dart';
 import 'chat_streaming_bridge_sync.dart';
-import 'chat_webview_inline_ext_blocks.dart';
 import 'chat_webview_sync_dispatcher.dart';
 
 /// Wires the `build()`-side `ref.listen` plumbing for the chat
@@ -49,8 +40,6 @@ class ChatWebViewBuildListeners {
     required this.regenTargetId,
     required this.continuationTargetId,
     required this.visibleStartIndex,
-    required this.onRefreshExtBlocksPanel,
-    required this.onSyncExtBlockPanels,
     required this.onReconcileActiveGeneration,
     required this.onDomReset,
     this.isCurrentBridge,
@@ -70,9 +59,6 @@ class ChatWebViewBuildListeners {
   /// See [ChatState.continuationTargetId].
   final String? continuationTargetId;
   final int visibleStartIndex;
-  final Future<void> Function(String sessionId, String messageId)
-  onRefreshExtBlocksPanel;
-  final Future<void> Function() onSyncExtBlockPanels;
   final Future<void> Function(ChatBridgeController bridge)
   onReconcileActiveGeneration;
   final void Function() onDomReset;
@@ -86,8 +72,6 @@ class ChatWebViewBuildListeners {
     _listenGenerationPhase();
     _listenContextWindowStart();
     _listenStreaming();
-    _listenInfoBlocks();
-    _listenExtSettingsAndPresets();
   }
 
   void _listenDisplayRegexes() {
@@ -333,117 +317,6 @@ class ChatWebViewBuildListeners {
     updateInPlace: updateInPlace,
     markRegenStreamingSent: markRegenStreamingSent,
   );
-
-  void _listenInfoBlocks() {
-    final sid = sessionId;
-    if (sid == null || sid.isEmpty) return;
-    ref.listen<List<InfoBlock>>(infoBlocksProvider(sid), (prev, next) {
-      if (bridge == null || !ready()) return;
-      // Only assistant/character messages can show ext-block panels.
-      // Build a set of their IDs so block messageIds from afterUser
-      // (which are stored under the user message id) are filtered out.
-      final assistantIds = {
-        for (final m in messages)
-          if (m.role == 'assistant' || m.role == 'character') m.id,
-      };
-      final blockIds = <String>{
-        for (final b in prev ?? const <InfoBlock>[]) b.messageId,
-        for (final b in next) b.messageId,
-      };
-      final allIds = assistantIds.union(blockIds.intersection(assistantIds));
-      // Deferred by a microtask: listeners are notified in subscription
-      // order, so when this one was added before the panel providers watched
-      // the blocks, reading them right away returns the list from before
-      // this change. The card then missed states such as "running" after a
-      // redraw tap, depending on when the chat last rebuilt (issue #839).
-      scheduleMicrotask(() {
-        if (bridge == null || !ready()) return;
-        for (final msgId in allIds) {
-          unawaited(onRefreshExtBlocksPanel(sid, msgId));
-        }
-      });
-      // A block shown inside the message changes the message's own text.
-      final b = bridge!;
-      for (final message in messagesWithChangedInlineBlocks(
-        preset: activeExtBlocksPreset(ref, charId),
-        messages: messages,
-        prev: prev ?? const [],
-        next: next,
-      )) {
-        unawaited(b.updateMessage(message));
-      }
-    });
-  }
-
-  void _listenExtSettingsAndPresets() {
-    // Blocks shown inside messages are part of their text: another set of
-    // them means every message is shown again.
-    void rerenderIfInlineChanged(
-      String? prevId,
-      List<ExtensionPreset> prevPresets,
-      String? nextId,
-      List<ExtensionPreset> nextPresets,
-    ) {
-      final card = cardBlocksOf(ref.read(characterByIdProvider(charId)));
-      String signature(String? id, List<ExtensionPreset> presets) {
-        final preset = id == null
-            ? null
-            : presets.firstWhereOrNull((p) => p.id == id);
-        return inlineExtBlocksSignature(
-          preset == null ? null : withCardBlocks(preset, card),
-        );
-      }
-
-      final b = bridge;
-      if (b == null) return;
-      if (signature(prevId, prevPresets) != signature(nextId, nextPresets)) {
-        unawaited(_rerenderAll(b));
-      }
-    }
-
-    ref.listen(extensionsSettingsProvider, (prev, next) {
-      if (bridge != null && ready()) {
-        unawaited(onSyncExtBlockPanels());
-        final presets = ref.read(extensionPresetsProvider);
-        rerenderIfInlineChanged(
-          prev?.activePresetId,
-          presets,
-          next.activePresetId,
-          presets,
-        );
-      }
-    });
-    ref.listen(extensionPresetsProvider, (prev, next) {
-      if (bridge != null && ready()) {
-        unawaited(onSyncExtBlockPanels());
-        final id = ref.read(extensionsSettingsProvider).activePresetId;
-        rerenderIfInlineChanged(id, prev ?? const [], id, next);
-      }
-    });
-    // The card's own blocks run alongside the preset's.
-    ref.listen(
-      characterByIdProvider(
-        charId,
-      ).select((character) => character?.extensions[cardBlocksKey]),
-      (prev, next) {
-        if (bridge == null || !ready()) return;
-        if (const DeepCollectionEquality().equals(prev, next)) return;
-        unawaited(onSyncExtBlockPanels());
-        final presets = ref.read(extensionPresetsProvider);
-        final id = ref.read(extensionsSettingsProvider).activePresetId;
-        final preset = id == null
-            ? null
-            : presets.firstWhereOrNull((p) => p.id == id);
-        if (preset == null) return;
-        String signature(Object? raw) => inlineExtBlocksSignature(
-          withCardBlocks(preset, decodeCardBlocks(raw)),
-        );
-        if (signature(prev) != signature(next)) {
-          unawaited(_rerenderAll(bridge!));
-        }
-      },
-    );
-  }
 }
 
 /// True when the two display-regex lists differ in a way a rendered message can

@@ -30,9 +30,6 @@ class SyncService {
   final SyncEmbeddingStore _embeddingRepo;
   final SyncImageStore _imageStorage;
   final SyncThemePresetStore _themePresetRepo;
-  final SyncExtensionPresetStore _extensionPresetRepo;
-  final SyncExtensionsSettingsStore _extensionsSettingsStore;
-  final SyncInfoBlockStore _infoBlockStore;
   final SyncTrackerSnapshotStore _trackerSnapshotStore;
   final SyncTrackerValueStore _trackerValueStore;
   final SyncStudioConfigStore _studioConfigStore;
@@ -107,9 +104,6 @@ class SyncService {
     required this._embeddingRepo,
     required this._imageStorage,
     required this._themePresetRepo,
-    required this._extensionPresetRepo,
-    required this._extensionsSettingsStore,
-    required this._infoBlockStore,
     required this._trackerSnapshotStore,
     required this._trackerValueStore,
     required this._studioConfigStore,
@@ -149,9 +143,6 @@ class SyncService {
     memoryBookRepo: _memoryBookRepo,
     lorebookRepo: _lorebookRepo,
     themePresetRepo: _themePresetRepo,
-    extensionPresetRepo: _extensionPresetRepo,
-    extensionsSettingsStore: _extensionsSettingsStore,
-    infoBlockStore: _infoBlockStore,
     trackerSnapshotStore: _trackerSnapshotStore,
     trackerValueStore: _trackerValueStore,
     studioConfigStore: _studioConfigStore,
@@ -180,9 +171,6 @@ class SyncService {
     _embeddingRepo,
     _imageStorage,
     _themePresetRepo,
-    _extensionPresetRepo,
-    _extensionsSettingsStore,
-    _infoBlockStore,
     _trackerSnapshotStore,
     _trackerValueStore,
     _studioConfigStore,

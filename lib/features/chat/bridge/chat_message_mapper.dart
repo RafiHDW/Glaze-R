@@ -7,7 +7,6 @@ import 'package:glaze_flutter/core/models/chat_message.dart';
 import 'package:glaze_flutter/core/models/persona.dart';
 import 'package:glaze_flutter/core/models/preset.dart';
 import 'package:glaze_flutter/core/utils/think_tags.dart';
-import 'package:glaze_flutter/features/extensions/services/ext_blocks_inline_display.dart';
 
 part 'chat_message_mapper.freezed.dart';
 
@@ -64,9 +63,8 @@ class ChatMessageMapper {
     Persona? persona,
     Map<String, String> sessionVars = const {},
     Map<String, String> globalVars = const {},
-    String inlineExtBlocks = '',
   }) {
-    final content = withInlineExtBlocks(m.content, inlineExtBlocks);
+    final content = m.content;
     if (character == null) return content;
     return replaceMacros(
       content,
@@ -115,7 +113,6 @@ class ChatMessageMapper {
     Persona? persona,
     Map<String, String> sessionVars = const {},
     Map<String, String> globalVars = const {},
-    String inlineExtBlocks = '',
     DisplayRegexResult? regexed,
   }) {
     final isAssistant = m.role == 'assistant' || m.role == 'character';
@@ -133,7 +130,6 @@ class ChatMessageMapper {
         persona: persona,
         sessionVars: sessionVars,
         globalVars: globalVars,
-        inlineExtBlocks: inlineExtBlocks,
       );
       if (displayRegexes != null && displayRegexes.isNotEmpty) {
         content = applyRegexes(

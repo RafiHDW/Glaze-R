@@ -96,15 +96,4 @@ const Map<String, HandlerSpec> bridgeHandlers = {
   'onImgVariant': HandlerSpec(HandlerKind.jsonObject),
   // Stop
   'onStop': HandlerSpec(HandlerKind.noArgs),
-  // Ext blocks
-  'onExtBlocksRunAll': HandlerSpec(HandlerKind.stringArg),
-  'onExtBlockStop': HandlerSpec(HandlerKind.imageAction),
-  'onExtBlockRegen': HandlerSpec(HandlerKind.imageAction),
-  'onExtBlockRegenImage': HandlerSpec(HandlerKind.imageAction),
-  'onExtBlockEdit': HandlerSpec(HandlerKind.imageAction),
-  'onExtBlockDelete': HandlerSpec(HandlerKind.imageAction),
-  'onExtBlockImgVariant': HandlerSpec(HandlerKind.jsonObject),
-  // Interactive panels
-  'onPanelResize': HandlerSpec(HandlerKind.jsonObject),
-  'onPanelEvent': HandlerSpec(HandlerKind.jsonObject),
 };

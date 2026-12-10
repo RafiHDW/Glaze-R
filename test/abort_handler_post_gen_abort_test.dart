@@ -7,18 +7,6 @@ import 'package:glaze_flutter/core/models/chat_message.dart';
 import 'package:glaze_flutter/features/chat/abort_handler.dart';
 import 'package:glaze_flutter/features/chat/chat_provider.dart';
 import 'package:glaze_flutter/features/chat/chat_state.dart';
-import 'package:glaze_flutter/features/extensions/services/extension_post_gen_service.dart';
-
-class _RecordingExtensionPostGenService extends ExtensionPostGenService {
-  _RecordingExtensionPostGenService(super.ref);
-
-  int cancelBlocksCalls = 0;
-
-  @override
-  void cancelBlocks() {
-    cancelBlocksCalls++;
-  }
-}
 
 class _AbortHarness {
   _AbortHarness(Ref ref, ChatState initialState, {this.mutationGate})
@@ -94,13 +82,7 @@ void main() {
         isPostGenRunning: true,
       );
       final harnessProvider = _abortHarnessProvider(initialState);
-      final container = ProviderContainer(
-        overrides: [
-          extensionPostGenServiceProvider.overrideWith(
-            (ref) => _RecordingExtensionPostGenService(ref),
-          ),
-        ],
-      );
+      final container = ProviderContainer();
       addTearDown(container.dispose);
       final harness = container.read(harnessProvider);
 
@@ -126,13 +108,7 @@ void main() {
         initialState,
         mutationGate: gate,
       );
-      final container = ProviderContainer(
-        overrides: [
-          extensionPostGenServiceProvider.overrideWith(
-            (ref) => _RecordingExtensionPostGenService(ref),
-          ),
-        ],
-      );
+      final container = ProviderContainer();
       addTearDown(container.dispose);
       final harness = container.read(harnessProvider);
       container.read(streamingStateProvider('char-1').notifier).state =
@@ -205,13 +181,7 @@ void main() {
         regenTargetId: restoration.id,
       );
       final harnessProvider = _abortHarnessProvider(initialState);
-      final container = ProviderContainer(
-        overrides: [
-          extensionPostGenServiceProvider.overrideWith(
-            (ref) => _RecordingExtensionPostGenService(ref),
-          ),
-        ],
-      );
+      final container = ProviderContainer();
       addTearDown(container.dispose);
       final harness = container.read(harnessProvider);
       harness.handler.restorationMessage = restoration;
@@ -260,13 +230,7 @@ void main() {
           regenTargetId: restoration.id,
         ),
       );
-      final container = ProviderContainer(
-        overrides: [
-          extensionPostGenServiceProvider.overrideWith(
-            (ref) => _RecordingExtensionPostGenService(ref),
-          ),
-        ],
-      );
+      final container = ProviderContainer();
       addTearDown(container.dispose);
       final harness = container.read(harnessProvider);
       harness.handler.restorationMessage = restoration;
@@ -324,13 +288,7 @@ void main() {
         ),
         mutationGate: gate,
       );
-      final container = ProviderContainer(
-        overrides: [
-          extensionPostGenServiceProvider.overrideWith(
-            (ref) => _RecordingExtensionPostGenService(ref),
-          ),
-        ],
-      );
+      final container = ProviderContainer();
       addTearDown(container.dispose);
       final harness = container.read(harnessProvider);
       harness.durableSession = _session([restoration]);
@@ -362,13 +320,7 @@ void main() {
         isPostGenRunning: true,
       );
       final harnessProvider = _abortHarnessProvider(initialState);
-      final container = ProviderContainer(
-        overrides: [
-          extensionPostGenServiceProvider.overrideWith(
-            (ref) => _RecordingExtensionPostGenService(ref),
-          ),
-        ],
-      );
+      final container = ProviderContainer();
       addTearDown(container.dispose);
       final harness = container.read(harnessProvider);
       harness.handler.restorationMessage = const ChatMessage(
@@ -389,26 +341,4 @@ void main() {
       expect(harness.persistedSessions, hasLength(1));
     },
   );
-
-  test('main Stop cancels active extension post-generation blocks', () async {
-    final harnessProvider = _abortHarnessProvider(
-      const ChatState(isPostGenRunning: true),
-    );
-    final container = ProviderContainer(
-      overrides: [
-        extensionPostGenServiceProvider.overrideWith(
-          (ref) => _RecordingExtensionPostGenService(ref),
-        ),
-      ],
-    );
-    addTearDown(container.dispose);
-    final harness = container.read(harnessProvider);
-    final postGenService =
-        container.read(extensionPostGenServiceProvider)
-            as _RecordingExtensionPostGenService;
-
-    await harness.handler.abortGeneration();
-
-    expect(postGenService.cancelBlocksCalls, 1);
-  });
 }
