@@ -5,7 +5,6 @@ import 'package:glaze_flutter/core/llm/studio/studio_stream_interceptor.dart';
 import 'package:glaze_flutter/core/models/api_config.dart';
 import 'package:glaze_flutter/core/models/character.dart';
 import 'package:glaze_flutter/core/models/chat_message.dart';
-import 'package:glaze_flutter/features/chat/services/stream_generation_service.dart';
 
 ChatMessage _msg(String id, {bool isHidden = false}) =>
     ChatMessage(id: id, role: 'user', content: 'text $id', isHidden: isHidden);
@@ -133,7 +132,7 @@ void main() {
     });
 
     test('zero finalContextSize means no count cap', () {
-      final ids = StreamGenerationService.computeStudioFinalVisibleMessageIds([
+      final ids = StudioStreamInterceptor.computeStudioFinalVisibleMessageIds([
         _msg('m1'),
         _msg('m2'),
       ], 0);
@@ -141,7 +140,7 @@ void main() {
     });
 
     test('negative finalContextSize means no count cap', () {
-      final ids = StreamGenerationService.computeStudioFinalVisibleMessageIds([
+      final ids = StudioStreamInterceptor.computeStudioFinalVisibleMessageIds([
         _msg('m1'),
       ], -5);
       expect(ids, {'m1'});
@@ -149,7 +148,7 @@ void main() {
 
     test('returns all non-hidden ids when contextSize >= history length', () {
       final history = [_msg('m1'), _msg('m2'), _msg('m3')];
-      final ids = StreamGenerationService.computeStudioFinalVisibleMessageIds(
+      final ids = StudioStreamInterceptor.computeStudioFinalVisibleMessageIds(
         history,
         10,
       );
@@ -164,7 +163,7 @@ void main() {
         _msg('m4'),
         _msg('m5'),
       ];
-      final ids = StreamGenerationService.computeStudioFinalVisibleMessageIds(
+      final ids = StudioStreamInterceptor.computeStudioFinalVisibleMessageIds(
         history,
         3,
         historyWindowStartMessageId: 'm3',
@@ -180,7 +179,7 @@ void main() {
         _msg('h2', isHidden: true),
         _msg('m3'),
       ];
-      final ids = StreamGenerationService.computeStudioFinalVisibleMessageIds(
+      final ids = StudioStreamInterceptor.computeStudioFinalVisibleMessageIds(
         history,
         2,
         historyWindowStartMessageId: 'm2',
@@ -190,7 +189,7 @@ void main() {
 
     test('all hidden messages returns empty set', () {
       final history = [_msg('h1', isHidden: true), _msg('h2', isHidden: true)];
-      final ids = StreamGenerationService.computeStudioFinalVisibleMessageIds(
+      final ids = StudioStreamInterceptor.computeStudioFinalVisibleMessageIds(
         history,
         5,
       );
@@ -198,7 +197,7 @@ void main() {
     });
 
     test('single message with contextSize 1', () {
-      final ids = StreamGenerationService.computeStudioFinalVisibleMessageIds([
+      final ids = StudioStreamInterceptor.computeStudioFinalVisibleMessageIds([
         _msg('only'),
       ], 1);
       expect(ids, {'only'});
@@ -206,7 +205,7 @@ void main() {
 
     test('does not rotate an uninitialized window before commit', () {
       final huge = List.filled(250000, 'x').join();
-      final ids = StreamGenerationService.computeStudioFinalVisibleMessageIds(
+      final ids = StudioStreamInterceptor.computeStudioFinalVisibleMessageIds(
         [
           _msg('old'),
           ChatMessage(

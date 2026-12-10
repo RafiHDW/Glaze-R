@@ -4,13 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/llm/generation_phase.dart';
 import '../../core/models/chat_message.dart';
 import '../../core/plugins/plugin_hooks.dart';
-import '../../core/state/card_rewriter_providers.dart';
 import '../extensions/services/extension_post_gen_service.dart';
 import 'chat_provider.dart' show streamingStateProvider;
 import 'state/generation_phase_provider.dart';
-import 'state/post_cleaner_state_provider.dart'
-    show PostCleanerState, cleanerCancelTokenProvider, postCleanerStateProvider;
-import 'state/studio_cycle_state_provider.dart';
 import 'chat_session_service.dart';
 import 'chat_state.dart';
 import 'services/abort_planner.dart';
@@ -108,16 +104,6 @@ class AbortHandler {
         const StreamingState();
   }
 
-  void clearStudioCycle() {
-    if (!_ref.mounted) return;
-    final cur = _ref.read(studioCycleStateProvider);
-    if (cur.phase == StudioCyclePhase.running ||
-        cur.phase == StudioCyclePhase.writingFinal) {
-      _ref.read(studioCycleStateProvider.notifier).state =
-          const StudioCycleState.idle();
-    }
-  }
-
   /// Completes once no stop is being made durable — immediately when none is.
   /// New runs await this so a send tapped right after Stop is queued behind
   /// the stop's write instead of racing it.
@@ -149,20 +135,7 @@ class AbortHandler {
     _cancelToken = null;
     _imgGenCancelToken?.cancel();
     _imgGenCancelToken = null;
-    // Cancel any in-flight post-gen work (cleaner, fact-checker, ledger).
-    // The ledger shares the cleaner's CancelToken, so one cancel covers both.
-    final cleanerToken = _ref.read(cleanerCancelTokenProvider);
-    if (cleanerToken != null && !cleanerToken.isCancelled) {
-      cleanerToken.cancel('User aborted post-gen');
-    }
-    _ref.read(cleanerCancelTokenProvider.notifier).state = null;
     _ref.read(extensionPostGenServiceProvider).cancelBlocks();
-    final sessionId = _getState().value?.session?.id;
-    if (sessionId != null) {
-      _ref.read(automatedCardEvolutionServiceProvider).cancelSession(sessionId);
-    }
-    _ref.read(postCleanerStateProvider.notifier).state =
-        const PostCleanerState.idle();
     final abortGenId = _activeGenId;
 
     final current = _getState().value;
@@ -197,7 +170,6 @@ class AbortHandler {
         ),
       );
       clearStreaming();
-      clearStudioCycle();
       setGenerationPhase(_ref, _charId, GenerationPhase.idle);
       try {
         final durableSession = plan == null ? null : await plan.persist();
@@ -250,7 +222,6 @@ class AbortHandler {
       }
     } else {
       clearStreaming();
-      clearStudioCycle();
       if (current != null && current.isGeneratingImage) {
         _setState(AsyncData(current.copyWith(isGeneratingImage: false)));
       }
