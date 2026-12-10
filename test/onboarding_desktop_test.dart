@@ -49,7 +49,7 @@ void main() {
         await pumpDesktop(tester, const OnboardingScreen());
 
         expect(find.byType(OnboardingDesktopWizard), findsOneWidget);
-        expect(find.text('Welcome\nto Glaze'), findsOneWidget);
+        expect(find.text('Welcome\nto Glaze-R'), findsOneWidget);
         expect(find.byType(BottomSheet), findsNothing);
       },
       variant: const TargetPlatformVariant({TargetPlatform.windows}),
@@ -62,12 +62,12 @@ void main() {
 
         await tester.tap(find.text('Next'));
         await settleRoute(tester);
-        expect(find.text('Glaze Features'), findsOneWidget);
+        expect(find.text('Make It Yours'), findsOneWidget);
 
         // Back returns to the first slide.
-        await tester.tap(find.byIcon(Icons.arrow_back).first);
+        await tester.tap(find.byIcon(Icons.arrow_back_rounded).first);
         await settleRoute(tester);
-        expect(find.text('Welcome\nto Glaze'), findsOneWidget);
+        expect(find.text('Welcome\nto Glaze-R'), findsOneWidget);
       },
       variant: const TargetPlatformVariant({TargetPlatform.windows}),
     );
@@ -93,10 +93,10 @@ void main() {
       (tester) async {
         await pumpDesktop(tester, const OnboardingScreen());
 
-        await tester.tap(find.text('Skip Onboarding'));
+        await tester.tap(find.text('Skip Setup'));
         await settleRoute(tester);
 
-        expect(find.text('Skip Onboarding?'), findsOneWidget);
+        expect(find.text('Skip Setup?'), findsOneWidget);
         expect(find.byType(GlazeSheetWindow), findsOneWidget);
         expect(find.byType(BottomSheet), findsNothing);
       },

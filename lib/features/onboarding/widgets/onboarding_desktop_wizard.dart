@@ -2,40 +2,23 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../../shared/theme/app_colors.dart';
-import 'onboarding_widgets.dart';
+import '../../../shared/theme/ui_scale.dart';
+import '../../../shared/widgets/glass_surface.dart';
+import 'onboarding_chrome.dart';
 
-/// Desktop onboarding — a 1:1 port of the Vue wizard (`OnboardingView.vue`,
-/// `.desktop-layout`).
-///
-/// The phone flow stacks everything into one scrolling column under a stories
-/// bar. On a wide window that leaves a narrow ribbon of content in the middle
-/// of an empty screen, so the desktop build instead centres a fixed card and
-/// splits it in two: a visual pane carrying the slide's icon, and a content
-/// pane with the title, description, whatever the slide offers, and the
-/// primary button pinned to its bottom.
+/// Wide-window split onboarding card: a left visual pane and a right action
+/// pane with the step title, description, interactive controls, and footer CTA.
 class OnboardingDesktopWizard extends StatelessWidget {
-  /// Zero-based index of the visible slide, and how many there are — together
-  /// they drive the stories bar in the top bar.
   final int slideIndex;
   final int slideCount;
-
   final IconData icon;
   final String title;
   final String? description;
-
-  /// Slide-specific content under the description: the info-block list, the
-  /// single action card, or the chat-layout picker. Null on a slide that is
-  /// only a title and a description.
   final Widget? body;
-
+  final Widget? visual;
   final String buttonLabel;
   final VoidCallback onNext;
-
-  /// Null on the first slide, where there is nothing to go back to. The button
-  /// keeps its slot either way so the stories bar does not shift.
   final VoidCallback? onBack;
-
-  /// Null on the last slide, which has nothing left to skip.
   final VoidCallback? onSkip;
 
   const OnboardingDesktopWizard({
@@ -46,19 +29,21 @@ class OnboardingDesktopWizard extends StatelessWidget {
     required this.title,
     required this.description,
     required this.body,
+    this.visual,
     required this.buttonLabel,
     required this.onNext,
     required this.onBack,
     required this.onSkip,
   });
 
-  /// `.onboarding-card { width: min(1180px, 100%); height: min(820px, …) }`.
-  static const double _cardMaxWidth = 1180;
-  static const double _cardMaxHeight = 820;
+  static const double _cardMaxWidth = 1040;
+  static const double _cardMaxHeight = 760;
 
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
+    final cs = context.cs;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Center(
       child: Padding(
@@ -66,27 +51,22 @@ class OnboardingDesktopWizard extends StatelessWidget {
         child: SizedBox(
           width: size.width.clamp(0.0, _cardMaxWidth),
           height: (size.height - 40).clamp(0.0, _cardMaxHeight),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: context.cs.surface.withValues(alpha: 0.96),
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.2),
-                  blurRadius: 40,
-                  offset: const Offset(0, 16),
-                ),
-              ],
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(18),
-              child: Column(
-                children: [
-                  _buildTopBar(),
-                  Expanded(child: _buildSlide(context)),
-                ],
+          child: GlassSurface(
+            borderRadius: context.glazeBorderRadius(kGlazeSheetRadius),
+            tint: cs.surface,
+            border: Border.all(color: cs.outlineVariant),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: isDark ? 0.28 : 0.10),
+                blurRadius: 32,
+                offset: const Offset(0, 12),
               ),
+            ],
+            child: Column(
+              children: [
+                _buildTopBar(),
+                Expanded(child: _buildSlide(context)),
+              ],
             ),
           ),
         ),
@@ -94,8 +74,6 @@ class OnboardingDesktopWizard extends StatelessWidget {
     );
   }
 
-  /// `.onboarding-topbar` — back button, then the stories bar filling the
-  /// rest, with the skip affordance at the far end.
   Widget _buildTopBar() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
@@ -103,13 +81,11 @@ class OnboardingDesktopWizard extends StatelessWidget {
         height: 42,
         child: Row(
           children: [
-            // The slot is held even on the first slide (`.nav-back-btn` starts
-            // at width 0 but keeps its place), so the bar does not jump.
             SizedBox(
               width: 42,
               child: onBack == null
                   ? null
-                  : OnboardingGlassBackButton(onTap: onBack!),
+                  : OnboardingBackButton(onTap: onBack!),
             ),
             const SizedBox(width: 16),
             Expanded(
@@ -128,14 +104,13 @@ class OnboardingDesktopWizard extends StatelessWidget {
     );
   }
 
-  /// `.wizard-layout` — the visual pane at `0.95fr`, the content at `1.15fr`.
   Widget _buildSlide(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 18, 24, 24),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(flex: 95, child: _buildVisual(context)),
+          Expanded(flex: 90, child: _buildVisual(context)),
           const SizedBox(width: 28),
           Expanded(flex: 115, child: _buildContent(context)),
         ],
@@ -143,47 +118,51 @@ class OnboardingDesktopWizard extends StatelessWidget {
     );
   }
 
-  /// `.wizard-visual` — a tinted panel holding the slide's icon.
   Widget _buildVisual(BuildContext context) {
+    final cs = context.cs;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.03),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
+        color: cs.surfaceContainerLow,
+        borderRadius: context.glazeBorderRadius(kGlazeCardRadius),
+        border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.7)),
       ),
-      child: Center(child: OnboardingIconBubble(icon: icon)),
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Center(child: visual ?? OnboardingIconBubble(icon: icon)),
+      ),
     );
   }
 
   Widget _buildContent(BuildContext context) {
+    final cs = context.cs;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.only(top: 20, right: 8),
+            padding: const EdgeInsets.only(top: 16, right: 8),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   title.tr(),
-                  style: const TextStyle(
-                    fontSize: 38,
+                  style: TextStyle(
+                    fontSize: 34,
                     fontWeight: FontWeight.w800,
-                    color: Colors.white,
-                    height: 1.12,
+                    color: cs.onSurface,
+                    height: 1.14,
                   ),
                 ),
                 if (description != null) ...[
                   const SizedBox(height: 12),
                   ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 640),
+                    constraints: const BoxConstraints(maxWidth: 600),
                     child: Text(
                       description!.tr(),
                       style: TextStyle(
-                        fontSize: 16,
-                        height: 1.6,
-                        color: context.cs.onSurfaceVariant,
+                        fontSize: 15.5,
+                        height: 1.55,
+                        color: cs.onSurfaceVariant,
                       ),
                     ),
                   ),
@@ -193,9 +172,8 @@ class OnboardingDesktopWizard extends StatelessWidget {
             ),
           ),
         ),
-        // `.onboarding-footer` — the primary button spans the content pane.
         Padding(
-          padding: const EdgeInsets.only(top: 16, right: 8),
+          padding: const EdgeInsets.only(top: 12, right: 8),
           child: OnboardingPrimaryButton(label: buttonLabel, onTap: onNext),
         ),
       ],
