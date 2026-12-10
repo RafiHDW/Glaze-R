@@ -107,8 +107,7 @@ void showLayoutPicker(BuildContext context, WidgetRef ref) {
   showChatLayoutPicker(
     context,
     current: preset.chatLayout,
-    onSelect: (layout) => ref
-        .read(themeProvider.notifier)
-        .updatePreset(preset.copyWith(chatLayout: layout)),
+    onSelect: (layout) =>
+        ref.read(themeProvider.notifier).setChatLayout(layout),
   );
 }
