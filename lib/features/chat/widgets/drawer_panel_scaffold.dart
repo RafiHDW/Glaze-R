@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../../shared/theme/app_colors.dart';
+import '../../../shared/theme/surface_colors.dart';
 import '../../../shared/widgets/glaze_spinner.dart';
 import '../../../shared/widgets/swipe_tab_switcher.dart' show kSwipeDevices;
 import '../../../shared/widgets/top_edge_blur.dart';
@@ -23,17 +23,10 @@ const double kDrawerHandleHeight = 4;
 /// soft-edge blur and the header slot; the tab bodies hosted inside supply
 /// their own content and, while they are still loading, their own
 /// [PanelLoadingOverlay].
-///
-/// Background is intentionally hardcoded to [Color(0xFF1E1E1E)] so the panel
-/// is always dark regardless of the active theme. [GlazeColors.charBubble]
-/// is the chat-bubble colour and must not drive panel backgrounds — themes
-/// with a light charBubbleColor (e.g. Fox) would otherwise produce a
-/// white/bright panel.
 class DrawerPanelScaffold extends StatelessWidget {
   final Widget content;
   final Widget? header;
   final bool disableEffects;
-  final Color? scrimColor;
 
   /// Called when the user swipes down on the drag handle. When null the
   /// handle is purely decorative (e.g. desktop sidebar hosting).
@@ -52,7 +45,6 @@ class DrawerPanelScaffold extends StatelessWidget {
     required this.content,
     this.header,
     this.disableEffects = false,
-    this.scrimColor,
     this.onDismiss,
     this.showTopBorder = true,
     this.showHandle = true,
@@ -62,9 +54,9 @@ class DrawerPanelScaffold extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: const Color(0xFF1E1E1E),
+        color: context.surfaces.elevatedSurface,
         border: showTopBorder
-            ? Border(top: BorderSide(color: context.cs.outlineVariant))
+            ? Border(top: BorderSide(color: context.surfaces.hairlineBorder))
             : null,
       ),
       child: Stack(
@@ -74,14 +66,24 @@ class DrawerPanelScaffold extends StatelessWidget {
               enabled: !disableEffects,
               height: 68,
               sigma: 24,
-              tintColor: (scrimColor ?? const Color(0xFF1E1E1E)).withValues(
+              tintColor: context.surfaces.elevatedSurface.withValues(
                 alpha: 0.88,
               ),
               child: content,
             ),
           ),
           if (header != null)
-            Positioned(top: 0, left: 0, right: 0, child: header!),
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: ColoredBox(
+                color: disableEffects
+                    ? context.surfaces.elevatedSurface
+                    : Colors.transparent,
+                child: header!,
+              ),
+            ),
           // Above the header in the stack, so it is hit-tested first. The
           // header's tab strip is opaque and spans the full width, and a
           // Stack stops at the first child that reports a hit — leaving the

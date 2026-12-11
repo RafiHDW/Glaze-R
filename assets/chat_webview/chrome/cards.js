@@ -386,11 +386,12 @@ export function createCards(ctx) {
   /** Where the cards sit: under the header, inside the chat column. */
   function place() {
     const layout = ctx.layout;
-    const top = (layout.safeTop || 0) + 10 + HEADER_HEIGHT + HEADER_GAP;
+    const top = (layout.headerInset ?? ((layout.safeTop || 0) + 10 + HEADER_HEIGHT)) + HEADER_GAP;
     const side = px(12 + (layout.gutter || 0));
     css(root, 'top', px(top));
     css(root, 'left', side);
     css(root, 'right', side);
+    css(root, 'visibility', layout.headerHidden ? 'hidden' : null);
     if (!card) return;
     // Hides with the header: the same curve, and the same distance in pixels
     // as the header travels (one and a half times its slot), so the two go

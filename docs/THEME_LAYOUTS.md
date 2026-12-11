@@ -12,6 +12,10 @@ The engine is `assets/chat_webview/chrome/template.js`; the message side is
 `assets/chat_webview/renderer/theme_layout.js`, the chrome side
 `assets/chat_webview/chrome/skin.js`.
 
+Live chat uses native Flutter for its header, composer, and drawer. Their HTML
+templates still render in the theme preview. Message layouts, chat CSS, and
+styles for the page's remaining cards and scroll controls still apply in chat.
+
 ## File format
 
 ```json

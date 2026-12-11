@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:desktop_drop/desktop_drop.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
@@ -13,8 +14,10 @@ import '../../../core/platform/clipboard_images.dart';
 import '../../../core/platform/haptics.dart';
 import '../../../core/plugins/plugin_hooks.dart';
 import '../../../core/utils/text_insert.dart';
+import '../../../shared/shell/desktop/desktop_file_drop.dart';
 import '../../../shared/shell/desktop/desktop_layout_provider.dart';
 import '../../../shared/theme/app_colors.dart';
+import '../../../shared/theme/surface_colors.dart';
 import '../../../shared/theme/theme_preset.dart';
 import '../../../shared/theme/theme_provider.dart';
 import '../../../shared/widgets/fullscreen_editor.dart';
@@ -32,6 +35,7 @@ import '../services/drawer_item_launcher.dart';
 import '../state/chat_drawer_editing_provider.dart';
 import 'action_glyph.dart';
 import 'chat_blur_region_tracker.dart';
+import 'chat_composer_surface.dart';
 import 'magic_drawer_catalog.dart';
 import 'magic_drawer_widgets.dart';
 
@@ -101,6 +105,7 @@ class ChatInputBar extends ConsumerStatefulWidget {
   final int searchCurrentIndex;
   final VoidCallback? onSearchNext;
   final VoidCallback? onSearchPrev;
+  final VoidCallback? onCloseSearch;
 
   final bool isSelectionMode;
   final int selectedCount;
@@ -168,6 +173,7 @@ class ChatInputBar extends ConsumerStatefulWidget {
     this.searchCurrentIndex = 0,
     this.onSearchNext,
     this.onSearchPrev,
+    this.onCloseSearch,
     this.isSelectionMode = false,
     this.selectedCount = 0,
     this.onCancelSelection,
@@ -180,7 +186,7 @@ class ChatInputBar extends ConsumerStatefulWidget {
     this.isEditingMessage = false,
     this.charId,
     this.beforeGeneration,
-    this.blurViaWebView = true,
+    this.blurViaWebView = false,
     this.backdropKey,
   });
 
@@ -192,7 +198,11 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar> {
   static const double _keyboardDismissDragThreshold = 28;
 
   late final TextEditingController _controller;
+  late String _lastText;
   final _guidanceController = TextEditingController();
+  final _guidanceFocus = FocusNode();
+  final _dropOwner = Object();
+  bool _draggingFiles = false;
   bool _guidanceMode = false;
   Timer? _debounce;
   final _internalFocusNode = FocusNode();
@@ -229,13 +239,15 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar> {
   @override
   void initState() {
     super.initState();
-    _controller = TextEditingController(text: widget.initialDraft);
+    _lastText = widget.initialDraft;
+    _controller = TextEditingController(text: _lastText);
     _controller.addListener(_onTextChanged);
     // The send button's glyph and tap depend on whether an instruction is
     // typed, so the field has to rebuild the bar as it changes — otherwise the
     // button only catches up on whatever unrelated rebuild comes next.
     _guidanceController.addListener(_onGuidanceChanged);
     _updateFocusNodeHandler();
+    _guidanceFocus.addListener(_onFocusChanged);
     // Attach / fullscreen / guidance act on the controllers this State owns, so
     // the drawer cannot run them itself once one of their cards is sitting in
     // its Actions grid. Hand it a way in.
@@ -272,7 +284,9 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar> {
   }
 
   void _onTextChanged() {
-    if (_debounce?.isActive ?? false) _debounce!.cancel();
+    if (_lastText == _controller.text) return;
+    _lastText = _controller.text;
+    _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 500), () {
       // Do not persist streamed impersonation text as the user's draft.
       if (mounted && !_isImpersonating) {
@@ -355,6 +369,38 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar> {
       if (!mounted) return;
       if (bytes == null) continue;
       await _insertPluginFile(plugins, file.name, bytes);
+    }
+  }
+
+  Future<void> _onDesktopDrop(DropDoneDetails details) async {
+    if (!DesktopLocalFileDrop.ownsPosition(
+      context,
+      details.globalPosition,
+      owner: _dropOwner,
+    )) {
+      return;
+    }
+    final images = details.files
+        .where((file) => _isImageName(file.name))
+        .toList();
+    if (images.isEmpty || _atAttachmentLimit()) return;
+    final slots = _remainingAttachmentSlots;
+    final attachments = <ClipboardImage>[];
+    for (final file in images.take(slots)) {
+      try {
+        final bytes = await file.readAsBytes();
+        if (!mounted) return;
+        if (bytes.isNotEmpty) {
+          attachments.add(
+            ClipboardImage.fromBytes(bytes, sourcePath: file.path),
+          );
+        }
+      } catch (error) {
+        debugPrint('[ChatInputBar] attachment read failed: $error');
+      }
+    }
+    if (mounted) {
+      _addAttachments(attachments, droppedByLimit: images.length > slots);
     }
   }
 
@@ -482,13 +528,31 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar> {
         old.focusNode != widget.focusNode) {
       // A swapped-in host node leaves the old one holding a handler that
       // closes over this State.
-      if (old.focusNode != widget.focusNode) old.focusNode?.onKeyEvent = null;
+      if (old.focusNode != widget.focusNode) {
+        (old.focusNode ?? _internalFocusNode)
+          ..onKeyEvent = null
+          ..removeListener(_onFocusChanged);
+      }
       _updateFocusNodeHandler();
     }
   }
 
   void _updateFocusNodeHandler() {
-    _effectiveFocusNode.onKeyEvent = _handleComposerKey;
+    _effectiveFocusNode
+      ..onKeyEvent = _handleComposerKey
+      ..removeListener(_onFocusChanged)
+      ..addListener(_onFocusChanged);
+  }
+
+  void _onFocusChanged() {
+    if (!mounted) return;
+    if (!_effectiveFocusNode.hasFocus &&
+        !_isImpersonating &&
+        _debounce?.isActive == true) {
+      _debounce?.cancel();
+      widget.onDraftChanged?.call(_controller.text);
+    }
+    setState(() {});
   }
 
   /// Hardware-keyboard handling for the composer: Enter sends (host node only,
@@ -627,6 +691,11 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar> {
     _debounce?.cancel();
     _controller.dispose();
     _guidanceController.dispose();
+    _guidanceFocus.dispose();
+    _effectiveFocusNode.removeListener(_onFocusChanged);
+    if (_effectiveFocusNode.onKeyEvent == _handleComposerKey) {
+      _effectiveFocusNode.onKeyEvent = null;
+    }
     _internalFocusNode.dispose();
     super.dispose();
   }
@@ -742,6 +811,7 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar> {
       }
     } finally {
       _isDispatchingSend = false;
+      if (mounted) setState(() {});
     }
     if (!mounted || accepted) return accepted;
     _restoreComposedPayload(
@@ -859,6 +929,7 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar> {
 
     final button = _CircleBtn(
       icon: resolved.icon,
+      label: resolved.label,
       glyph: resolved.glyph,
       // Edit mode is for arranging the row, not for firing it: a tap that both
       // reorders and sends would be a trap.
@@ -928,6 +999,7 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar> {
             // rect into the WebView would only chase it.
             child: _CircleBtn(
               icon: resolved.icon,
+              label: resolved.label,
               glyph: resolved.glyph,
               color: resolved.color,
               batterySaver: widget.batterySaver,
@@ -992,6 +1064,15 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar> {
     }
 
     final button = _SendBtn(
+      label: isGenerating
+          ? 'btn_stop_generation'.tr()
+          : idle
+          ? emptyAction?.label ?? 'btn_impersonate'.tr()
+          : guidanceOnly
+          ? 'btn_impersonate'.tr()
+          : 'btn_send'.tr(),
+      stopping: isGenerating,
+      sending: hasContent && !guidanceOnly && !isGenerating,
       icon: isGenerating
           ? Icons.stop_rounded
           : guidanceOnly
@@ -1103,6 +1184,7 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar> {
         if (reply == null) return null;
         return _ResolvedPin(
           icon: reply.icon,
+          label: reply.label,
           onTap: () => _sendQuickReply(reply),
         );
       case ComposerPinKind.tool:
@@ -1113,6 +1195,7 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar> {
         if (charId == null || def == null) return null;
         return _ResolvedPin(
           icon: def.icon,
+          label: def.label,
           onTap: () => DrawerItemLauncher(
             ref: ref,
             charId: charId,
@@ -1131,16 +1214,26 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar> {
         if (widget.onMagicDrawer == null) return null;
         return _ResolvedPin(
           icon: action.icon,
+          label: action.label,
           onTap: widget.onMagicDrawer,
           color: widget.isDrawerOpen ? Colors.amber : null,
         );
       case ComposerAction.attach:
-        return _ResolvedPin(icon: action.icon, onTap: _pickImages);
+        return _ResolvedPin(
+          icon: action.icon,
+          label: action.label,
+          onTap: _pickImages,
+        );
       case ComposerAction.fullscreen:
-        return _ResolvedPin(icon: action.icon, onTap: _openFullscreenEditor);
+        return _ResolvedPin(
+          icon: action.icon,
+          label: action.label,
+          onTap: _openFullscreenEditor,
+        );
       case ComposerAction.guidance:
         return _ResolvedPin(
           icon: action.icon,
+          label: action.label,
           onTap: _toggleGuidance,
           color: _guidanceMode ? Colors.orange : null,
         );
@@ -1156,6 +1249,7 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar> {
         }
         return _ResolvedPin(
           icon: action.icon,
+          label: action.label,
           glyph: action.glyph,
           onTap: () => _insertSurround(token),
         );
@@ -1198,23 +1292,27 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar> {
                 // Guidance was only dismissable from whichever button had
                 // opened it — a composer action that may be pinned anywhere,
                 // or the drawer.
-                MouseRegion(cursor: SystemMouseCursors.click, child: GestureDetector(
-                  onTap: _toggleGuidance,
-                  behavior: HitTestBehavior.opaque,
-                  child: Padding(
-                    padding: const EdgeInsets.all(6),
-                    child: Icon(
-                      Icons.close_rounded,
-                      size: 16,
-                      color: accent.withValues(alpha: 0.7),
+                MouseRegion(
+                  cursor: SystemMouseCursors.click,
+                  child: GestureDetector(
+                    onTap: _toggleGuidance,
+                    behavior: HitTestBehavior.opaque,
+                    child: Padding(
+                      padding: const EdgeInsets.all(6),
+                      child: Icon(
+                        Icons.close_rounded,
+                        size: 16,
+                        color: accent.withValues(alpha: 0.7),
+                      ),
                     ),
-                  )),
+                  ),
                 ),
               ],
             ),
           ),
           TextField(
             controller: _guidanceController,
+            focusNode: _guidanceFocus,
             maxLines: 3,
             minLines: 1,
             textCapitalization: TextCapitalization.sentences,
@@ -1298,21 +1396,120 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar> {
     }
   }
 
-  /// Wraps a surface that floats directly over the chat WebView. Where the
-  /// blur is mirrored into the page, the surface's rect has to be tracked for
-  /// the bridge; where Flutter blurs the WebView itself there is nothing to
-  /// mirror, and the tracker is left out entirely.
-  Widget _floatingChrome({
-    required String id,
-    required double radius,
-    required Widget child,
+  Widget _modeBar(List<Widget> actions, String status, {Widget? leading}) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+      child: ChatComposerSurface(
+        blurViaWebView: widget.blurViaWebView,
+        backdropKey: widget.backdropKey,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+            child: Row(
+              children: [
+                ?leading,
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    status,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                ),
+                ...actions,
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _modeAction(
+    IconData icon,
+    String label,
+    VoidCallback? onPressed, {
+    Color? color,
   }) {
-    if (!widget.blurViaWebView) return child;
-    return BlurRegionTracker(id: id, radius: radius, child: child);
+    return IconButton(
+      icon: Icon(icon, size: 20),
+      color: color,
+      tooltip: label,
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints.tightFor(width: 40, height: 44),
+      onPressed: onPressed,
+    );
+  }
+
+  Widget _buildSearchBar() {
+    return _modeBar(
+      [
+        _modeAction(
+          Icons.keyboard_arrow_up,
+          MaterialLocalizations.of(context).previousPageTooltip,
+          widget.onSearchPrev,
+        ),
+        _modeAction(
+          Icons.keyboard_arrow_down,
+          MaterialLocalizations.of(context).nextPageTooltip,
+          widget.onSearchNext,
+        ),
+        if (widget.onCloseSearch != null)
+          _modeAction(Icons.close, 'btn_close'.tr(), widget.onCloseSearch),
+      ],
+      widget.searchMatchCount > 0
+          ? '${widget.searchCurrentIndex + 1} / ${widget.searchMatchCount}'
+          : 'search_no_results'.tr(),
+      leading: Icon(Icons.search, size: 18, color: context.cs.primary),
+    );
+  }
+
+  Widget _buildSelectionBar() {
+    return _modeBar(
+      [
+        _modeAction(
+          Icons.keyboard_double_arrow_up,
+          'chat_select_above'.tr(),
+          widget.onSelectAbove,
+        ),
+        _modeAction(
+          Icons.keyboard_double_arrow_down,
+          'chat_select_below'.tr(),
+          widget.onSelectBelow,
+        ),
+        if (widget.onHideSelected != null)
+          _modeAction(
+            widget.allSelectedHidden ? Icons.visibility : Icons.visibility_off,
+            widget.allSelectedHidden
+                ? 'action_unhide_msg'.tr()
+                : 'action_hide_msg'.tr(),
+            widget.selectedCount > 0 ? widget.onHideSelected : null,
+          ),
+        if (widget.canDeleteSelected)
+          _modeAction(
+            Icons.delete,
+            'action_delete'.tr(),
+            widget.selectedCount > 0 ? widget.onDeleteSelected : null,
+            color: context.cs.error,
+          ),
+      ],
+      '${widget.selectedCount} ${'selected_count'.tr()}',
+      leading: _modeAction(
+        Icons.close,
+        'btn_close'.tr(),
+        widget.onCancelSelection,
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    _listenImpersonation();
+    if (widget.showSearchControls) return _buildSearchBar();
+    if (widget.isSelectionMode) return _buildSelectionBar();
+
     final preset = ref.watch(themeProvider.select((s) => s.activePreset));
     final scale = preset.uiFontSize is num
         ? preset.uiFontSizeValue / 15.0
@@ -1322,174 +1519,12 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar> {
     final secondaryColor =
         preset.uiTextGrayParsed ?? context.cs.onSurfaceVariant;
     final uiBorder = _uiBorder(context, preset);
-
-    _listenImpersonation();
-
-    if (widget.showSearchControls) {
-      final searchContent = _floatingChrome(
-        id: 'input-pill',
-        radius: 28,
-        child: GlassSurface(
-          enableRipple: true,
-          blurViaWebView: widget.blurViaWebView,
-          backdropKey: widget.backdropKey,
-          borderRadius: BorderRadius.circular(28),
-          tint: context.cs.surface,
-          border: uiBorder,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 56),
-            child: Row(
-              children: [
-                const SizedBox(width: 18),
-                Icon(Icons.search, size: 20, color: context.cs.primary),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    widget.searchMatchCount > 0
-                        ? '${widget.searchCurrentIndex + 1} of ${widget.searchMatchCount} matches'
-                        : 'search_no_results'.tr(),
-                    style: TextStyle(
-                      color: textColor,
-                      fontSize: 16 * scale,
-                      letterSpacing: letterSpacing,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                IconButton(
-                  icon: Icon(
-                    Icons.keyboard_arrow_up,
-                    size: 24,
-                    color: textColor,
-                  ),
-                  onPressed: widget.onSearchPrev,
-                ),
-                IconButton(
-                  icon: Icon(
-                    Icons.keyboard_arrow_down,
-                    size: 24,
-                    color: textColor,
-                  ),
-                  onPressed: widget.onSearchNext,
-                ),
-                const SizedBox(width: 8),
-              ],
-            ),
-          ),
-        ),
-      );
-      return SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          child: Material(
-            color: Colors.transparent,
-            elevation: 0,
-            borderRadius: BorderRadius.circular(28),
-            child: searchContent,
-          ),
-        ),
-      );
-    }
-
-    if (widget.isSelectionMode) {
-      final selectionContent = _floatingChrome(
-        id: 'input-pill',
-        radius: 28,
-        child: GlassSurface(
-          enableRipple: true,
-          blurViaWebView: widget.blurViaWebView,
-          backdropKey: widget.backdropKey,
-          borderRadius: BorderRadius.circular(28),
-          tint: context.cs.surface,
-          border: uiBorder,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 56),
-            child: Row(
-              children: [
-                const SizedBox(width: 8),
-                _CircleBtn(
-                  icon: Icons.close,
-                  onTap: widget.onCancelSelection,
-                  batterySaver: widget.batterySaver,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    '${widget.selectedCount} ${'selected_count'.tr()}',
-                    style: TextStyle(
-                      color: textColor,
-                      fontSize: 16 * scale,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: letterSpacing,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                _CircleBtn(
-                  icon: Icons.keyboard_double_arrow_up,
-                  onTap: widget.onSelectAbove,
-                  color: textColor,
-                  batterySaver: widget.batterySaver,
-                ),
-                const SizedBox(width: 6),
-                _CircleBtn(
-                  icon: Icons.keyboard_double_arrow_down,
-                  onTap: widget.onSelectBelow,
-                  color: textColor,
-                  batterySaver: widget.batterySaver,
-                ),
-                const SizedBox(width: 6),
-                _CircleBtn(
-                  icon: widget.allSelectedHidden
-                      ? Icons.visibility
-                      : Icons.visibility_off,
-                  onTap: widget.selectedCount > 0
-                      ? widget.onHideSelected
-                      : null,
-                  color: widget.selectedCount > 0
-                      ? context.cs.primary
-                      : secondaryColor.withValues(alpha: 0.5),
-                  batterySaver: widget.batterySaver,
-                ),
-                if (widget.canDeleteSelected) ...[
-                  const SizedBox(width: 6),
-                  _CircleBtn(
-                    icon: Icons.delete,
-                    onTap: widget.selectedCount > 0
-                        ? widget.onDeleteSelected
-                        : null,
-                    color: Colors.redAccent,
-                    batterySaver: widget.batterySaver,
-                  ),
-                ],
-                const SizedBox(width: 8),
-              ],
-            ),
-          ),
-        ),
-      );
-      return SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          child: Material(
-            color: Colors.transparent,
-            elevation: 0,
-            borderRadius: BorderRadius.circular(28),
-            child: selectionContent,
-          ),
-        ),
-      );
-    }
-
     final hasContent =
         _controller.text.trim().isNotEmpty ||
         (_guidanceMode && _guidanceController.text.trim().isNotEmpty) ||
         _attachments.isNotEmpty;
     final isGenerating =
+        _isDispatchingSend ||
         widget.isGenerating ||
         widget.isGeneratingImage ||
         widget.isPostGenRunning;
@@ -1503,7 +1538,7 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar> {
         (widget.isDrawerOpen || isDesktopLayout(context)) &&
         ref.watch(chatDrawerEditingProvider);
 
-    return GestureDetector(
+    final composer = GestureDetector(
       behavior: HitTestBehavior.translucent,
       supportedDevices: kSwipeDevices,
       onVerticalDragStart: (_) => _resetVerticalDrag(),
@@ -1511,7 +1546,7 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar> {
       onVerticalDragEnd: (_) => _handleVerticalDragEnd(context),
       onVerticalDragCancel: _resetVerticalDrag,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1522,41 +1557,25 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar> {
                 onRemove: _removeAttachment,
                 border: uiBorder,
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 6),
             ],
-            Material(
-              color: Colors.transparent,
-              elevation: 0,
-              borderRadius: BorderRadius.circular(28),
-              child: _floatingChrome(
-                id: 'input-pill',
-                radius: 28,
-                child: GlassSurface(
-                  enableRipple: true,
-                  blurViaWebView: widget.blurViaWebView,
-                  backdropKey: widget.backdropKey,
-                  borderRadius: BorderRadius.circular(28),
-                  tint: context.cs.surface,
-                  border: _guidanceMode
-                      ? Border.all(
-                          color: Colors.orange.withValues(alpha: 0.3),
-                          width: preset.borderWidth.clamp(
-                            1.0,
-                            double.infinity,
-                          ),
-                        )
-                      : uiBorder,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // The instruction is the pill's top half, over a hairline
-                      // and the message field — one block, the way the Vue
-                      // composer had it, rather than a card floating above it.
-                      if (_guidanceMode)
-                          _buildGuidanceField(scale, letterSpacing),
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(minHeight: 56),
+            ChatComposerSurface(
+              blurViaWebView: widget.blurViaWebView,
+              backdropKey: widget.backdropKey,
+              focused:
+                  _effectiveFocusNode.hasFocus ||
+                  _guidanceFocus.hasFocus ||
+                  _draggingFiles,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (_guidanceMode) _buildGuidanceField(scale, letterSpacing),
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 5),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Expanded(
                           child: TextField(
                             controller: _controller,
                             focusNode: _effectiveFocusNode,
@@ -1584,45 +1603,45 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar> {
                               hintText: _guidanceMode
                                   ? 'chat_guidance_message_hint'.tr()
                                   : 'chat_placeholder'.tr(),
-                              hintStyle: TextStyle(
-                                color: secondaryColor,
-                                fontSize: 16 * scale,
-                                letterSpacing: letterSpacing,
-                              ),
+                              hintStyle: TextStyle(color: secondaryColor),
                               border: InputBorder.none,
                               enabledBorder: InputBorder.none,
                               focusedBorder: InputBorder.none,
                               contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 18,
-                                vertical: 16,
+                                horizontal: 14,
+                                vertical: 14,
                               ),
                               filled: false,
                             ),
                           ),
                         ),
-                    ],
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4),
+                          child: _buildSendButton(
+                            isGenerating: isGenerating,
+                            hasContent: hasContent,
+                            editing: editing,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
+                ],
               ),
             ),
-            // 4, not the 10 this gap used to be: the row reserves 6px of its
-            // own for the badges edit mode hangs above the buttons.
-            const SizedBox(height: 4),
-            Row(
-              children: [
-                // Expanded, so a row long enough to overflow scrolls instead of
-                // shoving the send button off the screen.
-                Expanded(child: _buildActionRow(editing)),
-                const SizedBox(width: 8),
-                _buildSendButton(
-                  isGenerating: isGenerating,
-                  hasContent: hasContent,
-                  editing: editing,
-                ),
-              ],
-            ),
+            _buildActionRow(editing),
           ],
         ),
+      ),
+    );
+    if (!isDesktopLayout(context)) return composer;
+    return DesktopLocalFileDrop(
+      owner: _dropOwner,
+      child: DropTarget(
+        onDragEntered: (_) => setState(() => _draggingFiles = true),
+        onDragExited: (_) => setState(() => _draggingFiles = false),
+        onDragDone: _onDesktopDrop,
+        child: composer,
       ),
     );
   }
@@ -1633,6 +1652,7 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar> {
 /// builder free of the three-way switch that produces it.
 class _ResolvedPin {
   final IconData icon;
+  final String label;
 
   /// Short text token to draw instead of [icon] — the insert actions' `**`.
   final String? glyph;
@@ -1642,7 +1662,13 @@ class _ResolvedPin {
   /// while the field is up); null leaves the button in the accent colour.
   final Color? color;
 
-  const _ResolvedPin({required this.icon, this.glyph, this.onTap, this.color});
+  const _ResolvedPin({
+    required this.icon,
+    required this.label,
+    this.glyph,
+    this.onTap,
+    this.color,
+  });
 }
 
 /// The strip of queued attachments above the input. A single image keeps the
@@ -1722,18 +1748,21 @@ class _AttachedImageThumb extends StatelessWidget {
           Positioned(
             top: 4,
             right: 4,
-            child: MouseRegion(cursor: SystemMouseCursors.click, child: GestureDetector(
-              onTap: onRemove,
-              child: Container(
-                width: 22,
-                height: 22,
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.6),
-                  shape: BoxShape.circle,
+            child: MouseRegion(
+              cursor: SystemMouseCursors.click,
+              child: GestureDetector(
+                onTap: onRemove,
+                child: Container(
+                  width: 22,
+                  height: 22,
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.6),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(Icons.close, color: Colors.white, size: 14),
                 ),
-                child: const Icon(Icons.close, color: Colors.white, size: 14),
               ),
-            )),
+            ),
           ),
         ],
       ),
@@ -1743,6 +1772,7 @@ class _AttachedImageThumb extends StatelessWidget {
 
 class _CircleBtn extends ConsumerStatefulWidget {
   final IconData icon;
+  final String label;
 
   /// Short text token drawn in place of [icon] for the insert actions.
   final String? glyph;
@@ -1769,6 +1799,7 @@ class _CircleBtn extends ConsumerStatefulWidget {
 
   const _CircleBtn({
     required this.icon,
+    required this.label,
     this.glyph,
     this.onTap,
     this.color,
@@ -1809,44 +1840,48 @@ class _CircleBtnState extends ConsumerState<_CircleBtn>
 
   @override
   Widget build(BuildContext context) {
-    final preset = ref.watch(themeProvider.select((s) => s.activePreset));
     final floating = widget.blurRegionId != null;
-    final btn = MouseRegion(cursor: SystemMouseCursors.click, child: GestureDetector(
-      onTap: widget.onTap,
-      onTapDown: (widget.onTap != null && !widget.batterySaver)
-          ? (_) => _press.forward()
-          : null,
-      onTapUp: (widget.onTap != null && !widget.batterySaver)
-          ? (_) => _press.reverse()
-          : null,
-      onTapCancel: (widget.onTap != null && !widget.batterySaver)
-          ? () => _press.reverse()
-          : null,
-      child: ScaleTransition(
-        scale: _scale,
-        child: SizedBox(
-          width: 40,
-          height: 40,
-          child: GlassSurface(
-            // Only the top-level circle buttons carry a blurRegionId (they
-            // float over the WebView); the ones nested inside the input pill
-            // always keep their own Flutter blur.
-            blurViaWebView: floating && widget.blurViaWebView,
-            backdropKey: floating ? widget.backdropKey : null,
-            borderRadius: BorderRadius.circular(20),
-            tint: context.cs.surface,
-            border: _uiBorder(context, preset),
-            child: Center(
-              child: ActionGlyph(
-                icon: widget.icon,
-                glyph: widget.glyph,
-                color: widget.color ?? context.cs.primary,
-                size: 20,
+    final btn = Tooltip(
+      message: widget.label,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: GestureDetector(
+          onTap: widget.onTap,
+          onTapDown: (widget.onTap != null && !widget.batterySaver)
+              ? (_) => _press.forward()
+              : null,
+          onTapUp: (widget.onTap != null && !widget.batterySaver)
+              ? (_) => _press.reverse()
+              : null,
+          onTapCancel: (widget.onTap != null && !widget.batterySaver)
+              ? () => _press.reverse()
+              : null,
+          child: ScaleTransition(
+            scale: _scale,
+            child: SizedBox(
+              width: 40,
+              height: 40,
+              child: GlassSurface(
+                // Only the top-level circle buttons carry a blurRegionId (they
+                // float over the WebView); the ones nested inside the input pill
+                // always keep their own Flutter blur.
+                blurViaWebView: floating && widget.blurViaWebView,
+                backdropKey: floating ? widget.backdropKey : null,
+                borderRadius: BorderRadius.circular(20),
+                style: GlassSurfaceStyle.pill,
+                child: Center(
+                  child: ActionGlyph(
+                    icon: widget.icon,
+                    glyph: widget.glyph,
+                    color: widget.color ?? context.cs.primary,
+                    size: 20,
+                  ),
+                ),
               ),
             ),
           ),
         ),
-      )),
+      ),
     );
     final regionId = widget.blurRegionId;
     if (regionId == null || !widget.blurViaWebView) return btn;
@@ -1856,15 +1891,21 @@ class _CircleBtnState extends ConsumerState<_CircleBtn>
 
 class _SendBtn extends StatefulWidget {
   final IconData icon;
+  final String label;
 
   /// Short text token drawn in place of [icon] when the empty composer's slot
   /// is assigned to an insert action.
   final String? glyph;
   final VoidCallback? onTap;
   final bool batterySaver;
+  final bool sending;
+  final bool stopping;
 
   const _SendBtn({
     required this.icon,
+    required this.sending,
+    required this.stopping,
+    required this.label,
     this.glyph,
     this.onTap,
     this.batterySaver = false,
@@ -1901,7 +1942,7 @@ class _SendBtnState extends State<_SendBtn>
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
+    final button = InkWell(
       mouseCursor: SystemMouseCursors.click,
       customBorder: const CircleBorder(),
       onTap: widget.onTap,
@@ -1914,7 +1955,11 @@ class _SendBtnState extends State<_SendBtn>
           height: 40,
           width: 40,
           decoration: BoxDecoration(
-            color: context.cs.primary,
+            color: widget.stopping
+                ? context.cs.errorContainer
+                : widget.sending
+                ? context.surfaces.ctaPrimaryBg
+                : context.cs.primaryContainer,
             shape: BoxShape.circle,
           ),
           child: Center(
@@ -1933,7 +1978,11 @@ class _SendBtnState extends State<_SendBtn>
                 key: ValueKey(widget.glyph ?? widget.icon),
                 icon: widget.icon,
                 glyph: widget.glyph,
-                color: Colors.black,
+                color: widget.stopping
+                    ? context.cs.onErrorContainer
+                    : widget.sending
+                    ? context.surfaces.ctaPrimaryFg
+                    : context.cs.onPrimaryContainer,
                 size: 20,
               ),
             ),
@@ -1941,5 +1990,6 @@ class _SendBtnState extends State<_SendBtn>
         ),
       ),
     );
+    return Tooltip(message: widget.label, child: button);
   }
 }

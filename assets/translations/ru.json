@@ -1124,6 +1124,8 @@
   "sheet_title_select_chat": "Выберите чат",
   "search_match_of": "из",
   "search_no_results": "Ничего не найдено",
+  "chat_select_above": "Выбрать выше",
+  "chat_select_below": "Выбрать ниже",
   "selected_count": "выбрано",
   "preset_selected": "Выбран",
   "preset_saved": "Сохраненный пресет",

@@ -5,7 +5,7 @@ import 'dart:math' as math;
 
 import 'package:dio/dio.dart';
 import 'package:easy_localization/easy_localization.dart';
-import 'package:flutter/foundation.dart' show defaultTargetPlatform;
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -30,7 +30,6 @@ import '../../shared/shell/desktop/desktop_layout_provider.dart'
 import '../../shared/shell/shell_header_provider.dart' show DetachedShellHost;
 import '../../shared/shell/title_bar_header.dart';
 import 'widgets/chat_column_width.dart';
-import 'widgets/chat_strip.dart';
 import 'widgets/chat_header_search.dart';
 import 'widgets/message_actions.dart';
 import 'widgets/message_delete_confirmation.dart';
@@ -66,13 +65,15 @@ import 'state/chat_body_selectors.dart';
 import 'state/chat_drawer_editing_provider.dart';
 import 'state/lorebook_coverage_provider.dart';
 import 'state/memory_activity_provider.dart';
-import 'bridge/chat_webview_environment.dart'
-    show chatWebViewResolveLocalFileUrl;
 import 'chrome/chat_chrome_channel.dart';
-import 'chrome/chat_composer_host.dart';
-import 'chrome/chat_drawer_host.dart';
 import 'chrome/chrome_json.dart';
+import 'bridge/chat_overlay_blur_region.dart';
+import 'widgets/chat_blur_region_tracker.dart';
+import 'widgets/chat_chrome_layout.dart';
+import 'widgets/chat_drawer_panel.dart';
 import 'widgets/chat_header.dart';
+import 'widgets/chat_input_bar.dart';
+import 'widgets/chat_page_header.dart';
 import 'widgets/chat_quick_switchers.dart';
 import 'widgets/context_coverage_card.dart';
 import 'widgets/chat_webview_widget.dart';
@@ -138,10 +139,12 @@ Future<void> _openBannerCropForCharacter(
     borderRadius: preset.charBubbleRadius,
   );
   if (saved == null || !context.mounted) return;
-  await ref.read(characterRepoProvider).updateExtensionsJson(
-    character.id,
-    (ext) => BannerCrop.writeToExtensions(ext, saved),
-  );
+  await ref
+      .read(characterRepoProvider)
+      .updateExtensionsJson(
+        character.id,
+        (ext) => BannerCrop.writeToExtensions(ext, saved),
+      );
   if (context.mounted) ref.invalidate(charactersProvider);
 }
 
@@ -224,11 +227,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
   late final ChatDrawerController _drawerCtrl;
   late final ChatSearchDelegate _search;
 
-  /// The header, composer and drawer, drawn in the chat WebView (see
-  /// `assets/chat_webview/chrome/`). This screen sends the header's state and
-  /// the theme; the body sends the rest.
+  /// The page still owns the cards, scroll buttons and session busy overlay.
   final ChatChromeChannel _chrome = ChatChromeChannel();
-  late final VoidCallback _removeHeaderIntents;
 
   /// The UI font file last sent to the chrome. Compared by identity: it is a
   /// whole font as a data URL.
@@ -260,48 +260,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     // reached the WebView, so the prev/next buttons looked dead and closing
     // search left the highlight behind until some unrelated rebuild.
     _search.addListener(_onSearchChanged);
-    _removeHeaderIntents = _chrome.onAll({
-      'back': (_) => _handleBack(),
-      'openCharCard': (_) => unawaited(_showCharacterCard(widget.charId)),
-      'openAvatar': (_) {
-        final path = ref.read(characterByIdProvider(widget.charId))?.avatarPath;
-        if (path != null && path.isNotEmpty) _showAvatarViewer(path);
-      },
-      'openPresetSwitcher': (_) {
-        final sid = ref.read(chatProvider(widget.charId)).value?.session?.id;
-        unawaited(
-          showChatPresetSwitcher(
-            context,
-            ref,
-            charId: widget.charId,
-            sessionId: sid,
-          ),
-        );
-      },
-      'openApiSwitcher': (_) {
-        unawaited(showChatApiSwitcher(context, ref, charId: widget.charId));
-      },
-      'searchOpen': (_) {
-        if (!_search.showSearch) _search.openSearch();
-      },
-      'searchInlineOpen': (_) => _search.openInline(),
-      'searchClose': (_) => _search.closeSearch(),
-      'searchQuery': (d) {
-        final q = d['q'];
-        if (q is! String) return;
-        final messages =
-            ref.read(chatProvider(widget.charId)).value?.messages ?? const [];
-        _search.searchController.value = TextEditingValue(
-          text: q,
-          selection: TextSelection.collapsed(offset: q.length),
-        );
-        if (d['inline'] == true) {
-          _search.syncInlineQuery(q, messages);
-        } else {
-          _search.search(q, messages);
-        }
-      },
-    });
+    _chrome.set('header', {'show': false});
+    _chrome.set('composer', {'show': false});
+    _chrome.set('drawer', {'show': false});
+    unawaited(_drawerCtrl.restoreKeyboardHeight());
     if (widget.forceNewSession || widget.initialSessionIndex != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _applySessionPreference();
@@ -350,7 +312,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
 
   @override
   void dispose() {
-    _removeHeaderIntents();
     _chrome.dispose();
     _drawerCtrl.dispose();
     _search.removeListener(_onSearchChanged);
@@ -449,13 +410,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
               ? customSessionName
               : 'Session #${session.sessionIndex + 1}')
         : 'status_connecting'.tr();
-    final sessionIndex = chatState?.session?.sessionIndex ?? 0;
 
     final appSettings = ref.watch(appSettingsProvider).value;
     final virtualKeyboardSend = appSettings?.virtualKeyboardSend ?? false;
     final enterToSend = appSettings?.enterToSend ?? false;
     final batterySaver = appSettings?.batterySaver ?? false;
-    _drawerCtrl.setBatterySaverMode(batterySaver);
 
     // Does the chat body paint a background *image* of its own? When it does,
     // the scaffold's [GlazeBackground] underneath is dead work: the WebView's
@@ -490,6 +449,18 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     // Under the app's title bar the header is one slim row: the character on
     // the left, the search field on the right with the bar's other buttons.
     final inTitleBar = TitleBarHeaderScope.of(context);
+    final desktop = isDesktopLayout(context);
+    final externalHeader = inTitleBar || DetachedShellHost.drawsChrome(context);
+    final headerHidden =
+        _isHeaderHidden && !_search.showSearch && !_search.inlineOpen;
+    final preset = batteryAware(
+      ref,
+      batterySaver,
+      themeProvider.select((state) => state.activePreset),
+    );
+    // Android's platform view cannot be sampled by Flutter's glass pass.
+    final blurChrome =
+        !preset.usesSolidSurfaces && !batterySaver && preset.surfaceBlur > 0;
 
     final keyboardHeight = MediaQuery.viewInsetsOf(context).bottom;
     _drawerCtrl.handleKeyboardFrame(keyboardHeight);
@@ -514,9 +485,95 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     // body appeared still asked for the background wrapper and the next one
     // dropped it, so every chat open restructured the scaffold under the chat
     // body while the WebView was still wiring itself up.
+    final presetName = ref.watch(
+      effectivePresetForChatProvider((
+        charId: charId,
+        sessionId: session?.id,
+      )).select((value) => value?.name),
+    );
+    final activeApi = ref.watch(
+      activeApiConfigProvider.select(
+        (api) => (name: api?.name, model: api?.model),
+      ),
+    );
+    final activePresetName = presetName?.isNotEmpty == true
+        ? presetName!
+        : 'tab_presets'.tr();
+    final activeApiName = activeApi.name?.isNotEmpty == true
+        ? activeApi.name!
+        : activeApi.model?.isNotEmpty == true
+        ? activeApi.model!
+        : 'tab_api'.tr();
+
+    final actions = [
+      ChatHeaderSwitchPill(
+        icon: Icons.description_outlined,
+        label: activePresetName,
+        tooltip: '${'tab_presets'.tr()}: $activePresetName',
+        iconOnly: !desktop,
+        inTitleBar: externalHeader,
+        onTap: () => unawaited(
+          showChatPresetSwitcher(
+            context,
+            ref,
+            charId: charId,
+            sessionId: session?.id,
+          ),
+        ),
+      ),
+      if (desktop && !externalHeader) const SizedBox(width: 6),
+      ChatHeaderSwitchPill(
+        icon: Icons.cloud_outlined,
+        label: activeApiName,
+        tooltip: '${'tab_api'.tr()}: $activeApiName',
+        iconOnly: !desktop,
+        inTitleBar: externalHeader,
+        onTap: () =>
+            unawaited(showChatApiSwitcher(context, ref, charId: charId)),
+      ),
+    ];
+    final headerTitle = character == null
+        ? Text(title)
+        : ChatHeaderSearch(
+            search: _search,
+            charId: charId,
+            mobile: !desktop,
+            inTitleBar: externalHeader,
+            headerBuilder: (toggle) => ChatHeader(
+              character: character,
+              sessionName: sessionName,
+              compact: externalHeader,
+              trailing: toggle,
+              onTapInfo: () => unawaited(_showCharacterCard(charId)),
+              onTapAvatar: avatarPath != null && avatarPath.isNotEmpty
+                  ? () => _showAvatarViewer(avatarPath)
+                  : null,
+            ),
+          );
+    final nativeHeader = externalHeader
+        ? null
+        : ChatPageHeader(
+            desktop: desktop,
+            hidden: headerHidden,
+            blurViaWebView: blurChrome && !desktop,
+            onBack: _handleBack,
+            title: headerTitle,
+            actions: actions,
+          );
+
+    Widget withoutMessages(Widget child) => Stack(
+      fit: StackFit.expand,
+      children: [
+        child,
+        if (nativeHeader != null)
+          Positioned(top: 0, left: 0, right: 0, child: nativeHeader),
+      ],
+    );
+
     final body = chatStateAsync.when(
-      loading: () => const Center(child: GlazeSpinner()),
-      error: (e, _) => Center(child: Text('${'title_error'.tr()}: $e')),
+      loading: () => withoutMessages(const Center(child: GlazeSpinner())),
+      error: (e, _) =>
+          withoutMessages(Center(child: Text('${'title_error'.tr()}: $e'))),
       data: (state) {
         // The index comparison only gates the INITIAL navigation to a
         // requested session (deep link / history open). Once that initial
@@ -540,7 +597,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
         // until restart. Keep the body mounted and show the spinner over it
         // so the WebView's own `_applySessionSwitch` handles the transition.
         if (awaitingTargetSession && !_everBuiltBody) {
-          return const Center(child: GlazeSpinner());
+          return withoutMessages(const Center(child: GlazeSpinner()));
         }
         _everBuiltBody = true;
         // The spinner over a session switch is drawn by the page
@@ -557,37 +614,18 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
             virtualKeyboardSend: virtualKeyboardSend,
             enterToSend: enterToSend,
             targetMessageId: widget.targetMessageId,
-            isHeaderHidden: _isHeaderHidden,
+            isHeaderHidden: headerHidden,
+            header: nativeHeader,
+            externalHeaderInset: inTitleBar ? kTitleBarHiddenHeaderHeight : 0,
+            blurChrome: blurChrome,
+            busy: awaitingTargetSession,
             chrome: _chrome,
           ),
         );
       },
     );
 
-    final effectivePreset = ref.watch(
-      effectivePresetForChatProvider((
-        charId: charId,
-        sessionId: session?.id,
-      )),
-    );
-    final activeApi = ref.watch(activeApiConfigProvider);
-    final activePresetName = effectivePreset?.name.isNotEmpty == true
-        ? effectivePreset!.name
-        : 'tab_presets'.tr();
-    final activeApiName = activeApi?.name.isNotEmpty == true
-        ? activeApi!.name
-        : activeApi?.model.isNotEmpty == true
-        ? activeApi!.model
-        : 'tab_api'.tr();
-
-    _publishChrome(
-      character: character,
-      sessionName: sessionName,
-      activePresetName: activePresetName,
-      activeApiName: activeApiName,
-      inTitleBar: inTitleBar,
-      batterySaver: batterySaver,
-    );
+    _publishChromeTheme(preset, batterySaver: batterySaver, desktop: desktop);
 
     // Plugins run inside this chat's WebView; the host starts them once the
     // bridge is up and feeds them chat/message events.
@@ -609,120 +647,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
             !(bodyPaintsBgImage && _everBuiltBody && !chatStateAsync.hasError),
         extendBodyBehindHeader: true,
         resizeToAvoidBottomInset: false,
-        // The floating header is drawn by the chat page (see _publishChrome);
-        // only under the app's title bar or in a window is it Flutter's.
         drawHeader: false,
-        // Desktop paints a tab's header edge to edge (see the shell's
-        // _DesktopHeader); chat matches it instead of floating a pill.
-        flushHeader: isDesktopLayout(context),
-        hideHeader: _isHeaderHidden,
         title: title,
-        // Desktop swaps only the character block for its own field, from the
-        // toggle after the session name (see [DesktopChatHeaderSearch]).
-        titleWidget: _search.showSearch && !isDesktopLayout(context)
-            ? TextField(
-                controller: _search.searchController,
-                autofocus: true,
-                style: TextStyle(color: context.cs.onSurface, fontSize: 16),
-                decoration: InputDecoration(
-                  hintText: 'search_messages'.tr(),
-                  hintStyle: TextStyle(
-                    color: context.cs.onSurfaceVariant.withValues(alpha: 0.5),
-                  ),
-                  border: InputBorder.none,
-                  isDense: true,
-                  suffixIcon: _search.searchQuery.isNotEmpty
-                      ? IconButton(
-                          icon: Icon(
-                            Icons.close,
-                            color: context.cs.onSurface,
-                            size: 20,
-                          ),
-                          onPressed: () {
-                            _search.closeSearch();
-                          },
-                        )
-                      : null,
-                ),
-                onChanged: (q) {
-                  _search.search(q, chatState?.messages ?? []);
-                },
-              )
-            : (character != null && inTitleBar
-                  ? DesktopChatHeaderSearch(
-                      search: _search,
-                      charId: charId,
-                      inTitleBar: true,
-                      headerBuilder: (toggle) => ChatHeader(
-                        character: character,
-                        sessionName: sessionName,
-                        currentSessionIndex: sessionIndex,
-                        compact: true,
-                        trailing: Padding(
-                          padding: const EdgeInsets.only(left: 6),
-                          child: toggle,
-                        ),
-                        onTapInfo: () => _showCharacterCard(charId),
-                        onTapAvatar:
-                            (character.avatarPath != null &&
-                                character.avatarPath!.isNotEmpty)
-                            ? () => _showAvatarViewer(character.avatarPath!)
-                            : null,
-                      ),
-                    )
-                  : character != null
-                  ? _buildCharacterHeader(
-                      character: character,
-                      charId: charId,
-                      sessionName: sessionName,
-                      sessionIndex: sessionIndex,
-                    )
-                  : null),
+        titleWidget: externalHeader ? headerTitle : null,
+        actions: externalHeader ? actions : const [],
         onBack: _handleBack,
-        // Desktop keeps the search toggle in the header itself, right after
-        // the session name (see [DesktopChatHeaderSearch]), and shows 1-tap
-        // Preset & API switcher pills on the trailing side.
-        actions: isDesktopLayout(context)
-            ? [
-                Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: ChatHeaderSwitchPill(
-                    icon: Icons.description_outlined,
-                    label: activePresetName,
-                    tooltip: '${'tab_presets'.tr()}: $activePresetName',
-                    onTap: () => unawaited(
-                      showChatPresetSwitcher(
-                        context,
-                        ref,
-                        charId: charId,
-                        sessionId: session?.id,
-                      ),
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ChatHeaderSwitchPill(
-                    icon: Icons.cloud_outlined,
-                    label: activeApiName,
-                    tooltip: '${'tab_api'.tr()}: $activeApiName',
-                    onTap: () => unawaited(
-                      showChatApiSwitcher(context, ref, charId: charId),
-                    ),
-                  ),
-                ),
-              ]
-            : _search.showSearch
-            ? const []
-            : [
-                IconButton(
-                  icon: const Icon(Icons.search),
-                  color: context.cs.primary,
-                  onPressed: () {
-                    _search.openSearch();
-                  },
-                ),
-              ],
         body: body,
       ),
     );
@@ -749,15 +678,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
   /// Dismisses whatever is open, innermost first, and leaves the chat when
   /// nothing is.
   ///
-  /// Close the drawer BEFORE looking at the input focus. The composer's focus
-  /// is the page's: tapping elsewhere in the WebView can leave it reported
-  /// focused with no keyboard on screen. Checking focus first then swallowed
-  /// the back on a no-op unfocus — the drawer never closed, and leaving the
-  /// chat took a second press. Draining the visible overlays first keeps a
-  /// stale focus flag from eating the gesture.
   void _handleBack() {
     if (!mounted) return;
-    if (_drawerCtrl.drawerOpen || _drawerCtrl.switchingToDrawer) {
+    if (_drawerCtrl.drawerOpen ||
+        _drawerCtrl.switchingToDrawer ||
+        _drawerCtrl.switchingToKeyboard) {
       _drawerCtrl.closeDrawer();
       return;
     }
@@ -778,21 +703,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     context.go('/');
   }
 
-  /// Sends the chrome its theme and the header's state.
-  void _publishChrome({
-    required Character? character,
-    required String sessionName,
-    required String activePresetName,
-    required String activeApiName,
-    required bool inTitleBar,
+  void _publishChromeTheme(
+    ThemePreset preset, {
     required bool batterySaver,
+    required bool desktop,
   }) {
-    final preset = batteryAware(
-      ref,
-      batterySaver,
-      themeProvider.select((t) => t.activePreset),
-    );
-    final desktop = isDesktopLayout(context);
     _chrome.set('skin', preset.chromeLayoutPayload);
     _chrome.set(
       'theme',
@@ -813,80 +728,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
         chromeFont(fontData, variable: preset.uiFontMode == 'glaze'),
       );
     }
-
-    // Under the app's title bar, and in a window of its own, the window's bar
-    // is the header (Flutter's, through GlazeScaffold).
-    final inPage = !inTitleBar && !DetachedShellHost.drawsChrome(context);
-    final avatarVersion = ref.watch(avatarVersionProvider);
-    Color avatarColor = context.cs.primary;
-    final hex = character?.color;
-    if (hex != null && hex.isNotEmpty) {
-      try {
-        avatarColor = Color(
-          int.parse('FF${hex.replaceFirst('#', '')}', radix: 16),
-        );
-      } catch (_) {}
-    }
-    final avatarPath = character?.avatarPath;
-    final avatarUrl = avatarPath == null || avatarPath.isEmpty
-        ? null
-        : chatWebViewResolveLocalFileUrl(avatarPath);
-    final name = character?.name ?? '';
-    _chrome.set('header', {
-      'show': inPage,
-      'hidden': _isHeaderHidden,
-      'flush': desktop,
-      'radius': 20,
-      'title': name.isEmpty ? 'Chat' : name,
-      'session': sessionName,
-      'avatar': {
-        'url': avatarUrl == null || avatarUrl.isEmpty
-            ? null
-            : '$avatarUrl&v=$avatarVersion',
-        'color': chromeColor(avatarColor),
-        'initial': name.isNotEmpty ? name[0].toUpperCase() : '?',
-      },
-      'search': {
-        'kind': desktop ? 'desktop' : 'mobile',
-        'open': desktop ? _search.inlineOpen : _search.showSearch,
-        'hint': 'search_messages'.tr(),
-        'closeHint': 'btn_close'.tr(),
-      },
-      'preset': {'tip': '${'tab_presets'.tr()}: $activePresetName'},
-      'api': {'tip': '${'tab_api'.tr()}: $activeApiName'},
-    });
-  }
-
-  /// The character block of the in-app (not title bar) header. Desktop adds
-  /// the search toggle after the session name.
-  Widget _buildCharacterHeader({
-    required Character character,
-    required String charId,
-    required String sessionName,
-    required int sessionIndex,
-  }) {
-    Widget header({Widget? trailing}) => ChatHeader(
-      character: character,
-      sessionName: sessionName,
-      currentSessionIndex: sessionIndex,
-      trailing: trailing,
-      onTapInfo: () => _showCharacterCard(charId),
-      onTapAvatar:
-          (character.avatarPath != null && character.avatarPath!.isNotEmpty)
-          ? () => _showAvatarViewer(character.avatarPath!)
-          : null,
-    );
-    if (!isDesktopLayout(context)) return header();
-    return DesktopChatHeaderSearch(
-      search: _search,
-      charId: charId,
-      headerBuilder: (toggle) => header(
-        trailing: Padding(
-          padding: const EdgeInsets.only(left: 8),
-          child: toggle,
-        ),
-      ),
-    );
   }
 
   /// Opens the character card (detail sheet) for [charId]. Mirrors
@@ -909,21 +750,18 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
   /// always an on-disk file, so it resolves straight to a [FileImage] without
   /// the data:/http handling the in-chat image viewer needs.
   void _showAvatarViewer(String avatarPath) {
-    final resolved = resolveGlazeFilePath(avatarPath);
-    if (resolved == null || resolved.isEmpty) return;
+    final image = imageProviderForSrc(avatarPath);
+    if (image == null) return;
     _showImageViewerWithOptionalBannerCrop(
       context,
       ref,
-      imageProvider: FileImage(File(resolved)),
+      imageProvider: image,
       character: ref.read(characterByIdProvider(widget.charId)),
-      cropImagePath: resolved,
+      cropImagePath: image is FileImage ? image.file.path : null,
     );
   }
 }
 
-/// The round glass button floating over the chat that jumps to the top or the
-/// bottom of the message list. One widget so the two jump buttons only differ
-/// in icon, direction and callback.
 class _ChatBody extends ConsumerStatefulWidget {
   final String charId;
   final ChatState state;
@@ -939,7 +777,11 @@ class _ChatBody extends ConsumerStatefulWidget {
   /// WebView blur region is dropped while the header is slid away.
   final bool isHeaderHidden;
 
-  /// The chat chrome — header, composer and drawer — drawn in the WebView.
+  final Widget? header;
+  final double externalHeaderInset;
+  final bool blurChrome;
+  final bool busy;
+
   final ChatChromeChannel chrome;
 
   const _ChatBody({
@@ -954,6 +796,10 @@ class _ChatBody extends ConsumerStatefulWidget {
     this.targetMessageId,
     this.isHeaderHidden = false,
     required this.chrome,
+    required this.header,
+    required this.externalHeaderInset,
+    required this.blurChrome,
+    required this.busy,
   });
 
   @override
@@ -962,10 +808,11 @@ class _ChatBody extends ConsumerStatefulWidget {
 
 class _ChatBodyState extends ConsumerState<_ChatBody>
     with WidgetsBindingObserver {
-  /// Height of the composer, as the page reports it (see
-  /// [ChromeLayoutReport.composerHeight]): what the message list keeps clear
-  /// above the keyboard or drawer, and where the scroll buttons sit.
-  double _inputBarHeight = 130.0;
+  double _inputBarHeight = 104;
+  double _headerHeight = 0;
+  final _blurRegistry = ChatBlurRegionRegistry();
+  List<ChatOverlayBlurRegion> _blurRegions = const [];
+  bool _blurMeasureScheduled = false;
 
   /// Last bottom inset (input bar + keyboard/drawer) pushed to the WebView.
   /// Cached so it can be re-asserted on app resume — see
@@ -994,15 +841,7 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
   /// Takes the scroll buttons' intents off the chrome again.
   VoidCallback? _removeScrollIntents;
 
-  /// Measured height of the box the chat WebView is laid out in. Pushed to the
-  /// page alongside the bottom inset: whether the soft keyboard shrinks the
-  /// WebView's own viewport or merely overlays it is decided by the embedder
-  /// (Android window resize mode, iOS WKWebView, desktop) and Flutter cannot
-  /// tell which happened, so the page compares this against its live viewport
-  /// height and turns only the *unabsorbed* part of the inset into padding.
-  /// Measuring the real box (rather than assuming the screen height) keeps that
-  /// comparison honest on desktop, where the chat is not full-screen.
-  double _webViewBoxHeight = 0.0;
+  double _webViewBoxHeight = 0;
   final GlobalKey _webViewBoxKey = GlobalKey();
 
   final _selectionCtrl = ChatMessageSelectionController();
@@ -1044,6 +883,7 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
     }
     if (oldWidget.charId != widget.charId ||
         oldWidget.state.session?.id != widget.state.session?.id) {
+      _selectionCtrl.clearSelection();
       _publishOpenChat();
     }
     if (oldWidget.keyboardHeight != widget.keyboardHeight) {
@@ -1061,6 +901,7 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _blurRegistry.addListener(_scheduleBlurMeasure);
     _bindDrawerListenable();
     // Plugins report where they draw in the WebView's own coordinates. In
     // the plugin layer, that is the layer's (see [PluginLayer]).
@@ -1068,12 +909,11 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
       ref.read(pluginHolesProvider(widget.charId)).page = () =>
           _webViewStateKey.currentContext;
     }
-    widget.chrome.layout.addListener(_onChromeLayout);
+    widget.chrome.coverageHeight.addListener(_onChromeLayout);
     _removeScrollIntents = widget.chrome.onAll({
       'scrollDown': (_) => unawaited(_scrollToBottom()),
       'scrollUp': (_) => unawaited(_scrollToTop()),
     });
-    WidgetsBinding.instance.addPostFrameCallback((_) => _checkHeight());
     _publishOpenChat();
     final targetId = widget.targetMessageId;
     if (targetId != null && targetId.isNotEmpty) {
@@ -1085,14 +925,9 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
 
   void _onChromeLayout() {
     if (!mounted) return;
-    final report = widget.chrome.layout.value;
-    final height = report.composerHeight;
-    if (height > 0 && (height - _inputBarHeight).abs() >= 0.5) {
-      setState(() => _inputBarHeight = height);
-    }
     // The page reports the coverage card's collapsed height whatever state
     // the card is in, so opening it never moves the message list.
-    final coverage = report.coverageHeight;
+    final coverage = widget.chrome.coverageHeight.value;
     if ((coverage - _contextCardCollapsedHeight).abs() >= 0.5) {
       setState(() => _contextCardCollapsedHeight = coverage);
     }
@@ -1148,15 +983,107 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
     }
   }
 
-  void _checkHeight() {
-    if (!mounted) return;
-    // Only ever grows/shrinks with the window itself (rotation, desktop resize)
-    // — the keyboard cannot move it, since the scaffold runs with
-    // `resizeToAvoidBottomInset: false`.
-    final boxHeight = _webViewBoxKey.currentContext?.size?.height ?? 0.0;
-    if (boxHeight > 0 && boxHeight != _webViewBoxHeight) {
-      setState(() => _webViewBoxHeight = boxHeight);
+  Widget _buildComposer(
+    BuildContext context, {
+    required bool desktop,
+    required bool editingMessage,
+    required bool batterySaver,
+  }) {
+    final session = widget.state.session;
+    final notifier = ref.read(chatProvider(widget.charId).notifier);
+    final search = widget.search;
+    return ChatInputBar(
+      key: ValueKey(session?.id),
+      focusNode: widget.drawerCtrl.inputFocus,
+      batterySaver: batterySaver,
+      blurViaWebView: widget.blurChrome,
+      charId: widget.charId,
+      initialDraft: session?.draft ?? '',
+      onDraftChanged: (text) {
+        if (ref.read(chatProvider(widget.charId)).value?.session?.id ==
+            session?.id) {
+          unawaited(notifier.saveDraft(text));
+        }
+      },
+      showSearchControls: search.showSearch,
+      searchMatchCount: search.matchCount,
+      searchCurrentIndex: search.searchCurrentIndex,
+      onSearchNext: search.onSearchNext,
+      onSearchPrev: search.onSearchPrev,
+      onCloseSearch: search.closeSearch,
+      isEditingMessage: editingMessage,
+      isSelectionMode: _selectionCtrl.isSelectionMode,
+      selectedCount: _selectionCtrl.selectedMessageIds.length,
+      canDeleteSelected: _selectionCtrl.canDeleteSelection(
+        widget.state.messages,
+      ),
+      onCancelSelection: () => setState(_selectionCtrl.clearSelection),
+      onSelectAbove: () => _webViewStateKey.currentState?.selectMessagesAbove(),
+      onSelectBelow: () => _webViewStateKey.currentState?.selectMessagesBelow(),
+      onDeleteSelected: () => _deleteSelected(session?.id),
+      isDrawerOpen: widget.drawerCtrl.drawerOpen,
+      virtualKeyboardSend: widget.virtualKeyboardSend,
+      enterToSend: widget.enterToSend,
+      canSend: () =>
+          _ensurePersonaSelected() &&
+          _ensureApiSelected() &&
+          _ensureContextFits(),
+      onSend: notifier.trySendMessage,
+      onSendWithGuidance: (text, guidance) =>
+          notifier.trySendMessage(text, guidanceText: guidance),
+      onSendWithImages: (text, guidance, images) => notifier.trySendMessage(
+        text,
+        guidanceText: guidance,
+        imageDataUrls: images,
+      ),
+      isGenerating: widget.state.isGenerating || widget.state.isSendPending,
+      isGeneratingImage: widget.state.isGeneratingImage,
+      isPostGenRunning: widget.state.isPostGenRunning,
+      onStop: notifier.abortGeneration,
+      onMagicDrawer: desktop
+          ? null
+          : () {
+              if (!widget.drawerCtrl.drawerOpen) {
+                ref.read(chatDrawerEditingProvider.notifier).state = false;
+              }
+              widget.drawerCtrl.toggleDrawer(context);
+            },
+      beforeGeneration: _beforeQuickReply,
+      onImpersonate: (guidance) => notifier.impersonate(guidanceText: guidance),
+    );
+  }
+
+  Future<void> _deleteSelected(String? sessionId) async {
+    if (!await confirmMessageDeletion(context, ref, sessionId: sessionId)) {
+      return;
     }
+    if (!mounted || widget.state.session?.id != sessionId) return;
+    final pending = _selectionCtrl.deleteSelected(
+      ref,
+      widget.charId,
+      widget.state.messages,
+    );
+    setState(() {});
+    await pending;
+    if (mounted) setState(() {});
+  }
+
+  void _scheduleBlurMeasure() {
+    if ((!widget.blurChrome && _blurRegions.isEmpty) || _blurMeasureScheduled) {
+      return;
+    }
+    _blurMeasureScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _blurMeasureScheduled = false;
+      if (!mounted) return;
+      final box = _webViewBoxKey.currentContext?.findRenderObject();
+      final regions = widget.blurChrome && box is RenderBox && box.hasSize
+          ? _blurRegistry.measure(box)
+          : const <ChatOverlayBlurRegion>[];
+      if (!listEquals(regions, _blurRegions)) {
+        setState(() => _blurRegions = regions);
+      }
+    });
   }
 
   Future<void> _scrollToBottom() async {
@@ -1459,8 +1386,9 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _blurRegistry.dispose();
     _keyboardSettleTimer?.cancel();
-    widget.chrome.layout.removeListener(_onChromeLayout);
+    widget.chrome.coverageHeight.removeListener(_onChromeLayout);
     _removeScrollIntents?.call();
     super.dispose();
   }
@@ -1582,8 +1510,13 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
             ).select((v) => v.value?.totalCandidates ?? 0),
           )
         : 0;
-    final safeBottom = MediaQuery.paddingOf(context).bottom;
-    final messageListTop = MediaQuery.paddingOf(context).top + 10 + 56;
+    final safeBottom = MediaQuery.viewPaddingOf(context).bottom;
+    final safeTop = MediaQuery.paddingOf(context).top;
+    final sidePadding = MediaQuery.paddingOf(context);
+    final desktop = isDesktopLayout(context);
+    final messageListTop = widget.header != null
+        ? (_headerHeight > 0 ? _headerHeight : safeTop + 48)
+        : safeTop + widget.externalHeaderInset;
 
     final bgBlur = preset.bgBlur > 0 ? preset.bgBlur : 0.0;
     final fontStyle = batteryAware(
@@ -1649,205 +1582,111 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
         : ((character.firstMes?.isNotEmpty == true ? 1 : 0) +
               character.alternateGreetings.where((g) => g.isNotEmpty).length);
 
-    return AnimatedBuilder(
-      animation: _drawerListenable,
-      builder: (context, _) {
-        final progress = widget.drawerCtrl.drawerAnim.value;
-        final bool drawerActive =
-            widget.drawerCtrl.drawerOpen || widget.drawerCtrl.switchingToDrawer;
-        // The drawer height comes from the last keyboard, and some Android
-        // keyboards report the whole window. Unclamped, the drawer covers the
-        // page and leaves its own header above the screen; clamp it to the
-        // usable height, below the status bar, both here and in the page.
-        final drawerMaxHeight = math.max(
-          0.0,
-          MediaQuery.sizeOf(context).height - MediaQuery.paddingOf(context).top,
-        );
-        final drawerHeight = math.min(
-          widget.drawerCtrl.activeDrawerHeight,
-          drawerMaxHeight,
-        );
-        // A phone held sideways opens the drawer in the composer's strip down
-        // the side of the screen: it takes no height from under the composer.
-        final strip = ChatStrip.of(
-          context,
-          railLeft: ref.watch(
-            appSettingsProvider.select((s) => s.value?.navRailLeft ?? false),
-          ),
-        );
-        final targetDrawerInset = drawerActive && strip == null
-            ? drawerHeight * progress
-            : 0.0;
-        final panelHeight = math.max(targetDrawerInset, widget.keyboardHeight);
-        final factor = math.min(1.0, panelHeight / math.max(1.0, safeBottom));
-        // The context card floats under the header (top of the chat). It is
-        // shown when either retrieval layer has something to report, and can be
-        // switched off entirely in the interface settings.
-        final showContextCard =
-            contextCardEnabled && (hasMemoryActivity || lorebookCandidates > 0);
-        // Reserve room at the top so the card sits in a gap under the header
-        // instead of covering the first visible messages. The gap above the
-        // card is part of the reserve — the card is a separate surface from the
-        // header, not a strip welded to its bottom edge.
-        //
-        // Only the collapsed height is reserved: the reserve is pushed to the
-        // WebView as its top padding, and re-pushing it while the panel opens
-        // would shift the messages under a stationary scroll offset. See
-        // [_contextCardCollapsedHeight].
-        final contextTopReserve =
-            showContextCard && _contextCardCollapsedHeight > 0
-            ? kContextCardHeaderGap + _contextCardCollapsedHeight + 8
-            : 0.0;
-        final effectiveTopInset = messageListTop + contextTopReserve;
+    return LayoutBuilder(
+      builder: (context, constraints) => AnimatedBuilder(
+        animation: _drawerListenable,
+        builder: (context, _) {
+          final progress = widget.drawerCtrl.drawerAnim.value;
+          final drawerActive =
+              !desktop &&
+              (widget.drawerCtrl.drawerOpen ||
+                  widget.drawerCtrl.switchingToKeyboard);
+          final drawerHeight = math.min(
+            widget.drawerCtrl.activeDrawerHeight,
+            math.max(
+              0.0,
+              constraints.maxHeight - messageListTop - _inputBarHeight,
+            ),
+          );
+          final visibleDrawer = drawerHeight * progress;
+          final renderDrawer = !desktop && visibleDrawer > 0;
+          // The context card floats under the header (top of the chat). It is
+          // shown when either retrieval layer has something to report, and can be
+          // switched off entirely in the interface settings.
+          final showContextCard =
+              contextCardEnabled &&
+              (hasMemoryActivity || lorebookCandidates > 0);
+          // Reserve room at the top so the card sits in a gap under the header
+          // instead of covering the first visible messages. The gap above the
+          // card is part of the reserve — the card is a separate surface from the
+          // header, not a strip welded to its bottom edge.
+          //
+          // Only the collapsed height is reserved: the reserve is pushed to the
+          // WebView as its top padding, and re-pushing it while the panel opens
+          // would shift the messages under a stationary scroll offset. See
+          // [_contextCardCollapsedHeight].
+          final contextTopReserve =
+              showContextCard && _contextCardCollapsedHeight > 0
+              ? kContextCardHeaderGap + _contextCardCollapsedHeight + 8
+              : 0.0;
+          final effectiveTopInset = messageListTop + contextTopReserve;
 
-        // WebView-bound inset: the *end value* of the current transition,
-        // not the per-frame animated one. Pushing the animated value would
-        // relayout the whole in-WebView message list on every keyboard/
-        // drawer frame (see setBottomPadding in chat_bridge_controller.js).
-        // The page's chrome keeps following the animation; only the
-        // WebView padding jumps once, then gets corrected on settle (see
-        // didUpdateWidget). While the keyboard rises, the end value is
-        // predicted from the persisted last keyboard height; while it
-        // lowers, the end value is 0 (or the drawer height when switching).
-        final drawerTargetInset = drawerActive && strip == null
-            ? drawerHeight
-            : 0.0;
-        final keyboardTargetInset = _keyboardSettled
-            ? widget.keyboardHeight
-            : (_keyboardRising
-                  ? math.max(
-                      widget.keyboardHeight,
-                      widget.drawerCtrl.lastKeyboardHeight,
-                    )
-                  : 0.0);
-        final targetPanelHeight = math.max(
-          drawerTargetInset,
-          keyboardTargetInset,
-        );
-        final targetFactor = math.min(
-          1.0,
-          targetPanelHeight / math.max(1.0, safeBottom),
-        );
-        // Editing needs no inset of its own: the Save/Cancel row is laid out
-        // inside the edited message (see `.message-section.editing .msg-footer`
-        // in assets/chat_webview/styles.css), so the message's own height
-        // already carries it and this inset clears it like any other content.
-        final webViewBottomInset =
-            _inputBarHeight +
-            targetPanelHeight +
-            (safeBottom * (1 - targetFactor));
-        _lastMessageListBottom = webViewBottomInset;
-        // A long message wrapping onto another line grows the composer; unless
-        // the reader opted in, that leaves the list where it is instead of
-        // pushing it up. The keyboard and the drawer still move it.
-        final nonScrollingInset = (appSettings?.followComposerResize ?? false)
-            ? 0.0
-            : _inputBarHeight;
-        _lastNonScrollingInset = nonScrollingInset;
-        final showScrollBtn =
-            _showScrollToBottom &&
-            !widget.search.showSearch &&
-            !isEditingMessage;
-        // JS arms this once the reader scrolls up away from the first message;
-        // the header gate takes it away again on a downward scroll, matching
-        // the header's own hide-on-scroll.
-        final showScrollTopBtn =
-            _showScrollToTop &&
-            !widget.isHeaderHidden &&
-            !widget.search.showSearch &&
-            !isEditingMessage;
-        // Drawn by the page (chrome/scroll.js), above the composer and
-        // under it while it fills the screen; a tap comes back as an intent.
-        widget.chrome.set('scroll', {
-          'down': showScrollBtn,
-          'up': showScrollTopBtn,
-        });
+          final keyboardTarget = _keyboardSettled
+              ? widget.keyboardHeight
+              : (_keyboardRising
+                    ? math.max(
+                        widget.keyboardHeight,
+                        widget.drawerCtrl.lastKeyboardHeight,
+                      )
+                    : 0.0);
+          final insets = ChatBottomInsets(
+            composerHeight: _inputBarHeight,
+            keyboard: widget.keyboardHeight,
+            targetKeyboard: keyboardTarget,
+            drawer: visibleDrawer,
+            targetDrawer: drawerActive ? drawerHeight : 0.0,
+            safeBottom: safeBottom,
+            followComposerResize: appSettings?.followComposerResize ?? false,
+          );
+          _lastMessageListBottom = insets.messageBottom;
+          _lastNonScrollingInset = insets.nonScrolling;
+          final gutter = ChatColumnScope.maybeOf(context)?.gutter ?? 0;
+          final showScrollBtn =
+              _showScrollToBottom &&
+              !widget.search.showSearch &&
+              !_selectionCtrl.isSelectionMode &&
+              !isEditingMessage;
+          // JS arms this once the reader scrolls up away from the first message;
+          // the header gate takes it away again on a downward scroll, matching
+          // the header's own hide-on-scroll.
+          final showScrollTopBtn =
+              _showScrollToTop &&
+              !widget.isHeaderHidden &&
+              !widget.search.showSearch &&
+              !_selectionCtrl.isSelectionMode &&
+              !isEditingMessage;
+          // Drawn by the page (chrome/scroll.js), above the composer and
+          // under it while it fills the screen; a tap comes back as an intent.
+          widget.chrome.set('scroll', {
+            'down': showScrollBtn,
+            'up': showScrollTopBtn,
+          });
 
-        final animatedBottomPanelInset =
-            panelHeight + (safeBottom * (1 - factor));
-        final renderDrawer =
-            !isDesktopLayout(context) &&
-            (widget.drawerCtrl.drawerOpen || progress > 0.001);
+          // The WebView fills this box even when the keyboard overlays it.
+          _webViewBoxHeight = constraints.maxHeight;
+          widget.chrome.set('layout', {
+            'safeTop': safeTop,
+            'safeBottom': safeBottom,
+            'inset': insets.overlayBottom,
+            'viewportH': _webViewBoxHeight,
+            'gutter': gutter,
+            'headerInset': messageListTop,
+            'headerHidden': widget.header != null && widget.isHeaderHidden,
+            'composerInset': _inputBarHeight,
+          });
+          _scheduleBlurMeasure();
 
-        // Where the composer and the drawer are, every frame of a keyboard
-        // or drawer animation: the page moves them with the inset, which is
-        // one small call and no relayout of the message list.
-        widget.chrome.set('layout', {
-          'safeTop': MediaQuery.paddingOf(context).top,
-          'safeBottom': safeBottom,
-          'inset': animatedBottomPanelInset,
-          'viewportH': _webViewBoxHeight,
-          'keyboard': widget.keyboardHeight,
-          'softKeyboard':
-              widget.keyboardHeight > 0 &&
-              (defaultTargetPlatform == TargetPlatform.android ||
-                  defaultTargetPlatform == TargetPlatform.iOS),
-          'gutter': ChatColumnScope.maybeOf(context)?.gutter ?? 0,
-          // A phone held sideways: the composer is one capsule (field and
-          // send) and its pinned buttons — and the drawer, when open — go to
-          // a strip down the side, to leave the short side to the messages.
-          'wide': strip != null,
-          'strip': strip?.toJson(),
-          // The notch sides: typing sideways, the composer fills the screen
-          // above the keyboard and keeps clear of them.
-          'safeLeft': MediaQuery.paddingOf(context).left,
-          'safeRight': MediaQuery.paddingOf(context).right,
-          // The fades under the header and the composer. Dropped on desktop:
-          // the flush header is opaque enough on its own, and against the
-          // even chat background the two bands only read as darkened edges.
-          'fades': !isDesktopLayout(context),
-          'drawer': {
-            'show': renderDrawer,
-            'height': drawerHeight,
-            'progress': progress,
-          },
-        });
-
-        // The box height feeds the WebView's inset split (see
-        // [_webViewBoxHeight]). It is normally captured by the post-frame
-        // measure in initState, but if that frame lands before this subtree is
-        // laid out the height stays 0 — and SizeChangedLayoutNotifier only
-        // fires on *changes*, never on a first layout, so nothing would ever
-        // re-measure it and the split would stay silently disabled. Keep
-        // asking until it lands.
-        if (_webViewBoxHeight == 0) {
-          WidgetsBinding.instance.addPostFrameCallback((_) => _checkHeight());
-        }
-
-        final column = ChatColumnScope.maybeOf(context);
-        final avatarBannerCrop = BannerCrop.fromExtensions(
-          character?.extensions,
-        );
-        return Stack(
-          children: [
-            // The box height feeds the WebView's inset split (see
-            // [_webViewBoxHeight]); re-measure whenever it changes (rotation,
-            // desktop window resize). The keyboard never triggers this — the
-            // scaffold keeps the body full-size while it is up.
-            Positioned.fill(
-              child: NotificationListener<SizeChangedLayoutNotification>(
-                onNotification: (n) {
-                  WidgetsBinding.instance.addPostFrameCallback(
-                    (_) => _checkHeight(),
-                  );
-                  return true;
-                },
-                child: SizeChangedLayoutNotifier(
-                  key: _webViewBoxKey,
-                  child: NotificationListener<UserScrollNotification>(
-                    onNotification: (notification) {
-                      // Do NOT drive the header from Flutter scroll notifications.
-                      // The chat list is an InAppWebView platform view whose internal
-                      // scroll never bubbles here — the only notifications this can
-                      // catch are from stray Flutter scrollables inside the subtree
-                      // (panels, overlays, dropdowns). Forwarding those flipped
-                      // `_isHeaderHidden` out of band while JS still believed the
-                      // opposite, and since JS only emits header events on
-                      // transitions (edge-triggered) it never corrected the desync,
-                      // leaving the header frozen. JS `onHeaderScroll` is the single
-                      // source of truth (see ScrollCallbacks.onHeaderScroll below).
-                      return false;
-                    },
+          final column = ChatColumnScope.maybeOf(context);
+          final avatarBannerCrop = BannerCrop.fromExtensions(
+            character?.extensions,
+          );
+          return ChatBlurRegionScope(
+            registry: _blurRegistry,
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: KeyedSubtree(
+                    key: _webViewBoxKey,
                     child: RepaintBoundary(
                       child: ChatWebViewWidget(
                         key: _webViewStateKey,
@@ -1859,9 +1698,12 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
                         isSendPending: widget.state.isSendPending,
                         regenTargetId: widget.state.regenTargetId,
                         continuationTargetId: widget.state.continuationTargetId,
-                        bottomInset: webViewBottomInset,
+                        bottomInset: insets.messageBottom,
                         viewportHeight: _webViewBoxHeight,
-                        nonScrollingInset: nonScrollingInset,
+                        nonScrollingInset: insets.nonScrolling,
+                        blurRegions: widget.blurChrome
+                            ? _blurRegions
+                            : const [],
                         topInset: effectiveTopInset,
                         chromeChannel: widget.chrome,
                         charName: character?.name,
@@ -2258,191 +2100,107 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
                     ),
                   ),
                 ),
-              ),
-            ),
-            // The scroll buttons and context card are drawn by the page too
-            // (chrome/scroll.js, chrome/cards.js), in its own stacking order:
-            // under the header and the composer. This widget keeps the card's
-            // logic and lays out nothing; positioned at a point so its empty
-            // box never sizes the Stack.
-            if (showContextCard)
-              Positioned(
-                left: 0,
-                top: 0,
-                child: ContextCoverageCard(
-                  channel: widget.chrome,
-                  charId: widget.charId,
-                  memory: hasMemoryActivity ? memoryActivity : null,
-                  expanded: _contextCardExpanded,
-                  hidden: widget.isHeaderHidden,
-                  sessionId: widget.state.session?.id,
-                  onToggle: () {
-                    setState(() {
-                      _contextCardExpanded = !_contextCardExpanded;
-                    });
-                  },
+                // The scroll buttons and context card are drawn by the page too
+                // (chrome/scroll.js, chrome/cards.js), in its own stacking order:
+                // under the header and the composer. This widget keeps the card's
+                // logic and lays out nothing; positioned at a point so its empty
+                // box never sizes the Stack.
+                if (showContextCard)
+                  Positioned(
+                    left: 0,
+                    top: 0,
+                    child: ContextCoverageCard(
+                      channel: widget.chrome,
+                      charId: widget.charId,
+                      memory: hasMemoryActivity ? memoryActivity : null,
+                      expanded: _contextCardExpanded,
+                      hidden: widget.header != null && widget.isHeaderHidden,
+                      sessionId: widget.state.session?.id,
+                      onToggle: () {
+                        setState(() {
+                          _contextCardExpanded = !_contextCardExpanded;
+                        });
+                      },
+                    ),
+                  ),
+                if (renderDrawer)
+                  Positioned(
+                    left: sidePadding.left,
+                    right: sidePadding.right,
+                    bottom: visibleDrawer - drawerHeight,
+                    height: drawerHeight,
+                    child: AbsorbPointer(
+                      absorbing:
+                          widget.busy || widget.drawerCtrl.switchingToKeyboard,
+                      child: ChatDrawerPanel(
+                        charId: widget.charId,
+                        beforeGeneration: _beforeQuickReply,
+                        onClose: widget.drawerCtrl.closeDrawer,
+                        disableEffects: true,
+                        onScrollToMessage: _scrollToTargetMessage,
+                      ),
+                    ),
+                  ),
+                Positioned(
+                  left: math.max(gutter, sidePadding.left),
+                  right: math.max(gutter, sidePadding.right),
+                  bottom: insets.overlayBottom,
+                  child: AbsorbPointer(
+                    absorbing: widget.busy,
+                    child: ChatChromeSize(
+                      onSize: (size) {
+                        if (_inputBarHeight != size.height) {
+                          setState(() => _inputBarHeight = size.height);
+                        }
+                      },
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxHeight: math.max(
+                            56.0,
+                            constraints.maxHeight -
+                                insets.overlayBottom -
+                                messageListTop,
+                          ),
+                        ),
+                        child: SingleChildScrollView(
+                          reverse: true,
+                          primary: false,
+                          child: ExcludeFocus(
+                            excluding: widget.busy,
+                            child: _buildComposer(
+                              context,
+                              desktop: desktop,
+                              editingMessage: isEditingMessage,
+                              batterySaver: batterySaver,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
-              ),
-            // The composer and the drawer are drawn by the page; these keep
-            // their logic, and what Flutter lays over them (guide anchors, the
-            // desktop drop targets). In page coordinates: the WebView's box.
-            Positioned.fill(
-              child: Builder(
-                builder: (context) {
-                  final canDeleteSelected = _selectionCtrl.canDeleteSelection(
-                    widget.state.messages,
-                  );
-                  return ChatComposerHost(
-                    key: ValueKey(widget.state.session?.id),
-                    channel: widget.chrome,
-                    composerFocus: widget.drawerCtrl.inputFocus,
-                    charId: widget.charId,
-                    initialDraft: widget.state.session?.draft ?? '',
-                    onDraftChanged: (text) {
-                      ref
-                          .read(chatProvider(widget.charId).notifier)
-                          .saveDraft(text);
-                    },
-                    showSearchControls: widget.search.showSearch,
-                    searchMatchCount: widget.search.matchCount,
-                    searchCurrentIndex: widget.search.searchCurrentIndex,
-                    onSearchNext: widget.search.onSearchNext,
-                    onSearchPrev: widget.search.onSearchPrev,
-                    isEditingMessage: isEditingMessage,
-                    isSelectionMode: _selectionCtrl.isSelectionMode,
-                    selectedCount: _selectionCtrl.selectedMessageIds.length,
-                    canDeleteSelected: canDeleteSelected,
-                    onCancelSelection: () {
-                      setState(() {
-                        _selectionCtrl.clearSelection();
-                      });
-                    },
-                    // The WebView owns the selection set, so the range
-                    // buttons ask it to extend (or clear) the run; the
-                    // resulting onSelectionChange updates the toolbar.
-                    onSelectAbove: () {
-                      _webViewStateKey.currentState?.selectMessagesAbove();
-                    },
-                    onSelectBelow: () {
-                      _webViewStateKey.currentState?.selectMessagesBelow();
-                    },
-                    onDeleteSelected: () async {
-                      if (!await confirmMessageDeletion(
-                        context,
-                        ref,
-                        sessionId: widget.state.session?.id,
-                      )) {
-                        return;
-                      }
-                      if (!mounted || !context.mounted) return;
-                      // deleteSelected drops the selection synchronously;
-                      // rebuild before awaiting so the toolbar closes with
-                      // the messages instead of after the DB cleanup.
-                      final pending = _selectionCtrl.deleteSelected(
-                        ref,
-                        widget.charId,
-                        widget.state.messages,
-                      );
-                      if (mounted) setState(() {});
-                      await pending;
-                      if (mounted) setState(() {});
-                    },
-                    isDrawerOpen:
-                        widget.drawerCtrl.drawerOpen ||
-                        widget.drawerCtrl.switchingToDrawer,
-                    virtualKeyboardSend: widget.virtualKeyboardSend,
-                    enterToSend: widget.enterToSend,
-                    canSend: () =>
-                        _ensurePersonaSelected() &&
-                        _ensureApiSelected() &&
-                        _ensureContextFits(),
-                    onSend: (text) async {
-                      if (text.trim().isEmpty) return false;
-                      // The follow is armed by the sync dispatcher on the
-                      // rising edge of the send window, which is the
-                      // dispatch that appends the bubble.
-                      return ref
-                          .read(chatProvider(widget.charId).notifier)
-                          .trySendMessage(text);
-                    },
-                    onSendWithGuidance: (text, guidance) async {
-                      if (text.trim().isEmpty) return false;
-                      return ref
-                          .read(chatProvider(widget.charId).notifier)
-                          .trySendMessage(text, guidanceText: guidance);
-                    },
-                    onSendWithImages:
-                        (text, guidanceText, imageDataUrls) async {
-                          return ref
-                              .read(chatProvider(widget.charId).notifier)
-                              .trySendMessage(
-                                text,
-                                guidanceText: guidanceText,
-                                imageDataUrls: imageDataUrls,
-                              );
+                if (widget.header case final header?)
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    child: AbsorbPointer(
+                      absorbing: widget.busy,
+                      child: ChatChromeSize(
+                        onSize: (size) {
+                          if (_headerHeight != size.height) {
+                            setState(() => _headerHeight = size.height);
+                          }
                         },
-                    // The send window counts: the button turns into Stop on
-                    // the tap of Send, not once the message is written and the
-                    // reply starts, and Stop there calls the send off.
-                    isGenerating:
-                        widget.state.isGenerating ||
-                        widget.state.isSendPending,
-                    isGeneratingImage: widget.state.isGeneratingImage,
-                    isPostGenRunning: widget.state.isPostGenRunning,
-                    // Always wired: the composer offers Stop only while
-                    // something runs, including a send it is still handing
-                    // over, before any of these flags is up.
-                    onStop: () {
-                      ref
-                          .read(chatProvider(widget.charId).notifier)
-                          .abortGeneration();
-                    },
-                    // On desktop the drawer lives in the right sidebar and the
-                    // bottom drawer is never rendered — the button would only
-                    // animate an empty gap open, so it is left out.
-                    onMagicDrawer: isDesktopLayout(context)
-                        ? null
-                        : () {
-                            // Edit mode never survives a close: it drives the
-                            // drawer's badges *and* the composer row's, and a
-                            // flag left standing would greet the next open
-                            // with arrows nobody asked for.
-                            if (!widget.drawerCtrl.drawerOpen) {
-                              ref
-                                      .read(chatDrawerEditingProvider.notifier)
-                                      .state =
-                                  false;
-                            }
-                            widget.drawerCtrl.toggleDrawer(context);
-                          },
-                    beforeGeneration: _beforeQuickReply,
-                    onImpersonate: (guidance) => ref
-                        .read(chatProvider(widget.charId).notifier)
-                        .impersonate(guidanceText: guidance),
-                  );
-                },
-              ),
+                        child: header,
+                      ),
+                    ),
+                  ),
+              ],
             ),
-            // Positioned so the zero-sized host never decides the Stack's
-            // size: a lone non-positioned child makes the whole chat body
-            // collapse to 0x0 (and take the WebView with it) the moment the
-            // drawer opens.
-            if (renderDrawer)
-              Positioned.fill(
-                child: ChatDrawerHost(
-                  channel: widget.chrome,
-                  charId: widget.charId,
-                  beforeGeneration: _beforeQuickReply,
-                  onClose: () => widget.drawerCtrl.closeDrawer(),
-                  disableEffects:
-                      preset.usesSolidSurfaces ||
-                      (batterySaver && widget.drawerCtrl.isDrawerAnimating),
-                  onScrollToMessage: (id) => _scrollToTargetMessage(id),
-                ),
-              ),
-          ],
-        );
-      },
+          );
+        },
+      ),
     );
   }
 }

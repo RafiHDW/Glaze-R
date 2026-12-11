@@ -1113,6 +1113,8 @@
   "sheet_title_select_chat": "Select Chat",
   "search_match_of": "of",
   "search_no_results": "No results",
+  "chat_select_above": "Select above",
+  "chat_select_below": "Select below",
   "selected_count": "selected",
   "preset_selected": "Selected",
   "preset_saved": "Saved Preset",

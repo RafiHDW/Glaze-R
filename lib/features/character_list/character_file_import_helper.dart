@@ -5,6 +5,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as path;
 
 import '../../core/services/character_bulk_import_service.dart';
 import '../../shared/widgets/glaze_toast.dart';
@@ -49,6 +50,16 @@ Future<int> pickAndImportCharacterFiles(
 
   return runCharacterBulkImport(context, ref, sources);
 }
+
+/// Imports files delivered by the desktop drop target.
+Future<int> importDroppedCharacterFiles(
+  BuildContext context,
+  WidgetRef ref,
+  List<String> paths,
+) => runCharacterBulkImport(context, ref, [
+  for (final filePath in paths)
+    CharacterImportSource(name: path.basename(filePath), path: filePath),
+]);
 
 /// Runs a mass character import serially behind a progress dialog.
 Future<int> runCharacterBulkImport(

@@ -1,6 +1,6 @@
 // Draws the chat chrome in the real chat page for the scenes
 // test/chat_chrome_golden_test.dart wrote out, and puts each next to the
-// Flutter chrome it replaced.
+// native Flutter chrome.
 //
 //   GLAZE_GOLDENS=1 flutter test --update-goldens test/chat_chrome_golden_test.dart
 //   cd test/webview_js && node tools/chrome_shots.mjs
@@ -68,14 +68,14 @@ async function scene(name, extra) {
 }
 
 async function compare(name) {
-  const before = resolve(ROOT, 'test', 'goldens', `chat_chrome_before_${name}.png`);
+  const before = resolve(ROOT, 'test', 'goldens', `chat_chrome_native_${name}.png`);
   if (!existsSync(before)) return;
   const after = resolve(OUT, `after_${name}.png`);
   const b64 = (p) => `data:image/png;base64,${readFileSync(p).toString('base64')}`;
   const page = await browser.newPage({ viewport: { width: 860, height: 900 }, deviceScaleFactor: 2 });
   await page.setContent(`<body style="margin:0;background:#000;font:13px sans-serif;color:#ccc;display:flex;gap:12px;padding:8px">
-    <figure style="margin:0"><figcaption>Flutter (before)</figcaption><img src="${b64(before)}" width="412"></figure>
-    <figure style="margin:0"><figcaption>WebView (after)</figcaption><img src="${b64(after)}" width="412"></figure></body>`);
+    <figure style="margin:0"><figcaption>Native Flutter</figcaption><img src="${b64(before)}" width="412"></figure>
+    <figure style="margin:0"><figcaption>WebView preview</figcaption><img src="${b64(after)}" width="412"></figure></body>`);
   await page.screenshot({ path: resolve(OUT, `compare_${name}.png`), fullPage: true });
   await page.close();
 }

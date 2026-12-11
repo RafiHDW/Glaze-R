@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../shared/shell/desktop/desktop_layout_provider.dart';
 import '../../../shared/shell/phone_landscape.dart';
-import 'chat_strip.dart';
 import '../../settings/app_settings_provider.dart';
 
 /// Caps the chat column's width on desktop and lets it be dragged by its edges.
@@ -74,22 +73,9 @@ class _ChatColumnWidthState extends ConsumerState<ChatColumnWidth> {
     final desktop = isDesktopLayout(context);
     final phoneLandscape = isPhoneLandscape(context);
     final padding = MediaQuery.paddingOf(context);
-    // A phone held sideways has a notch or camera cutout on one side and the
-    // composer's strip down one side (the tab rail's); the column stays clear
-    // of the deeper of them on both sides, so the messages stay centred.
-    final strip = ChatStrip.of(
-      context,
-      railLeft: ref.watch(
-        appSettingsProvider.select((s) => s.value?.navRailLeft ?? false),
-      ),
-    );
-    final sideInset = phoneLandscape
-        ? [
-            padding.left,
-            padding.right,
-            strip?.reserve ?? 0.0,
-          ].reduce((a, b) => a > b ? a : b)
-        : 0.0;
+    final sideInset = padding.left > padding.right
+        ? padding.left
+        : padding.right;
 
     // One shape whether or not the column is capped, so crossing the limit
     // (a window resize, the setting, a rotation) never remounts the chat and

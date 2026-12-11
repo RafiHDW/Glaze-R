@@ -136,22 +136,6 @@ void main() {
       expect(body, contains('_toggleGuidance'));
     });
 
-    test("the instruction is the pill's top half, not a card above it", () {
-      // The Vue composer kept the instruction inside the input wrapper, over a
-      // rule and the message field. It was a separate bordered block here,
-      // which read as a second composer stacked on the first.
-      expect(composer, isNot(contains('if (_guidanceMode) ...[')));
-      expect(composer, contains('if (_guidanceMode)'));
-      // The pill is the surface whose border turns amber in guidance mode; the
-      // instruction goes in first, the message field after it.
-      final pill = composer.indexOf('border: _guidanceMode');
-      expect(pill, greaterThan(-1));
-      final guidance = composer.indexOf('_buildGuidanceField(', pill);
-      final messageField = composer.indexOf('controller: _controller,', pill);
-      expect(guidance, greaterThan(pill));
-      expect(messageField, greaterThan(guidance));
-    });
-
     test('impersonating spends the instruction', () {
       // It belongs to the message impersonation writes, which the chat stamps
       // on send; leaving it in the field would send it again as a guided

@@ -71,6 +71,31 @@ async function open(page) {
 
 const center = (r) => ({ x: r[0] + r[2] / 2, y: r[1] + r[3] / 2 });
 
+test('retained page controls clear the native header and composer', async ({ page }) => {
+  const { apply, sent, layout } = await open(page);
+  const nativeLayout = { ...STATE.layout, headerInset: 72, composerInset: 108, inset: 280 };
+  await apply({
+    layout: nativeLayout,
+    header: { show: false }, composer: { show: false }, drawer: { show: false },
+    coverage: COVERAGE, scroll: { down: true, up: false },
+  });
+  await expect.poll(async () => (await layout()).coverage?.[1]).toBe(80);
+  const report = await layout();
+  expect(report.composerHeight || 0).toBe(0);
+
+  const x = VIEW.width - 16 - 22;
+  const y = VIEW.height - nativeLayout.inset - nativeLayout.composerInset - 16 - 22;
+  await page.mouse.click(x, y);
+  expect(await sent('scrollDown')).toHaveLength(1);
+
+  const card = center(report.coverage);
+  await page.mouse.click(card.x, card.y);
+  expect(await sent('coverageToggle')).toHaveLength(1);
+  await apply({ layout: { ...nativeLayout, headerHidden: true } });
+  await page.mouse.click(card.x, card.y);
+  expect(await sent('coverageToggle')).toHaveLength(1);
+});
+
 test('the scroll buttons sit above the composer and send their taps', async ({ page }) => {
   const { apply, sent, layout } = await open(page);
   await apply({ scroll: { down: true, up: true } });

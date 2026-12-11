@@ -32,7 +32,7 @@ void main() {
     await EasyLocalization.ensureInitialized();
     await (FontLoader('MaterialIcons')..addFont(
           _font(
-            '${Platform.environment['FLUTTER_ROOT'] ?? '/opt/flutter'}'
+            '${Platform.environment['FLUTTER_ROOT']!}'
             '/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
           ),
         ))
@@ -82,7 +82,7 @@ void main() {
                           if (inTitleBar)
                             Expanded(
                               child: Center(
-                                child: DesktopChatHeaderSearch(
+                                child: ChatHeaderSearch(
                                   search: search,
                                   charId: 'c1',
                                   inTitleBar: true,
@@ -100,7 +100,7 @@ void main() {
                             )
                           else
                             Expanded(
-                              child: DesktopChatHeaderSearch(
+                              child: ChatHeaderSearch(
                                 search: search,
                                 charId: 'c1',
                                 headerBuilder: (toggle) => ChatHeader(
@@ -138,21 +138,20 @@ void main() {
     final tag = inTitleBar ? 'titlebar' : 'header';
     testWidgets('$tag: toggle opens and closes the field', (tester) async {
       final search = await pump(tester, inTitleBar: inTitleBar);
+      final slotWidth = tester.getSize(find.byType(ChatHeaderSearch)).width;
       await shoot('${tag}_closed');
 
       await tester.tap(find.byIcon(Icons.search_rounded));
-      await tester.pump();
+      await tester.pumpAndSettle();
       expect(search.inlineOpen, isTrue);
       expect(find.byType(TextField), findsOneWidget);
       expect(
         tester.widget<Visibility>(find.byType(Visibility).first).visible,
         isFalse,
       );
-      // The field takes the character block's exact place.
-      expect(
-        tester.getSize(find.byType(Stack).last).width,
-        tester.getSize(find.byType(ChatHeader)).width,
-      );
+      // Opening the field keeps the same slot in the window's header row.
+      expect(tester.getSize(find.byType(ChatHeaderSearch)).width, slotWidth);
+      expect(tester.getSize(find.byType(TextField)).width, greaterThan(0));
       // Placeholder, typed text and the cross share one centre line.
       double centreY(Finder f) => tester.getCenter(f).dy;
       final fieldBox = find.ancestor(

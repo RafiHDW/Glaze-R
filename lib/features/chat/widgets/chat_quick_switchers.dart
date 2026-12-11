@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+
+import '../../../shared/widgets/glaze_action_button.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/models/api_config.dart';
@@ -9,8 +11,6 @@ import '../../../core/models/preset.dart';
 import '../../../core/state/active_selection_provider.dart';
 import '../../../shared/shell/desktop/desktop_layout_provider.dart';
 import '../../../shared/shell/desktop/sidebar_sheet_provider.dart';
-import '../../../shared/theme/app_colors.dart';
-import '../../../shared/theme/ui_scale.dart';
 import '../../../shared/widgets/glaze_sheet.dart';
 import '../../../shared/widgets/preset_switcher.dart';
 import '../../presets/preset_list_provider.dart';
@@ -42,8 +42,7 @@ Future<void> showChatPresetSwitcher(
       onTap: () => _openPresetManager(context, ref, charId),
     ),
     entriesBuilder: (_, sheetRef) {
-      final list =
-          sheetRef.watch(presetListProvider).value ?? const <Preset>[];
+      final list = sheetRef.watch(presetListProvider).value ?? const <Preset>[];
       final effective = sheetRef.watch(
         effectivePresetForChatProvider((charId: charId, sessionId: sessionId)),
       );
@@ -55,9 +54,7 @@ Future<void> showChatPresetSwitcher(
         for (final preset in list)
           PresetSwitcherEntry(
             id: preset.id,
-            label: preset.name.isNotEmpty
-                ? preset.name
-                : 'unnamed_entry'.tr(),
+            label: preset.name.isNotEmpty ? preset.name : 'unnamed_entry'.tr(),
             sublabel: _presetSublabel(
               preset,
               isChatBound: chatBound == preset.id,
@@ -150,8 +147,7 @@ Future<void> showChatApiSwitcher(
       onTap: () => _openApiManager(context, ref),
     ),
     entriesBuilder: (_, sheetRef) {
-      final list =
-          sheetRef.watch(apiListProvider).value ?? const <ApiConfig>[];
+      final list = sheetRef.watch(apiListProvider).value ?? const <ApiConfig>[];
       final active = sheetRef.watch(activeApiConfigProvider);
 
       return [
@@ -176,10 +172,7 @@ String? _apiSublabel(ApiConfig config) {
   final parts = <String>[
     if (config.model.isNotEmpty) config.model,
     if (config.endpoint.isNotEmpty)
-      config.endpoint
-          .replaceAll(RegExp(r'https?://'), '')
-          .split('/')
-          .first,
+      config.endpoint.replaceAll(RegExp(r'https?://'), '').split('/').first,
   ];
   return parts.isEmpty ? null : parts.join(' • ');
 }
@@ -213,6 +206,8 @@ class ChatHeaderSwitchPill extends StatelessWidget {
   final String label;
   final String tooltip;
   final VoidCallback onTap;
+  final bool iconOnly;
+  final bool inTitleBar;
 
   const ChatHeaderSwitchPill({
     super.key,
@@ -220,53 +215,29 @@ class ChatHeaderSwitchPill extends StatelessWidget {
     required this.label,
     required this.tooltip,
     required this.onTap,
+    this.iconOnly = false,
+    this.inTitleBar = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    final color = context.cs.primary;
+    if (iconOnly || inTitleBar) {
+      return IconButton(
+        icon: Icon(icon, size: 17),
+        tooltip: tooltip,
+        onPressed: onTap,
+        padding: EdgeInsets.zero,
+        constraints: BoxConstraints.tightFor(
+          width: iconOnly ? 36 : 32,
+          height: iconOnly ? 40 : 30,
+        ),
+      );
+    }
     return Tooltip(
       message: tooltip,
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        child: GestureDetector(
-          onTap: onTap,
-          child: Container(
-            height: 30,
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            constraints: const BoxConstraints(maxWidth: 140),
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.12),
-              borderRadius: context.glazeBorderRadius(15),
-              border: Border.all(color: color.withValues(alpha: 0.22)),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icon, size: 15, color: color),
-                const SizedBox(width: 5),
-                Flexible(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: color,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 12,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 2),
-                Icon(
-                  Icons.keyboard_arrow_down_rounded,
-                  size: 15,
-                  color: color,
-                ),
-              ],
-            ),
-          ),
-        ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 140),
+        child: GlazeActionButton(icon: icon, label: label, onTap: onTap),
       ),
     );
   }
