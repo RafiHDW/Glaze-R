@@ -457,15 +457,7 @@ class _CharacterListScreenState extends ConsumerState<CharacterListScreen>
     final paths = pending.state;
     if (paths.isEmpty) return;
     pending.state = const [];
-    unawaited(
-      runCharacterBulkImport(context, ref, [
-        for (final path in paths)
-          CharacterImportSource(
-            name: path.split(Platform.pathSeparator).last,
-            path: path,
-          ),
-      ]),
-    );
+    unawaited(importDroppedCharacterFiles(context, ref, paths));
   }
 
   @override

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:desktop_drop/desktop_drop.dart';
@@ -9,88 +10,125 @@ import 'package:glaze_flutter/core/db/app_db.dart';
 import 'package:glaze_flutter/core/navigation/router.dart';
 import 'package:glaze_flutter/core/services/character_bulk_import_service.dart';
 import 'package:glaze_flutter/core/state/db_provider.dart';
+import 'package:glaze_flutter/features/catalog/third_party_providers_provider.dart';
 import 'package:glaze_flutter/features/character_list/character_import_persistence_provider.dart';
 import 'package:glaze_flutter/features/character_list/character_list_screen.dart';
+import 'package:glaze_flutter/features/chat/chat_provider.dart';
+import 'package:glaze_flutter/features/chat/chat_screen.dart';
+import 'package:glaze_flutter/features/chat/chat_state.dart';
 import 'package:glaze_flutter/shared/shell/desktop/desktop_file_drop.dart';
-import 'package:go_router/go_router.dart';
 
 import 'helpers/pump_glaze_app.dart';
 
 void main() {
   setUpAll(initLocalizationOnce);
 
-  testWidgets('a chat drop reaches the importer on the first visit', (
-    tester,
-  ) async {
-    final importer = _RecordingImporter();
-    final db = AppDatabase.forTesting(NativeDatabase.memory());
-    final router = GoRouter(
-      initialLocation: '/chat/c1',
-      routes: [
-        ShellRoute(
-          builder: (_, _, child) => DesktopFileDrop(child: child),
-          routes: [
-            GoRoute(
-              path: '/chat/:id',
-              builder: (_, _) => const Scaffold(body: Text('Chat')),
-            ),
-            GoRoute(
-              path: '/characters',
-              builder: (_, _) => const CharacterListScreen(),
-            ),
-          ],
-        ),
-      ],
-    );
-    final container = ProviderContainer(
-      overrides: [
-        appDbProvider.overrideWithValue(db),
-        routerProvider.overrideWithValue(router),
-        characterBulkImportServiceFactoryProvider.overrideWithValue(
-          () async => importer,
-        ),
-      ],
-    );
-    addTearDown(() async {
-      container.dispose();
-      router.dispose();
-      await db.close();
-    });
-    await pumpGlazeApp(tester, container: container);
-    expect(find.text('Chat'), findsOneWidget);
-    expect(find.byType(CharacterListScreen), findsNothing);
-
-    void drop(String fileName) {
-      final target = tester.widget<DropTarget>(find.byType(DropTarget));
-      target.onDragDone!(
-        DropDoneDetails(
-          files: [
-            DropItemFile(
-              '${Directory.systemTemp.path}${Platform.pathSeparator}$fileName',
-            ),
-          ],
-          localPosition: const Offset(10, 10),
-          globalPosition: const Offset(10, 10),
-        ),
+  testWidgets(
+    'desktop drops import on first try and leave an open chat in place',
+    (tester) async {
+      final importer = _RecordingImporter();
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      final router = buildRouter(GlobalKey<NavigatorState>());
+      final container = ProviderContainer(
+        overrides: [
+          appDbProvider.overrideWithValue(db),
+          routerProvider.overrideWithValue(router),
+          catalogVisibleProvider.overrideWithValue(false),
+          chatProvider('c1').overrideWith(_LoadingChat.new),
+          characterBulkImportServiceFactoryProvider.overrideWithValue(
+            () async => importer,
+          ),
+        ],
       );
-    }
+      addTearDown(() async {
+        container.dispose();
+        router.dispose();
+        await db.close();
+      });
+      tester.view.physicalSize = const Size(1400, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await pumpGlazeApp(tester, container: container);
+      expect(find.byType(CharacterListScreen), findsNothing);
 
-    drop('from-chat.json');
-    await pumpNavigation(tester);
-    expect(find.byType(CharacterListScreen), findsOneWidget);
-    expect(importer.importedNames, ['from-chat.json']);
+      DropTarget dropTarget() => tester.widget<DropTarget>(
+        find
+            .descendant(
+              of: find.byType(DesktopFileDrop),
+              matching: find.byType(DropTarget),
+            )
+            .first,
+      );
+      const position = Offset(10, 10);
 
-    drop('from-characters.png');
-    await pumpNavigation(tester);
-    expect(importer.importedNames, ['from-chat.json', 'from-characters.png']);
+      void drop(String fileName) {
+        dropTarget().onDragDone!(
+          DropDoneDetails(
+            files: [
+              DropItemFile(
+                '${Directory.systemTemp.path}${Platform.pathSeparator}$fileName',
+              ),
+            ],
+            localPosition: position,
+            globalPosition: position,
+          ),
+        );
+      }
 
-    await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pump(const Duration(milliseconds: 400));
-  });
+      drop('from-library.json');
+      await pumpNavigation(tester);
+      expect(find.byType(CharacterListScreen), findsOneWidget);
+      expect(importer.importedNames, ['from-library.json']);
+
+      router.go('/chat/c1');
+      await pumpNavigation(tester);
+      final chat = find.byType(ChatScreen);
+      expect(chat, findsOneWidget);
+      final chatBounds = tester.getRect(chat);
+      dropTarget().onDragEntered!(
+        DropEventDetails(localPosition: position, globalPosition: position),
+      );
+      await tester.pump();
+      expect(tester.getRect(chat), chatBounds);
+
+      final firstImport = Completer<void>();
+      importer.onRun = firstImport.future;
+      drop('from-chat.json');
+      await pumpNavigation(tester);
+      expect(router.routerDelegate.currentConfiguration.uri.path, '/chat/c1');
+      expect(tester.getRect(chat), chatBounds);
+      expect(importer.importedNames, ['from-library.json', 'from-chat.json']);
+
+      drop('next-from-chat.png');
+      await tester.pump();
+      expect(importer.importedNames, ['from-library.json', 'from-chat.json']);
+      importer.onRun = null;
+      firstImport.complete();
+      await pumpNavigation(tester);
+      expect(tester.getRect(chat), chatBounds);
+      expect(importer.importedNames, [
+        'from-library.json',
+        'from-chat.json',
+        'next-from-chat.png',
+      ]);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 400));
+    },
+    variant: const TargetPlatformVariant({TargetPlatform.windows}),
+  );
+}
+
+class _LoadingChat extends ChatNotifier {
+  _LoadingChat() : super('c1');
+
+  @override
+  Future<ChatState> build() => Completer<ChatState>().future;
 }
 
 class _RecordingImporter extends Fake implements CharacterBulkImportService {
   final importedNames = <String>[];
+  Future<void>? onRun;
 
   @override
   Future<CharacterBulkImportReport> run(
@@ -99,6 +137,7 @@ class _RecordingImporter extends Fake implements CharacterBulkImportService {
     bool Function()? isCancelled,
   }) async {
     importedNames.addAll(sources.map((source) => source.name));
+    await onRun;
     return const CharacterBulkImportReport(imported: 0, failed: 0);
   }
 }
