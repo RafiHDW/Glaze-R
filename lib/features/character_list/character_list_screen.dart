@@ -447,6 +447,27 @@ class _CharacterListScreenState extends ConsumerState<CharacterListScreen>
     }
   }
 
+  void _importPendingCharacterFiles() {
+    if (!mounted) return;
+    final router = GoRouter.of(context);
+    final location = router.routerDelegate.currentConfiguration.uri;
+    if (location.path != '/characters') return;
+
+    final pending = ref.read(droppedCharacterFilesProvider.notifier);
+    final paths = pending.state;
+    if (paths.isEmpty) return;
+    pending.state = const [];
+    unawaited(
+      runCharacterBulkImport(context, ref, [
+        for (final path in paths)
+          CharacterImportSource(
+            name: path.split(Platform.pathSeparator).last,
+            path: path,
+          ),
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final navHeight = ref.watch(navHeightProvider);
@@ -458,19 +479,13 @@ class _CharacterListScreenState extends ConsumerState<CharacterListScreen>
       if (next.branchIndex == kCharactersBranchIndex) _onCharactersTabReTap();
     });
 
-    // Cards dropped onto the desktop window (see [DesktopFileDrop]) land here
-    // so they go through the same bulk importer as the file picker.
-    ref.listen(droppedCharacterFilesProvider, (_, paths) {
-      if (paths.isEmpty) return;
-      ref.read(droppedCharacterFilesProvider.notifier).state = const [];
-      runCharacterBulkImport(context, ref, [
-        for (final path in paths)
-          CharacterImportSource(
-            name: path.split(Platform.pathSeparator).last,
-            path: path,
-          ),
-      ]);
-    });
+    // A drop can be queued before this screen mounts. Check the current queue
+    // after layout so the importer can present its progress dialog safely.
+    if (ref.watch(droppedCharacterFilesProvider).isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _importPendingCharacterFiles();
+      });
+    }
 
     // The shell reveals the header when this branch is re-entered (see
     // [ShellScreen]). Re-baseline the hider so it agrees, instead of holding a
