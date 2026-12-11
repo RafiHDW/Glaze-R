@@ -35,6 +35,7 @@ import '../../shared/widgets/glaze_toast.dart';
 import '../../shared/widgets/sheet_view.dart';
 import 'api_config_draft.dart';
 import 'context_budget_check.dart';
+import 'widgets/settings_content.dart';
 import 'widgets/auxiliary_slots_tab.dart';
 import 'api_list_provider.dart';
 import 'api_preset_selection_provider.dart';
@@ -613,23 +614,25 @@ class _ApiSettingsScreenState extends ConsumerState<ApiSettingsScreen> {
           : asyncList.when(
               loading: () => const Center(child: GlazeSpinner()),
               error: (e, _) => Center(child: Text('${'title_error'.tr()}: $e')),
-              data: (list) => list.isEmpty
-                  ? _buildEmptyState()
-                  : SwipeTabSwitcher(
-                      index: _tab,
-                      length: 2,
-                      onChanged: (i) => setState(() => _tab = i),
-                      child: TabSlideSwitcher(
+              data: (list) => SettingsContent(
+                child: list.isEmpty
+                    ? _buildEmptyState()
+                    : SwipeTabSwitcher(
                         index: _tab,
-                        child: switch (_tab) {
-                          0 => _buildLlmTab(list, activeName),
-                          _ => AuxiliarySlotsTab(
-                            controller: _agentsScrollController,
-                            memoryBookSlotKey: _memoryBookSlotKey,
-                          ),
-                        },
+                        length: 2,
+                        onChanged: (i) => setState(() => _tab = i),
+                        child: TabSlideSwitcher(
+                          index: _tab,
+                          child: switch (_tab) {
+                            0 => _buildLlmTab(list, activeName),
+                            _ => AuxiliarySlotsTab(
+                              controller: _agentsScrollController,
+                              memoryBookSlotKey: _memoryBookSlotKey,
+                            ),
+                          },
+                        ),
                       ),
-                    ),
+              ),
             ),
     );
   }

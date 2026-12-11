@@ -6,16 +6,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/settings/app_settings_provider.dart';
+import '../theme/surface_colors.dart';
 import '../widgets/glass_nav_bar.dart';
 import '../widgets/glass_surface.dart';
 import '../widgets/glaze_background.dart';
-import '../widgets/glaze_scaffold.dart' show GlazeAppBar;
 import '../widgets/glaze_toast.dart';
 import 'animated_header_below.dart';
 import 'nav_bar_suppression_provider.dart';
 import 'nav_height_provider.dart';
 import 'phone_landscape.dart';
 import 'shell_header_provider.dart';
+import 'shell_header_pills.dart';
 import 'shell_navigation_provider.dart';
 import 'desktop/desktop_layout_provider.dart';
 
@@ -250,15 +251,7 @@ class _PersistentHeader extends ConsumerWidget {
           ? const SizedBox.shrink(key: ValueKey('shell-header-empty'))
           : KeyedSubtree(
               key: ObjectKey(entry.key),
-              child: GlazeAppBar(
-                title: entry.config.title,
-                titleWidget: entry.config.titleWidget,
-                onTitleTap: entry.config.onTitleTap,
-                actions: entry.config.actions,
-                showBack: entry.config.showBack,
-                onBack: entry.config.onBack,
-                leading: entry.config.leading,
-              ),
+              child: ShellHeaderPills(config: entry.config),
             ),
     );
 
@@ -302,7 +295,30 @@ class _PersistentHeader extends ConsumerWidget {
           opacity: hidden ? 0.0 : 1.0,
           duration: hideDuration,
           curve: Curves.easeOutCubic,
-          child: content,
+          child: Stack(
+            children: [
+              if (entry != null && !entry.config.hidden)
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            context.surfaces.canvas,
+                            context.surfaces.canvas.withValues(alpha: 0.87),
+                            context.surfaces.canvas.withValues(alpha: 0),
+                          ],
+                          stops: const [0, 0.55, 1],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              content,
+            ],
+          ),
         ),
       ),
     );

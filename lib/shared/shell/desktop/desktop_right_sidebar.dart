@@ -8,6 +8,7 @@ import '../../../features/chat/widgets/chat_drawer_panel.dart';
 import '../../../features/chat/widgets/magic_drawer_widgets.dart';
 import '../../../features/tools/tools_screen.dart';
 import '../../theme/app_colors.dart';
+import '../../theme/surface_colors.dart';
 import 'desktop_sidebar_surface.dart';
 import '../shell_header_provider.dart';
 import 'sidebar_drag_handle.dart';
@@ -276,10 +277,7 @@ class _DesktopRightSidebarState extends ConsumerState<DesktopRightSidebar>
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        VerticalDivider(
-          width: 1,
-          color: Theme.of(context).colorScheme.outlineVariant,
-        ),
+        VerticalDivider(width: 1, color: context.surfaces.hairlineBorder),
         Expanded(
           child: DetachedShellHost(
             child: Material(

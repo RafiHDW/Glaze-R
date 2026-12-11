@@ -6,7 +6,7 @@ import 'package:window_manager/window_manager.dart';
 
 import '../../../core/platform/desktop_window.dart';
 import '../../theme/app_colors.dart';
-import '../../widgets/glass_surface.dart';
+import '../../theme/surface_colors.dart';
 import '../../widgets/glaze_logo.dart';
 import 'app_window_state_provider.dart';
 import 'desktop_active_surface_provider.dart';
@@ -95,7 +95,7 @@ class _AppTitleBar extends ConsumerWidget {
       ),
     );
     final appNameText = Text(
-      'Glaze',
+      'Glaze-R',
       style: TextStyle(
         fontSize: 13,
         fontWeight: FontWeight.w600,
@@ -107,11 +107,8 @@ class _AppTitleBar extends ConsumerWidget {
       onPointerDown: (_) => ref
           .read(desktopActiveSurfaceProvider.notifier)
           .activate(kDesktopMainSurface),
-      // One edge under the whole bar; the columns below draw no top edge of
-      // their own, so it is never doubled.
-      child: GlassSurface(
-        borderRadius: BorderRadius.zero,
-        border: Border(bottom: BorderSide(color: context.cs.outlineVariant)),
+      child: ColoredBox(
+        color: context.surfaces.canvas,
         child: SizedBox(
           height: kAppTitleBarHeight,
           // A screen's header may bring a text field (the chat search), which
@@ -123,8 +120,6 @@ class _AppTitleBar extends ConsumerWidget {
                 Expanded(
                   child: desktopLayout
                       ? TitleBarScreenHeader(
-                          logo: logo,
-                          fallback: appNameText,
                           // The caption buttons, so the title centres on the
                           // whole window.
                           endInset: 3 * _kCaptionButtonWidth,

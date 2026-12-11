@@ -1,0 +1,198 @@
+import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../theme/surface_colors.dart';
+import '../../widgets/glass_surface.dart';
+import '../../widgets/nav_tab_button.dart';
+import '../shell_header_pills.dart';
+import '../shell_header_provider.dart';
+import '../shell_navigation_provider.dart';
+import '../title_bar_header.dart';
+import 'desktop_floating_provider.dart';
+
+class DesktopNavigationBar extends ConsumerWidget {
+  const DesktopNavigationBar({
+    super.key,
+    required this.location,
+    required this.currentIndex,
+    required this.onSearch,
+  });
+
+  final String location;
+  final int? currentIndex;
+  final VoidCallback onSearch;
+
+  static const _radius = BorderRadius.all(Radius.circular(999));
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final branch = titleBarHeaderBranchForLocation(location);
+    final isRoot = kNavTabItems.any((item) => item.location == location);
+    final config = ref.watch(
+      shellHeaderProvider.select(
+        (entries) => resolveShellHeader(entries, branch)?.config,
+      ),
+    );
+    final back = config?.showBack == true || !isRoot;
+    final backLabel = MaterialLocalizations.of(context).backButtonTooltip;
+
+    void selectTab(int index) => handleNavTabTap(
+      ref,
+      index: index,
+      currentIndex: currentIndex,
+      onTap: (index) => goShellBranch(
+        context,
+        ref,
+        index,
+        fallbackLocation: kNavTabItems[index].location,
+      ),
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final labelScale = MediaQuery.textScalerOf(context).scale(13) / 13;
+        final showLabels = constraints.maxWidth >= 960 * labelScale;
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              GlassSurface(
+                style: GlassSurfaceStyle.pill,
+                borderRadius: _radius,
+                onTap: back ? () => _goBack(context, config) : null,
+                child: SizedBox(
+                  height: 40,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 13),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (back)
+                          const Icon(Icons.arrow_back_ios_new_rounded, size: 15)
+                        else
+                          const ShellBrandMark(),
+                        const SizedBox(width: 8),
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 150),
+                          child: Text(
+                            back ? backLabel : 'Glaze-R',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Flexible(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  reverse: true,
+                  child: GlassSurface(
+                    style: GlassSurfaceStyle.pill,
+                    borderRadius: _radius,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: SizedBox(
+                        height: 40,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            for (var i = 0; i < kNavTabItems.length; i++)
+                              NavTabButton(
+                                item: kNavTabItems[i],
+                                isActive: i == currentIndex,
+                                horizontal: true,
+                                showLabel: showLabels,
+                                padding: EdgeInsets.zero,
+                                onTap: () => selectTab(i),
+                              ),
+                            const _ZoneDivider(),
+                            Tooltip(
+                              message: MaterialLocalizations.of(
+                                context,
+                              ).searchFieldLabel,
+                              child: TextButton.icon(
+                                onPressed: onSearch,
+                                icon: const Icon(
+                                  Icons.search_rounded,
+                                  size: 18,
+                                ),
+                                label: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    maxWidth: 64,
+                                  ),
+                                  child: const Text(
+                                    'Ctrl+K',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const _ZoneDivider(),
+                            IconButton(
+                              tooltip: 'menu_cloud_sync'.tr(),
+                              onPressed: () =>
+                                  goOrFloat(context, 'sync', route: '/sync'),
+                              icon: const Icon(Icons.sync_rounded, size: 19),
+                            ),
+                            IconButton(
+                              tooltip: 'menu_app_settings'.tr(),
+                              onPressed: () => goOrFloat(
+                                context,
+                                'settings',
+                                route: '/settings/app',
+                              ),
+                              icon: const Icon(Icons.tune_rounded, size: 19),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  void _goBack(BuildContext context, ShellHeaderConfig? config) {
+    final onBack = config?.showBack == true ? config?.onBack : null;
+    if (onBack != null) {
+      onBack();
+    } else if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go(
+        currentIndex == null ? '/' : kNavTabItems[currentIndex!].location,
+      );
+    }
+  }
+}
+
+class _ZoneDivider extends StatelessWidget {
+  const _ZoneDivider();
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: 18,
+    child: VerticalDivider(
+      width: 9,
+      thickness: 1,
+      color: context.surfaces.hairlineBorder,
+    ),
+  );
+}

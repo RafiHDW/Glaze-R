@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/native.dart';
@@ -34,19 +33,14 @@ Future<void> _loadFonts() async {
       ),
     );
   await icons.load();
-  final loader = FontLoader('Inter')
-    ..addFont(
-      File('assets/fonts/InterVariable.ttf').readAsBytes().then(
-        (bytes) => ByteData.view(Uint8List.fromList(bytes).buffer),
-      ),
-    );
+  final loader = FontLoader('NeueMontreal')
+    ..addFont(_font('assets/fonts/neue-montreal/NeueMontreal-Regular.otf'))
+    ..addFont(_font('assets/fonts/neue-montreal/NeueMontreal-Medium.otf'))
+    ..addFont(_font('assets/fonts/neue-montreal/NeueMontreal-Bold.otf'));
   await loader.load();
 }
 
 final bool _runGoldens = Platform.environment['GLAZE_GOLDENS'] == '1';
-
-String _dataUrl(String asset) =>
-    'data:image/jpeg;base64,${base64Encode(File(asset).readAsBytesSync())}';
 
 void main() {
   setUpAll(() async {
@@ -55,58 +49,43 @@ void main() {
     await _loadFonts();
   });
 
-  Future<ProviderContainer> pumpThemes(WidgetTester tester) async {
+  Future<ProviderContainer> pumpAppearance(
+    WidgetTester tester,
+    Size size,
+  ) async {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
     final container = makeContainer(db);
     addTearDown(() async {
       container.dispose();
       await db.close();
     });
-    await tester.binding.setSurfaceSize(const Size(412, 892));
+    await tester.binding.setSurfaceSize(size);
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    await pumpGlazeApp(tester, container: container);
+    await pumpGlazeApp(
+      tester,
+      container: container,
+      prefsSeed: {'hideBuildWatermark': true},
+    );
 
-    await tester.runAsync(() async {
-      final notifier = container.read(themeProvider.notifier);
-      const covers = ['norimyn', 'mikrokot', 'fawnie', 'shino', 'renri'];
-      for (var i = 0; i < covers.length; i++) {
-        await notifier.importPreset(
-          ThemePreset(
-            id: 'custom_$i',
-            name: 'Theme ${covers[i]}',
-            author: 'Glaze',
-            bgImage: _dataUrl('assets/presets/${covers[i]}.jpg'),
-          ),
-        );
-      }
-      await notifier.importPreset(
-        const ThemePreset(id: 'custom_plain', name: 'Vivian'),
-      );
-    });
-
-    container.read(routerProvider).go('/menu/themes');
+    container.read(routerProvider).go('/settings/appearance');
     await pumpNavigation(tester);
-    // Let the cover images decode for real.
-    for (var i = 0; i < 5; i++) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 200)),
-      );
-      await tester.pump(const Duration(milliseconds: 100));
-    }
     return container;
   }
 
-  testWidgets('Theme presets, at rest', (tester) async {
-    await pumpThemes(tester);
+  testWidgets('Appearance at rest', (tester) async {
+    await pumpAppearance(tester, const Size(412, 740));
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/theme_presets_rest.png'),
     );
   }, skip: !_runGoldens);
 
-  testWidgets('Theme presets, scrolled under the header', (tester) async {
-    await pumpThemes(tester);
-    await tester.drag(find.byType(ListView).first, const Offset(0, -260));
+  testWidgets('Light appearance scrolled under the header', (tester) async {
+    final container = await pumpAppearance(tester, const Size(412, 440));
+    await tester.tap(find.text('Light').first);
+    await pumpNavigation(tester);
+    expect(container.read(themeProvider).effectiveThemeMode, kThemeModeLight);
+    await tester.drag(find.byType(ListView).first, const Offset(0, -155));
     await tester.pump(const Duration(milliseconds: 300));
     await expectLater(
       find.byType(MaterialApp),
