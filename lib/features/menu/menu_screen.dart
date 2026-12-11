@@ -14,7 +14,6 @@ import '../chat/widgets/triggered_items_sheet.dart';
 import '../diagnostics/crash_prompt.dart';
 import '../../core/diagnostics/app_log.dart';
 import '../../core/diagnostics/crash_detector.dart';
-import '../../shared/widgets/glass_surface.dart';
 import '../../shared/widgets/glaze_error_dialog.dart';
 import '../../core/services/generation_notification_service.dart';
 import '../../core/state/dev_mode_provider.dart';
@@ -32,6 +31,7 @@ import '../presets/preset_list_provider.dart';
 import '../../core/state/lorebook_provider.dart';
 import '../../shared/widgets/glaze_toast.dart';
 import '../settings/app_settings_provider.dart';
+import '../settings/widgets/settings_content.dart';
 import 'menu_actions.dart';
 import 'update_dialog.dart';
 import '../../core/services/update_check_service.dart';
@@ -57,70 +57,6 @@ class _MenuScreenState extends ConsumerState<MenuScreen> with ShellHeaderMixin {
   void dispose() {
     _scrollController.dispose();
     super.dispose();
-  }
-
-  /// Dev-only: opens a connections sheet for the first available entity so the
-  /// shared connection-sheet widgets can be eyeballed. Toasts when the list is
-  /// empty (nothing to bind against yet).
-  void _openConnectionsTest({
-    required String? id,
-    required String emptyMsg,
-    required void Function(String id) open,
-  }) {
-    if (id == null) {
-      GlazeToast.show(context, emptyMsg);
-      return;
-    }
-    open(id);
-  }
-
-  /// Posts a message notification on demand and reports what the OS did with
-  /// it. Delivery depends on platform state the app cannot read back — a
-  /// revoked permission, a drawable the notification plugin cannot resolve, a
-  /// channel the user silenced — and every one of those failures is otherwise
-  /// invisible: the reply simply arrives with no notification and no error.
-  Future<void> _sendTestNotification() async {
-    final service = GenerationNotificationService.instance;
-    if (!service.notificationsSupported) {
-      GlazeToast.show(context, 'notification_test_unsupported'.tr());
-      return;
-    }
-
-    final enabled = await service.areNotificationsEnabled();
-    if (!mounted) return;
-    if (enabled == false) {
-      GlazeToast.show(
-        context,
-        'notification_test_blocked'.tr(),
-        isError: true,
-        duration: 5000,
-      );
-      return;
-    }
-
-    final sent = await service.sendTestNotification(
-      'Glaze',
-      'menu_notifications_test'.tr(),
-    );
-    if (!mounted) return;
-    if (sent) {
-      GlazeToast.show(
-        context,
-        'notification_test_sent'.tr(
-          args: [service.lastDeliveredNotificationForm ?? '—'],
-        ),
-      );
-    } else {
-      GlazeToast.show(
-        context,
-        'notification_test_failed'.tr(
-          args: [service.lastNotificationError ?? '—'],
-        ),
-        isError: true,
-        duration: 8000,
-        showCopyButton: true,
-      );
-    }
   }
 
   Future<void> _openLink(String url) async {
@@ -150,7 +86,9 @@ class _MenuScreenState extends ConsumerState<MenuScreen> with ShellHeaderMixin {
     final topPad = DetachedShellHost.of(context)
         ? 0.0
         : MediaQuery.of(context).padding.top + 66.0;
-    final lang = ref.watch(appSettingsProvider).value?.language ?? 'en';
+    final lang = ref.watch(
+      appSettingsProvider.select((state) => state.value?.language ?? 'en'),
+    );
 
     // Re-tap on the active Settings tab → scroll to top (sub-routes are
     // already popped by the shell's goBranch(initialLocation: true)).
@@ -166,302 +104,102 @@ class _MenuScreenState extends ConsumerState<MenuScreen> with ShellHeaderMixin {
 
     return Scaffold(
       backgroundColor: Colors.transparent,
-      body: Stack(
-        children: [
-          // The cards are non-overlapping siblings in one list, so the engine
-          // can blur the backdrop once for the whole screen instead of once
-          // per card. See [GlassBackdropGroup].
-          GlassBackdropGroup(
-            child: ListView(
-              controller: _scrollController,
-              padding: listPadding,
-              children: [
-                MenuGroup(
-                  items: [
-                    MenuItem(
-                      icon: Icons.cloud_outlined,
-                      label: 'tab_api'.tr(),
-                      subtitle: 'tools_api_subtitle'.tr(),
-                      onTap: () => context.push('/settings/api'),
-                    ),
-                    MenuItem(
-                      icon: Icons.palette_outlined,
-                      label: 'section_appearance'.tr(),
-                      onTap: () =>
-                          goOrFloat(context, 'theme-settings', push: true),
-                    ),
-                    MenuItem(
-                      icon: Icons.settings_outlined,
-                      label: 'menu_app_settings'.tr(),
-                      subtitle: 'menu_app_settings_hint'.tr(),
-                      onTap: () => goOrFloat(context, 'settings', push: true),
-                    ),
-                    MenuItem(
-                      icon: Icons.extension_outlined,
-                      label: 'menu_third_party_providers'.tr(),
-                      subtitle: 'menu_third_party_providers_hint'.tr(),
-                      onTap: () => openThirdPartyProvidersScreen(context),
-                    ),
-                  ],
+      body: SettingsSections(
+        controller: _scrollController,
+        padding: listPadding,
+        sections: [
+          (
+            label: 'settings_group_general'.tr(),
+            icon: Icons.settings_outlined,
+            child: MenuGroup(
+              items: [
+                MenuItem(
+                  icon: Icons.cloud_outlined,
+                  label: 'tab_api'.tr(),
+                  subtitle: 'tools_api_subtitle'.tr(),
+                  onTap: () => context.push('/settings/api'),
                 ),
-                if (ref.watch(devModeProvider))
-                  MenuGroup(
-                    header: 'menu_dev_header'.tr(),
-                    headerIcon: Icons.developer_mode_rounded,
-                    items: [
-                      MenuItem(
-                        icon: Icons.notifications_active_outlined,
-                        label: 'menu_notifications_test'.tr(),
-                        onTap: _sendTestNotification,
+                MenuItem(
+                  icon: Icons.palette_outlined,
+                  label: 'section_appearance'.tr(),
+                  onTap: () => goOrFloat(context, 'theme-settings', push: true),
+                ),
+                MenuItem(
+                  icon: Icons.settings_outlined,
+                  label: 'menu_app_settings'.tr(),
+                  subtitle: 'menu_app_settings_hint'.tr(),
+                  onTap: () => goOrFloat(context, 'settings', push: true),
+                ),
+                MenuItem(
+                  icon: Icons.extension_outlined,
+                  label: 'menu_third_party_providers'.tr(),
+                  subtitle: 'menu_third_party_providers_hint'.tr(),
+                  onTap: () => openThirdPartyProvidersScreen(context),
+                ),
+              ],
+            ),
+          ),
+          if (ref.watch(devModeProvider))
+            (
+              label: 'menu_dev_header'.tr(),
+              icon: Icons.developer_mode_rounded,
+              child: const _DevelopmentSettings(),
+            ),
+          (
+            label: 'section_help'.tr(),
+            icon: Icons.help_outline_rounded,
+            child: MenuGroup(
+              header: 'section_help'.tr(),
+              headerIcon: Icons.help_rounded,
+              items: [
+                MenuItem(
+                  icon: Icons.replay_rounded,
+                  label: 'onboarding_replay'.tr(),
+                  subtitle: 'onboarding_replay_hint'.tr(),
+                  onTap: () => replayOnboarding(context),
+                ),
+              ],
+            ),
+          ),
+          (
+            label: 'section_info'.tr(),
+            icon: Icons.info_outline_rounded,
+            child: MenuGroup(
+              header: 'section_info'.tr(),
+              headerIcon: Icons.info_rounded,
+              items: [
+                MenuItem(
+                  icon: Icons.info_outline_rounded,
+                  label: 'menu_about'.tr(),
+                  subtitle: 'menu_about_hint'.tr(),
+                  onTap: () => goOrFloat(context, 'about', push: true),
+                ),
+                if (lang == 'en')
+                  MenuItem(
+                    iconWidget: SvgPicture.asset(
+                      'assets/logos/discord.svg',
+                      colorFilter: const ColorFilter.mode(
+                        Color(0xFF5865F2),
+                        BlendMode.srcIn,
                       ),
-                      const MenuSubHeader('Connections sheets'),
-                      MenuItem(
-                        icon: Icons.person_outline,
-                        label: 'Persona connections',
-                        onTap: () => _openConnectionsTest(
-                          id: ref
-                              .read(personaListProvider)
-                              .value
-                              ?.firstOrNull
-                              ?.id,
-                          emptyMsg: 'No personas to preview',
-                          open: (id) => showPersonaConnections(context, id),
-                        ),
+                    ),
+                    label: 'about_discord'.tr(),
+                    subtitle: 'about_join_community'.tr(),
+                    onTap: () => _openLink('https://discord.gg/jnGhd7p6Ht'),
+                  )
+                else
+                  MenuItem(
+                    iconWidget: SvgPicture.asset(
+                      'assets/logos/telegram.svg',
+                      colorFilter: const ColorFilter.mode(
+                        Color(0xFF2AABEE),
+                        BlendMode.srcIn,
                       ),
-                      MenuItem(
-                        icon: Icons.tune,
-                        label: 'Preset connections',
-                        onTap: () => _openConnectionsTest(
-                          id: ref
-                              .read(presetListProvider)
-                              .value
-                              ?.firstOrNull
-                              ?.id,
-                          emptyMsg: 'No presets to preview',
-                          open: (id) => showPresetConnections(context, id),
-                        ),
-                      ),
-                      MenuItem(
-                        icon: Icons.menu_book_outlined,
-                        label: 'Lorebook connections',
-                        onTap: () => _openConnectionsTest(
-                          id: ref
-                              .read(lorebooksProvider)
-                              .value
-                              ?.firstOrNull
-                              ?.id,
-                          emptyMsg: 'No lorebooks to preview',
-                          open: (id) => showLorebookConnections(context, id),
-                        ),
-                      ),
-                      MenuItem(
-                        icon: Icons.auto_stories_outlined,
-                        label: 'Janitor: extract card + lorebook',
-                        onTap: () => showJanitorExtractSheet(context),
-                      ),
-                      MenuItem(
-                        icon: Icons.bookmarks_outlined,
-                        label: 'Triggered Items Sheet',
-                        onTap: () => showTriggeredItemsSheet(
-                          context,
-                          lorebooks: const [
-                            TriggeredEntry(
-                              id: 'lb1',
-                              name: 'Kingdom of Eldoria',
-                              lorebookName: 'World Lore',
-                              source: 'keyword',
-                            ),
-                            TriggeredEntry(
-                              id: 'lb2',
-                              name: 'Ancient Prophecy',
-                              lorebookName: 'World Lore',
-                              source: 'vector',
-                            ),
-                          ],
-                          memories: const [
-                            TriggeredEntry(
-                              id: 'mem1',
-                              name: 'First meeting at the tavern',
-                              source: 'memory',
-                            ),
-                          ],
-                          regexes: const [
-                            TriggeredEntry(
-                              id: 'rx1',
-                              name: 'Strip OOC blocks',
-                              source: 'regex',
-                              pattern: r'\(\(.*?\)\)',
-                            ),
-                            TriggeredEntry(
-                              id: 'rx2',
-                              name: 'Trim trailing whitespace',
-                              source: 'regex',
-                            ),
-                          ],
-                        ),
-                      ),
-                      MenuItem(
-                        icon: Icons.warning_amber_rounded,
-                        label: 'menu_test_error_dialog'.tr(),
-                        onTap: () => GlazeErrorDialog.show(
-                          context,
-                          Exception(
-                            'HTTP 401: Invalid API key\n\n'
-                            'The request was rejected by the remote server. '
-                            'Please verify that your API key is correct and has '
-                            'not expired. Keys can be revoked from the provider '
-                            'dashboard at any time without notice.\n\n'
-                            'Endpoint:  https://api.openai.com/v1/chat/completions\n'
-                            'Model:     gpt-4o\n'
-                            'Status:    401 Unauthorized\n'
-                            'Request:   POST /v1/chat/completions\n'
-                            'Trace-ID:  req_abc123def456ghi789\n\n'
-                            '{"error":{"message":"Incorrect API key provided: '
-                            'sk-proj-...xXxX. You can find your API key at '
-                            'https://platform.openai.com/account/api-keys.",'
-                            '"type":"invalid_request_error","param":null,'
-                            '"code":"invalid_api_key"}}',
-                          ),
-                        ),
-                      ),
-                      MenuItem(
-                        icon: Icons.bug_report_outlined,
-                        label: 'Crash report prompt',
-                        onTap: () {
-                          final log = AppLog.sessionPath;
-                          if (log == null) return;
-                          showCrashReportSheet(
-                            context,
-                            DetectedCrash(
-                              reportPath: log,
-                              kind: 'CRASH_NATIVE',
-                            ),
-                          );
-                        },
-                      ),
-                      MenuItem(
-                        icon: Icons.dangerous_outlined,
-                        label: 'Simulate crash (kill process)',
-                        subtitle:
-                            'Release/profile builds report it on next launch',
-                        onTap: () {
-                          AppLog.warn('Simulated crash from the dev menu');
-                          AppLog.flush();
-                          Process.killPid(pid, ProcessSignal.sigkill);
-                        },
-                      ),
-                      MenuItem(
-                        icon: Icons.system_update_alt_rounded,
-                        label: 'menu_test_update_dialog'.tr(),
-                        onTap: () => showUpdateDialog(
-                          context,
-                          UpdateInfo(
-                            source: UpdateSource.ciBuild,
-                            dismissId:
-                                'deadbeefdeadbeefdeadbeefdeadbeefdeadbeef',
-                            label: '#123',
-                            createdAt: DateTime.now().toUtc(),
-                            url: 'https://github.com/hydall/Glaze/actions',
-                            notes: const [
-                              'folders ux/ui',
-                              'fix random character button',
-                              'Fix extblock image generation races',
-                              'tools screen expansion, chat list fix',
-                              'Update Lucy pick card',
-                            ],
-                            totalNotes: 13,
-                          ),
-                        ),
-                      ),
-                      MenuItem(
-                        icon: Icons.new_releases_outlined,
-                        label: 'menu_test_update_dialog_release'.tr(),
-                        onTap: () => showUpdateDialog(
-                          context,
-                          UpdateInfo(
-                            source: UpdateSource.release,
-                            dismissId: 'v0.8.0',
-                            label: 'v0.8.0',
-                            createdAt: DateTime.now().toUtc(),
-                            url:
-                                'https://github.com/hydall/Glaze/releases/latest',
-                            notes: const [
-                              'Memory book rework',
-                              'Cloud sync conflict resolution',
-                              'Studio agent presets',
-                            ],
-                            totalNotes: 3,
-                            article: const {
-                              'en':
-                                  '## memory\n\n'
-                                  '- the memory book is **reworked**\n'
-                                  '- cloud sync resolves conflicts — thanks to '
-                                  '[@someone](https://github.com/hydall)\n\n'
-                                  '## studio\n\n'
-                                  '- agent presets',
-                              'ru':
-                                  '## память\n\n'
-                                  '- книга памяти **переработана**\n'
-                                  '- облачная синхронизация разрешает '
-                                  'конфликты\n\n'
-                                  '## студия\n\n'
-                                  '- пресеты агентов',
-                            },
-                          ),
-                        ),
-                      ),
-                    ],
+                    ),
+                    label: 'about_telegram'.tr(),
+                    subtitle: 'about_join_community'.tr(),
+                    onTap: () => _openLink('https://t.me/glazeapp'),
                   ),
-                MenuGroup(
-                  header: 'section_help'.tr(),
-                  headerIcon: Icons.help_rounded,
-                  items: [
-                    MenuItem(
-                      icon: Icons.replay_rounded,
-                      label: 'onboarding_replay'.tr(),
-                      subtitle: 'onboarding_replay_hint'.tr(),
-                      onTap: () => replayOnboarding(context),
-                    ),
-                  ],
-                ),
-                MenuGroup(
-                  header: 'section_info'.tr(),
-                  headerIcon: Icons.info_rounded,
-                  items: [
-                    MenuItem(
-                      icon: Icons.info_outline_rounded,
-                      label: 'menu_about'.tr(),
-                      subtitle: 'menu_about_hint'.tr(),
-                      onTap: () => goOrFloat(context, 'about', push: true),
-                    ),
-                    if (lang == 'en')
-                      MenuItem(
-                        iconWidget: SvgPicture.asset(
-                          'assets/logos/discord.svg',
-                          colorFilter: const ColorFilter.mode(
-                            Color(0xFF5865F2),
-                            BlendMode.srcIn,
-                          ),
-                        ),
-                        label: 'about_discord'.tr(),
-                        subtitle: 'about_join_community'.tr(),
-                        onTap: () => _openLink('https://discord.gg/jnGhd7p6Ht'),
-                      )
-                    else
-                      MenuItem(
-                        iconWidget: SvgPicture.asset(
-                          'assets/logos/telegram.svg',
-                          colorFilter: const ColorFilter.mode(
-                            Color(0xFF2AABEE),
-                            BlendMode.srcIn,
-                          ),
-                        ),
-                        label: 'about_telegram'.tr(),
-                        subtitle: 'about_join_community'.tr(),
-                        onTap: () => _openLink('https://t.me/glazeapp'),
-                      ),
-                  ],
-                ),
               ],
             ),
           ),
@@ -469,4 +207,267 @@ class _MenuScreenState extends ConsumerState<MenuScreen> with ShellHeaderMixin {
       ),
     );
   }
+}
+
+class _DevelopmentSettings extends ConsumerWidget {
+  const _DevelopmentSettings();
+
+  /// Dev-only: opens a connections sheet for the first available entity so the
+  /// shared connection-sheet widgets can be eyeballed. Toasts when the list is
+  /// empty (nothing to bind against yet).
+  void _openConnectionsTest({
+    required BuildContext context,
+    required String? id,
+    required String emptyMsg,
+    required void Function(String id) open,
+  }) {
+    if (id == null) {
+      GlazeToast.show(context, emptyMsg);
+      return;
+    }
+    open(id);
+  }
+
+  /// Posts a message notification on demand and reports what the OS did with
+  /// it. Delivery depends on platform state the app cannot read back — a
+  /// revoked permission, a drawable the notification plugin cannot resolve, a
+  /// channel the user silenced — and every one of those failures is otherwise
+  /// invisible: the reply simply arrives with no notification and no error.
+  Future<void> _sendTestNotification(BuildContext context) async {
+    final service = GenerationNotificationService.instance;
+    if (!service.notificationsSupported) {
+      GlazeToast.show(context, 'notification_test_unsupported'.tr());
+      return;
+    }
+
+    final enabled = await service.areNotificationsEnabled();
+    if (!context.mounted) return;
+    if (enabled == false) {
+      GlazeToast.show(
+        context,
+        'notification_test_blocked'.tr(),
+        isError: true,
+        duration: 5000,
+      );
+      return;
+    }
+
+    final sent = await service.sendTestNotification(
+      'Glaze',
+      'menu_notifications_test'.tr(),
+    );
+    if (!context.mounted) return;
+    if (sent) {
+      GlazeToast.show(
+        context,
+        'notification_test_sent'.tr(
+          args: [service.lastDeliveredNotificationForm ?? '—'],
+        ),
+      );
+    } else {
+      GlazeToast.show(
+        context,
+        'notification_test_failed'.tr(
+          args: [service.lastNotificationError ?? '—'],
+        ),
+        isError: true,
+        duration: 8000,
+        showCopyButton: true,
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => MenuGroup(
+    header: 'menu_dev_header'.tr(),
+    headerIcon: Icons.developer_mode_rounded,
+    items: [
+      MenuItem(
+        icon: Icons.notifications_active_outlined,
+        label: 'menu_notifications_test'.tr(),
+        onTap: () => _sendTestNotification(context),
+      ),
+      const MenuSubHeader('Connections sheets'),
+      MenuItem(
+        icon: Icons.person_outline,
+        label: 'Persona connections',
+        onTap: () => _openConnectionsTest(
+          context: context,
+          id: ref.read(personaListProvider).value?.firstOrNull?.id,
+          emptyMsg: 'No personas to preview',
+          open: (id) => showPersonaConnections(context, id),
+        ),
+      ),
+      MenuItem(
+        icon: Icons.tune,
+        label: 'Preset connections',
+        onTap: () => _openConnectionsTest(
+          context: context,
+          id: ref.read(presetListProvider).value?.firstOrNull?.id,
+          emptyMsg: 'No presets to preview',
+          open: (id) => showPresetConnections(context, id),
+        ),
+      ),
+      MenuItem(
+        icon: Icons.menu_book_outlined,
+        label: 'Lorebook connections',
+        onTap: () => _openConnectionsTest(
+          context: context,
+          id: ref.read(lorebooksProvider).value?.firstOrNull?.id,
+          emptyMsg: 'No lorebooks to preview',
+          open: (id) => showLorebookConnections(context, id),
+        ),
+      ),
+      MenuItem(
+        icon: Icons.auto_stories_outlined,
+        label: 'Janitor: extract card + lorebook',
+        onTap: () => showJanitorExtractSheet(context),
+      ),
+      MenuItem(
+        icon: Icons.bookmarks_outlined,
+        label: 'Triggered Items Sheet',
+        onTap: () => showTriggeredItemsSheet(
+          context,
+          lorebooks: const [
+            TriggeredEntry(
+              id: 'lb1',
+              name: 'Kingdom of Eldoria',
+              lorebookName: 'World Lore',
+              source: 'keyword',
+            ),
+            TriggeredEntry(
+              id: 'lb2',
+              name: 'Ancient Prophecy',
+              lorebookName: 'World Lore',
+              source: 'vector',
+            ),
+          ],
+          memories: const [
+            TriggeredEntry(
+              id: 'mem1',
+              name: 'First meeting at the tavern',
+              source: 'memory',
+            ),
+          ],
+          regexes: const [
+            TriggeredEntry(
+              id: 'rx1',
+              name: 'Strip OOC blocks',
+              source: 'regex',
+              pattern: r'\(\(.*?\)\)',
+            ),
+            TriggeredEntry(
+              id: 'rx2',
+              name: 'Trim trailing whitespace',
+              source: 'regex',
+            ),
+          ],
+        ),
+      ),
+      MenuItem(
+        icon: Icons.warning_amber_rounded,
+        label: 'menu_test_error_dialog'.tr(),
+        onTap: () => GlazeErrorDialog.show(
+          context,
+          Exception(
+            'HTTP 401: Invalid API key\n\n'
+            'The request was rejected by the remote server. '
+            'Please verify that your API key is correct and has '
+            'not expired. Keys can be revoked from the provider '
+            'dashboard at any time without notice.\n\n'
+            'Endpoint:  https://api.openai.com/v1/chat/completions\n'
+            'Model:     gpt-4o\n'
+            'Status:    401 Unauthorized\n'
+            'Request:   POST /v1/chat/completions\n'
+            'Trace-ID:  req_abc123def456ghi789\n\n'
+            '{"error":{"message":"Incorrect API key provided: '
+            'sk-proj-...xXxX. You can find your API key at '
+            'https://platform.openai.com/account/api-keys.",'
+            '"type":"invalid_request_error","param":null,'
+            '"code":"invalid_api_key"}}',
+          ),
+        ),
+      ),
+      MenuItem(
+        icon: Icons.bug_report_outlined,
+        label: 'Crash report prompt',
+        onTap: () {
+          final log = AppLog.sessionPath;
+          if (log == null) return;
+          showCrashReportSheet(
+            context,
+            DetectedCrash(reportPath: log, kind: 'CRASH_NATIVE'),
+          );
+        },
+      ),
+      MenuItem(
+        icon: Icons.dangerous_outlined,
+        label: 'Simulate crash (kill process)',
+        subtitle: 'Release/profile builds report it on next launch',
+        onTap: () {
+          AppLog.warn('Simulated crash from the dev menu');
+          AppLog.flush();
+          Process.killPid(pid, ProcessSignal.sigkill);
+        },
+      ),
+      MenuItem(
+        icon: Icons.system_update_alt_rounded,
+        label: 'menu_test_update_dialog'.tr(),
+        onTap: () => showUpdateDialog(
+          context,
+          UpdateInfo(
+            source: UpdateSource.ciBuild,
+            dismissId: 'deadbeefdeadbeefdeadbeefdeadbeefdeadbeef',
+            label: '#123',
+            createdAt: DateTime.now().toUtc(),
+            url: 'https://github.com/hydall/Glaze/actions',
+            notes: const [
+              'folders ux/ui',
+              'fix random character button',
+              'Fix extblock image generation races',
+              'tools screen expansion, chat list fix',
+              'Update Lucy pick card',
+            ],
+            totalNotes: 13,
+          ),
+        ),
+      ),
+      MenuItem(
+        icon: Icons.new_releases_outlined,
+        label: 'menu_test_update_dialog_release'.tr(),
+        onTap: () => showUpdateDialog(
+          context,
+          UpdateInfo(
+            source: UpdateSource.release,
+            dismissId: 'v0.8.0',
+            label: 'v0.8.0',
+            createdAt: DateTime.now().toUtc(),
+            url: 'https://github.com/hydall/Glaze/releases/latest',
+            notes: const [
+              'Memory book rework',
+              'Cloud sync conflict resolution',
+              'Studio agent presets',
+            ],
+            totalNotes: 3,
+            article: const {
+              'en':
+                  '## memory\n\n'
+                  '- the memory book is **reworked**\n'
+                  '- cloud sync resolves conflicts — thanks to '
+                  '[@someone](https://github.com/hydall)\n\n'
+                  '## studio\n\n'
+                  '- agent presets',
+              'ru':
+                  '## память\n\n'
+                  '- книга памяти **переработана**\n'
+                  '- облачная синхронизация разрешает '
+                  'конфликты\n\n'
+                  '## студия\n\n'
+                  '- пресеты агентов',
+            },
+          ),
+        ),
+      ),
+    ],
+  );
 }

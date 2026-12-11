@@ -79,8 +79,6 @@ const double kTabletShortestSideBreakpoint = 600;
 /// Android uses bottom navigation at every width. On iOS, only a wide tablet
 /// held in landscape uses the desktop layout.
 bool isDesktopViewportSize(Size size) {
-  // The native Windows window can be resized down to 720 logical pixels.
-  if (defaultTargetPlatform == TargetPlatform.windows) return true;
   if (defaultTargetPlatform == TargetPlatform.android ||
       size.width < kDesktopWidthBreakpoint) {
     return false;

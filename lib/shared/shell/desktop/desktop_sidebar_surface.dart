@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../theme/app_colors.dart';
+import '../../theme/surface_colors.dart';
 import '../../widgets/glass_surface.dart';
 
 enum SidebarEdge { left, right }
@@ -34,13 +34,14 @@ class DesktopSidebarSurface extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final side = BorderSide(color: context.cs.outlineVariant);
+    final side = BorderSide(color: context.surfaces.hairlineBorder);
     return AnimatedContainer(
       duration: animate ? animationDuration : Duration.zero,
       curve: animationCurve,
       width: width,
       child: GlassSurface(
         borderRadius: BorderRadius.zero,
+        tint: context.surfaces.elevatedSurface,
         border: edge == SidebarEdge.left
             ? Border(right: side)
             : Border(left: side),

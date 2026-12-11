@@ -18,12 +18,25 @@ enum MenuGroupHeaderVariant { standard, accentCaps }
 
 enum MenuGroupStyle { automatic, quiet }
 
+/// Applies the quiet rows to one settings surface, including nested groups.
+class QuietMenuGroups extends InheritedWidget {
+  const QuietMenuGroups({super.key, required super.child});
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<QuietMenuGroups>() != null;
+
+  @override
+  bool updateShouldNotify(QuietMenuGroups oldWidget) => false;
+}
+
 /// Whether menu groups at [context] drop their cards and run flat: inside a
 /// host that already frames them — a desktop window ([DetachedShellHost]'s
 /// chrome) or a right-sidebar panel. A card there reads as a card inside a
 /// card, so groups render as plain runs of rows with a rule under each.
 bool menuGroupsFlat(BuildContext context) =>
-    DetachedShellHost.drawsChrome(context) || inSidebarPanel(context);
+    QuietMenuGroups.of(context) ||
+    DetachedShellHost.drawsChrome(context) ||
+    inSidebarPanel(context);
 
 // ── Collapsible section ────────────────────────────────────────────────────────
 
@@ -300,6 +313,7 @@ class MenuGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hasItems = items.isNotEmpty;
+    final quiet = QuietMenuGroups.of(context);
     final flat = style == MenuGroupStyle.quiet || menuGroupsFlat(context);
     final separator = Border(
       bottom: BorderSide(color: context.surfaces.quietHairlineBorder),
@@ -344,6 +358,7 @@ class MenuGroup extends StatelessWidget {
     // group that keeps its own card reads as a card inside a card. There it
     // runs edge to edge — no side gutters, no left/right edges, no rounding —
     // and only the rule under it separates one group from the next.
+    if (quiet) return Material(type: MaterialType.transparency, child: body);
     if (flat) {
       return FlatGroupSurface(child: body);
     }
@@ -497,74 +512,91 @@ class _MenuItemState extends State<MenuItem> {
 
   @override
   Widget build(BuildContext context) {
-    return MouseRegion(cursor: SystemMouseCursors.click, child: GestureDetector(
-      onTapDown: (_) => setState(() => _pressed = true),
-      onTapUp: (_) {
-        setState(() => _pressed = false);
-        Haptics.selectionClick();
-        widget.onTap();
-      },
-      onTapCancel: () => setState(() => _pressed = false),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 120),
-        color: _pressed
-            ? context.cs.primary.withValues(alpha: 0.08)
-            : Colors.transparent,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-        child: Row(
-          children: [
-            if (widget.iconWidget != null)
-              SizedBox(width: 22, height: 22, child: widget.iconWidget)
-            else if (widget.icon != null)
-              Icon(widget.icon, size: 22, color: const Color(0xFF99A2AD)),
-            if (widget.icon != null || widget.iconWidget != null)
-              const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
+    final quiet = QuietMenuGroups.of(context);
+    void activate() {
+      Haptics.selectionClick();
+      widget.onTap();
+    }
+
+    final row = AnimatedContainer(
+      duration: const Duration(milliseconds: 120),
+      color: _pressed
+          ? context.cs.primary.withValues(alpha: 0.08)
+          : Colors.transparent,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+      child: Row(
+        children: [
+          if (widget.iconWidget != null)
+            SizedBox(width: 22, height: 22, child: widget.iconWidget)
+          else if (widget.icon != null)
+            Icon(widget.icon, size: 22, color: const Color(0xFF99A2AD)),
+          if (widget.icon != null || widget.iconWidget != null)
+            const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  widget.label,
+                  style: TextStyle(
+                    color: quiet
+                        ? context.cs.onSurface
+                        : context.cs.onSurfaceVariant,
+                    fontSize: quiet ? 13 : 16,
+                    fontWeight: quiet ? FontWeight.w700 : FontWeight.w400,
+                  ),
+                ),
+                if (widget.badge != null) ...[
+                  const SizedBox(height: 4),
+                  widget.badge!,
+                ],
+                if (widget.subtitle != null && widget.subtitle!.isNotEmpty) ...[
+                  const SizedBox(height: 2),
                   Text(
-                    widget.label,
+                    widget.subtitle!,
                     style: TextStyle(
                       color: context.cs.onSurfaceVariant,
-                      fontSize: 16,
+                      fontSize: 12,
                       fontWeight: FontWeight.w400,
                     ),
                   ),
-                  if (widget.badge != null) ...[
-                    const SizedBox(height: 4),
-                    widget.badge!,
-                  ],
-                  if (widget.subtitle != null &&
-                      widget.subtitle!.isNotEmpty) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      widget.subtitle!,
-                      style: TextStyle(
-                        color: context.cs.onSurfaceVariant,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w400,
-                      ),
-                    ),
-                  ],
                 ],
+              ],
+            ),
+          ),
+          if (widget.value != null)
+            Text(
+              widget.value!,
+              style: TextStyle(
+                color: context.cs.onSurfaceVariant,
+                fontSize: 14,
               ),
             ),
-            if (widget.value != null)
-              Text(
-                widget.value!,
-                style: TextStyle(
-                  color: context.cs.onSurfaceVariant,
-                  fontSize: 14,
-                ),
-              ),
-            if (widget.trailing != null) widget.trailing!,
-            if (widget.value != null || widget.trailing != null)
-              const SizedBox(width: 4),
-          ],
-        ),
+          if (widget.trailing != null) widget.trailing!,
+          if (widget.value != null || widget.trailing != null)
+            const SizedBox(width: 4),
+        ],
       ),
-    ));
+    );
+    if (quiet) {
+      return InkWell(
+        mouseCursor: SystemMouseCursors.click,
+        onTap: activate,
+        child: row,
+      );
+    }
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        onTapDown: (_) => setState(() => _pressed = true),
+        onTapUp: (_) {
+          setState(() => _pressed = false);
+          activate();
+        },
+        onTapCancel: () => setState(() => _pressed = false),
+        child: row,
+      ),
+    );
   }
 }
 
@@ -599,6 +631,7 @@ class MenuSwitchItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final quiet = QuietMenuGroups.of(context);
     return InkWell(
       mouseCursor: SystemMouseCursors.click,
       onTap: included ?? true
@@ -629,9 +662,13 @@ class MenuSwitchItem extends StatelessWidget {
                         child: Text(
                           label,
                           style: TextStyle(
-                            color: context.cs.onSurfaceVariant,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w400,
+                            color: quiet
+                                ? context.cs.onSurface
+                                : context.cs.onSurfaceVariant,
+                            fontSize: quiet ? 13 : 16,
+                            fontWeight: quiet
+                                ? FontWeight.w700
+                                : FontWeight.w400,
                           ),
                         ),
                       ),
@@ -642,8 +679,10 @@ class MenuSwitchItem extends StatelessWidget {
                     const SizedBox(height: 1),
                     Text(
                       description!,
-                      style: const TextStyle(
-                        color: Color(0xFF99A2AD),
+                      style: TextStyle(
+                        color: quiet
+                            ? context.cs.onSurfaceVariant
+                            : const Color(0xFF99A2AD),
                         fontSize: 12,
                         fontWeight: FontWeight.normal,
                       ),
@@ -734,6 +773,13 @@ class MenuFieldItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final quiet = QuietMenuGroups.of(context);
+    final radius = quiet
+        ? const BorderRadius.all(Radius.circular(10))
+        : context.glazeBorderRadius(kGlazeControlRadius);
+    final outline = quiet
+        ? context.surfaces.hairlineBorder
+        : context.cs.outlineVariant;
     final input = Row(
       crossAxisAlignment: expands
           ? CrossAxisAlignment.stretch
@@ -765,15 +811,15 @@ class MenuFieldItem extends StatelessWidget {
               fillColor: context.inputFill,
               suffixIcon: suffix,
               border: OutlineInputBorder(
-                borderRadius: context.glazeBorderRadius(kGlazeControlRadius),
-                borderSide: BorderSide(color: context.cs.outlineVariant),
+                borderRadius: radius,
+                borderSide: BorderSide(color: outline),
               ),
               enabledBorder: OutlineInputBorder(
-                borderRadius: context.glazeBorderRadius(kGlazeControlRadius),
-                borderSide: BorderSide(color: context.cs.outlineVariant),
+                borderRadius: radius,
+                borderSide: BorderSide(color: outline),
               ),
               focusedBorder: OutlineInputBorder(
-                borderRadius: context.glazeBorderRadius(kGlazeControlRadius),
+                borderRadius: radius,
                 borderSide: BorderSide(
                   color: context.cs.primary.withValues(alpha: 0.5),
                   width: 1.5,
@@ -1302,6 +1348,7 @@ class MenuSelectorItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isIncluded = included ?? true;
+    final quiet = QuietMenuGroups.of(context);
     return InkWell(
       mouseCursor: SystemMouseCursors.click,
       onTap: isIncluded
@@ -1324,13 +1371,18 @@ class MenuSelectorItem extends StatelessWidget {
                   ),
                   const SizedBox(width: 8),
                 ],
-                Text(
-                  label,
-                  style: TextStyle(
-                    color: isIncluded
-                        ? context.cs.onSurfaceVariant
-                        : context.cs.onSurfaceVariant.withValues(alpha: 0.4),
-                    fontSize: 13,
+                Flexible(
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      color: isIncluded
+                          ? (quiet
+                                ? context.cs.onSurface
+                                : context.cs.onSurfaceVariant)
+                          : context.cs.onSurfaceVariant.withValues(alpha: 0.4),
+                      fontSize: 13,
+                      fontWeight: quiet ? FontWeight.w700 : null,
+                    ),
                   ),
                 ),
                 if (helpTerm != null) HelpTip(term: helpTerm!, size: 14),
@@ -1366,8 +1418,14 @@ class MenuSelectorItem extends StatelessWidget {
                     constraints: const BoxConstraints(minHeight: 48),
                     decoration: BoxDecoration(
                       color: context.inputFill,
-                      borderRadius: context.glazeBorderRadius(kGlazeControlRadius),
-                      border: Border.all(color: context.cs.outlineVariant),
+                      borderRadius: quiet
+                          ? const BorderRadius.all(Radius.circular(10))
+                          : context.glazeBorderRadius(kGlazeControlRadius),
+                      border: Border.all(
+                        color: quiet
+                            ? context.surfaces.hairlineBorder
+                            : context.cs.outlineVariant,
+                      ),
                     ),
                     child: Row(
                       children: [

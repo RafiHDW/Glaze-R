@@ -3,8 +3,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../shell/nav_height_provider.dart';
-import '../theme/app_colors.dart';
-import '../theme/ui_scale.dart';
 import 'glass_surface.dart';
 import 'nav_tab_button.dart';
 
@@ -70,8 +68,8 @@ class _GlassNavBarState extends ConsumerState<GlassNavBar> {
         (isIosLikeTargetPlatform ? 6 : 8) + safePadding.bottom,
       ),
       child: GlassSurface(
-        borderRadius: BorderRadius.circular(kGlazeSheetRadius),
-        border: Border.all(color: context.cs.outlineVariant),
+        style: GlassSurfaceStyle.pill,
+        borderRadius: const BorderRadius.all(Radius.circular(999)),
         child: row,
       ),
     );
@@ -134,8 +132,8 @@ class GlassNavRail extends ConsumerWidget {
         padding.bottom + kGlassNavRailMargin,
       ),
       child: GlassSurface(
-        borderRadius: BorderRadius.circular(kGlazeSheetRadius),
-        border: Border.all(color: context.cs.outlineVariant),
+        style: GlassSurfaceStyle.pill,
+        borderRadius: const BorderRadius.all(Radius.circular(999)),
         child: SizedBox(
           width: kGlassNavRailWidth,
           child: LayoutBuilder(

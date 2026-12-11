@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:window_manager/window_manager.dart';
 
 import '../../../core/navigation/router.dart';
@@ -15,31 +14,20 @@ import '../title_bar_header.dart';
 const double _kMaxTitleWidth = 720;
 
 /// The header of the screen in the desktop middle column, drawn inside the
-/// app's title bar (see [TitleBarHeaderScope]): the app [logo] — or a back
-/// button in its place — on the left, the title centred on the window, the
-/// screen's actions on the right, and empty bar around them that drags the
-/// window.
+/// app's title bar (see [TitleBarHeaderScope]). The desktop navigation bar
+/// handles Back; the caption strip keeps the screen title, actions, and drag
+/// area.
 ///
 /// Follows the router, the way the shell's own header did: the header shown is
 /// the one published under the branch the current location belongs to, or a
 /// page's own outside the branches.
 class TitleBarScreenHeader extends ConsumerWidget {
-  final Widget logo;
-
-  /// The title shown when the screen publishes no header.
-  final Widget fallback;
-
   /// How far the bar runs on past this header's right edge (the caption
   /// buttons), so the title centres on the whole window rather than on the
   /// header alone.
   final double endInset;
 
-  const TitleBarScreenHeader({
-    super.key,
-    required this.logo,
-    required this.fallback,
-    this.endInset = 0,
-  });
+  const TitleBarScreenHeader({super.key, this.endInset = 0});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -50,9 +38,6 @@ class TitleBarScreenHeader extends ConsumerWidget {
         branch: titleBarHeaderBranchForLocation(
           router.routerDelegate.currentConfiguration.uri.toString(),
         ),
-        router: router,
-        logo: logo,
-        fallback: fallback,
         endInset: endInset,
       ),
     );
@@ -61,18 +46,9 @@ class TitleBarScreenHeader extends ConsumerWidget {
 
 class _BranchHeader extends ConsumerWidget {
   final int branch;
-  final GoRouter router;
-  final Widget logo;
-  final Widget fallback;
   final double endInset;
 
-  const _BranchHeader({
-    required this.branch,
-    required this.router,
-    required this.logo,
-    required this.fallback,
-    required this.endInset,
-  });
+  const _BranchHeader({required this.branch, required this.endInset});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -89,21 +65,14 @@ class _BranchHeader extends ConsumerWidget {
         alignment: Alignment.centerLeft,
         children: [...previous, ?current],
       ),
-      child: config == null || config.hidden
+      child: config == null || config.hidden || config.desktopHidden
           ? _TitleBarRow(
               key: const ValueKey('title-bar-empty'),
-              leading: logo,
-              middle: IgnorePointer(child: fallback),
               endInset: endInset,
             )
           : KeyedSubtree(
               key: ObjectKey(entry!.key),
-              child: _HeaderRow(
-                config: config,
-                router: router,
-                logo: logo,
-                endInset: endInset,
-              ),
+              child: _HeaderRow(config: config, endInset: endInset),
             ),
     );
   }
@@ -111,16 +80,9 @@ class _BranchHeader extends ConsumerWidget {
 
 class _HeaderRow extends StatelessWidget {
   final ShellHeaderConfig config;
-  final GoRouter router;
-  final Widget logo;
   final double endInset;
 
-  const _HeaderRow({
-    required this.config,
-    required this.router,
-    required this.logo,
-    required this.endInset,
-  });
+  const _HeaderRow({required this.config, required this.endInset});
 
   /// A plain title lets a drag on the text through to the bar behind it,
   /// unless the screen wants taps on it ([onTap]).
@@ -155,20 +117,7 @@ class _HeaderRow extends StatelessWidget {
             : null);
 
     return _TitleBarRow(
-      // Back, else the screen's own leading widget, else the logo — the same
-      // slot the shell header's app bar filled.
-      leading: config.showBack
-          ? IconButton(
-              icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
-              color: context.cs.primary,
-              tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-              onPressed:
-                  config.onBack ??
-                  () {
-                    if (router.canPop()) router.pop();
-                  },
-            )
-          : config.leading ?? logo,
+      leading: config.showBack ? null : config.leading,
       middle: title,
       trailing: config.actions == null || config.actions!.isEmpty
           ? null
@@ -184,14 +133,14 @@ enum _Slot { leading, middle, trailing }
 /// window, over empty bar that drags the window: a press only lands there when
 /// none of the three takes it.
 class _TitleBarRow extends StatelessWidget {
-  final Widget leading;
+  final Widget? leading;
   final Widget? middle;
   final Widget? trailing;
   final double endInset;
 
   const _TitleBarRow({
     super.key,
-    required this.leading,
+    this.leading,
     this.middle,
     this.trailing,
     required this.endInset,
@@ -206,7 +155,7 @@ class _TitleBarRow extends StatelessWidget {
           child: CustomMultiChildLayout(
             delegate: _CenteredTitleLayout(endInset),
             children: [
-              LayoutId(id: _Slot.leading, child: leading),
+              if (leading != null) LayoutId(id: _Slot.leading, child: leading!),
               if (middle != null) LayoutId(id: _Slot.middle, child: middle!),
               if (trailing != null)
                 LayoutId(id: _Slot.trailing, child: trailing!),
@@ -234,8 +183,12 @@ class _CenteredTitleLayout extends MultiChildLayoutDelegate {
     final loose = BoxConstraints.loose(size);
     double centreY(Size child) => (size.height - child.height) / 2;
 
-    final leading = layoutChild(_Slot.leading, loose);
-    positionChild(_Slot.leading, Offset(0, centreY(leading)));
+    var leadingWidth = 0.0;
+    if (hasChild(_Slot.leading)) {
+      final leading = layoutChild(_Slot.leading, loose);
+      leadingWidth = leading.width;
+      positionChild(_Slot.leading, Offset(0, centreY(leading)));
+    }
 
     var trailingWidth = 0.0;
     if (hasChild(_Slot.trailing)) {
@@ -248,7 +201,7 @@ class _CenteredTitleLayout extends MultiChildLayoutDelegate {
     }
 
     if (hasChild(_Slot.middle)) {
-      final start = leading.width + _gap;
+      final start = leadingWidth + _gap;
       final end = size.width - trailingWidth - _gap;
       final available = math.max(0.0, end - start);
       final middle = layoutChild(

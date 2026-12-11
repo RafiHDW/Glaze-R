@@ -48,9 +48,11 @@ Future<void> _loadFonts() async {
       ),
     );
   await icons.load();
-  final inter = FontLoader('Inter')
-    ..addFont(_font('assets/fonts/InterVariable.ttf'));
-  await inter.load();
+  final loader = FontLoader('NeueMontreal')
+    ..addFont(_font('assets/fonts/neue-montreal/NeueMontreal-Regular.otf'))
+    ..addFont(_font('assets/fonts/neue-montreal/NeueMontreal-Medium.otf'))
+    ..addFont(_font('assets/fonts/neue-montreal/NeueMontreal-Bold.otf'));
+  await loader.load();
 }
 
 ProviderContainer _desktopContainer(AppDatabase db) {
@@ -95,6 +97,7 @@ Future<void> _seed(ProviderContainer container) async {
 
 final prefs = <String, Object>{
   'gz_force_mobile_layout': false,
+  'hideBuildWatermark': true,
   for (final key in const [
     'guide_chat_shown',
     'guide_characters_shown',

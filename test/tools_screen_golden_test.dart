@@ -14,11 +14,12 @@ import 'package:glaze_flutter/core/models/preset.dart';
 import 'package:glaze_flutter/core/navigation/router.dart';
 import 'package:glaze_flutter/core/state/active_selection_provider.dart';
 import 'package:glaze_flutter/core/state/db_provider.dart';
+import 'package:glaze_flutter/features/presets/preset_list_provider.dart';
 
 import 'helpers/pump_glaze_app.dart';
 import 'helpers/test_container.dart';
 
-/// Renders the reworked, Windows-Phone-style Tools screen to PNG.
+/// Renders the Tools workspace on Android and Windows to PNG.
 ///
 /// Run with:
 ///   GLAZE_GOLDENS=1 flutter test --update-goldens test/tools_screen_golden_test.dart
@@ -34,26 +35,25 @@ Future<void> _loadFonts() async {
       ),
     );
   await icons.load();
-  final loader = FontLoader('Inter')
-    ..addFont(
-      File('assets/fonts/InterVariable.ttf').readAsBytes().then(
-        (bytes) => ByteData.view(Uint8List.fromList(bytes).buffer),
-      ),
-    );
+  final loader = FontLoader('NeueMontreal')
+    ..addFont(_font('assets/fonts/neue-montreal/NeueMontreal-Regular.otf'))
+    ..addFont(_font('assets/fonts/neue-montreal/NeueMontreal-Medium.otf'))
+    ..addFont(_font('assets/fonts/neue-montreal/NeueMontreal-Bold.otf'));
   await loader.load();
 }
 
 final bool _runGoldens = Platform.environment['GLAZE_GOLDENS'] == '1';
 
 Future<AppDatabase> _seedDb(ProviderContainer container) async {
-  await container.read(personaRepoProvider).put(
-    const Persona(id: 'p-demo', name: 'Alice'),
-  );
-  await container.read(presetRepoProvider).put(
-    const Preset(id: 'pr-demo', name: 'Storyteller'),
-  );
+  await container
+      .read(personaRepoProvider)
+      .put(const Persona(id: 'p-demo', name: 'Alice'));
+  await container
+      .read(presetRepoProvider)
+      .put(const Preset(id: 'pr-demo', name: 'Storyteller'));
   container.read(activePersonaIdProvider.notifier).state = 'p-demo';
   container.read(activePresetIdProvider.notifier).state = 'pr-demo';
+  await container.read(presetListProvider.future);
   return container.read(appDbProvider);
 }
 
@@ -64,7 +64,7 @@ void main() {
     await _loadFonts();
   });
 
-  Future<ProviderContainer> pumpTools(WidgetTester tester) async {
+  Future<ProviderContainer> pumpTools(WidgetTester tester, Size size) async {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
     final container = makeContainer(db);
     addTearDown(() async {
@@ -72,36 +72,58 @@ void main() {
       await db.close();
     });
     await _seedDb(container);
-    await tester.binding.setSurfaceSize(const Size(412, 892));
+    await tester.binding.setSurfaceSize(size);
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    await pumpGlazeApp(tester, container: container);
+    await pumpGlazeApp(
+      tester,
+      container: container,
+      prefsSeed: {
+        'hideBuildWatermark': true,
+        'activePresetId': 'pr-demo',
+        'activePersonaId': 'p-demo',
+      },
+    );
+    await tester.runAsync(() async {
+      container.read(activePresetIdProvider.notifier).state = 'pr-demo';
+      await container.read(presetListProvider.future);
+    });
     return container;
   }
 
-  testWidgets('Tools screen, default layout', (tester) async {
-    final container = await pumpTools(tester);
+  testWidgets('Tools workspace on Android', (tester) async {
+    final container = await pumpTools(tester, const Size(412, 892));
     container.read(routerProvider).go('/tools');
     await pumpNavigation(tester);
-    await tester.pump(const Duration(milliseconds: 300));
 
+    expect(container.read(activePresetIdProvider), 'pr-demo');
+    expect(
+      container
+          .read(presetListProvider)
+          .requireValue
+          .map((preset) => preset.id),
+      contains('pr-demo'),
+    );
+    expect(find.text('Alice'), findsOneWidget);
+    expect(find.text('Storyteller'), findsOneWidget);
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/tools_screen.png'),
     );
   }, skip: !_runGoldens);
 
-  testWidgets('Tools screen, edit mode', (tester) async {
-    final container = await pumpTools(tester);
-    container.read(routerProvider).go('/tools');
-    await pumpNavigation(tester);
-    await tester.pump(const Duration(milliseconds: 300));
+  testWidgets(
+    'Tools workspace on Windows',
+    (tester) async {
+      final container = await pumpTools(tester, const Size(1600, 900));
+      container.read(routerProvider).go('/tools');
+      await pumpNavigation(tester);
 
-    await tester.tap(find.byIcon(Icons.edit_outlined));
-    await tester.pump(const Duration(milliseconds: 300));
-
-    await expectLater(
-      find.byType(MaterialApp),
-      matchesGoldenFile('goldens/tools_screen_edit.png'),
-    );
-  }, skip: !_runGoldens);
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/tools_screen_desktop.png'),
+      );
+    },
+    variant: const TargetPlatformVariant({TargetPlatform.windows}),
+    skip: !_runGoldens,
+  );
 }

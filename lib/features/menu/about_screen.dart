@@ -20,6 +20,7 @@ import '../../shared/widgets/glaze_toast.dart';
 import '../../shared/widgets/menu_group.dart';
 import '../diagnostics/diagnostics_share.dart';
 import '../settings/app_settings_provider.dart';
+import '../settings/widgets/settings_content.dart';
 
 class AboutScreen extends ConsumerWidget {
   const AboutScreen({super.key});
@@ -33,7 +34,9 @@ class AboutScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final lang = ref.watch(appSettingsProvider).value?.language ?? 'en';
+    final lang = ref.watch(
+      appSettingsProvider.select((state) => state.value?.language ?? 'en'),
+    );
     // Inside the desktop floating window the frame supplies the title bar, so
     // the space reserved for a header would be a gap.
     final topPad = DetachedShellHost.of(context)
@@ -48,16 +51,18 @@ class AboutScreen extends ConsumerWidget {
       extendBodyBehindHeader: true,
       onBack: () => context.go('/settings'),
       showBackground: false,
-      body: ListView(
-        padding: EdgeInsets.fromLTRB(0, topPad + 8, 0, bottomPad),
-        children: [
-          const _HeroCard(),
-          const _UpdatesSection(),
-          _CommunitySection(lang: lang, onLink: _openLink),
-          const _AuthorsSection(),
-          _LicenseSection(onLink: _openLink),
-          const _DiagnosticsSection(),
-        ],
+      body: SettingsContent(
+        child: ListView(
+          padding: EdgeInsets.fromLTRB(0, topPad + 8, 0, bottomPad),
+          children: [
+            const _HeroCard(),
+            const _UpdatesSection(),
+            _CommunitySection(lang: lang, onLink: _openLink),
+            const _AuthorsSection(),
+            _LicenseSection(onLink: _openLink),
+            const _DiagnosticsSection(),
+          ],
+        ),
       ),
     );
   }

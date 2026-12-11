@@ -9,10 +9,10 @@ import '../../../core/platform/desktop_window.dart';
 import '../../../core/state/shared_prefs_provider.dart';
 import '../../widgets/glass_surface.dart';
 import '../../widgets/glaze_background.dart';
-import '../../widgets/glaze_scaffold.dart' show GlazeAppBar;
 import '../animated_header_below.dart';
 import '../nav_retap_provider.dart';
 import '../shell_header_provider.dart';
+import '../shell_header_pills.dart';
 import '../title_bar_header.dart';
 import 'desktop_active_surface_provider.dart';
 import 'desktop_file_drop.dart';
@@ -20,7 +20,9 @@ import 'desktop_floating_provider.dart';
 import 'desktop_glossary_popup.dart';
 import 'desktop_layout_provider.dart';
 import 'desktop_left_sidebar.dart';
+import 'desktop_navigation_bar.dart';
 import 'desktop_right_sidebar.dart';
+import 'desktop_search.dart';
 import 'desktop_window_view.dart';
 import 'sidebar_resizer.dart';
 import 'sidebar_sheet_provider.dart';
@@ -102,7 +104,11 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
             return DesktopScope(isDesktop: false, child: widget.child);
           }
 
-          final widths = _sidebarWidths(width, inChat, hasPanel);
+          final widths = _sidebarWidths(
+            math.min(width, _workspaceMaxWidth),
+            inChat,
+            hasPanel,
+          );
           return DesktopScope(
             isDesktop: true,
             child: ProviderScope(
@@ -114,11 +120,14 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
                   _rightController,
                 ),
               ],
-              child: _buildDesktopLayout(
-                context,
-                currentIndex: _currentIndex(location, inChat),
-                recentWidth: widths.recent,
-                rightWidth: widths.right,
+              child: Builder(
+                builder: (context) => _buildDesktopLayout(
+                  context,
+                  location: location,
+                  currentIndex: _currentIndex(location, inChat),
+                  recentWidth: widths.recent,
+                  rightWidth: widths.right,
+                ),
               ),
             ),
           );
@@ -185,6 +194,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
 
   /// Minimum the middle column must keep before a sidebar gives up width.
   static const double _middleMinWidth = 420;
+  static const double _workspaceMaxWidth = 1440;
 
   ({double recent, double right}) _sidebarWidths(
     double total,
@@ -192,7 +202,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
     bool hasPanel,
   ) {
     if (!inChat && !hasPanel) return (recent: 0, right: 0);
-    final available = total - DesktopLeftSidebar.width - _middleMinWidth;
+    final available = total - _middleMinWidth;
     final preferredRecent = inChat ? _leftController.width : 0.0;
     final preferredRight = hasPanel
         ? math.max(
@@ -200,7 +210,10 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
             RightSidebarController.widthWithPanel,
           )
         : _rightController.width;
-    final right = _fitSidebar(preferredRight, available - preferredRecent);
+    final recentReserve = inChat && hasPanel
+        ? kSidebarCollapsedWidth
+        : preferredRecent;
+    final right = _fitSidebar(preferredRight, available - recentReserve);
     final recent = inChat
         ? _fitSidebar(preferredRecent, available - right)
         : 0.0;
@@ -214,6 +227,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
 
   Widget _buildDesktopLayout(
     BuildContext context, {
+    required String location,
     required int? currentIndex,
     required double recentWidth,
     required double rightWidth,
@@ -225,9 +239,16 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
     final topInset = MediaQuery.paddingOf(context).top;
     return Focus(
       autofocus: true,
-      canRequestFocus: false,
       skipTraversal: true,
-      onKeyEvent: _handleKey,
+      onKeyEvent: (node, event) {
+        if (event is KeyDownEvent &&
+            event.logicalKey == LogicalKeyboardKey.keyK &&
+            HardwareKeyboard.instance.isControlPressed) {
+          openDesktopSearch(context, ref);
+          return KeyEventResult.handled;
+        }
+        return _handleKey(node, event);
+      },
       child: DesktopFileDrop(
         child: GlazeBackground(
           child: Padding(
@@ -247,37 +268,35 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
                     onPointerDown: (_) => ref
                         .read(desktopActiveSurfaceProvider.notifier)
                         .activate(kDesktopMainSurface),
-                    child: Row(
-                      children: [
-                        DesktopLeftSidebar(currentIndex: currentIndex),
-                        if (recentWidth > 0)
-                          DesktopRecentChats(width: recentWidth),
-                        Expanded(
-                          key: const ValueKey('desktop-content'),
-                          child: RepaintBoundary(
-                            // Route transitions block previous semantics in their
-                            // container. Keep that boundary inside the main pane.
-                            child: Semantics(
-                              container: true,
-                              child: _middleColumn(
-                                Stack(
-                                  children: [
-                                    widget.child,
-                                    Positioned(
-                                      top: 0,
-                                      left: 0,
-                                      right: 0,
-                                      child: _DesktopHeader(),
-                                    ),
-                                  ],
-                                ),
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          maxWidth: _workspaceMaxWidth,
+                        ),
+                        child: Column(
+                          children: [
+                            DesktopNavigationBar(
+                              location: location,
+                              currentIndex: currentIndex,
+                              onSearch: () => openDesktopSearch(context, ref),
+                            ),
+                            Expanded(
+                              child: Row(
+                                children: [
+                                  if (recentWidth > 0)
+                                    DesktopRecentChats(width: recentWidth),
+                                  Expanded(
+                                    key: const ValueKey('desktop-content'),
+                                    child: _buildWorkspace(),
+                                  ),
+                                  if (rightWidth > 0)
+                                    DesktopRightSidebar(width: rightWidth),
+                                ],
                               ),
                             ),
-                          ),
+                          ],
                         ),
-                        if (rightWidth > 0)
-                          DesktopRightSidebar(width: rightWidth),
-                      ],
+                      ),
                     ),
                   ),
                   // Floating windows. Not modal: presses outside a window fall
@@ -291,6 +310,25 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
       ),
     );
   }
+
+  Widget _buildWorkspace() => RepaintBoundary(
+    child: Semantics(
+      container: true,
+      child: _middleColumn(
+        Stack(
+          children: [
+            widget.child,
+            const Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: _DesktopHeader(),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 
   /// With the app's own title bar showing the header (Windows), the screens in
   /// the middle column hand it their title row (see [TitleBarHeaderScope]).
@@ -331,6 +369,8 @@ class _HiddenTopStrip extends StatelessWidget {
 }
 
 class _DesktopHeader extends ConsumerWidget {
+  const _DesktopHeader();
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final location = GoRouterState.of(context).uri.toString();
@@ -362,19 +402,13 @@ class _DesktopHeader extends ConsumerWidget {
           // The title bar draws the row; its height stays so the slot under
           // it sits where the screens expect it.
           ? const SizedBox(height: kTitleBarHiddenHeaderHeight)
-          : entry == null || entry.config.hidden
+          : entry == null || entry.config.hidden || entry.config.desktopHidden
           ? const SizedBox.shrink(key: ValueKey('desktop-header-empty'))
           : KeyedSubtree(
               key: ObjectKey(entry.key),
-              child: GlazeAppBar(
-                title: entry.config.title,
-                titleWidget: entry.config.titleWidget,
-                onTitleTap: entry.config.onTitleTap,
-                actions: entry.config.actions,
-                showBack: entry.config.showBack,
-                onBack: entry.config.onBack,
-                leading: entry.config.leading,
-                borderRadius: BorderRadius.zero,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: ShellHeaderPills(config: entry.config),
               ),
             ),
     );

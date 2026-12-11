@@ -16,6 +16,7 @@ import '../menu/search/menu_search_results.dart';
 import 'app_settings_provider.dart';
 import 'settings_reset_service.dart';
 import 'widgets/app_settings_groups.dart';
+import 'widgets/settings_content.dart';
 
 /// One flat screen of themed setting groups, with a header search over the very
 /// same index the More tab searches — see `features/menu/search/`.
@@ -155,28 +156,26 @@ class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen> {
         data: (settings) {
           final padding = EdgeInsets.fromLTRB(0, topPad + 8, 0, bottomPad);
           if (searching) {
-            return MenuSearchResults(
-              padding: padding,
-              onTap: _openHit,
-              results: filterMenuSearchEntries(
-                buildSettingsSearchIndex(),
-                _searchQuery,
+            return SettingsContent(
+              child: MenuSearchResults(
+                padding: padding,
+                onTap: _openHit,
+                results: filterMenuSearchEntries(
+                  buildSettingsSearchIndex(),
+                  _searchQuery,
+                ),
               ),
             );
           }
           // Not a lazy ListView: a deep-linked row scrolls *itself* into view
           // when it mounts (see SettingsHighlight), and a lazy list never
           // mounts the ones below the fold. Nine groups is cheap to build.
-          return SingleChildScrollView(
+          return SettingsSections(
             padding: padding,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: appSettingsGroups(
-                context: context,
-                settings: settings,
-                highlightId: _highlight,
-                onReset: _confirmReset,
-              ),
+            sections: appSettingsGroups(
+              settings: settings,
+              highlightId: _highlight,
+              onReset: _confirmReset,
             ),
           );
         },

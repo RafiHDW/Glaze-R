@@ -11,24 +11,48 @@ import '../app_settings_provider.dart';
 import 'app_settings_behavior_groups.dart';
 import 'build_watermark_toggle.dart';
 import 'settings_group_base.dart';
+import 'settings_content.dart';
 import 'settings_highlight.dart';
 import 'settings_pickers.dart';
 
 /// The settings screen's content, in reading order.
 ///
 /// [highlightId] names the row a search hit deep-linked to, if any.
-List<Widget> appSettingsGroups({
-  required BuildContext context,
+List<SettingsSection> appSettingsGroups({
   required AppSettings settings,
   required VoidCallback onReset,
   String? highlightId,
 }) => [
-  _AppearanceGroup(settings: settings, highlightId: highlightId),
-  ChatGroup(settings: settings, highlightId: highlightId),
-  InputGroup(settings: settings, highlightId: highlightId),
-  PerformanceGroup(settings: settings, highlightId: highlightId),
-  _GeneralGroup(settings: settings, highlightId: highlightId),
-  _AdvancedGroup(highlightId: highlightId, onReset: onReset),
+  (
+    label: 'settings_group_appearance'.tr(),
+    icon: Icons.palette_rounded,
+    child: _AppearanceGroup(settings: settings, highlightId: highlightId),
+  ),
+  (
+    label: 'settings_group_chat'.tr(),
+    icon: Icons.forum_outlined,
+    child: ChatGroup(settings: settings, highlightId: highlightId),
+  ),
+  (
+    label: 'settings_group_input'.tr(),
+    icon: Icons.keyboard_outlined,
+    child: InputGroup(settings: settings, highlightId: highlightId),
+  ),
+  (
+    label: 'settings_group_performance'.tr(),
+    icon: Icons.speed_rounded,
+    child: PerformanceGroup(settings: settings, highlightId: highlightId),
+  ),
+  (
+    label: 'settings_group_general'.tr(),
+    icon: Icons.tune_rounded,
+    child: _GeneralGroup(settings: settings, highlightId: highlightId),
+  ),
+  (
+    label: 'settings_group_advanced'.tr(),
+    icon: Icons.science_outlined,
+    child: _AdvancedGroup(onReset: onReset, highlightId: highlightId),
+  ),
 ];
 
 // ── Appearance ───────────────────────────────────────────────────────────────

@@ -1,5 +1,6 @@
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -21,6 +22,7 @@ import 'package:glaze_flutter/shared/widgets/glaze_spinner.dart';
 import 'package:glaze_flutter/shared/widgets/glass_nav_bar.dart';
 import 'package:glaze_flutter/shared/widgets/nav_tab_button.dart';
 import 'package:glaze_flutter/shared/shell/desktop/desktop_left_sidebar.dart';
+import 'package:glaze_flutter/shared/shell/desktop/desktop_navigation_bar.dart';
 import 'package:glaze_flutter/shared/shell/desktop/desktop_right_sidebar.dart';
 import 'package:glaze_flutter/shared/shell/desktop/desktop_shell.dart';
 import 'package:glaze_flutter/shared/shell/desktop/sidebar_resizer.dart';
@@ -209,7 +211,7 @@ void main() {
       '$platform exposes the same four destinations',
       (tester) async {
         final desktop = platform == TargetPlatform.windows;
-        await tester.binding.setSurfaceSize(Size(desktop ? 720 : 320, 620));
+        await tester.binding.setSurfaceSize(Size(desktop ? 800 : 320, 620));
         addTearDown(() => tester.binding.setSurfaceSize(null));
         await pumpGlazeApp(
           tester,
@@ -217,7 +219,9 @@ void main() {
           prefsSeed: {'gz_force_mobile_layout': false},
         );
 
-        final chrome = find.byType(desktop ? DesktopLeftSidebar : GlassNavBar);
+        final chrome = find.byType(
+          desktop ? DesktopNavigationBar : GlassNavBar,
+        );
         expect(chrome, findsOneWidget);
         final tabs = find.descendant(
           of: chrome,
@@ -255,7 +259,7 @@ void main() {
   }
 
   testWidgets(
-    'Windows shows the recent chats pane beside the rail during a conversation',
+    'Windows docks recent chats below the navigation pills during a conversation',
     (tester) async {
       const conversation = Key('conversation');
       final route = GoRouter(
@@ -279,7 +283,7 @@ void main() {
       );
       addTearDown(testContainer.dispose);
       addTearDown(route.dispose);
-      await tester.binding.setSurfaceSize(const Size(720, 620));
+      await tester.binding.setSurfaceSize(const Size(800, 620));
       addTearDown(() => tester.binding.setSurfaceSize(null));
       await pumpGlazeApp(
         tester,
@@ -287,25 +291,75 @@ void main() {
         prefsSeed: {'gz_force_mobile_layout': false},
       );
 
-      final rail = find.byType(DesktopLeftSidebar);
+      final navigation = find.byType(DesktopNavigationBar);
       final recents = find.byType(DesktopRecentChats);
-      expect(rail, findsOneWidget);
+      expect(navigation, findsOneWidget);
       expect(recents, findsNothing);
 
       route.go('/chat/example');
       await pumpNavigation(tester);
       expect(find.byKey(conversation), findsOneWidget);
       expect(recents, findsOneWidget);
-      expect(tester.getRect(recents).left, tester.getRect(rail).right);
+      expect(tester.getRect(recents).top, tester.getRect(navigation).bottom);
+      expect(
+        tester.getRect(recents).right,
+        tester.getRect(find.byKey(conversation)).left,
+      );
 
       final chatsTab = find
-          .descendant(of: rail, matching: find.byType(NavTabButton))
+          .descendant(of: navigation, matching: find.byType(NavTabButton))
           .first;
       expect(tester.widget<NavTabButton>(chatsTab).isActive, isTrue);
       await tester.tap(chatsTab);
       await pumpNavigation(tester);
       expect(route.routeInformationProvider.value.uri.path, '/');
       expect(recents, findsNothing);
+    },
+    variant: const TargetPlatformVariant({TargetPlatform.windows}),
+  );
+
+  testWidgets(
+    'Windows Ctrl+K searches destinations and opens the result',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1000, 720));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await pumpGlazeApp(tester, container: container);
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await pumpNavigation(tester);
+
+      final search = find.byWidgetPredicate(
+        (widget) => widget is TextField && widget.autofocus,
+      );
+      expect(search, findsOneWidget);
+      await tester.enterText(search, 'Tools');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await pumpNavigation(tester);
+      expect(router().routeInformationProvider.value.uri.path, '/tools');
+      expect(search, findsNothing);
+    },
+    variant: const TargetPlatformVariant({TargetPlatform.windows}),
+  );
+
+  testWidgets(
+    'Windows settings section navigation stays pinned while content scrolls',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1100, 620));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await pumpGlazeApp(tester, container: container);
+      router().go('/settings/app');
+      await pumpNavigation(tester);
+
+      final advanced = find.widgetWithText(OutlinedButton, 'Advanced');
+      final fixedPosition = tester.getTopLeft(advanced);
+      await tester.tap(advanced);
+      await pumpNavigation(tester);
+
+      expect(tester.getTopLeft(advanced), fixedPosition);
+      final reset = find.text('Reset Glaze Settings');
+      expect(reset.hitTestable(), findsOneWidget);
     },
     variant: const TargetPlatformVariant({TargetPlatform.windows}),
   );
