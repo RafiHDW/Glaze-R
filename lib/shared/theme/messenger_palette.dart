@@ -27,22 +27,46 @@ ColorScheme messengerColorScheme({
   required Brightness brightness,
   required Color accent,
   ColorScheme? systemScheme,
+  bool? pureBlack,
 }) {
   final dark = brightness == Brightness.dark;
-  final surface = dark ? glazeDarkCanvas : const Color(0xFFF7F8FA);
-  final elevated = dark ? glazeDarkElevated : const Color(0xFFF0F2F5);
-  final card = dark ? glazeDarkCard : Colors.white;
-  final inset = dark ? glazeDarkInset : const Color(0xFFEBEEF2);
-  final onSurface = dark ? glazeDarkInk : const Color(0xFF191A1E);
-  final onSurfaceVariant = dark ? glazeDarkMutedInk : const Color(0xFF525967);
-  final contrastSurface = dark ? card : inset;
+  final warm = dark && pureBlack != null;
+  final (surface, card, elevated) = switch ((dark, pureBlack)) {
+    (false, _) => const (Color(0xFFF7F8FA), Colors.white, Color(0xFFF0F2F5)),
+    (true, null) => const (glazeDarkCanvas, glazeDarkCard, glazeDarkElevated),
+    (true, true) => const (Colors.black, Color(0xFF0D0C0A), Color(0xFF191612)),
+    (true, false) => const (
+      Color(0xFF151311),
+      Color(0xFF211E1A),
+      Color(0xFF2C2823),
+    ),
+  };
+  final inset = !dark
+      ? const Color(0xFFEBEEF2)
+      : warm
+      ? card
+      : glazeDarkInset;
+  final onSurface = warm
+      ? const Color(0xFFF2EDE8)
+      : dark
+      ? glazeDarkInk
+      : const Color(0xFF191A1E);
+  final onSurfaceVariant = warm
+      ? const Color(0xFFBDB6AC)
+      : dark
+      ? glazeDarkMutedInk
+      : const Color(0xFF525967);
+  final contrastSurface = warm
+      ? elevated
+      : dark
+      ? card
+      : inset;
   // Clearing 4.5:1 here keeps accent text legible across the neutral surfaces.
   final seed = accent.withValues(alpha: 1);
   final primary = ensureContrast(seed, contrastSurface);
-  final primaryContainer = Color.alphaBlend(
-    primary.withValues(alpha: 0.12),
-    card,
-  );
+  final primaryContainer = warm && seed.toARGB32() == 0xFFFFB347
+      ? const Color(0xFF603D0D)
+      : Color.alphaBlend(primary.withValues(alpha: 0.12), card);
 
   return (systemScheme ??
           ColorScheme.fromSeed(seedColor: seed, brightness: brightness))
@@ -59,7 +83,11 @@ ColorScheme messengerColorScheme({
         onSurfaceVariant: onSurfaceVariant,
         surfaceTint: Colors.transparent,
         outline: dark ? const Color(0xFF858B97) : const Color(0xFF767D8A),
-        outlineVariant: dark ? glazeDarkHairline : glazeLightHairline,
+        outlineVariant: warm
+            ? (pureBlack ? const Color(0xFF262320) : const Color(0xFF403B34))
+            : dark
+            ? glazeDarkHairline
+            : glazeLightHairline,
         inverseSurface: dark ? glazeDarkInk : glazeDarkCard,
         onInverseSurface: dark ? glazeDarkCard : glazeDarkInk,
         primary: primary,

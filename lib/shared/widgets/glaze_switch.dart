@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
+import '../theme/surface_colors.dart';
 import '../../core/platform/haptics.dart';
 
 /// The app's switch, tinted with the active theme's accent.
@@ -25,6 +26,7 @@ class GlazeSwitch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final glaze = context.surfaces.usesGlazePalette;
     final active = activeColor ?? context.cs.primary;
     return Switch(
       value: value,
@@ -34,11 +36,18 @@ class GlazeSwitch extends StatelessWidget {
               Haptics.selectionClick();
               onChanged!(v);
             },
-      activeThumbColor: active,
-      activeTrackColor: active.withValues(alpha: 0.5),
+      activeThumbColor: glaze && activeColor == null
+          ? context.cs.onPrimary
+          : active,
+      inactiveThumbColor: glaze ? context.cs.onSurfaceVariant : null,
+      activeTrackColor: glaze && activeColor == null
+          ? active
+          : active.withValues(alpha: 0.5),
       trackOutlineColor: WidgetStateProperty.resolveWith(
         (states) => states.contains(WidgetState.selected)
             ? Colors.transparent
+            : glaze
+            ? context.cs.outline
             : context.cs.outlineVariant,
       ),
     );

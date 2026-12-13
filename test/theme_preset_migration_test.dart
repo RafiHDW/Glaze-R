@@ -9,6 +9,24 @@ void main() {
     ...extra,
   };
 
+  test('pure black is optional and scoped to the built-in Default', () {
+    final old = themePresetFromStoredJson({'id': 'default', 'name': 'Default'});
+    expect(old.toJson(), isNot(contains('pureBlack')));
+    expect(old.accentColor, '#C42A4A');
+    expect(old.uiFontMode, 'glaze');
+    for (final enabled in [false, true]) {
+      final saved = kGlazeDefault.copyWith(pureBlack: enabled);
+      final decoded = themePresetFromStoredJson(saved.toJson());
+      expect(decoded, saved);
+      expect(decoded.usesGlazePalette, isTrue);
+      expect(decoded.copyWith(id: 'imported').usesGlazePalette, isFalse);
+      expect(
+        decoded.copyWith(id: kMaterialYouPresetId).usesGlazePalette,
+        isFalse,
+      );
+    }
+  });
+
   test('legacy bgOpacity becomes its bgDim complement', () {
     final preset = themePresetFromStoredJson(
       presetJson({'bgOpacity': 0.85, 'bgDim': 0.0}),

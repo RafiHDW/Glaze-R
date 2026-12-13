@@ -69,6 +69,25 @@ void main() {
     );
   });
 
+  test('System selected during startup respects restored slots', () async {
+    final store = _MemoryStore(
+      [_default, _paper],
+      slots: const ThemeSlots(
+        followSystem: false,
+        lightPresetId: 'paper',
+        darkPresetId: 'default',
+      ),
+    );
+    final n = ThemeNotifier(storage: store, platformBrightness: Brightness.light);
+    addTearDown(n.dispose);
+
+    await n.setThemeMode(kThemeModeSystem);
+    expect(n.state.activePreset, _paper);
+    expect(store.slots!.followSystem, isTrue);
+    n.setPlatformBrightness(Brightness.dark);
+    expect(n.state.activePreset, _default);
+  });
+
   test('with follow off, the slots are ignored', () async {
     final store = _MemoryStore(
       [_default, _night, _paper],
@@ -162,7 +181,8 @@ void main() {
     expect(store.activeId, 'default');
 
     await n.resetToDefault();
-    expect(n.state.activePreset.accentColor, '#C42A4A');
+    expect(n.state.activePreset.accentColor, kGlazeAmberHex);
+    expect(n.state.activePreset.pureBlack, isTrue);
     expect(n.state.activePreset.themeMode, kThemeModeDark);
   });
 }

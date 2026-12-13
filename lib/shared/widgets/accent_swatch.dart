@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/messenger_palette.dart';
+import '../theme/theme_preset.dart';
 import '../utils/color_utils.dart';
 
 /// Curated accent colors shown as quick swatches in Appearance and Onboarding.
 const List<String> kAccentSwatches = [
+  kGlazeAmberHex,
   '#C42A4A',
   glazeBlueHex,
   glazeAmberHex,

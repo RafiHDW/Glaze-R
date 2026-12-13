@@ -161,6 +161,7 @@ String _chatWebViewThemeSyncKey(
     brightness.name,
     preset.id,
     preset.accentColor,
+    preset.pureBlack,
     preset.uiColor,
     preset.bgColor,
     preset.userBubbleColor,

@@ -8,7 +8,7 @@ import 'theme_preset.dart';
 import 'theme_preset_storage.dart';
 
 const _kDefaultPresetId = 'default';
-const _kDefaultPreset = ThemePreset(id: _kDefaultPresetId, name: 'Default');
+const _kDefaultPreset = kGlazeDefault;
 
 /// Theme state. [selectedPresetId] is the theme picked in the theme list;
 /// while [followSystem] is on, the slot for the device brightness overrides
@@ -32,7 +32,7 @@ class ThemeSettings {
     this.selectedPresetId = _kDefaultPresetId,
     this.lightPresetId = _kDefaultPresetId,
     this.darkPresetId = _kDefaultPresetId,
-    this.accentColor = const Color(0xFFC42A4A),
+    this.accentColor = const Color(0xFFFFB347),
     this.activePreset = _kDefaultPreset,
     this.presets = const [_kDefaultPreset],
     this.ignoreCustomFont = false,
@@ -220,19 +220,43 @@ class ThemeNotifier extends StateNotifier<ThemeSettings> {
   /// [kThemeModeSystem]) on the active built-in preset and persists it.
   /// If a non-built-in preset is active, switches back to Default first so
   /// solid surfaces and light/dark mode take effect.
-  Future<void> setThemeMode(String mode) => _updateBuiltInSetting(
-    requireDefault: false,
-    alwaysClearFollowSystem: true,
-    transform: (p) => p.copyWith(themeMode: mode),
-  );
+  Future<void> setThemeMode(String mode) async {
+    if (!_ready.isCompleted) await _awaitReady();
+    if (_disposed) return;
+    if (mode == kThemeModeSystem &&
+        (state.followSystem || state.lightPresetId != state.darkPresetId)) {
+      return setFollowSystem(true);
+    }
+    return _updateBuiltInSetting(
+      requireDefault: false,
+      alwaysClearFollowSystem: true,
+      transform: (p) => p.copyWith(themeMode: mode),
+    );
+  }
 
-  /// Sets the accent color hex (e.g. `#C42A4A`) on the Default preset and
+  /// Sets the accent color hex on the Default preset and
   /// persists it. If Material You or a non-built-in preset is active, switches
   /// to the Default preset so the chosen accent color takes effect immediately.
   Future<void> setAccentHex(String hex) => _updateBuiltInSetting(
     requireDefault: true,
-    alwaysClearFollowSystem: true,
+    alwaysClearFollowSystem: false,
     transform: (p) => p.copyWith(accentColor: hex),
+  );
+
+  /// Select the Glaze palette without resetting the user's fonts or chat.
+  Future<void> selectGlaze() => _updateBuiltInSetting(
+    persistNow: true,
+    requireDefault: true,
+    alwaysClearFollowSystem: false,
+    transform: (p) =>
+        p.copyWith(pureBlack: p.pureBlack ?? true, accentColor: kGlazeAmberHex),
+  );
+
+  Future<void> setPureBlack(bool enabled) => _updateBuiltInSetting(
+    persistNow: true,
+    requireDefault: true,
+    alwaysClearFollowSystem: false,
+    transform: (p) => p.copyWith(pureBlack: enabled),
   );
 
   /// Sets the chat layout (`'default'` or `'bubble'`) on the active built-in
@@ -245,6 +269,7 @@ class ThemeNotifier extends StateNotifier<ThemeSettings> {
   );
 
   Future<void> _updateBuiltInSetting({
+    bool persistNow = false,
     required bool requireDefault,
     required bool alwaysClearFollowSystem,
     required ThemePreset Function(ThemePreset target) transform,
@@ -259,29 +284,38 @@ class ThemeNotifier extends StateNotifier<ThemeSettings> {
         ? _presetOrDefault(state.presets, _kDefaultPresetId)
         : current;
     final updatedPreset = transform(target);
-    final updatedPresets = state.presets
+    var next = state;
+    if (alwaysClearFollowSystem) {
+      next = next.copyWith(followSystem: false);
+    }
+    if (switchingToDefault || alwaysClearFollowSystem) {
+      next = _select(next, updatedPreset.id);
+    }
+    final selectionChanged = next.selectedPresetId != state.selectedPresetId;
+    final slotsChanged = next.slots != state.slots;
+    final presets = next.presets
         .map((p) => p.id == updatedPreset.id ? updatedPreset : p)
         .toList();
-    final clearFollow = alwaysClearFollowSystem || switchingToDefault;
-    final wasFollowing = state.followSystem;
-    final prevSelectedId = state.selectedPresetId;
-    final nextSelectedId = clearFollow ? updatedPreset.id : prevSelectedId;
-    state = _resolve(
-      state.copyWith(
-        followSystem: clearFollow ? false : wasFollowing,
-        selectedPresetId: nextSelectedId,
-        presets: updatedPresets,
-      ),
-    );
-    _pendingPresets = updatedPresets;
-    final epoch = ++_debounceEpoch;
-    unawaited(_persistAfterDebounce(epoch));
-    if (nextSelectedId != prevSelectedId) {
-      await _sequenceWrite(() => _storage!.setActive(nextSelectedId));
+    state = _resolve(next.copyWith(presets: presets));
+    _pendingPresets = presets;
+    if (!persistNow) {
+      unawaited(_persistAfterDebounce(++_debounceEpoch));
     }
-    if (clearFollow && (wasFollowing || alwaysClearFollowSystem)) {
-      await _saveSlots();
-    }
+    // Queue the selection before yielding so a later tap always wins.
+    await Future.wait([
+      if (selectionChanged)
+        _sequenceWrite(() => _storage!.setActive(updatedPreset.id)),
+      if (slotsChanged || alwaysClearFollowSystem) _saveSlots(),
+      if (persistNow) flushPersistence(),
+    ]);
+  }
+
+  ThemeSettings _select(ThemeSettings settings, String id) {
+    final next = settings.copyWith(selectedPresetId: id);
+    if (!next.followSystem) return next;
+    return next.platformBrightness == Brightness.dark
+        ? next.copyWith(darkPresetId: id)
+        : next.copyWith(lightPresetId: id);
   }
 
   /// Shows [preset]. While following the device it goes into the slot of the
@@ -289,28 +323,26 @@ class ThemeNotifier extends StateNotifier<ThemeSettings> {
   Future<void> applyPreset(ThemePreset preset) async {
     await _awaitReady();
     if (_disposed) return;
-    var next = state.copyWith(selectedPresetId: preset.id);
-    if (next.followSystem) {
-      next = state.platformBrightness == Brightness.dark
-          ? next.copyWith(darkPresetId: preset.id)
-          : next.copyWith(lightPresetId: preset.id);
-    }
-    state = _resolve(next);
+    state = _resolve(_select(state, preset.id));
     await _sequenceWrite(() => _storage!.setActive(preset.id));
     if (state.followSystem) await _saveSlots();
   }
 
-  /// Back to the factory theme: Default (dark, cherry accent), without
+  /// Back to the factory theme: Glaze (dark, pure black), without
   /// following the device.
   Future<void> resetToDefault() async {
     await _awaitReady();
     if (_disposed) return;
+    // The reset includes every pending preview except the fields it replaces.
+    ++_debounceEpoch;
+    _pendingPresets = null;
     final restoredPresets = state.presets
         .map(
           (p) => p.id == _kDefaultPresetId
               ? p.copyWith(
                   themeMode: kThemeModeDark,
-                  accentColor: '#C42A4A',
+                  accentColor: kGlazeAmberHex,
+                  pureBlack: true,
                   chatLayout: 'default',
                 )
               : p,
@@ -325,9 +357,12 @@ class ThemeNotifier extends StateNotifier<ThemeSettings> {
         presets: restoredPresets,
       ),
     );
-    await _sequenceWrite(() => _storage!.saveAll(restoredPresets));
-    await _sequenceWrite(() => _storage!.setActive(_kDefaultPresetId));
-    await _saveSlots();
+    final slots = state.slots;
+    await _sequenceWrite(() async {
+      await _storage!.saveAll(restoredPresets);
+      await _storage!.setActive(_kDefaultPresetId);
+      await _storage!.saveSlots(slots);
+    });
   }
 
   Future<void> importPreset(ThemePreset preset) async {
@@ -358,6 +393,7 @@ class ThemeNotifier extends StateNotifier<ThemeSettings> {
     await _sequenceWrite(() => _storage!.removePreset(id));
     final presets = await _storage!.loadAll();
     if (_disposed) return;
+    final wasSelected = state.selectedPresetId == id;
     String keep(String slotId) => slotId == id ? _kDefaultPresetId : slotId;
     state = _resolve(
       state.copyWith(
@@ -367,6 +403,9 @@ class ThemeNotifier extends StateNotifier<ThemeSettings> {
         darkPresetId: keep(state.darkPresetId),
       ),
     );
+    if (wasSelected) {
+      await _sequenceWrite(() => _storage!.setActive(_kDefaultPresetId));
+    }
     await _saveSlots();
   }
 

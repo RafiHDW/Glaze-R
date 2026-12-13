@@ -782,6 +782,8 @@
   "export_success": "Export Complete",
   "msg_saved_to": "Saved to",
   "action_open_folder": "Open Folder",
+  "theme_pure_black": "Pure black dark mode",
+  "theme_accent_cherry": "Cherry",
   "theme_accent_blue": "Blue",
   "theme_accent_amber": "Amber",
   "theme_accent_emerald": "Emerald",

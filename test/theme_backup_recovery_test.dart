@@ -16,12 +16,12 @@ import 'package:glaze_flutter/shared/theme/theme_preset_storage.dart';
 import 'package:glaze_flutter/shared/theme/theme_provider.dart';
 
 void main() {
-  group('ThemePresetStorage built-in normalization', () {
+  group('ThemePresetStorage selection recovery', () {
     setUp(() {
       SharedPreferences.setMockInitialValues({});
     });
 
-    test('falls back to default when active preset is imported/custom', () async {
+    test('falls back to default for a missing active preset', () async {
       SharedPreferences.setMockInitialValues({
         'theme_active_preset': 'imported_1796742782749',
       });
@@ -42,7 +42,7 @@ void main() {
       expect(await storage.loadActiveId(), kMaterialYouPresetId);
     });
 
-    test('normalizes custom slot ids back to default', () async {
+    test('repairs missing slot ids', () async {
       SharedPreferences.setMockInitialValues({
         'theme_follow_system': true,
         'theme_light_preset': 'imported_light',
@@ -64,7 +64,7 @@ void main() {
       expect(prefs.getString('theme_dark_preset'), 'default');
     });
 
-    test('backup import with custom active theme does not stick on reload', () async {
+    test('backup keeps valid custom theme and the original Default', () async {
       final db = AppDatabase.forTesting(NativeDatabase.memory());
       final tmpDir = Directory.systemTemp.createTempSync('glaze_theme_backup_');
       addTearDown(() async {
@@ -126,6 +126,11 @@ void main() {
       addTearDown(notifier.dispose);
       await notifier.flushPersistence();
 
+      expect(notifier.state.activePreset.id, 'imported_1796742782749');
+      expect(notifier.state.activePreset.layoutMessage, '<div>custom</div>');
+      expect(notifier.state.activePreset.bgColor, '#121212');
+      await notifier.applyPreset(notifier.state.presets.first);
+      await notifier.reload();
       expect(notifier.state.activePreset.id, 'default');
       expect(notifier.state.activePreset.usesSolidSurfaces, isTrue);
       expect(notifier.state.activePreset.themeMode, kThemeModeLight);
@@ -183,9 +188,11 @@ void main() {
 
       expect(n.state.activePreset.id, 'default');
       expect(n.state.activePreset.accentColor, '#007AFF');
-      expect(n.state.followSystem, isFalse);
+      expect(n.state.followSystem, isTrue);
       expect(store.activeId, 'default');
-      expect(store.slots?.followSystem, isFalse);
+      expect(store.slots?.followSystem, isTrue);
+      final other = n.state.isDark ? Brightness.light : Brightness.dark;
+      expect(n.state.slotPresetId(other), importedPreset.id);
     });
 
     test('setChatLayout switches non-built-in preset back to default', () async {

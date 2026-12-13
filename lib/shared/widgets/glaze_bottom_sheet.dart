@@ -7,6 +7,7 @@ import '../shell/desktop/desktop_layout_provider.dart';
 import '../shell/desktop/sidebar_sheet_provider.dart';
 import '../../core/platform/haptics.dart';
 import '../theme/app_colors.dart';
+import '../theme/surface_colors.dart';
 import '../theme/theme_preset.dart';
 import '../theme/theme_provider.dart';
 import '../../features/settings/app_settings_provider.dart';
@@ -381,6 +382,9 @@ class GlazeBottomSheetFrame extends ConsumerWidget {
       child: FlatBackdrop(
         color: context.cs.surface,
         child: GlassSurface(
+          tint: context.surfaces.usesGlazePalette
+              ? context.cs.surfaceContainerLow
+              : null,
           borderRadius: inWindow
               ? BorderRadius.circular(16)
               : const BorderRadius.vertical(top: Radius.circular(24)),
@@ -647,6 +651,9 @@ class _GlazeBottomSheetContentState
       child: FlatBackdrop(
         color: context.cs.surface,
         child: GlassSurface(
+          tint: context.surfaces.usesGlazePalette
+              ? context.cs.surfaceContainerLow
+              : null,
           borderRadius: inWindow
               ? BorderRadius.circular(16)
               : const BorderRadius.vertical(top: Radius.circular(24)),

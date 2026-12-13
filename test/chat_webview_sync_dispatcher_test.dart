@@ -38,6 +38,30 @@ void main() {
     expect(bridge.bottomInsets, [(420, 800, 120)]);
   });
 
+  test('a canvas change updates the theme without replacing messages', () {
+    final dispatcher = ChatWebViewSyncDispatcher(state: ChatWebViewSyncState());
+    final bridge = _FakeBridge();
+    final messages = [_assistant('a1')];
+    final result = dispatcher.dispatch(
+      bridge: bridge,
+      old: _fields(isGenerating: false, messages: messages),
+      current: _fields(
+        isGenerating: false,
+        messages: messages,
+        themeSyncKey: 'charcoal',
+        theme: const {'bg-color': '#151311'},
+      ),
+      oldMessages: messages,
+      newMessages: messages,
+      streamingId: '__streaming__',
+      appendMessage: (_) async => fail('Unexpected append'),
+      buildStreamingPlaceholder: () => messages.first,
+    );
+    expect(result.runMessageSync, isFalse);
+    expect(bridge.themes.single['bg-color'], '#151311');
+    expect(bridge.themeLayouts, isEmpty);
+  });
+
   test('an unchanged theme layout is not sent again', () {
     final dispatcher = ChatWebViewSyncDispatcher(state: ChatWebViewSyncState());
     final bridge = _FakeBridge();
@@ -1259,6 +1283,8 @@ ChatWebViewWidgetFields _fields({
   int searchActiveIndex = 0,
   int visibleStartIndex = 0,
   String? themeLayout,
+  String themeSyncKey = 'theme',
+  Map<String, String> theme = const {},
   double topInset = 0,
   double bottomInset = 0,
   double viewportHeight = 0,
@@ -1289,7 +1315,7 @@ ChatWebViewWidgetFields _fields({
   visibleStartIndex: visibleStartIndex,
   chatLayout: 'default',
   themeLayout: themeLayout,
-  themeSyncKey: 'theme',
+  themeSyncKey: themeSyncKey,
   elementOpacity: 1,
   elementBlur: 0,
   uiFontWeight: 400,
@@ -1323,7 +1349,7 @@ ChatWebViewWidgetFields _fields({
   regenTargetId: null,
   greetingTotal: 0,
   messages: messages,
-  buildThemeMap: () => const {},
+  buildThemeMap: () => theme,
 );
 
 class _FakeBridge implements ChatBridgeController {
@@ -1457,6 +1483,13 @@ class _FakeBridge implements ChatBridgeController {
     String? personaAvatarPath,
     int? greetingTotal,
   }) async {}
+
+  final List<Map<String, String>> themes = [];
+
+  @override
+  Future<void> applyTheme(Map<String, String> theme) async {
+    themes.add(theme);
+  }
 
   /// Theme layouts sent to the page, in order.
   final List<String?> themeLayouts = [];

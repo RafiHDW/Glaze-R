@@ -162,14 +162,14 @@ final _resolvedChatFontProvider = FutureProvider<_ResolvedFont>((ref) async {
     return _ResolvedFont(family: kInterFontFamily, data: data);
   }
   if (mode == 'custom') {
-    if (!preset.hasChatFont || preset.chatFontName == null) {
+    final inherit = preset.chatFontMode == 'ui';
+    final data = inherit ? preset.customFont : preset.chatFont;
+    final name = inherit ? preset.customFontName : preset.chatFontName;
+    if (data == null || data.isEmpty || name == null) {
       return const _ResolvedFont();
     }
-    final family = await _loadFontFromBase64(
-      preset.chatFont!,
-      preset.chatFontName!,
-    );
-    return _ResolvedFont(family: family, data: preset.chatFont);
+    final family = await _loadFontFromBase64(data, name);
+    return _ResolvedFont(family: family, data: data);
   }
   if (mode == 'google') {
     final fontName = _effectiveChatGoogleFontName(preset);

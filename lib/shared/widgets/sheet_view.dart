@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/platform/desktop_window.dart';
 import '../theme/app_colors.dart';
+import '../theme/surface_colors.dart';
 import '../theme/theme_preset.dart';
 import '../theme/theme_provider.dart';
 import '../theme/ui_scale.dart';
@@ -751,11 +752,15 @@ class _SheetViewState extends ConsumerState<SheetView>
           widget.showBack ||
           widget.actions.isNotEmpty);
 
+  Color _sheetFill(BuildContext context) => context.surfaces.usesGlazePalette
+      ? context.cs.surfaceContainerLow
+      : context.cs.surface;
+
   /// Colour of the scrim the body fades under the pinned header. In a window
   /// it is the glass's own, so the strip reads as part of the window rather
   /// than as a band of the app surface across it.
   Color _headerScrimColor(BuildContext context) =>
-      _inWindow ? context.cs.surfaceContainerHighest : context.cs.surface;
+      _inWindow ? context.cs.surfaceContainerHighest : _sheetFill(context);
 
   bool get _hasHeader =>
       _hasAppBarRow ||
@@ -1136,7 +1141,7 @@ class _SheetViewState extends ConsumerState<SheetView>
     // deliberately left out — it is painted over the scrolling body, and its
     // blur is real (and is [TopEdgeBlur]'s, not a surface's).
     final body = FlatBackdrop(
-      color: opaque ? context.cs.surface : null,
+      color: opaque ? _sheetFill(context) : null,
       child: _buildBodyChild(
         context,
         bottomInset,
@@ -1147,7 +1152,7 @@ class _SheetViewState extends ConsumerState<SheetView>
     return ColoredBox(
       color: _inWindow
           ? Colors.transparent
-          : context.cs.surface.withValues(alpha: opaque ? 1.0 : 0.8),
+          : _sheetFill(context).withValues(alpha: opaque ? 1.0 : 0.8),
       // This fill is what the sheet's content sits on, not the app background,
       // so nothing inside may sample a baked app backdrop — it would paint the
       // background straight over this surface. See [CardBackdrop].
@@ -1174,7 +1179,7 @@ class _SheetViewState extends ConsumerState<SheetView>
                 // Solid is the trade: the control reads as a panel on the
                 // header rather than as a window onto the list.
                 child: FlatBackdrop(
-                  color: opaque ? context.cs.surface : null,
+                  color: opaque ? _sheetFill(context) : null,
                   child: KeyedSubtree(
                     key: _headerKey,
                     child: ValueListenableBuilder<double>(

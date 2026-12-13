@@ -1,6 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:glaze_flutter/shared/theme/theme_preset.dart';
 import 'package:glaze_flutter/shared/theme/theme_preset_storage.dart';
@@ -23,6 +26,131 @@ void main() {
   tearDown(() {
     notifier.dispose();
   });
+
+  Future<ThemeNotifier> open(Map<String, Object> prefs) async {
+    SharedPreferences.setMockInitialValues(prefs);
+    final n = ThemeNotifier(
+      storage: await ThemePresetStorage.create(),
+      platformBrightness: Brightness.dark,
+      delay: delay.call,
+    );
+    addTearDown(n.dispose);
+    await n.flushPersistence();
+    return n;
+  }
+
+  test('missing preset list keeps legacy JS backup settings', () async {
+    final n = await open({
+      'theme_accent': '7996CE',
+      'theme_mode': 0,
+      'chatLayout': 'bubble',
+    });
+    expect(n.state.activePreset.accentColor, '#7996CE');
+    expect(n.state.activePreset.pureBlack, isNull);
+    expect(n.state.isDark, isFalse);
+    expect(n.state.activePreset.chatLayout, 'bubble');
+    await n.resetToDefault();
+    await n.reload();
+    expect(n.state.isDark, isTrue);
+    expect(n.state.activePreset.chatLayout, 'default');
+    expect(n.state.activePreset.accentColor, kGlazeAmberHex);
+  });
+
+  test('a selection made during reset survives reload', () async {
+    final n = await open({});
+    final material = n.state.presets.firstWhere((p) => p.isMaterialYou);
+    await Future.wait([n.resetToDefault(), n.applyPreset(material)]);
+    await n.reload();
+    expect(n.state.activePreset, material);
+  });
+
+  test('fresh Glaze, charcoal and Material You survive reload', () async {
+    final n = await open({});
+    expect(n.state.activePreset, kGlazeDefault);
+    expect(n.state.isDark, isTrue);
+    expect(n.state.activePreset.uiFontMode, 'system');
+    expect(n.state.activePreset.chatFontMode, 'glaze');
+    await n.setPureBlack(false);
+    await n.setThemeMode(kThemeModeSystem);
+    await n.reload();
+    expect(n.state.activePreset.pureBlack, isFalse);
+    n.setPlatformBrightness(Brightness.light);
+    expect(n.state.isDark, isFalse);
+    await n.applyPreset(n.state.presets.firstWhere((p) => p.isMaterialYou));
+    await n.reload();
+    expect(n.state.activePreset.isMaterialYou, isTrue);
+    await n.applyPreset(n.state.presets.first);
+    expect(n.state.activePreset.accentColor, kGlazeAmberHex);
+    expect(n.state.activePreset.pureBlack, isFalse);
+  });
+
+  test(
+    'legacy red and fonts survive an upgrade and pending edits cannot undo reset',
+    () async {
+      const old = ThemePreset(
+        id: 'default',
+        name: 'Default',
+        uiFontMode: 'google',
+        googleFontName: 'Lato',
+        chatFontMode: 'custom',
+        chatFontName: 'Saved',
+        chatFont: 'data:font/ttf;base64,AA==',
+        bgImage: 'wallpaper',
+        layoutCss: '.example { color: red; }',
+        chatLayout: 'bubble',
+      );
+      final n = await open({
+        'theme_presets': jsonEncode([old.toJson(), initial.toJson()]),
+      });
+      expect(n.state.activePreset, old);
+      expect(n.state.activePreset.pureBlack, isNull);
+      await n.setAccentHex('#7996CE');
+      await n.resetToDefault();
+      delay.elapseAll();
+      await pumpEventQueue();
+      await n.reload();
+      expect(
+        n.state.activePreset,
+        old.copyWith(
+          accentColor: kGlazeAmberHex,
+          pureBlack: true,
+          chatLayout: 'default',
+        ),
+      );
+      expect(n.state.presets, contains(initial));
+    },
+  );
+
+  test(
+    'a damaged sibling does not displace a saved theme or a valid slot',
+    () async {
+      final n = await open({
+        'theme_presets': jsonEncode([
+          {'name': 'invalid'},
+          initial.toJson(),
+          {'id': 'default', 'name': 'Default'},
+        ]),
+        'theme_active_preset': initial.id,
+        'theme_follow_system': true,
+        'theme_light_preset': initial.id,
+        'theme_dark_preset': 'default',
+      });
+      expect(n.state.activePreset.accentColor, '#C42A4A');
+      expect(n.state.activePreset.uiFontMode, 'glaze');
+      await n.selectGlaze();
+      await n.setPureBlack(false);
+      await n.reload();
+      expect(n.state.followSystem, isTrue);
+      expect(n.state.activePreset.pureBlack, isFalse);
+      expect(n.state.activePreset.uiFontMode, 'glaze');
+      n.setPlatformBrightness(Brightness.light);
+      expect(n.state.activePreset, initial);
+      await n.deletePreset(initial.id);
+      await n.reload();
+      expect(n.state.activePreset.id, 'default');
+      expect(n.state.lightPresetId, 'default');
+    },
+  );
 
   test('preset preview updates state immediately', () {
     final updated = initial.copyWith(name: 'Preview');

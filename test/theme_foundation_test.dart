@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:ui' show PointerDeviceKind;
 
@@ -81,11 +82,15 @@ void main() {
   );
 
   test(
-    'the native font is available immediately and honors the system override',
-    () {
+    'fresh UI uses system type and saved Neue Montreal honors the override',
+    () async {
       SharedPreferences.setMockInitialValues({});
       final container = ProviderContainer();
       addTearDown(container.dispose);
+      expect(container.read(uiFontFamilyProvider).value, isNull);
+      final notifier = container.read(themeProvider.notifier);
+      await notifier.flushPersistence();
+      await notifier.updatePreset(_defaultPreset);
       expect(
         container.read(uiFontFamilyProvider).value,
         kNeueMontrealFontFamily,
@@ -94,6 +99,99 @@ void main() {
       expect(container.read(uiFontFamilyProvider).value, isNull);
     },
   );
+
+  test(
+    'chat follows an embedded UI font but honors an independent message face',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final notifier = container.read(themeProvider.notifier);
+      await notifier.flushPersistence();
+      final bytes = await rootBundle.load('assets/fonts/InterVariable.ttf');
+      final data =
+          'data:font/ttf;base64,${base64Encode(bytes.buffer.asUint8List())}';
+      final preset = kGlazeDefault.copyWith(
+        uiFontMode: 'custom',
+        customFont: data,
+        customFontName: 'SavedUI',
+        chatFontMode: 'ui',
+        chatFont: data,
+        chatFontName: 'SavedChat',
+      );
+      Future<String?> resolved(Provider<AsyncValue<String?>> provider) async {
+        final ready = Completer<String?>();
+        final listener = container.listen(provider, (_, next) {
+          if (ready.isCompleted || next.isLoading) return;
+          if (next.hasError) {
+            ready.completeError(next.error!);
+          } else {
+            ready.complete(next.value);
+          }
+        }, fireImmediately: true);
+        try {
+          return await ready.future.timeout(const Duration(seconds: 5));
+        } finally {
+          listener.close();
+        }
+      }
+
+      await notifier.updatePreset(preset);
+      await notifier.reload();
+      expect(await resolved(uiFontFamilyProvider), 'SavedUI');
+      expect(await resolved(chatFontFamilyProvider), 'SavedUI');
+      await notifier.updatePreset(preset.copyWith(chatFontMode: 'custom'));
+      await notifier.reload();
+      expect(await resolved(uiFontFamilyProvider), 'SavedUI');
+      expect(await resolved(chatFontFamilyProvider), 'SavedChat');
+    },
+  );
+
+  test('Glaze resolves its own material roles and accessible fills', () {
+    final black = AppTheme.dark(kGlazeDefault);
+    final cs = black.colorScheme;
+    expect(cs.surface, Colors.black);
+    expect(cs.surfaceContainer, const Color(0xFF0D0C0A));
+    expect(cs.surfaceContainerLow, const Color(0xFF191612));
+    expect(cs.onSurface, const Color(0xFFF2EDE8));
+    expect(cs.onSurfaceVariant, const Color(0xFFBDB6AC));
+    expect(cs.outlineVariant, const Color(0xFF262320));
+    expect(cs.primaryContainer, const Color(0xFF603D0D));
+    expect(cs.primary, const Color(0xFFFFB347));
+    final cta = black.extension<GlazeSurfaceColors>()!;
+    expect(cta.ctaPrimaryBg, cs.primary);
+    expect(cta.ctaPrimaryFg, Colors.black);
+    expect(black.textTheme.labelSmall!.fontSize, greaterThan(10));
+    expect(black.textTheme.titleMedium!.fontWeight, FontWeight.w500);
+    final charcoal = kGlazeDefault.copyWith(pureBlack: false);
+    final off = AppTheme.dark(charcoal).colorScheme;
+    expect(off.surface, const Color(0xFF151311));
+    expect(off.surfaceContainer, const Color(0xFF211E1A));
+    expect(
+      AppTheme.light(charcoal).colorScheme,
+      AppTheme.light(kGlazeDefault).colorScheme,
+    );
+    for (final scheme in [cs, off, AppTheme.light(kGlazeDefault).colorScheme]) {
+      for (final fill in [
+        scheme.surface,
+        scheme.surfaceContainer,
+        scheme.surfaceContainerLow,
+      ]) {
+        for (final ink in [
+          scheme.primary,
+          scheme.onSurface,
+          scheme.onSurfaceVariant,
+          scheme.error,
+        ]) {
+          expect(contrastRatio(ink, fill), greaterThanOrEqualTo(4.5));
+        }
+      }
+      expect(
+        contrastRatio(scheme.onPrimary, scheme.primary),
+        greaterThanOrEqualTo(4.5),
+      );
+    }
+  });
 
   test('v2 surface colors and radii resolve in both modes', () {
     final dark = AppTheme.dark(_defaultPreset);
