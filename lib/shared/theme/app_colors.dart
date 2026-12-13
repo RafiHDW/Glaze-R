@@ -45,6 +45,9 @@ class GlazeColors extends ThemeExtension<GlazeColors> {
   static const _vueUiBg = Color(0xFF1E1E1E);
 
   static GlazeColors _solidChatColors(ThemePreset preset, ColorScheme scheme) {
+    // The default layout has no bubble fill. A foreground chosen for an
+    // amber bubble can be invisible against the black reading canvas.
+    final bubbles = preset.chatLayout == 'bubble';
     final userBubble = preset.userBubbleParsed ?? scheme.primary;
     final charBubble = preset.charBubbleParsed ?? scheme.surfaceContainer;
     final userText =
@@ -60,14 +63,19 @@ class GlazeColors extends ThemeExtension<GlazeColors> {
       charBubble: charBubble,
       userText: userText,
       charText: charText,
-      userQuote: preset.userQuoteParsed ?? userText,
+      userQuote:
+          preset.userQuoteParsed ?? (bubbles ? userText : scheme.primary),
       charQuote:
           preset.charQuoteParsed ??
-          (preset.charBubbleParsed == null ? scheme.primary : charText),
-      userItalic: preset.userItalicParsed ?? userText,
+          (!bubbles || preset.charBubbleParsed == null
+              ? scheme.primary
+              : charText),
+      userItalic:
+          preset.userItalicParsed ??
+          (bubbles ? userText : scheme.onSurfaceVariant),
       charItalic:
           preset.charItalicParsed ??
-          (preset.charBubbleParsed == null
+          (!bubbles || preset.charBubbleParsed == null
               ? scheme.onSurfaceVariant
               : charText),
     );

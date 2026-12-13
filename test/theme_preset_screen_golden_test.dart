@@ -33,11 +33,20 @@ Future<void> _loadFonts() async {
       ),
     );
   await icons.load();
-  final loader = FontLoader('NeueMontreal')
-    ..addFont(_font('assets/fonts/neue-montreal/NeueMontreal-Regular.otf'))
-    ..addFont(_font('assets/fonts/neue-montreal/NeueMontreal-Medium.otf'))
-    ..addFont(_font('assets/fonts/neue-montreal/NeueMontreal-Bold.otf'));
-  await loader.load();
+  // The existing navigation labels still specify Neue Montreal.
+  await (FontLoader('NeueMontreal')
+        ..addFont(_font('assets/fonts/neue-montreal/NeueMontreal-Regular.otf'))
+        ..addFont(_font('assets/fonts/neue-montreal/NeueMontreal-Medium.otf'))
+        ..addFont(_font('assets/fonts/neue-montreal/NeueMontreal-Bold.otf')))
+      .load();
+  final fonts =
+      '${Platform.environment['FLUTTER_ROOT'] ?? '/opt/fl/flutter'}'
+      '/bin/cache/artifacts/material_fonts';
+  await (FontLoader('Roboto')
+        ..addFont(_font('$fonts/Roboto-Regular.ttf'))
+        ..addFont(_font('$fonts/Roboto-Medium.ttf'))
+        ..addFont(_font('$fonts/Roboto-Bold.ttf')))
+      .load();
 }
 
 final bool _runGoldens = Platform.environment['GLAZE_GOLDENS'] == '1';
@@ -46,7 +55,7 @@ void main() {
   setUpAll(() async {
     SharedPreferences.setMockInitialValues({});
     await EasyLocalization.ensureInitialized();
-    await _loadFonts();
+    if (_runGoldens) await _loadFonts();
   });
 
   Future<ProviderContainer> pumpAppearance(
@@ -72,11 +81,46 @@ void main() {
     return container;
   }
 
+  testWidgets(
+    'Appearance restores Glaze after a custom accent and Material You',
+    (tester) async {
+      final container = await pumpAppearance(tester, const Size(360, 740));
+      await tester.tap(find.bySemanticsLabel('Cherry · #C42A4A'));
+      await tester.pump();
+      await pumpNavigation(tester);
+      expect(container.read(themeProvider).activePreset.accentColor, '#C42A4A');
+      await tester.tap(find.text('Glaze'));
+      await pumpNavigation(tester);
+      await tester.tap(find.text('Pure black dark mode'));
+      await pumpNavigation(tester);
+      await tester.tap(find.text('Material You'));
+      await pumpNavigation(tester);
+      expect(container.read(themeProvider).activePreset.isMaterialYou, isTrue);
+      await tester.tap(find.text('Material You'));
+      await pumpNavigation(tester);
+      expect(
+        container.read(themeProvider).activePreset,
+        kGlazeDefault.copyWith(pureBlack: false),
+      );
+      await tester.pump();
+    },
+  );
+
   testWidgets('Appearance at rest', (tester) async {
     await pumpAppearance(tester, const Size(412, 740));
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/theme_presets_rest.png'),
+    );
+  }, skip: !_runGoldens);
+
+  testWidgets('Glaze charcoal preview', (tester) async {
+    await pumpAppearance(tester, const Size(412, 740));
+    await tester.tap(find.text('Pure black dark mode'));
+    await pumpNavigation(tester);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/theme_presets_charcoal.png'),
     );
   }, skip: !_runGoldens);
 

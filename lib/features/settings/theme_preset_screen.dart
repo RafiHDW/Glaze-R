@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../shared/shell/nav_height_provider.dart';
 import '../../shared/shell/shell_header_provider.dart';
 import '../../shared/theme/app_colors.dart';
+import '../../shared/theme/app_theme.dart';
 import '../../shared/theme/messenger_palette.dart';
 import '../../shared/theme/surface_colors.dart';
 import '../../shared/theme/theme_preset.dart';
@@ -19,6 +20,7 @@ import 'widgets/theme_color_picker.dart';
 export '../../shared/widgets/accent_swatch.dart' show kAccentSwatches;
 
 const _appearanceAccents = {
+  '#C42A4A': 'theme_accent_cherry',
   glazeBlueHex: 'theme_accent_blue',
   glazeAmberHex: 'theme_accent_amber',
   glazeEmeraldHex: 'theme_accent_emerald',
@@ -52,7 +54,7 @@ class ThemePresetScreen extends ConsumerWidget {
         child: ListView(
           padding: EdgeInsets.fromLTRB(0, topPad + 8, 0, bottomPad),
           children: [
-            _buildModeGroup(ref, effectiveMode),
+            _buildModeGroup(ref, effectiveMode, activePreset),
             _buildAccentGroup(
               context,
               ref,
@@ -67,7 +69,11 @@ class ThemePresetScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildModeGroup(WidgetRef ref, String effectiveMode) {
+  Widget _buildModeGroup(
+    WidgetRef ref,
+    String effectiveMode,
+    ThemePreset activePreset,
+  ) {
     return MenuGroup(
       header: 'theme_title'.tr(),
       headerIcon: Icons.brightness_6_outlined,
@@ -77,7 +83,7 @@ class ThemePresetScreen extends ConsumerWidget {
           child: LayoutBuilder(
             builder: (context, constraints) => SegmentedButton<String>(
               expandedInsets: EdgeInsets.zero,
-              showSelectedIcon: false,
+              showSelectedIcon: true,
               direction:
                   constraints.maxWidth <
                       MediaQuery.textScalerOf(context).scale(240)
@@ -101,17 +107,21 @@ class ThemePresetScreen extends ConsumerWidget {
               onSelectionChanged: (modes) =>
                   ref.read(themeProvider.notifier).setThemeMode(modes.single),
               style: SegmentedButton.styleFrom(
-                side: BorderSide(color: context.surfaces.hairlineBorder),
+                side: BorderSide(color: context.cs.outline),
                 backgroundColor: context.surfaces.elevatedSurface,
                 foregroundColor: context.cs.onSurfaceVariant,
-                selectedBackgroundColor: context.cs.primary.withValues(
-                  alpha: 0.13,
-                ),
-                selectedForegroundColor: context.cs.onSurface,
+                selectedBackgroundColor: context.cs.primaryContainer,
+                selectedForegroundColor: context.cs.onPrimaryContainer,
               ),
             ),
           ),
         ),
+        if (activePreset.id == kGlazeDefault.id)
+          MenuSwitchItem(
+            label: 'theme_pure_black'.tr(),
+            value: activePreset.pureBlack ?? false,
+            onChanged: ref.read(themeProvider.notifier).setPureBlack,
+          ),
       ],
     );
   }
@@ -125,13 +135,50 @@ class ThemePresetScreen extends ConsumerWidget {
   }) {
     final notifier = ref.read(themeProvider.notifier);
     final showMaterialYou = defaultTargetPlatform == TargetPlatform.android;
+    final active = theme.activePreset;
+    final isDefault = active.id == kGlazeDefault.id;
+    final glazeSelected =
+        active.usesGlazePalette && currentHex == kGlazeAmberHex;
     final customSelected =
-        !isMaterialYou && !_appearanceAccents.containsKey(currentHex);
+        isDefault &&
+        !glazeSelected &&
+        !_appearanceAccents.containsKey(currentHex);
+    final saved = theme.presets.firstWhere(
+      (p) => p.id == kGlazeDefault.id,
+      orElse: () => kGlazeDefault,
+    );
+    final preview = AppTheme.colorSchemeFor(
+      kGlazeDefault.copyWith(pureBlack: saved.pureBlack ?? true),
+      isDark: theme.isDark,
+    );
 
     return MenuGroup(
       header: 'theme_accent_color'.tr(),
       headerIcon: Icons.palette_outlined,
       items: [
+        Semantics(
+          selected: glazeSelected,
+          button: true,
+          child: MenuItem(
+            label: 'Glaze',
+            iconWidget: DecoratedBox(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: preview.primary,
+                border: Border.all(color: context.cs.outline),
+              ),
+              child: glazeSelected
+                  ? Icon(
+                      Icons.check_rounded,
+                      size: 16,
+                      color: preview.onPrimary,
+                    )
+                  : null,
+            ),
+            trailing: _PalettePreview(scheme: preview, selected: glazeSelected),
+            onTap: notifier.selectGlaze,
+          ),
+        ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
           child: Wrap(
@@ -143,7 +190,7 @@ class ThemePresetScreen extends ConsumerWidget {
                 AccentSwatch(
                   color: parseHexColor(hex),
                   label: '${key.tr()} · $hex',
-                  selected: !isMaterialYou && currentHex == hex,
+                  selected: isDefault && currentHex == hex,
                   onTap: () => notifier.setAccentHex(hex),
                 ),
               AccentSwatch(
@@ -177,7 +224,7 @@ class ThemePresetScreen extends ConsumerWidget {
                 );
                 notifier.applyPreset(materialPreset);
               } else {
-                notifier.setAccentHex(currentHex);
+                notifier.applyPreset(saved);
               }
             },
           ),
@@ -234,7 +281,7 @@ class ThemePresetScreen extends ConsumerWidget {
       label: 'theme_accent_color'.tr(),
       showPreviewOverlay: false,
       current: currentHex,
-      palette: _appearanceAccents.keys.toList(),
+      palette: [kGlazeAmberHex, ..._appearanceAccents.keys],
       allowNull: false,
       nullLabel: 'theme_default_value'.tr(),
       onChanged: (hex) {
@@ -242,6 +289,69 @@ class ThemePresetScreen extends ConsumerWidget {
           ref.read(themeProvider.notifier).setAccentHex(hex);
         }
       },
+    );
+  }
+}
+
+/// A compact preview of the canvas, raised surface and action contrast.
+class _PalettePreview extends StatelessWidget {
+  const _PalettePreview({required this.scheme, required this.selected});
+
+  final ColorScheme scheme;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeSemantics(
+      child: Container(
+        width: 104,
+        height: 42,
+        padding: const EdgeInsets.all(5),
+        decoration: BoxDecoration(
+          color: scheme.surface,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: selected ? scheme.primary : context.cs.outline,
+            width: selected ? 2 : 1,
+          ),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7),
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(5),
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(height: 4, color: scheme.onSurface),
+                    const SizedBox(height: 4),
+                    Container(
+                      width: 24,
+                      height: 3,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: 5),
+            CircleAvatar(
+              radius: 12,
+              backgroundColor: scheme.primary,
+              child: Icon(
+                Icons.arrow_forward,
+                size: 15,
+                color: scheme.onPrimary,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

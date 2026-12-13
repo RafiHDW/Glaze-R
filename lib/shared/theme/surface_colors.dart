@@ -5,6 +5,7 @@ import 'messenger_palette.dart';
 /// Paint tokens for the shared card, pill, and editorial row styles.
 @immutable
 class GlazeSurfaceColors extends ThemeExtension<GlazeSurfaceColors> {
+  final bool usesGlazePalette;
   final Color canvas;
   final Color elevatedSurface;
   final Color glassPillBg;
@@ -17,6 +18,7 @@ class GlazeSurfaceColors extends ThemeExtension<GlazeSurfaceColors> {
   final Color accentHover;
 
   const GlazeSurfaceColors({
+    this.usesGlazePalette = false,
     required this.canvas,
     required this.elevatedSurface,
     required this.glassPillBg,
@@ -32,29 +34,45 @@ class GlazeSurfaceColors extends ThemeExtension<GlazeSurfaceColors> {
   factory GlazeSurfaceColors.fromScheme(
     ColorScheme scheme, {
     double? glassOpacity,
+    bool glaze = false,
   }) {
     final dark = scheme.brightness == Brightness.dark;
     final edge = dark ? Colors.white : Colors.black;
     const darkCtaInk = Color(0xFF09090B);
     return GlazeSurfaceColors(
+      usesGlazePalette: glaze,
       canvas: scheme.surface,
       elevatedSurface: scheme.surfaceContainerLow,
-      glassPillBg: (dark ? glazeDarkInset : scheme.surfaceContainerHighest)
-          .withValues(alpha: glassOpacity?.clamp(0.58, 0.76) ?? 1),
-      hairlineBorder: dark ? glazeDarkHairline : glazeLightHairline,
+      glassPillBg:
+          (dark && !glaze ? glazeDarkInset : scheme.surfaceContainerHighest)
+              .withValues(alpha: glassOpacity?.clamp(0.58, 0.76) ?? 1),
+      hairlineBorder: glaze
+          ? scheme.outlineVariant
+          : dark
+          ? glazeDarkHairline
+          : glazeLightHairline,
       activeHairlineBorder: edge.withValues(alpha: 0.20),
       quietHairlineBorder: edge.withValues(alpha: 0.07),
       specularHighlight: dark
           ? Colors.white.withValues(alpha: 0.12)
           : Colors.white.withValues(alpha: 0.85),
-      ctaPrimaryBg: dark ? Colors.white : darkCtaInk,
-      ctaPrimaryFg: dark ? darkCtaInk : Colors.white,
+      ctaPrimaryBg: glaze
+          ? scheme.primary
+          : dark
+          ? Colors.white
+          : darkCtaInk,
+      ctaPrimaryFg: glaze
+          ? scheme.onPrimary
+          : dark
+          ? darkCtaInk
+          : Colors.white,
       accentHover: dark ? glazeBrightAccent(scheme.primary) : scheme.primary,
     );
   }
 
   @override
   GlazeSurfaceColors copyWith({
+    bool? usesGlazePalette,
     Color? canvas,
     Color? elevatedSurface,
     Color? glassPillBg,
@@ -66,6 +84,7 @@ class GlazeSurfaceColors extends ThemeExtension<GlazeSurfaceColors> {
     Color? ctaPrimaryFg,
     Color? accentHover,
   }) => GlazeSurfaceColors(
+    usesGlazePalette: usesGlazePalette ?? this.usesGlazePalette,
     canvas: canvas ?? this.canvas,
     elevatedSurface: elevatedSurface ?? this.elevatedSurface,
     glassPillBg: glassPillBg ?? this.glassPillBg,
@@ -82,6 +101,7 @@ class GlazeSurfaceColors extends ThemeExtension<GlazeSurfaceColors> {
   GlazeSurfaceColors lerp(covariant GlazeSurfaceColors? other, double t) {
     if (other == null) return this;
     return GlazeSurfaceColors(
+      usesGlazePalette: t < 0.5 ? usesGlazePalette : other.usesGlazePalette,
       canvas: Color.lerp(canvas, other.canvas, t)!,
       elevatedSurface: Color.lerp(elevatedSurface, other.elevatedSurface, t)!,
       glassPillBg: Color.lerp(glassPillBg, other.glassPillBg, t)!,

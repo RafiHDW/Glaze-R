@@ -88,6 +88,8 @@ void main() {
                 avatarStyle: avatarStyle,
                 avatarBannerCrop: avatarBannerCrop,
                 solidSurfaces: solidSurfaces,
+                colorScheme: appTheme?.colorScheme,
+                glazeColors: appTheme?.extension<GlazeColors>(),
               ),
             );
             return const SizedBox.shrink();
@@ -97,6 +99,27 @@ void main() {
     );
     return theme;
   }
+
+  testWidgets('Glaze sends readable quote and italic colors for both layouts',
+      (tester) async {
+    for (final black in [true, false]) {
+      for (final layout in ['default', 'bubble']) {
+        final preset = kGlazeDefault.copyWith(pureBlack: black, chatLayout: layout);
+        final theme = await buildTheme(tester, solidSurfaces: true,
+            appTheme: AppTheme.dark(preset));
+        expect(theme['bg-color'], black ? '#000000' : '#151311');
+        expect(theme['user-quote-color'], layout == 'bubble' ? '#000000' : '#ffb347');
+        expect(theme['user-italic-color'], layout == 'bubble' ? '#000000' : '#bdb6ac');
+        expect(theme['element-backdrop'], 'none');
+      }
+    }
+    final explicit = kGlazeDefault.copyWith(
+      userItalicColor: '#123456', userQuoteColor: '#abcdef');
+    final theme = await buildTheme(tester, solidSurfaces: true,
+        appTheme: AppTheme.dark(explicit));
+    expect(theme['user-quote-color'], '#abcdef');
+    expect(theme['user-italic-color'], '#123456');
+  });
 
   testWidgets('solid light themes style chat controls and metadata', (
     tester,

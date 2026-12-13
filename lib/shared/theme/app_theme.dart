@@ -21,21 +21,25 @@ TextTheme _applySafe(
   required double letterSpacingDelta,
   required FontWeight fontWeight,
   required bool usesNeueMontreal,
+  required bool materialRoles,
 }) {
   TextStyle? scale(TextStyle? s, {double? tracking, bool hero = false}) {
     if (s == null) return null;
     final size = s.fontSize == null ? null : s.fontSize! * fontSizeFactor;
-    final spacing = tracking != null && size != null
+    final spacing = !materialRoles && tracking != null && size != null
         ? size * tracking
         : (s.letterSpacing ?? 0);
+    final weight = materialRoles && fontWeight == FontWeight.w400
+        ? s.fontWeight ?? fontWeight
+        : fontWeight;
     return s.copyWith(
       color: hero ? heroColor : bodyColor,
       fontSize: size,
       letterSpacing: spacing + letterSpacingDelta,
-      fontWeight: fontWeight,
-      fontVariations: usesNeueMontreal
+      fontWeight: weight,
+      fontVariations: usesNeueMontreal || materialRoles
           ? const []
-          : [FontVariation('wght', fontWeight.value.toDouble())],
+          : [FontVariation('wght', weight.value.toDouble())],
     );
   }
 
@@ -54,14 +58,16 @@ TextTheme _applySafe(
     bodySmall: scale(theme.bodySmall),
     labelLarge: scale(theme.labelLarge),
     labelMedium: scale(theme.labelMedium),
-    labelSmall: scale(theme.labelSmall)?.copyWith(
-      fontSize: 10 * fontSizeFactor,
-      letterSpacing: 1.2 + letterSpacingDelta,
-      fontWeight: FontWeight.w700,
-      fontVariations: usesNeueMontreal
-          ? const []
-          : const [FontVariation('wght', 700)],
-    ),
+    labelSmall: materialRoles
+        ? scale(theme.labelSmall)
+        : scale(theme.labelSmall)?.copyWith(
+            fontSize: 10 * fontSizeFactor,
+            letterSpacing: 1.2 + letterSpacingDelta,
+            fontWeight: FontWeight.w700,
+            fontVariations: usesNeueMontreal
+                ? const []
+                : const [FontVariation('wght', 700)],
+          ),
   );
 }
 
@@ -282,6 +288,7 @@ class AppTheme {
       brightness: isDark ? Brightness.dark : Brightness.light,
       accent: systemScheme?.primary ?? preset.accent,
       systemScheme: systemScheme,
+      pureBlack: preset.usesGlazePalette ? preset.pureBlack : null,
     );
   }
 
@@ -308,6 +315,7 @@ class AppTheme {
     ColorScheme? dynamicScheme,
   ) {
     final solid = preset.usesSolidSurfaces;
+    final glaze = preset.usesGlazePalette;
     final fontFamily =
         requestedFontFamily == kNeueMontrealFontFamily &&
             preset.uiFontMode != 'glaze'
@@ -323,6 +331,7 @@ class AppTheme {
     );
     final surfaces = GlazeSurfaceColors.fromScheme(
       colorScheme,
+      glaze: glaze,
       glassOpacity: preset.surfaceOpacity < 1 ? preset.surfaceOpacity : null,
     );
     final uiSize = preset.uiFontSizeValue;
@@ -376,7 +385,7 @@ class AppTheme {
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: surfaces.elevatedSurface,
         modalBackgroundColor: surfaces.elevatedSurface,
-        surfaceTintColor: colorScheme.surface,
+        surfaceTintColor: glaze ? Colors.transparent : colorScheme.surface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(
             top: Radius.circular(kGlazeSheetRadius * corner),
@@ -390,8 +399,10 @@ class AppTheme {
         constraints: kSheetMaxWidthConstraints,
       ),
       popupMenuTheme: PopupMenuThemeData(
-        color: colorScheme.surfaceContainerHighest,
-        surfaceTintColor: colorScheme.surface,
+        color: glaze
+            ? surfaces.elevatedSurface
+            : colorScheme.surfaceContainerHighest,
+        surfaceTintColor: glaze ? Colors.transparent : colorScheme.surface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(kGlazeControlRadius * corner),
         ),
@@ -502,11 +513,14 @@ class AppTheme {
                   : null,
             ),
         bodyColor: colorScheme.onSurface,
-        heroColor: solid && isDark ? Colors.white : colorScheme.onSurface,
+        heroColor: !glaze && solid && isDark
+            ? Colors.white
+            : colorScheme.onSurface,
         fontSizeFactor: scaleFactor,
         letterSpacingDelta: uiSpacing,
         fontWeight: uiWeight,
         usesNeueMontreal: usesNeueMontreal,
+        materialRoles: glaze,
       ),
       extensions: [
         GlazeUiScale(cornerScale: corner, avatarRoundness: avatar),

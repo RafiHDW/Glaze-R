@@ -64,90 +64,96 @@ class ThemePresetStorage implements SyncThemePresetStore, ThemePresetStore {
     return ThemePresetStorage(prefs);
   }
 
-  /// Accent the built-in themes carried before the cherry rebrand. Matching on
-  /// exactly this value lets the migration bump an untouched built-in without
-  /// overwriting a theme the user changed by hand.
-  static const _legacyDefaultAccent = '#7996CE';
+  // Index the same snapshot used to decode the presets. A restore may
+  // replace the preference without recreating this store.
+  String? _indexedJson;
+  Set<String> _savedIds = {};
 
-  bool _builtinsChanged = false;
+  List<ThemePreset> _decodePresets(String raw) {
+    final Object? rows;
+    try {
+      rows = jsonDecode(raw);
+    } on FormatException {
+      // Offer the built-ins without rewriting an unreadable archive.
+      return [];
+    }
+    if (rows is! List) return [];
+    final presets = <ThemePreset>[];
+    for (final row in rows.whereType<Map<String, dynamic>>()) {
+      try {
+        final preset = themePresetFromStoredJson(row);
+        if (preset.id.isNotEmpty) presets.add(preset);
+      } on Object {
+        // A damaged entry must not hide the other restored themes.
+      }
+    }
+    return presets;
+  }
 
   @override
   Future<List<ThemePreset>> loadAll() async {
     final raw = _prefs.getString(_presetsKey);
-    if (raw == null) return _withBuiltins([]);
-    try {
-      final list = jsonDecode(raw) as List;
-      final presets = list
-          .map((e) => themePresetFromStoredJson(e as Map<String, dynamic>))
-          .toList();
-      _builtinsChanged = false;
-      final merged = _withBuiltins(presets);
-      // The built-ins are written to storage on first run and kept as-is
-      // afterwards, so a rebrand of the default accent would never reach an
-      // install that already had a copy. Persist the re-accent once.
-      if (_builtinsChanged) {
-        await saveAll(merged);
-      }
-      return merged;
-    } catch (_) {
-      return _withBuiltins([]);
+    final presets = raw == null ? <ThemePreset>[] : _decodePresets(raw);
+    _indexedJson = raw;
+    _savedIds = {for (final p in presets) p.id};
+    // Never infer ownership of an accent from its hex value. In particular,
+    // both the original blue and cherry can be deliberate selections.
+    final fresh =
+        raw == null &&
+        ![
+          _activeKey,
+          _lightSlotKey,
+          _darkSlotKey,
+          _followSystemKey,
+          'theme_accent',
+          'theme_mode',
+          'chatLayout',
+        ].any(_prefs.containsKey);
+    if (!_savedIds.contains('default')) {
+      presets.insert(0, fresh ? kGlazeDefault : _legacyFallback());
     }
+    if (!_savedIds.contains(kMaterialYouPresetId)) {
+      presets.insert(
+        presets.indexWhere((p) => p.id == 'default') + 1,
+        _materialYouPreset,
+      );
+    }
+    if (fresh) await saveAll(presets);
+    return presets;
   }
 
-  /// Guarantee the built-in standard themes are always present and pinned to
-  /// the top of the list (Default first, then Material You). Existing user
-  /// copies of a built-in id are kept as-is so customised fonts/effects
-  /// survive a reload — only an accent still sitting on the pre-rebrand default
-  /// is moved to the current one.
-  List<ThemePreset> _withBuiltins(List<ThemePreset> presets) {
-    final result = List<ThemePreset>.from(presets);
-    _seedOrReaccent(result, 'default', _defaultPreset, 0);
-    final defaultIdx = result.indexWhere((p) => p.id == 'default');
-    _seedOrReaccent(
-      result,
-      kMaterialYouPresetId,
-      _materialYouPreset,
-      defaultIdx + 1,
+  // JS backups can store these separately from the list of presets.
+  // Only consult them when no saved Default exists.
+  ThemePreset _legacyFallback() {
+    final accent = _prefs.get('theme_accent');
+    final hex = accent is String
+        ? accent.trim().replaceFirst(RegExp(r'^#'), '')
+        : '';
+    return _legacyDefault.copyWith(
+      accentColor: RegExp(r'^[0-9a-fA-F]{6}$').hasMatch(hex)
+          ? '#$hex'
+          : _legacyDefault.accentColor,
+      themeMode: switch (_prefs.get('theme_mode')) {
+        0 || kThemeModeLight => kThemeModeLight,
+        kThemeModeSystem => kThemeModeSystem,
+        _ => kThemeModeDark,
+      },
+      chatLayout: _prefs.get('chatLayout') == 'bubble' ? 'bubble' : 'default',
     );
-    return result;
   }
 
-  void _seedOrReaccent(
-    List<ThemePreset> presets,
-    String id,
-    ThemePreset builtin,
-    int insertAt,
-  ) {
-    final idx = presets.indexWhere((p) => p.id == id);
-    if (idx == -1) {
-      presets.insert(insertAt, builtin);
-      _builtinsChanged = true;
-      return;
-    }
-    final existing = presets[idx];
-    if (existing.accentColor.toUpperCase() != _legacyDefaultAccent) return;
-    if (existing.accentColor.toUpperCase() ==
-        builtin.accentColor.toUpperCase()) {
-      return;
-    }
-    presets[idx] = existing.copyWith(accentColor: builtin.accentColor);
-    _builtinsChanged = true;
+  Future<String> _validId(String id) async {
+    if (id == 'default' || id == kMaterialYouPresetId) return id;
+    if (_indexedJson != _prefs.getString(_presetsKey)) await loadAll();
+    return _savedIds.contains(id) ? id : 'default';
   }
-
-  bool _isBuiltInPresetId(String id) =>
-      id == 'default' || id == kMaterialYouPresetId;
-
-  String _builtInIdOrDefault(String id) =>
-      _isBuiltInPresetId(id) ? id : 'default';
 
   @override
   Future<String> loadActiveId() async {
     final id = _prefs.getString(_activeKey) ?? 'default';
-    if (_isBuiltInPresetId(id)) return id;
-    // Glaze-R has no preset picker to leave custom/imported themes (e.g. from
-    // an older backup), so fall back to the built-in Default preset on load.
-    await saveActiveId('default');
-    return 'default';
+    final resolved = await _validId(id);
+    if (resolved != id) await saveActiveId(resolved);
+    return resolved;
   }
 
   @override
@@ -166,9 +172,14 @@ class ThemePresetStorage implements SyncThemePresetStore, ThemePresetStore {
   Future<ThemeSlots?> loadSlots() async {
     final light = _prefs.getString(_lightSlotKey);
     final dark = _prefs.getString(_darkSlotKey);
-    if (light == null || dark == null) return null;
-    final normalizedLight = _builtInIdOrDefault(light);
-    final normalizedDark = _builtInIdOrDefault(dark);
+    if (light == null &&
+        dark == null &&
+        !_prefs.containsKey(_followSystemKey)) {
+      return null;
+    }
+    final active = _prefs.getString(_activeKey) ?? 'default';
+    final normalizedLight = await _validId(light ?? active);
+    final normalizedDark = await _validId(dark ?? active);
     final slots = ThemeSlots(
       followSystem: _prefs.getBool(_followSystemKey) ?? false,
       lightPresetId: normalizedLight,
@@ -895,21 +906,7 @@ class ThemePresetStorage implements SyncThemePresetStore, ThemePresetStore {
   Future<void> putAll(List<ThemePreset> presets) => saveAll(presets);
 }
 
-final _defaultPreset = ThemePreset(
-  id: 'default',
-  name: 'Default',
-  accentColor: '#C42A4A',
-  bgDim: 0.15,
-  elementOpacity: 0.8,
-  elementBlur: 12,
-  chatLayout: 'default',
-  borderWidth: 1,
-  borderOpacity: 0.1,
-  noiseOpacity: 0.03,
-  noiseIntensity: 0.8,
-  bgNoiseOpacity: 0.03,
-  bgNoiseIntensity: 0.4,
-);
+const _legacyDefault = ThemePreset(id: 'default', name: 'Default');
 
 /// Built-in "Material You" standard theme. Colors are resolved from the system
 /// dynamic palette (Android) or a seed fallback at theme-build time, so the

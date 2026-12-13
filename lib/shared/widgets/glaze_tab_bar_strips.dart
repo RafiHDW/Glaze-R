@@ -118,7 +118,9 @@ class _PillTabStripState extends State<PillTabStrip> {
                   children: List.generate(tabs.length, (index) {
                     final tab = tabs[index];
                     final isActive = index == activeIndex;
-                    final color = isActive ? Colors.white : context.cs.primary;
+                    final color = isActive
+                        ? context.cs.onPrimary
+                        : context.cs.primary;
 
                     return SizedBox(
                       width: tabWidth,

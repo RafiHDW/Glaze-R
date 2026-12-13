@@ -1572,14 +1572,14 @@ class _AddButton extends StatelessWidget {
           children: [
             Icon(
               Icons.add_rounded,
-              color: Colors.white,
+              color: context.cs.onPrimary,
               size: compact ? 20 : 24,
             ),
             SizedBox(width: compact ? 6 : 8),
             Text(
               'btn_add'.tr(),
               style: TextStyle(
-                color: Colors.white,
+                color: context.cs.onPrimary,
                 fontSize: compact ? 14 : 16,
                 fontWeight: FontWeight.w500,
               ),

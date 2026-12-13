@@ -53,7 +53,8 @@ Future<void> showThemeColorPicker(
   String? gradient,
   ValueChanged<String?>? onGradientChanged,
 }) {
-  return Navigator.of(context).push(
+  // The branch navigator sits underneath the persistent navigation dock.
+  return Navigator.of(context, rootNavigator: true).push(
     PageRouteBuilder<void>(
       opaque: false,
       barrierDismissible: true,

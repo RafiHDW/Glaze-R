@@ -21,6 +21,19 @@ const String kThemeModeSystem = 'system';
 const double kMinAvatarScale = 0.5;
 const double kMaxAvatarScale = 2.5;
 
+// Only a new installation or an explicit reset selects this palette.
+// Missing fields in saved presets keep the original decoder defaults.
+const kGlazeAmberHex = '#FFB347';
+const kGlazeDefault = ThemePreset(
+  id: 'default',
+  name: 'Default',
+  accentColor: kGlazeAmberHex,
+  pureBlack: true,
+  uiFontMode: 'system',
+  // Keep the existing Inter message face independent of the native UI.
+  chatFontMode: 'glaze',
+);
+
 @Freezed(fromJson: true, toJson: true)
 abstract class ThemePreset with _$ThemePreset {
   const factory ThemePreset({
@@ -29,6 +42,8 @@ abstract class ThemePreset with _$ThemePreset {
     @Default('') String author,
     @Default(kThemeModeDark) String themeMode,
     @Default('#C42A4A') String accentColor,
+    // Null preserves the original neutral surfaces of pre-Glaze presets.
+    @JsonKey(includeIfNull: false) bool? pureBlack,
     @Default(0) double bgBlur,
     @Default(0.8) double elementOpacity,
     @Default(12) double elementBlur,
@@ -286,6 +301,8 @@ extension ThemePresetX on ThemePreset {
 
   /// Built-ins use the solid appearance. Imported presets keep their effects.
   bool get usesSolidSurfaces => isBuiltIn;
+
+  bool get usesGlazePalette => id == 'default' && pureBlack != null;
 
   double get surfaceOpacity => usesSolidSurfaces ? 1.0 : elementOpacity;
   double get surfaceBlur => usesSolidSurfaces ? 0.0 : elementBlur;

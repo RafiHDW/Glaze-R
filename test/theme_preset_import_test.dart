@@ -165,7 +165,7 @@ void main() {
       storage = ThemePresetStorage(await SharedPreferences.getInstance());
     }
 
-    test('moves a legacy built-in accent to the current default', () async {
+    test('keeps legacy blue even when seeding Material You', () async {
       await seed({
         'id': 'default',
         'name': 'Default',
@@ -175,7 +175,7 @@ void main() {
       final presets = await storage.loadAll();
       expect(
         presets.firstWhere((p) => p.id == 'default').accentColor,
-        '#C42A4A',
+        '#7996CE',
       );
       expect(
         presets.firstWhere((p) => p.id == 'material_you').accentColor,
@@ -184,8 +184,7 @@ void main() {
 
       final persisted = (await SharedPreferences.getInstance())
           .getString('theme_presets');
-      expect(persisted, contains('#C42A4A'));
-      expect(persisted, isNot(contains('7996CE')));
+      expect(persisted, contains('#7996CE'));
     });
 
     test('leaves a user-customised built-in accent alone', () async {
