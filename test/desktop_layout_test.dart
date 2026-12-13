@@ -152,7 +152,7 @@ void main() {
           ),
           isTrue,
         );
-        expect(await reportsDesktop(tester, const Size(720, 620)), isFalse);
+        expect(await reportsDesktop(tester, const Size(720, 620)), isTrue);
         // A tall window on a portrait monitor is still desktop, not a tablet.
         expect(await reportsDesktop(tester, const Size(900, 1400)), isTrue);
       } finally {

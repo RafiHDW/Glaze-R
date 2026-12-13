@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/legacy.dart';
 import 'package:go_router/go_router.dart';
 
 import 'shell_header_provider.dart';
+import 'nav_retap_provider.dart';
 
 /// The live [StatefulNavigationShell], published by [ShellScreen] so widgets
 /// that sit *outside* the shell can still drive branch navigation.
@@ -18,6 +19,17 @@ final shellNavigationProvider = StateProvider<StatefulNavigationShell?>(
   (ref) => null,
 );
 
+/// Chat is presented above the shell, but GoRouter records its URL as the
+/// last location of the Chats branch. Selecting Chats always shows history.
+/// The existing history page stays mounted, including its search and offset.
+void selectShellBranch(StatefulNavigationShell shell, int index) {
+  shell.goBranch(
+    index,
+    initialLocation:
+        index == kDialogsBranchIndex || index == shell.currentIndex,
+  );
+}
+
 /// Switches to [branchIndex] the way [GlassNavBar] does: restore the branch's
 /// last location, or reset it to the branch root when it is already current.
 ///
@@ -30,13 +42,11 @@ void goShellBranch(
   required String fallbackLocation,
 }) {
   final shell = ref.read(shellNavigationProvider);
+  final path = GoRouterState.of(context).uri.path;
   if (shell == null ||
-      shellBranchForLocation(GoRouterState.of(context).uri.path) == null) {
+      (shellBranchForLocation(path) == null && !path.startsWith('/chat/'))) {
     context.go(fallbackLocation);
     return;
   }
-  shell.goBranch(
-    branchIndex,
-    initialLocation: branchIndex == shell.currentIndex,
-  );
+  selectShellBranch(shell, branchIndex);
 }

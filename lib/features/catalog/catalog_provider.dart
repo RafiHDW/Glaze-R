@@ -386,6 +386,7 @@ class CatalogNotifier extends StateNotifier<CatalogState> {
   );
 
   Future<void> search({bool reset = false}) async {
+    if (!_ref.read(catalogVisibleProvider)) return;
     // Pagination must not stack on top of an in-flight page, but a reset search
     // (provider switch, new sort/filters/query) has to win over whatever is
     // loading — otherwise switching provider while the previous one loads is a
@@ -410,8 +411,9 @@ class CatalogNotifier extends StateNotifier<CatalogState> {
 
     try {
       final provider = state.activeProvider;
-      if (provider == CatalogProvider.janitor ||
-          provider == CatalogProvider.janny) {
+      if (_fetchOverride == null &&
+          (provider == CatalogProvider.janitor ||
+              provider == CatalogProvider.janny)) {
         unawaited(fetchJanitorTags().catchError((_) => <CatalogTag>[]));
       }
 

@@ -9,19 +9,16 @@ import '../../core/models/preset.dart';
 import '../../core/state/active_selection_provider.dart';
 import '../../core/state/db_provider.dart';
 import '../../shared/shell/desktop/desktop_floating_provider.dart';
-import '../../shared/shell/desktop/desktop_layout_provider.dart';
 import '../../shared/shell/desktop/sidebar_sheet_provider.dart';
 import '../../shared/shell/desktop/sidebar_tool_panels.dart';
-import '../../shared/shell/nav_height_provider.dart';
-import '../../shared/shell/nav_retap_provider.dart';
-import '../../shared/shell/shell_header_provider.dart';
-import '../../shared/shell/title_bar_header.dart';
 import '../../shared/widgets/glaze_sheet.dart';
+import '../../shared/widgets/menu_group.dart';
 import '../chat/widgets/chat_stats_sheet.dart';
 import '../menu/menu_actions.dart';
 import '../personas/persona_list_provider.dart';
 import '../plugins/screens/plugins_screen.dart';
 import '../presets/preset_list_provider.dart';
+import '../settings/setup_screen.dart';
 import 'tools_workspace.dart';
 
 class _PersonaInfo {
@@ -70,47 +67,24 @@ final _activePresetProvider = Provider<Preset?>((ref) {
   return presets.where((p) => p.id == activeId).firstOrNull;
 });
 
-class ToolsScreen extends ConsumerStatefulWidget {
-  /// Rendered inside the desktop right sidebar rather than as the middle
-  /// column's route. The sidebar has no shell header, so the screen must not
-  /// reserve room for one nor publish a (never-rendered) header claim, and its
-  /// items open panels in the sidebar instead of navigating the whole app.
+/// The tool list, in one of its two homes: a group inside More, or the desktop
+/// right sidebar.
+class ToolsScreen extends ConsumerWidget {
+  /// In the sidebar the items open panels there instead of navigating the app.
   final bool inSidebar;
 
   const ToolsScreen({super.key, this.inSidebar = false});
 
-  @override
-  ConsumerState<ToolsScreen> createState() => _ToolsScreenState();
-}
-
-class _ToolsScreenState extends ConsumerState<ToolsScreen>
-    with ShellHeaderMixin {
-  final ScrollController _scrollController = ScrollController();
-
-  @override
-  int get headerBranchIndex => 2;
-
-  @override
-  bool get publishesShellHeader => !widget.inSidebar;
-
-  @override
-  ShellHeaderConfig buildShellHeader() =>
-      const ShellHeaderConfig(title: 'Glaze-R', desktopHidden: true);
-
-  @override
-  void dispose() {
-    _scrollController.dispose();
-    super.dispose();
-  }
-
-  /// From the sidebar, a tool opens as a sidebar panel; from the route it
-  /// pushes `/tools/<id>`.
   void _openTool(BuildContext context, WidgetRef ref, String id) {
-    if (widget.inSidebar) {
+    if (inSidebar) {
       showPanelInRightSidebar(ref, sidebarToolPanel(id));
       return;
     }
-    context.push('/tools/$id');
+    if (id == 'presets') {
+      context.go(SetupSection.presets.location());
+      return;
+    }
+    context.push('/settings/$id');
   }
 
   void _openStats(BuildContext context) {
@@ -123,22 +97,8 @@ class _ToolsScreenState extends ConsumerState<ToolsScreen>
     );
   }
 
-  /// Animates the list back to the top (guarded against a detached / multiply
-  /// attached controller).
-  void _scrollToTop() {
-    if (!_scrollController.hasClients) return;
-    if (_scrollController.positions.length != 1) return;
-    _scrollController.animateTo(
-      0,
-      duration: const Duration(milliseconds: 400),
-      curve: Curves.easeOutCubic,
-    );
-  }
-
   @override
-  Widget build(BuildContext context) {
-    final bottomPad =
-        (widget.inSidebar ? 0.0 : ref.watch(navHeightProvider)) + 20;
+  Widget build(BuildContext context, WidgetRef ref) {
     final personaName = ref.watch(
       _activePersonaInfoProvider.select((info) => info?.name),
     );
@@ -146,19 +106,6 @@ class _ToolsScreenState extends ConsumerState<ToolsScreen>
     final presetName =
         ref.watch(_activePresetProvider.select((preset) => preset?.name)) ??
         'label_default'.tr();
-    final topPad = switch ((widget.inSidebar, isDesktopLayout(context))) {
-      (true, _) => 0.0,
-      (false, true) =>
-        TitleBarHeaderScope.of(context) ? kTitleBarHiddenHeaderHeight : 0.0,
-      (false, false) => MediaQuery.paddingOf(context).top + 66,
-    };
-
-    if (!widget.inSidebar) {
-      ref.listen(navReTapProvider, (_, next) {
-        if (next.branchIndex == kToolsBranchIndex) _scrollToTop();
-      });
-    }
-
     final persona = ToolTile(
       icon: Icons.person_outline_rounded,
       iconWidget: resolvedAvatar == null
@@ -211,7 +158,7 @@ class _ToolsScreenState extends ConsumerState<ToolsScreen>
         icon: Icons.help_outline_rounded,
         label: 'menu_glossary'.tr(),
         subtitle: 'menu_glossary_hint'.tr(),
-        onTap: () => context.push('/tools/glossary'),
+        onTap: () => context.push('/settings/glossary'),
       ),
       ToolTile(
         icon: Icons.backup_outlined,
@@ -235,17 +182,26 @@ class _ToolsScreenState extends ConsumerState<ToolsScreen>
       ),
     ];
 
+    if (!inSidebar) {
+      return MenuGroup(
+        header: 'tab_tools'.tr(),
+        headerIcon: Icons.build_outlined,
+        items: [
+          for (final tile in [persona, preset, ...tools])
+            MenuItem(
+              icon: tile.icon,
+              iconWidget: tile.iconWidget,
+              label: tile.label,
+              subtitle: tile.subtitle,
+              onTap: tile.onTap,
+            ),
+        ],
+      );
+    }
+
     return Scaffold(
       backgroundColor: Colors.transparent,
-      body: ToolsWorkspace(
-        inSidebar: widget.inSidebar,
-        controller: _scrollController,
-        topPadding: topPad + 8,
-        bottomPadding: bottomPad,
-        persona: persona,
-        preset: preset,
-        tools: tools,
-      ),
+      body: ToolsWorkspace(persona: persona, preset: preset, tools: tools),
     );
   }
 }

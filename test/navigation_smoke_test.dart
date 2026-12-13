@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -7,9 +8,23 @@ import 'package:go_router/go_router.dart';
 
 import 'package:glaze_flutter/core/navigation/router.dart';
 import 'package:glaze_flutter/core/db/app_db.dart';
+import 'package:glaze_flutter/core/models/api_config.dart';
+import 'package:glaze_flutter/core/models/preset_folder.dart';
+import 'package:glaze_flutter/features/presets/preset_selection_provider.dart';
+import 'package:glaze_flutter/core/state/db_provider.dart';
+import 'package:glaze_flutter/features/settings/api_list_provider.dart';
+import 'package:glaze_flutter/features/chat/chat_provider.dart';
+import 'package:glaze_flutter/features/chat/chat_screen.dart';
+import 'package:glaze_flutter/features/chat/chat_state.dart';
+import 'package:glaze_flutter/features/catalog/browse_screen.dart';
+import 'package:glaze_flutter/features/catalog/catalog_models.dart';
+import 'package:glaze_flutter/features/catalog/catalog_provider.dart';
+import 'package:glaze_flutter/features/catalog/third_party_providers_provider.dart';
+import 'package:glaze_flutter/features/settings/setup_screen.dart';
 
 import 'package:glaze_flutter/features/chat_history/chat_history_screen.dart';
 import 'package:glaze_flutter/features/character_list/character_list_screen.dart';
+import 'package:glaze_flutter/features/character_list/character_detail_screen.dart';
 import 'package:glaze_flutter/features/diagnostics/logs_screen.dart';
 import 'package:glaze_flutter/features/tools/tools_screen.dart';
 import 'package:glaze_flutter/features/menu/menu_screen.dart';
@@ -32,6 +47,13 @@ import 'package:glaze_flutter/features/presets/preset_list_screen.dart';
 
 import 'helpers/pump_glaze_app.dart';
 import 'helpers/test_container.dart';
+
+// Keep the real chat route and its back handling without a native WebView.
+class _LoadingChat extends ChatNotifier {
+  _LoadingChat() : super('fixture');
+  @override
+  Future<ChatState> build() => Completer<ChatState>().future;
+}
 
 class ScreenEntry {
   final String path;
@@ -62,15 +84,15 @@ const screenRegistry = <ScreenEntry>[
   ),
   ScreenEntry(
     path: '/tools',
-    screenType: ToolsScreen,
+    screenType: MenuScreen,
     parentPath: '/tools',
-    description: 'Tools (shell tab 2)',
+    description: 'Legacy tools in More',
   ),
   ScreenEntry(
     path: '/settings',
     screenType: MenuScreen,
     parentPath: '/settings',
-    description: 'Settings (shell tab 3)',
+    description: 'More',
   ),
   ScreenEntry(
     path: '/settings/app',
@@ -123,11 +145,33 @@ void main() {
   late AppDatabase db;
   late ProviderContainer container;
 
+  int requests = 0;
   setUpAll(initLocalizationOnce);
 
   setUp(() async {
     db = AppDatabase.forTesting(NativeDatabase.memory());
-    container = makeContainer(db);
+    requests = 0;
+    final parent = makeContainer(db);
+    addTearDown(parent.dispose);
+    container = ProviderContainer(
+      parent: parent,
+      overrides: [
+        chatProvider('fixture').overrideWith(_LoadingChat.new),
+        catalogProvider.overrideWith(
+          (ref) => CatalogNotifier(
+            ref,
+            fetchOverride: (_) async {
+              requests++;
+              return CatalogSearchResult(
+                characters: [],
+                total: 0,
+                hasMore: false,
+              );
+            },
+          ),
+        ),
+      ],
+    );
   });
 
   tearDown(() async {
@@ -137,6 +181,80 @@ void main() {
 
   GoRouter router() => container.read(routerProvider);
 
+  testWidgets(
+    'Cancelling a card link before it opens leaves the library visible',
+    (tester) async {
+      await pumpGlazeApp(tester, container: container);
+      router().go('/characters?open=example');
+      await tester.pump();
+      await tester.pump();
+      expect(
+        tester
+            .widget<CharacterListScreen>(find.byType(CharacterListScreen))
+            .initialCharacterId,
+        'example',
+      );
+      router().go('/characters');
+      await pumpNavigation(tester);
+      await tester.pump(const Duration(milliseconds: 500));
+      await pumpNavigation(tester);
+      expect(find.byType(CharacterDetailScreen), findsNothing);
+      expect(find.byType(CharacterListScreen), findsOneWidget);
+    },
+  );
+
+  testWidgets('A legacy card link retains open and repeated query values', (
+    tester,
+  ) async {
+    await pumpGlazeApp(
+      tester,
+      container: container,
+      prefsSeed: {'gz_catalog_enabled': false},
+    );
+    router().go('/characters?tab=discover&open=example&other=one&other=two');
+    await pumpNavigation(tester);
+    final page = tester.widget<CharacterListScreen>(
+      find.byType(CharacterListScreen, skipOffstage: false),
+    );
+    expect(page.initialCharacterId, 'example');
+    expect(
+      router()
+          .routerDelegate
+          .currentConfiguration
+          .uri
+          .queryParametersAll['other'],
+      ['one', 'two'],
+    );
+    expect(requests, 0);
+    await tester.pump(const Duration(milliseconds: 500));
+    await pumpNavigation(tester);
+  });
+  testWidgets(
+    'Windows restores Setup after chat and Chats returns to history',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(720, 620));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await pumpGlazeApp(tester, container: container);
+      router().go('/setup?section=models');
+      await pumpNavigation(tester);
+      router().go('/chat/fixture');
+      await pumpNavigation(tester);
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byType(DesktopRecentChats), findsOneWidget);
+      await tester.tap(find.byType(NavTabButton).at(1));
+      await pumpNavigation(tester);
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(
+        router().routerDelegate.currentConfiguration.uri.toString(),
+        '/setup?section=models',
+      );
+      expect(find.byType(DesktopRecentChats), findsNothing);
+      await tester.tap(find.byType(NavTabButton).at(2));
+      await pumpNavigation(tester);
+      expect(router().routerDelegate.currentConfiguration.uri.path, '/');
+    },
+    variant: const TargetPlatformVariant({TargetPlatform.windows}),
+  );
   testWidgets('App starts without black/red screen', (tester) async {
     await pumpGlazeApp(tester, container: container);
 
@@ -167,7 +285,7 @@ void main() {
     }
   });
 
-  testWidgets('API settings puts its chrome up before building its tabs', (
+  testWidgets('API settings keeps its loaded form when reopened', (
     tester,
   ) async {
     await pumpGlazeApp(tester, container: container);
@@ -178,10 +296,6 @@ void main() {
       skipOffstage: false,
     );
 
-    // Open it once and let it finish, so the lists it reads are cached. That
-    // is the case this is about: with the data already in hand, the first
-    // frame used to build all three tabs of grouped settings at once, and the
-    // screen appeared late because of it.
     router().go('/settings/api');
     await pumpNavigation(tester);
     expect(spinnerInScreen(), findsNothing);
@@ -189,34 +303,65 @@ void main() {
     router().go('/settings');
     await pumpNavigation(tester);
 
-    // Second open, one frame in. The data needs no loading now, so anything
-    // standing in for it is this screen holding its content back until it is
-    // on screen.
-    router().go('/settings/api');
-    await tester.pump();
-
-    expect(find.byType(ApiSettingsScreen, skipOffstage: false), findsWidgets);
-    expect(
-      spinnerInScreen(),
-      findsWidgets,
-      reason: 'the content must not be built in the frame that opens the route',
+    // Coming back to a visited branch must reuse the loaded form.
+    final state = tester.state(
+      find.byType(ApiSettingsScreen, skipOffstage: false),
     );
-
+    router().go('/settings/api');
     await pumpNavigation(tester);
+    expect(tester.state(find.byType(ApiSettingsScreen)), same(state));
     expect(spinnerInScreen(), findsNothing);
   });
 
+  testWidgets(
+    'More restores scroll and re-tap returns to the top with motion disabled',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(360, 640));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await pumpGlazeApp(tester, container: container);
+      final tabs = find.byType(NavTabButton);
+      await tester.tap(tabs.last);
+      await pumpNavigation(tester);
+      final list = find
+          .descendant(
+            of: find.byType(MenuScreen),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+      final position = tester.state<ScrollableState>(list).position;
+      position.jumpTo(160);
+      await tester.pump();
+      await tester.tap(tabs.first);
+      await pumpNavigation(tester);
+      expect(find.byType(MenuScreen), findsNothing);
+      await tester.tap(tabs.last);
+      await pumpNavigation(tester);
+      expect(tester.state<ScrollableState>(list).position.pixels, 160);
+      await tester.tap(tabs.last);
+      await pumpNavigation(tester);
+      expect(position.pixels, 0);
+    },
+  );
+
   for (final platform in [TargetPlatform.android, TargetPlatform.windows]) {
     testWidgets(
-      '$platform exposes the same four destinations',
+      '$platform exposes the same five destinations',
       (tester) async {
         final desktop = platform == TargetPlatform.windows;
-        await tester.binding.setSurfaceSize(Size(desktop ? 800 : 320, 620));
+        await tester.binding.setSurfaceSize(Size(desktop ? 720 : 320, 620));
         addTearDown(() => tester.binding.setSurfaceSize(null));
         await pumpGlazeApp(
           tester,
           container: container,
-          prefsSeed: {'gz_force_mobile_layout': false},
+          prefsSeed: {
+            'gz_force_mobile_layout': false,
+            'catalog_onboarding_shown': true,
+          },
         );
 
         final chrome = find.byType(
@@ -227,21 +372,30 @@ void main() {
           of: chrome,
           matching: find.byType(NavTabButton),
         );
-        expect(tabs, findsNWidgets(4));
+        expect(tabs, findsNWidgets(5));
         expect(find.byType(ChatHistoryScreen), findsOneWidget);
         expect(find.byType(DesktopRecentChats), findsNothing);
 
         final screens = [
-          ChatHistoryScreen,
           CharacterListScreen,
-          ToolsScreen,
+          SetupScreen,
+          ChatHistoryScreen,
+          BrowseScreen,
           MenuScreen,
         ];
-        const labels = ['Chats', 'Characters', 'Tools', 'Settings'];
-        for (final index in [1, 2, 3, 0]) {
+        const labels = ['Characters', 'Setup', 'Chats', 'Browse', 'More'];
+        expect(tester.widget<NavTabButton>(tabs.at(2)).isActive, isTrue);
+        for (final index in [0, 1, 3, 4, 2, 3]) {
           await tester.tap(tabs.at(index));
           await pumpNavigation(tester);
           expect(find.byType(screens[index]), findsOneWidget);
+          if (screens[index] == SetupScreen) {
+            final label = tester.element(find.text('Models'));
+            expect(
+              DefaultTextStyle.of(label).style.decoration,
+              isNot(TextDecoration.underline),
+            );
+          }
           expect(tester.widget<NavTabButton>(tabs.at(index)).isActive, isTrue);
           expect(
             tester.getSemantics(tabs.at(index)),
@@ -253,6 +407,7 @@ void main() {
             ),
           );
         }
+        expect(requests, 1);
       },
       variant: TargetPlatformVariant({platform}),
     );
@@ -288,7 +443,10 @@ void main() {
       await pumpGlazeApp(
         tester,
         container: testContainer,
-        prefsSeed: {'gz_force_mobile_layout': false},
+        prefsSeed: {
+          'gz_force_mobile_layout': false,
+          'catalog_onboarding_shown': true,
+        },
       );
 
       final navigation = find.byType(DesktopNavigationBar);
@@ -308,7 +466,7 @@ void main() {
 
       final chatsTab = find
           .descendant(of: navigation, matching: find.byType(NavTabButton))
-          .first;
+          .at(2);
       expect(tester.widget<NavTabButton>(chatsTab).isActive, isTrue);
       await tester.tap(chatsTab);
       await pumpNavigation(tester);
@@ -334,10 +492,10 @@ void main() {
         (widget) => widget is TextField && widget.autofocus,
       );
       expect(search, findsOneWidget);
-      await tester.enterText(search, 'Tools');
+      await tester.enterText(search, 'Setup');
       await tester.testTextInput.receiveAction(TextInputAction.search);
       await pumpNavigation(tester);
-      expect(router().routeInformationProvider.value.uri.path, '/tools');
+      expect(router().routeInformationProvider.value.uri.path, '/setup');
       expect(search, findsNothing);
     },
     variant: const TargetPlatformVariant({TargetPlatform.windows}),
@@ -399,7 +557,7 @@ void main() {
     variant: const TargetPlatformVariant({TargetPlatform.windows}),
   );
 
-  testWidgets('Settings opens API and tab switching restores the subpage', (
+  testWidgets('More and Setup restore their independent navigation state', (
     tester,
   ) async {
     await pumpGlazeApp(tester, container: container);
@@ -407,27 +565,298 @@ void main() {
       of: find.byType(GlassNavBar),
       matching: find.byType(NavTabButton),
     );
-
-    await tester.tap(tabs.at(3));
+    router().go('/tools/personas');
     await pumpNavigation(tester);
-    await tester.tap(find.text('API'));
+    expect(find.byType(PersonaListScreen), findsOneWidget);
+    expect(tester.widget<NavTabButton>(tabs.at(4)).isActive, isTrue);
+    router().go('/settings/api?keep=a&keep=b');
     await pumpNavigation(tester);
-    expect(find.byType(ApiSettingsScreen), findsOneWidget);
-
-    await tester.tap(tabs.at(2));
+    expect(
+      router().routeInformationProvider.value.uri.queryParametersAll['keep'],
+      ['a', 'b'],
+    );
+    expect(tester.widget<NavTabButton>(tabs.at(1)).isActive, isTrue);
+    final form = tester.state(find.byType(ApiSettingsScreen));
+    await tester.tap(find.text('Models'));
     await pumpNavigation(tester);
-    expect(find.byType(ToolsScreen), findsOneWidget);
-    expect(find.text('API'), findsNothing);
-    expect(find.text('Glossary'), findsOneWidget);
-
-    await tester.tap(tabs.at(3));
+    expect(
+      tester
+          .widget<ApiSettingsScreen>(find.byType(ApiSettingsScreen))
+          .modelsOnly,
+      isTrue,
+    );
+    await tester.tap(tabs.at(4));
     await pumpNavigation(tester);
-    expect(find.byType(ApiSettingsScreen), findsOneWidget);
-
-    await tester.tap(tabs.at(3));
+    expect(find.byType(PersonaListScreen), findsOneWidget);
+    await tester.tap(tabs.at(4));
     await pumpNavigation(tester);
     expect(find.byType(MenuScreen), findsOneWidget);
-    expect(find.byType(ApiSettingsScreen), findsNothing);
+    expect(find.byType(ToolsScreen), findsOneWidget);
+    await tester.tap(tabs.at(1));
+    await pumpNavigation(tester);
+    expect(tester.state(find.byType(ApiSettingsScreen)), same(form));
+    expect(
+      tester
+          .widget<ApiSettingsScreen>(find.byType(ApiSettingsScreen))
+          .modelsOnly,
+      isTrue,
+    );
+  });
+
+  testWidgets(
+    'Models edits the active API form and keeps the draft across tabs',
+    (tester) async {
+      await tester.runAsync(() async {
+        await container
+            .read(apiConfigRepoProvider)
+            .put(
+              const ApiConfig(id: 'demo', name: 'Fixture', model: 'original'),
+            );
+      });
+      await pumpGlazeApp(tester, container: container);
+      router().go('/setup?section=models');
+      await pumpNavigation(tester);
+      await pumpNavigation(tester);
+      expect(container.read(activeApiConfigProvider)?.id, 'demo');
+      final model = find.widgetWithText(TextField, 'original');
+      expect(model, findsOneWidget);
+      final controller = tester.widget<TextField>(model).controller;
+      await tester.enterText(model, 'edited');
+      await tester.tap(find.text('API').first);
+      await pumpNavigation(tester);
+      expect(
+        tester
+            .widget<TextField>(find.widgetWithText(TextField, 'edited'))
+            .controller,
+        same(controller),
+      );
+      await tester.tap(find.text('Presets').first);
+      await pumpNavigation(tester);
+      expect(find.byType(PresetListScreen), findsOneWidget);
+      await tester.tap(find.text('Models').first);
+      await pumpNavigation(tester);
+      expect(
+        tester
+            .widget<TextField>(find.widgetWithText(TextField, 'edited'))
+            .controller,
+        same(controller),
+      );
+      await tester.pump(const Duration(seconds: 1));
+      await pumpNavigation(tester);
+    },
+  );
+
+  testWidgets(
+    'Setup reloads a connection changed elsewhere before saving its own edit',
+    (tester) async {
+      const config = ApiConfig(
+        id: 'demo',
+        name: 'Fixture',
+        model: 'original',
+        endpoint: 'https://one.test',
+      );
+      final repo = container.read(apiConfigRepoProvider);
+      await tester.runAsync(() => repo.put(config));
+      await pumpGlazeApp(tester, container: container);
+      router().go('/setup?section=models');
+      await pumpNavigation(tester);
+      await pumpNavigation(tester);
+      expect(find.widgetWithText(TextField, 'original'), findsOneWidget);
+
+      router().go('/');
+      await pumpNavigation(tester);
+      // The chat drawer saves the same connection through the same notifier.
+      await tester.runAsync(
+        () => container
+            .read(apiListProvider.notifier)
+            .put(
+              config.copyWith(model: 'changed', endpoint: 'https://two.test'),
+            ),
+      );
+      await pumpNavigation(tester);
+
+      router().go('/setup?section=models');
+      await pumpNavigation(tester);
+      await pumpNavigation(tester);
+      final model = find.widgetWithText(TextField, 'changed');
+      expect(model, findsOneWidget);
+      final controller = tester.widget<TextField>(model).controller!;
+      await tester.enterText(model, 'edited');
+      controller.selection = const TextSelection.collapsed(offset: 2);
+      await tester.pump(const Duration(seconds: 1));
+      await pumpNavigation(tester);
+      await pumpNavigation(tester);
+      // Its own save must not reload the form under the caret.
+      expect(controller.selection.baseOffset, 2);
+      final saved = await tester.runAsync(repo.getAll);
+      expect(saved!.single.model, 'edited');
+      expect(saved.single.endpoint, startsWith('https://two.test'));
+      expect(find.widgetWithText(TextField, 'edited'), findsOneWidget);
+    },
+  );
+
+  testWidgets('Notification chats push over Setup and over another chat', (
+    tester,
+  ) async {
+    await pumpGlazeApp(tester, container: container);
+    router().go('/setup?section=models');
+    await pumpNavigation(tester);
+    for (final message in ['one', 'two']) {
+      unawaited(router().push('/chat/fixture?msg=$message'));
+      await pumpNavigation(tester);
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.widget<ChatScreen>(find.byType(ChatScreen)).targetMessageId,
+        message,
+      );
+    }
+  });
+
+  testWidgets('Back clears preset selection after visiting API', (
+    tester,
+  ) async {
+    await pumpGlazeApp(tester, container: container);
+    router().go('/setup?section=api');
+    await pumpNavigation(tester);
+    await tester.tap(find.text('Presets').first);
+    await pumpNavigation(tester);
+    container
+        .read(presetSelectionProvider.notifier)
+        .start('demo', PresetKind.normal);
+    await tester.pump();
+    await tester.binding.handlePopRoute();
+    await pumpNavigation(tester);
+    expect(container.read(presetSelectionProvider).active, isFalse);
+    expect(find.byType(PresetListScreen), findsOneWidget);
+  });
+
+  testWidgets('chat URLs preserve Chats search on return', (tester) async {
+    await pumpGlazeApp(tester, container: container);
+    final history = tester.state(find.byType(ChatHistoryScreen));
+    await tester.tap(find.byIcon(Icons.search_rounded).first);
+    await pumpNavigation(tester);
+    await tester.enterText(find.byType(TextField).first, 'fixture');
+    router().go('/chat/fixture?session=2&msg=anchor');
+    await pumpNavigation(tester);
+    expect(
+      router().routerDelegate.currentConfiguration.uri.toString(),
+      '/chat/fixture?session=2&msg=anchor',
+    );
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+    final chat = tester.widget<ChatScreen>(find.byType(ChatScreen));
+    expect(chat.initialSessionIndex, 2);
+    expect(chat.targetMessageId, 'anchor');
+    expect(find.byType(GlassNavBar).hitTestable(), findsNothing);
+    await tester.binding.handlePopRoute();
+    await pumpNavigation(tester);
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+    expect(router().routerDelegate.currentConfiguration.uri.path, '/');
+    expect(tester.state(find.byType(ChatHistoryScreen)), same(history));
+    expect(find.text('fixture'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await pumpNavigation(tester);
+    expect(find.text('fixture'), findsNothing);
+  });
+
+  testWidgets('no enabled sources hides Browse and preserves More identity', (
+    tester,
+  ) async {
+    await pumpGlazeApp(
+      tester,
+      container: container,
+      prefsSeed: {
+        'gz_disabled_third_party_providers': [
+          'janny',
+          'janitor',
+          'chub',
+          'datacat',
+        ],
+      },
+    );
+    router().go('/browse?keep=1');
+    await pumpNavigation(tester);
+    expect(
+      router().routerDelegate.currentConfiguration.uri.toString(),
+      '/characters?keep=1',
+    );
+    expect(find.byType(NavTabButton), findsNWidgets(4));
+    expect(container.exists(catalogProvider), isFalse);
+    await tester.tap(find.byType(NavTabButton).last);
+    await pumpNavigation(tester);
+    await container
+        .read(thirdPartyProvidersProvider.notifier)
+        .setEnabled(ThirdPartyProvider.janitor, true);
+    await pumpNavigation(tester);
+    expect(find.byType(NavTabButton), findsNWidgets(5));
+    expect(
+      tester.widget<NavTabButton>(find.byType(NavTabButton).last).isActive,
+      isTrue,
+    );
+    expect(requests, 0);
+  });
+
+  testWidgets('hidden catalog drops Browse and redirects without fetching', (
+    tester,
+  ) async {
+    await pumpGlazeApp(
+      tester,
+      container: container,
+      prefsSeed: {'gz_catalog_enabled': false},
+    );
+    router().go('/characters?tab=discover&keep=1');
+    await pumpNavigation(tester);
+    expect(
+      router().routeInformationProvider.value.uri.toString(),
+      '/characters?keep=1',
+    );
+    expect(find.byType(NavTabButton), findsNWidgets(4));
+    await tester.tap(find.byType(NavTabButton).last);
+    await pumpNavigation(tester);
+    expect(find.byType(MenuScreen), findsOneWidget);
+    expect(requests, 0);
+    expect(container.exists(catalogProvider), isFalse);
+  });
+
+  testWidgets('Discover keeps its own search and respects live visibility', (
+    tester,
+  ) async {
+    await pumpGlazeApp(
+      tester,
+      container: container,
+      prefsSeed: {'catalog_onboarding_shown': true},
+    );
+    router().go('/characters?tab=discover&keep=1');
+    await pumpNavigation(tester);
+    expect(
+      router().routeInformationProvider.value.uri.toString(),
+      '/browse?keep=1',
+    );
+    await tester.tap(find.byIcon(Icons.search_rounded).first);
+    await pumpNavigation(tester);
+    await tester.enterText(find.byType(TextField).first, 'fixture');
+    await tester.pump(const Duration(milliseconds: 450));
+    await pumpNavigation(tester);
+    expect(container.read(catalogProvider).query, 'fixture');
+    await tester.tap(find.byType(NavTabButton).first);
+    await pumpNavigation(tester);
+    expect(find.text('fixture'), findsNothing);
+    await tester.tap(find.byType(NavTabButton).at(3));
+    await pumpNavigation(tester);
+    expect(find.text('fixture'), findsOneWidget);
+    expect(requests, 2);
+    await tester.binding.handlePopRoute();
+    await pumpNavigation(tester);
+    expect(find.text('fixture'), findsNothing);
+    expect(find.byType(BrowseScreen), findsOneWidget);
+    await container
+        .read(catalogMasterEnabledProvider.notifier)
+        .setEnabled(false);
+    await pumpNavigation(tester);
+    expect(find.byType(CharacterListScreen), findsOneWidget);
+    expect(find.byType(NavTabButton), findsNWidgets(4));
   });
 
   testWidgets('Legacy settings links preserve the highlight query', (
@@ -443,7 +872,10 @@ void main() {
 
     router().go('/tools/api');
     await pumpNavigation(tester);
-    expect(router().routeInformationProvider.value.uri.path, '/settings/api');
+    expect(
+      router().routeInformationProvider.value.uri.toString(),
+      '/setup?section=api',
+    );
     expect(find.byType(ApiSettingsScreen), findsOneWidget);
   });
 
@@ -460,9 +892,9 @@ void main() {
     ),
     (
       '/tools/personas',
-      '/tools',
+      '/settings',
       PersonaListScreen,
-      ToolsScreen,
+      MenuScreen,
       'Persona list → Tools',
     ),
   ];
@@ -494,11 +926,6 @@ void main() {
     });
   }
 
-  // Back navigation: standalone routes → shell. Tested separately because
-  // GoRouter's StatefulShellRoute uses a LabeledGlobalKey that can trigger a
-  // duplicate-key assertion when the shell is rebuilt within one test after
-  // multiple go() calls. We therefore verify only the sub-screen itself here;
-  // shell reachability is already covered by "Shell tabs are all reachable".
   testWidgets('Back navigation: App settings renders', (tester) async {
     await pumpGlazeApp(tester, container: container);
     router().go('/settings/app');

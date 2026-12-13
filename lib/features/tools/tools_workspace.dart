@@ -5,118 +5,52 @@ import '../../core/platform/haptics.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../shared/theme/surface_colors.dart';
 
+/// The tool list as the desktop right sidebar shows it.
 class ToolsWorkspace extends StatelessWidget {
   const ToolsWorkspace({
     super.key,
-    required this.inSidebar,
-    required this.controller,
-    required this.topPadding,
-    required this.bottomPadding,
     required this.persona,
     required this.preset,
     required this.tools,
   });
 
-  final bool inSidebar;
-  final ScrollController controller;
-  final double topPadding;
-  final double bottomPadding;
   final ToolTile persona;
   final ToolTile preset;
   final List<ToolTile> tools;
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final columns = !inSidebar && constraints.maxWidth >= 680 ? 2 : 1;
-        final summarySideBySide =
-            !inSidebar &&
-            constraints.maxWidth >= 390 &&
-            MediaQuery.textScalerOf(context).scale(13) <= 19;
-        final summary = summarySideBySide
-            ? Row(
-                children: [
-                  Expanded(child: persona),
-                  SizedBox(
-                    height: 34,
-                    child: VerticalDivider(
-                      width: 1,
-                      color: context.surfaces.quietHairlineBorder,
-                    ),
-                  ),
-                  Expanded(child: preset),
-                ],
-              )
-            : Column(
-                children: [
-                  persona,
-                  Divider(
-                    height: 1,
-                    color: context.surfaces.quietHairlineBorder,
-                  ),
-                  preset,
-                ],
-              );
-
-        return ListView(
-          controller: controller,
-          padding: EdgeInsets.fromLTRB(
-            inSidebar ? 10 : 16,
-            topPadding + (inSidebar ? 0 : 10),
-            inSidebar ? 10 : 16,
-            bottomPadding,
-          ),
-          children: [
-            if (!inSidebar)
-              Text(
-                'tools_workspace_eyebrow'.tr().toUpperCase(),
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 1.4,
-                  color: context.cs.onSurfaceVariant,
-                ),
-              ),
-            Semantics(
-              header: true,
-              child: Text(
-                'tab_tools'.tr(),
-                style: TextStyle(
-                  fontSize: inSidebar ? 20 : 36,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: inSidebar ? -0.6 : -1.08,
-                ),
-              ),
+    return ListView(
+      primary: false,
+      padding: const EdgeInsets.fromLTRB(10, 8, 10, 20),
+      children: [
+        Semantics(
+          header: true,
+          child: Text(
+            'tab_tools'.tr(),
+            style: const TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.6,
             ),
-            SizedBox(height: inSidebar ? 8 : 16),
-            _ToolSurface(child: summary),
-            const SizedBox(height: 14),
-            for (var i = 0; i < tools.length; i += columns)
-              Padding(
-                padding: EdgeInsets.only(bottom: inSidebar ? 4 : 8),
-                child: columns == 1
-                    ? _entry(tools[i])
-                    : Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(child: _entry(tools[i])),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: i + 1 < tools.length
-                                ? _entry(tools[i + 1])
-                                : const SizedBox.shrink(),
-                          ),
-                        ],
-                      ),
-              ),
-          ],
-        );
-      },
+          ),
+        ),
+        const SizedBox(height: 8),
+        _ToolSurface(
+          child: Column(
+            children: [
+              persona,
+              Divider(height: 1, color: context.surfaces.quietHairlineBorder),
+              preset,
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        for (final tool in tools)
+          Padding(padding: const EdgeInsets.only(bottom: 4), child: tool),
+      ],
     );
   }
-
-  Widget _entry(ToolTile tile) => inSidebar ? tile : _ToolSurface(child: tile);
 }
 
 class ToolTile extends StatelessWidget {

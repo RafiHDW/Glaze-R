@@ -44,9 +44,15 @@ class ThirdPartyProvidersNotifier extends Notifier<Set<ThirdPartyProvider>> {
 
   @override
   Set<ThirdPartyProvider> build() {
-    _load();
-    return {ThirdPartyProvider.janny, ThirdPartyProvider.datacat, ThirdPartyProvider.chub};
+    ready = _load();
+    return {
+      ThirdPartyProvider.janny,
+      ThirdPartyProvider.datacat,
+      ThirdPartyProvider.chub,
+    };
   }
+
+  late Future<void> ready;
 
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
@@ -97,9 +103,11 @@ class CatalogEnabledNotifier extends Notifier<bool> {
 
   @override
   bool build() {
-    _load();
+    ready = _load();
     return true;
   }
+
+  late Future<void> ready;
 
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
@@ -131,10 +139,15 @@ final enabledCatalogProvidersProvider = Provider<List<CatalogProvider>>((ref) {
   return enabled;
 });
 
-/// Whether the Discover/catalog tab should be shown at all: the master toggle
-/// is on AND at least one catalog browse provider is enabled. When false the
-/// character screen drops the My/Discover segmented control and shows only
-/// "My Characters".
+/// Deep links can arrive before the stored visibility choices are available.
+/// Do not mount the grid (which starts a search) until both loads finish.
+final catalogPreferencesReadyProvider = FutureProvider<void>((ref) async {
+  await Future.wait([
+    ref.watch(catalogMasterEnabledProvider.notifier).ready,
+    ref.watch(thirdPartyProvidersProvider.notifier).ready,
+  ]);
+});
+
 final catalogVisibleProvider = Provider<bool>((ref) {
   if (!ref.watch(catalogMasterEnabledProvider)) return false;
   return ref.watch(enabledCatalogProvidersProvider).isNotEmpty;

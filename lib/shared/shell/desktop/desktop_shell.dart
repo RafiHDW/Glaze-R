@@ -139,7 +139,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
   int? _currentIndex(String location, bool inChat) {
     if (inChat) return kDialogsBranchIndex;
     if (location.startsWith('/character/')) return kCharactersBranchIndex;
-    if (location == '/sync') return kToolsBranchIndex;
+    if (location == '/sync') return kSettingsBranchIndex;
     return shellBranchForLocation(location);
   }
 
@@ -402,7 +402,7 @@ class _DesktopHeader extends ConsumerWidget {
           // The title bar draws the row; its height stays so the slot under
           // it sits where the screens expect it.
           ? const SizedBox(height: kTitleBarHiddenHeaderHeight)
-          : entry == null || entry.config.hidden || entry.config.desktopHidden
+          : entry == null || entry.config.hidden
           ? const SizedBox.shrink(key: ValueKey('desktop-header-empty'))
           : KeyedSubtree(
               key: ObjectKey(entry.key),

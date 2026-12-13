@@ -200,7 +200,10 @@ class _ChatHistoryListState extends ConsumerState<ChatHistoryList> {
   Widget _buildEmptyState() {
     final searching = widget.searchQuery.isNotEmpty;
     return Padding(
-      padding: EdgeInsets.only(top: widget.topPadding),
+      padding: EdgeInsets.only(
+        top: widget.topPadding,
+        bottom: widget.bottomPadding,
+      ),
       child: Center(
         child: widget.collapsed
             ? Icon(

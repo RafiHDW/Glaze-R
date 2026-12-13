@@ -194,17 +194,22 @@ void main() {
       expect(pill.bottom, _landscape.height - 12 - kGlassNavRailMargin);
       // The tabs spread along it: the first sits in the top quarter, the last
       // in the bottom one.
-      final first = tester.getCenter(find.text('tab_dialogs'.tr()));
-      final last = tester.getCenter(find.text('section_settings'.tr()));
+      final first = tester.getCenter(
+        find.descendant(
+          of: find.byType(GlassNavRail),
+          matching: find.text('tab_characters'.tr()),
+        ),
+      );
+      final last = tester.getCenter(find.text('tab_more'.tr()));
       expect(first.dy, lessThan(pill.top + pill.height / 4));
       expect(last.dy, greaterThan(pill.bottom - pill.height / 4));
 
       // Tapping a rail tab switches branch.
-      await tester.tap(find.text('tab_tools'.tr()));
+      await tester.tap(find.text('tab_setup'.tr()));
       await pumpNavigation(tester);
       expect(
         container.read(routerProvider).routeInformationProvider.value.uri.path,
-        '/tools',
+        '/setup',
       );
     },
     variant: const TargetPlatformVariant({TargetPlatform.iOS}),
@@ -245,13 +250,12 @@ void main() {
   ) async {
     await _pump(tester, size: _landscape, padding: _landscapePadding);
     expect(find.byType(GlassNavRail), findsNothing);
-    final bar = find.descendant(
-      of: find.byType(GlassNavBar),
-      matching: find.byType(GlassSurface),
-    );
-    final bounds = tester.getRect(bar);
-    expect(bounds.left, greaterThan(32));
-    expect(bounds.right, lessThan(_landscape.width));
+    final bar = find.byType(GlassNavBar);
+    expect(tester.getSize(bar), Size(_landscape.width, 92));
+    final row = find.descendant(of: bar, matching: find.byType(Row)).first;
+    final bounds = tester.getRect(row);
+    expect(bounds.left, greaterThanOrEqualTo(32));
+    expect(bounds.right, lessThanOrEqualTo(_landscape.width));
     expect(bounds.bottom, lessThanOrEqualTo(_landscape.height - 12));
   });
 

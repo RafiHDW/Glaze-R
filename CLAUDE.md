@@ -118,7 +118,7 @@ flutter analyze 2>&1 | Tee-Object -FilePath analyze_full.txt -Encoding UTF8; Get
 
 ### Navigation
 - **GoRouter** for route definitions
-- Named routes: `/`, `/chat/:charId`, `/settings/api`
+- Named routes: `/`, `/chat/:charId`, `/setup?section=api`
 - **Sub-screens need an explicit back button** — `leading: BackButton(onPressed: () => context.go('/parent'))` — GoRouter `go()` replaces the stack and won't add one automatically
 
 ### File Naming

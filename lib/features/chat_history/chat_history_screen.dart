@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../shared/shell/header_scroll_hider.dart';
 import '../../shared/shell/nav_height_provider.dart';
 import '../../shared/shell/nav_retap_provider.dart';
+import '../../shared/shell/scroll_to_top.dart';
 import '../../shared/shell/shell_header_provider.dart';
 import '../../shared/theme/app_colors.dart';
 
@@ -47,7 +48,7 @@ class _ChatHistoryScreenState extends ConsumerState<ChatHistoryScreen> {
       _selectionNotifier = ref.read(chatHistorySelectionProvider.notifier);
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        _registry?.publish(this, 0, _shellHeader());
+        _registry?.publish(this, kDialogsBranchIndex, _shellHeader());
         // The hidden flag is branch-scoped and outlives this screen, so a list
         // left scrolled down would re-open with its header still slid away.
         _showHeader();
@@ -57,14 +58,16 @@ class _ChatHistoryScreenState extends ConsumerState<ChatHistoryScreen> {
 
   void _refreshShellHeader() {
     if (widget.embedded || !mounted) return;
-    _registry?.publish(this, 0, _shellHeader());
+    _registry?.publish(this, kDialogsBranchIndex, _shellHeader());
   }
 
   /// Slides the shell header out of view while scrolling down the list and back
   /// in while scrolling up. Uses [HeaderScrollHider], ported from the chat
   /// header's algorithm.
   bool _onScrollNotification(ScrollNotification n) {
-    final notifier = ref.read(shellHeaderHiddenProvider(0).notifier);
+    final notifier = ref.read(
+      shellHeaderHiddenProvider(kDialogsBranchIndex).notifier,
+    );
     _headerScrollHider.handle(n, (hidden) => notifier.state = hidden);
     return false;
   }
@@ -73,20 +76,10 @@ class _ChatHistoryScreenState extends ConsumerState<ChatHistoryScreen> {
   /// would keep believing the header is hidden and swallow the next hide.
   void _showHeader() {
     _headerScrollHider.reset();
-    final notifier = ref.read(shellHeaderHiddenProvider(0).notifier);
-    if (notifier.state) notifier.state = false;
-  }
-
-  /// Animates the dialogs list back to the top (guarded so it never touches a
-  /// controller with no — or more than one — attached scroll position).
-  void _scrollToTop() {
-    if (!_scrollController.hasClients) return;
-    if (_scrollController.positions.length != 1) return;
-    _scrollController.animateTo(
-      0,
-      duration: const Duration(milliseconds: 400),
-      curve: Curves.easeOutCubic,
+    final notifier = ref.read(
+      shellHeaderHiddenProvider(kDialogsBranchIndex).notifier,
     );
+    if (notifier.state) notifier.state = false;
   }
 
   @override
@@ -225,14 +218,14 @@ class _ChatHistoryScreenState extends ConsumerState<ChatHistoryScreen> {
     ref.listen(navReTapProvider, (_, next) {
       if (next.branchIndex == kDialogsBranchIndex) {
         _showHeader();
-        _scrollToTop();
+        _scrollController.scrollToTop(context);
       }
     });
 
     // The shell reveals the header when this branch is re-entered (see
     // [ShellScreen]). Re-baseline the hider so it agrees, instead of holding a
     // stale `hidden` that would swallow the next hide.
-    ref.listen(shellHeaderHiddenProvider(0), (_, hidden) {
+    ref.listen(shellHeaderHiddenProvider(kDialogsBranchIndex), (_, hidden) {
       if (!hidden && _headerScrollHider.hidden) _headerScrollHider.reset();
     });
 
@@ -247,11 +240,25 @@ class _ChatHistoryScreenState extends ConsumerState<ChatHistoryScreen> {
         ? list
         : GlowRippleOverlay(radiusFactor: 0.18, intensity: 0.32, child: list);
 
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: NotificationListener<ScrollNotification>(
-        onNotification: _onScrollNotification,
-        child: body,
+    final selecting = ref.watch(
+      chatHistorySelectionProvider.select((s) => s.active),
+    );
+    return PopScope(
+      canPop: !selecting && !_searchExpanded,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        if (selecting) {
+          ref.read(chatHistorySelectionProvider.notifier).clear();
+        } else if (_searchExpanded) {
+          _closeSearch();
+        }
+      },
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        body: NotificationListener<ScrollNotification>(
+          onNotification: _onScrollNotification,
+          child: body,
+        ),
       ),
     );
   }

@@ -3,36 +3,73 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/platform/haptics.dart';
+import '../../features/catalog/third_party_providers_provider.dart';
 import '../shell/nav_retap_provider.dart';
 import '../theme/app_colors.dart';
-import '../theme/app_theme.dart' show kNeueMontrealFontFamily;
 
 class NavTabItem {
+  final int branch;
   final String location;
   final String labelKey;
   final IconData icon;
   final IconData selectedIcon;
 
-  const NavTabItem(this.location, this.labelKey, this.icon, this.selectedIcon);
+  const NavTabItem(
+    this.branch,
+    this.location,
+    this.labelKey,
+    this.icon,
+    this.selectedIcon,
+  );
 }
 
-/// In the same order as the stateful router branches.
 const kNavTabItems = [
-  NavTabItem('/', 'tab_dialogs', Icons.chat_bubble_outline, Icons.chat_bubble),
   NavTabItem(
+    kCharactersBranchIndex,
     '/characters',
     'tab_characters',
-    Icons.people_outline,
-    Icons.people,
+    Icons.collections_bookmark_outlined,
+    Icons.collections_bookmark,
   ),
-  NavTabItem('/tools', 'tab_tools', Icons.build_outlined, Icons.build),
   NavTabItem(
+    kSetupBranchIndex,
+    '/setup',
+    'tab_setup',
+    Icons.tune_outlined,
+    Icons.tune,
+  ),
+  NavTabItem(
+    kDialogsBranchIndex,
+    '/',
+    'tab_dialogs',
+    Icons.history,
+    Icons.history,
+  ),
+  NavTabItem(
+    kBrowseBranchIndex,
+    '/browse',
+    'tab_browse',
+    Icons.explore_outlined,
+    Icons.explore,
+  ),
+  NavTabItem(
+    kSettingsBranchIndex,
     '/settings',
-    'section_settings',
-    Icons.settings_outlined,
-    Icons.settings,
+    'tab_more',
+    Icons.more_horiz,
+    Icons.more_horiz,
   ),
 ];
+
+final visibleNavItemsProvider = Provider((ref) {
+  final browse = ref.watch(catalogVisibleProvider);
+  return kNavTabItems
+      .where((item) => browse || item.branch != kBrowseBranchIndex)
+      .toList(growable: false);
+});
+
+String navRoot(int branch) =>
+    kNavTabItems.firstWhere((item) => item.branch == branch).location;
 
 /// Re-selecting a destination asks its root screen to scroll to the top.
 void handleNavTabTap(
@@ -70,41 +107,28 @@ class NavTabButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.cs;
-    final label = item.labelKey.tr();
+    final label = context.tr(item.labelKey);
     const radius = BorderRadius.all(Radius.circular(999));
     final foreground = isActive ? colors.onSurface : colors.onSurfaceVariant;
     final accent = colors.primary;
     final icon = Icon(
       isActive ? item.selectedIcon : item.icon,
-      size: horizontal ? 16 : 19,
+      size: horizontal ? 16 : 24,
       color: isActive ? accent : foreground,
     );
     final text = Text(
       label,
       maxLines: 1,
       softWrap: false,
-      style: TextStyle(
-        fontFamily: kNeueMontrealFontFamily,
-        fontSize: horizontal ? 13 : 11,
-        fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
+      style: Theme.of(context).textTheme.labelLarge?.copyWith(
+        fontSize: horizontal ? 13 : 14,
+        fontWeight: FontWeight.w500,
         color: foreground,
       ),
     );
     final selection = BoxDecoration(
       borderRadius: radius,
-      color: isActive ? accent.withValues(alpha: 0.14) : null,
-      border: isActive
-          ? Border.all(color: accent.withValues(alpha: 0.24))
-          : null,
-      boxShadow: isActive && !horizontal && colors.brightness == Brightness.dark
-          ? [
-              BoxShadow(
-                color: accent.withValues(alpha: 0.12),
-                blurRadius: 7,
-                offset: const Offset(0, 1),
-              ),
-            ]
-          : null,
+      color: isActive ? colors.primaryContainer : null,
     );
     return Semantics(
       container: true,
@@ -150,13 +174,13 @@ class NavTabButton extends StatelessWidget {
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Container(
-                            width: 56,
-                            height: 28,
+                            width: 64,
+                            height: 32,
                             decoration: selection,
                             alignment: Alignment.center,
                             child: icon,
                           ),
-                          const SizedBox(height: 2),
+                          const SizedBox(height: 4),
                           MediaQuery.withClampedTextScaling(
                             maxScaleFactor: 1.6,
                             child: FittedBox(

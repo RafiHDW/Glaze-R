@@ -117,8 +117,8 @@ void closeSheet(BuildContext context) {
 
 /// Back action for a tool screen opened with `startExpanded: true`.
 ///
-/// Those screens are reachable two ways: as a `/tools/...` route in the middle
-/// column, where "back" returns to the Tools hub, and — on desktop — mounted
+/// Those screens are reachable two ways: as a `/settings/...` route in the middle
+/// column, where "back" returns to More, and — on desktop — mounted
 /// inside the right sidebar, where "back" must dismiss the panel instead of
 /// navigating the whole app.
 void closeExpandedToolScreen(BuildContext context, WidgetRef ref) {
@@ -126,5 +126,5 @@ void closeExpandedToolScreen(BuildContext context, WidgetRef ref) {
     closeRightSidebarPanel(ref);
     return;
   }
-  GoRouter.of(context).go('/tools');
+  GoRouter.of(context).go('/settings');
 }

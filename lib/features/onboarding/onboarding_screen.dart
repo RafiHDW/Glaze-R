@@ -540,8 +540,7 @@ class _OnboardingFlowState extends ConsumerState<_OnboardingFlow> {
       OnboardingSlideType.character => OnboardingCharacterStep(
         onOpenPicks: _openPicks,
         onImportFile: _importCharacterFile,
-        onBrowseCatalog: () =>
-            unawaited(_finish(targetRoute: '/characters?tab=discover')),
+        onBrowseCatalog: () => unawaited(_finish(targetRoute: '/browse')),
       ),
       OnboardingSlideType.notifications => OnboardingActionCard(
         icon: Icons.notifications_active_outlined,

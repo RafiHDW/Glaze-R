@@ -84,6 +84,8 @@ enum ApiSettingsSection {
 
 class ApiSettingsScreen extends ConsumerStatefulWidget {
   final bool startExpanded;
+  final bool inSetup;
+  final bool modelsOnly;
 
   /// Scrolls to this section once the first frame is laid out. The Prompt
   /// Inspector's cutoff notice uses it to land on the context window rather
@@ -93,6 +95,8 @@ class ApiSettingsScreen extends ConsumerStatefulWidget {
   const ApiSettingsScreen({
     super.key,
     this.startExpanded = false,
+    this.inSetup = false,
+    this.modelsOnly = false,
     this.focusSection,
   });
 
@@ -183,6 +187,10 @@ class _ApiSettingsScreenState extends ConsumerState<ApiSettingsScreen> {
   List<ExtraRequestParameter> _extraRequestParameters = const [];
 
   String? _loadedPresetId;
+
+  /// The last row this form wrote. Its own save comes back through
+  /// [activeApiConfigProvider]; anything else was saved by another surface.
+  ApiConfig? _lastSaved;
 
   /// Whether the presets sheet is on screen. A bulk delete can outlive it, and
   /// closing "the sheet" once it is gone would pop whatever took its place.
@@ -310,6 +318,9 @@ class _ApiSettingsScreenState extends ConsumerState<ApiSettingsScreen> {
   }
 
   void _goBack() {
+    // Setup shares a route with Presets. Its PopScope also notifies this
+    // offstage form when Presets consumes Back.
+    if (widget.inSetup) return;
     _flushSave();
     closeSheet(context);
   }
@@ -352,6 +363,17 @@ class _ApiSettingsScreenState extends ConsumerState<ApiSettingsScreen> {
     } else {
       await prefs.remove('activeApiConfigId');
     }
+  }
+
+  /// Setup outlives the visit, so the chat drawer can save the same connection
+  /// while this form still holds the old values. Saving those would undo it.
+  void _reloadIfChangedElsewhere(ApiConfig? next) {
+    if (next == null || next.id != _loadedPresetId || next == _lastSaved) {
+      return;
+    }
+    if (_saveTimer?.isActive == true) return;
+    _loadedPresetId = null;
+    _loadFromConfig(next);
   }
 
   void _loadActivePreset() {
@@ -474,6 +496,7 @@ class _ApiSettingsScreenState extends ConsumerState<ApiSettingsScreen> {
     );
     {
       final updated = draft.applyLlmTo(config);
+      _lastSaved = updated;
       // The window and the trim mode decide which messages survive into the
       // prompt, so every cached breakdown taken under the old values is stale
       // the moment this lands — including the ones on surfaces nobody has open
@@ -583,6 +606,10 @@ class _ApiSettingsScreenState extends ConsumerState<ApiSettingsScreen> {
   Widget build(BuildContext context) {
     final asyncList = ref.watch(apiListProvider);
     final activeConfig = ref.watch(activeApiConfigProvider);
+    ref.listen(
+      activeApiConfigProvider,
+      (_, next) => _reloadIfChangedElsewhere(next),
+    );
 
     if (activeConfig != null && activeConfig.id != _loadedPresetId) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -596,18 +623,20 @@ class _ApiSettingsScreenState extends ConsumerState<ApiSettingsScreen> {
     return SheetView(
       startExpanded: widget.startExpanded,
       showRouteBackground: false,
-      title: 'menu_api_settings'.tr(),
-      showBack: true,
+      title: widget.inSetup ? null : 'menu_api_settings'.tr(),
+      showBack: !widget.inSetup,
       onBack: _goBack,
-      scrollController: switch (_tab) {
-        0 => _llmScrollController,
-        _ => _agentsScrollController,
-      },
+      scrollController: widget.modelsOnly
+          ? null
+          : switch (_tab) {
+              0 => _llmScrollController,
+              _ => _agentsScrollController,
+            },
       // The LLM/Agents switcher stays fixed in the header so it never slides
       // with the tab bodies — a single segmented control that keeps its own
       // pill animation while the content swipes beneath it. It goes away only
       // while there is nothing at all to configure.
-      headerBottom: list.isEmpty ? null : _buildTabBar(),
+      headerBottom: list.isEmpty || widget.modelsOnly ? null : _buildTabBar(),
       // Until the sheet is on screen, only the spinner. See [_revealed].
       body: !_revealed
           ? const Center(child: GlazeSpinner())
@@ -617,6 +646,8 @@ class _ApiSettingsScreenState extends ConsumerState<ApiSettingsScreen> {
               data: (list) => SettingsContent(
                 child: list.isEmpty
                     ? _buildEmptyState()
+                    : widget.modelsOnly
+                    ? _buildModelsTab(list, activeName)
                     : SwipeTabSwitcher(
                         index: _tab,
                         length: 2,
@@ -733,6 +764,7 @@ class _ApiSettingsScreenState extends ConsumerState<ApiSettingsScreen> {
   Widget _buildLlmTab(List<ApiConfig> list, String activeName) {
     return Builder(
       builder: (context) => ListView(
+        key: const PageStorageKey('api-llm'),
         controller: _llmScrollController,
         // A deep link lands on the Context group, which sits below the fold.
         // A lazy list never builds it, and `Scrollable.ensureVisible` cannot
@@ -788,6 +820,50 @@ class _ApiSettingsScreenState extends ConsumerState<ApiSettingsScreen> {
     );
   }
 
+  Widget _buildModelsTab(List<ApiConfig> list, String activeName) {
+    return Builder(
+      builder: (context) {
+        final padding = MediaQuery.paddingOf(context);
+        return ListView(
+          key: const PageStorageKey('setup-models'),
+          padding: EdgeInsets.fromLTRB(
+            16,
+            padding.top + 12,
+            16,
+            padding.bottom + 16,
+          ),
+          children: [
+            _buildTopControls(list, activeName),
+            const SizedBox(height: 12),
+            MenuGroup(items: [_modelField(context)]),
+          ],
+        );
+      },
+    );
+  }
+
+  MenuFieldItem _modelField(BuildContext context) => MenuFieldItem(
+    label: 'onboarding_label_model'.tr(),
+    controller: _modelCtrl,
+    placeholder: 'gemini-3-pro-preview',
+    suffix: _isLoadingModels
+        ? const Padding(
+            padding: EdgeInsets.all(12),
+            child: SizedBox(width: 18, height: 18, child: GlazeSpinner()),
+          )
+        : IconButton(
+            icon: Icon(
+              Icons.keyboard_arrow_down_rounded,
+              color: context.cs.onSurfaceVariant,
+              size: 22,
+            ),
+            tooltip: _fetchedModels.isEmpty
+                ? 'settings_fetch_models'.tr()
+                : 'settings_select_model'.tr(),
+            onPressed: _openModelSelector,
+          ),
+  );
+
   Widget _buildConnectionGroup(BuildContext context) {
     return MenuGroup(
       compact: true,
@@ -823,27 +899,7 @@ class _ApiSettingsScreenState extends ConsumerState<ApiSettingsScreen> {
               );
             },
           ),
-        MenuFieldItem(
-          label: 'onboarding_label_model'.tr(),
-          controller: _modelCtrl,
-          placeholder: 'gemini-3-pro-preview',
-          suffix: _isLoadingModels
-              ? const Padding(
-                  padding: EdgeInsets.all(12),
-                  child: SizedBox(width: 18, height: 18, child: GlazeSpinner()),
-                )
-              : IconButton(
-                  icon: Icon(
-                    Icons.keyboard_arrow_down_rounded,
-                    color: context.cs.onSurfaceVariant,
-                    size: 22,
-                  ),
-                  tooltip: _fetchedModels.isEmpty
-                      ? 'settings_fetch_models'.tr()
-                      : 'settings_select_model'.tr(),
-                  onPressed: _openModelSelector,
-                ),
-        ),
+        _modelField(context),
         MenuFieldItem(
           label: 'onboarding_label_key'.tr(),
           helpTerm: 'apikey',

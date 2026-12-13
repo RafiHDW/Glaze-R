@@ -29,9 +29,12 @@ import '../personas/persona_list_provider.dart';
 import '../presets/preset_connections_sheet.dart';
 import '../presets/preset_list_provider.dart';
 import '../../core/state/lorebook_provider.dart';
+import '../../shared/shell/scroll_to_top.dart';
 import '../../shared/widgets/glaze_toast.dart';
 import '../settings/app_settings_provider.dart';
+import '../settings/setup_screen.dart';
 import '../settings/widgets/settings_content.dart';
+import '../tools/tools_screen.dart';
 import 'menu_actions.dart';
 import 'update_dialog.dart';
 import '../../core/services/update_check_service.dart';
@@ -47,11 +50,11 @@ class _MenuScreenState extends ConsumerState<MenuScreen> with ShellHeaderMixin {
   final ScrollController _scrollController = ScrollController();
 
   @override
-  int get headerBranchIndex => 3;
+  int get headerBranchIndex => kSettingsBranchIndex;
 
   @override
   ShellHeaderConfig buildShellHeader() =>
-      ShellHeaderConfig(title: 'section_settings'.tr());
+      ShellHeaderConfig(title: 'tab_more'.tr());
 
   @override
   void dispose() {
@@ -64,18 +67,6 @@ class _MenuScreenState extends ConsumerState<MenuScreen> with ShellHeaderMixin {
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     }
-  }
-
-  /// Animates the menu list back to the top (guarded against a detached /
-  /// multiply attached controller).
-  void _scrollToTop() {
-    if (!_scrollController.hasClients) return;
-    if (_scrollController.positions.length != 1) return;
-    _scrollController.animateTo(
-      0,
-      duration: const Duration(milliseconds: 400),
-      curve: Curves.easeOutCubic,
-    );
   }
 
   @override
@@ -94,7 +85,7 @@ class _MenuScreenState extends ConsumerState<MenuScreen> with ShellHeaderMixin {
     // already popped by the shell's goBranch(initialLocation: true)).
     ref.listen(navReTapProvider, (_, next) {
       if (next.branchIndex != kSettingsBranchIndex) return;
-      _scrollToTop();
+      _scrollController.scrollToTop(context);
     });
 
     final listPadding = EdgeInsets.only(
@@ -109,6 +100,11 @@ class _MenuScreenState extends ConsumerState<MenuScreen> with ShellHeaderMixin {
         padding: listPadding,
         sections: [
           (
+            label: 'tab_tools'.tr(),
+            icon: Icons.build_outlined,
+            child: const ToolsScreen(),
+          ),
+          (
             label: 'settings_group_general'.tr(),
             icon: Icons.settings_outlined,
             child: MenuGroup(
@@ -117,7 +113,7 @@ class _MenuScreenState extends ConsumerState<MenuScreen> with ShellHeaderMixin {
                   icon: Icons.cloud_outlined,
                   label: 'tab_api'.tr(),
                   subtitle: 'tools_api_subtitle'.tr(),
-                  onTap: () => context.push('/settings/api'),
+                  onTap: () => context.go(SetupSection.api.location()),
                 ),
                 MenuItem(
                   icon: Icons.palette_outlined,

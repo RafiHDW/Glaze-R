@@ -11,16 +11,16 @@ import '../shell_navigation_provider.dart';
 
 Future<void> openDesktopSearch(BuildContext context, WidgetRef ref) async {
   final destinations = [
-    for (var i = 0; i < kNavTabItems.length; i++)
+    for (final item in ref.read(visibleNavItemsProvider))
       MenuSearchEntry(
-        title: kNavTabItems[i].labelKey.tr(),
+        title: item.labelKey.tr(),
         breadcrumb: const [],
-        icon: kNavTabItems[i].icon,
+        icon: item.icon,
         open: (context) => goShellBranch(
           context,
           ref,
-          i,
-          fallbackLocation: kNavTabItems[i].location,
+          item.branch,
+          fallbackLocation: item.location,
         ),
       ),
   ];
