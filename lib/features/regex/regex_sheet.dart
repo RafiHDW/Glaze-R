@@ -24,6 +24,7 @@ import '../../core/state/global_regex_provider.dart';
 import '../../core/state/studio_regex_provider.dart';
 import '../../core/utils/id_generator.dart';
 import '../presets/preset_list_provider.dart';
+import '../settings/setup_screen.dart';
 import 'regex_list_controls.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../shared/widgets/folder_section.dart';
@@ -1062,7 +1063,7 @@ class _RegexSheetState extends ConsumerState<RegexSheet> {
           lead = _PresetChip(
             presetName: preset.name,
             onTap: widget.presetId == null
-                ? () => context.go('/tools/presets')
+                ? () => context.go(SetupSection.presets.location())
                 : null,
           );
           for (final folder in preset.regexFolders) {

@@ -65,7 +65,7 @@ class _BranchHeader extends ConsumerWidget {
         alignment: Alignment.centerLeft,
         children: [...previous, ?current],
       ),
-      child: config == null || config.hidden || config.desktopHidden
+      child: config == null || config.hidden
           ? _TitleBarRow(
               key: const ValueKey('title-bar-empty'),
               endInset: endInset,

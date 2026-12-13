@@ -36,7 +36,10 @@ class EmptyCharacterState extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(
-              'characters_empty_hint'.tr(),
+              (onDiscover == null
+                      ? 'characters_empty_local_hint'
+                      : 'characters_empty_hint')
+                  .tr(),
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 13,
@@ -60,7 +63,7 @@ class EmptyCharacterState extends StatelessWidget {
                 if (onDiscover != null)
                   GlazeActionButton(
                     icon: Icons.public_rounded,
-                    label: 'tab_catalog'.tr(),
+                    label: 'tab_browse'.tr(),
                     onTap: onDiscover,
                   ),
               ],

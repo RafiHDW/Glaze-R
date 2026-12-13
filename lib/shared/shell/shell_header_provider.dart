@@ -36,9 +36,6 @@ class ShellHeaderConfig {
   /// so the shell header does not float on top of them.
   final bool hidden;
 
-  /// The desktop navigation bar already supplies this screen's chrome.
-  final bool desktopHidden;
-
   /// Called on a tap on the plain-text [title] (not on [titleWidget]).
   final VoidCallback? onTitleTap;
 
@@ -53,20 +50,22 @@ class ShellHeaderConfig {
     this.leading,
     this.below,
     this.hidden = false,
-    this.desktopHidden = false,
   });
 }
 
 /// Maps a GoRouter location to the shell branch (bottom-nav tab) it belongs to,
-/// or null if it is not one of the four persistent-header branches.
+/// or null if it is not one of the persistent-header branches.
 int? shellBranchForLocation(String location) {
   final segments = Uri.parse(location).pathSegments;
   if (segments.isEmpty) return kDialogsBranchIndex;
   switch (segments.first) {
     case 'characters':
       return kCharactersBranchIndex;
+    case 'setup':
+      return kSetupBranchIndex;
+    case 'browse':
+      return kBrowseBranchIndex;
     case 'tools':
-      return kToolsBranchIndex;
     case 'settings':
       return kSettingsBranchIndex;
     default:
@@ -254,18 +253,12 @@ mixin ShellHeaderMixin<T extends ConsumerStatefulWidget> on ConsumerState<T> {
 
   ShellHeaderConfig buildShellHeader();
 
-  /// Set false by a screen mounted somewhere that has no shell header to fill
-  /// — the desktop right sidebar hosts a second [ToolsScreen] instance, and a
-  /// duplicate claim on the same branch would fight the routed one.
-  bool get publishesShellHeader => true;
-
   // Cached so it can be used safely in [dispose], where reading `ref` is unsafe.
   ShellHeaderRegistry? _registry;
 
   @override
   void initState() {
     super.initState();
-    if (!publishesShellHeader) return;
     _registry = ref.read(shellHeaderProvider.notifier);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;

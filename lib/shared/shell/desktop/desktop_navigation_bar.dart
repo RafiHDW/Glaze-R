@@ -28,6 +28,7 @@ class DesktopNavigationBar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final items = ref.watch(visibleNavItemsProvider);
     final branch = titleBarHeaderBranchForLocation(location);
     final isRoot = kNavTabItems.any((item) => item.location == location);
     final config = ref.watch(
@@ -42,12 +43,8 @@ class DesktopNavigationBar extends ConsumerWidget {
       ref,
       index: index,
       currentIndex: currentIndex,
-      onTap: (index) => goShellBranch(
-        context,
-        ref,
-        index,
-        fallbackLocation: kNavTabItems[index].location,
-      ),
+      onTap: (index) =>
+          goShellBranch(context, ref, index, fallbackLocation: navRoot(index)),
     );
 
     return LayoutBuilder(
@@ -107,14 +104,15 @@ class DesktopNavigationBar extends ConsumerWidget {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            for (var i = 0; i < kNavTabItems.length; i++)
+                            for (final item in items)
                               NavTabButton(
-                                item: kNavTabItems[i],
-                                isActive: i == currentIndex,
+                                key: ValueKey(item.branch),
+                                item: item,
+                                isActive: item.branch == currentIndex,
                                 horizontal: true,
                                 showLabel: showLabels,
                                 padding: EdgeInsets.zero,
-                                onTap: () => selectTab(i),
+                                onTap: () => selectTab(item.branch),
                               ),
                             const _ZoneDivider(),
                             Tooltip(
@@ -176,9 +174,7 @@ class DesktopNavigationBar extends ConsumerWidget {
     } else if (context.canPop()) {
       context.pop();
     } else {
-      context.go(
-        currentIndex == null ? '/' : kNavTabItems[currentIndex!].location,
-      );
+      context.go(currentIndex == null ? '/' : navRoot(currentIndex!));
     }
   }
 }

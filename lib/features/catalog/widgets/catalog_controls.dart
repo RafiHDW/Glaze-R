@@ -145,7 +145,9 @@ class CatalogControls extends ConsumerWidget {
     final datacatWindowLabel = state.activeProvider == CatalogProvider.datacat
         ? datacatWindowOptions()[state.filters.window] ?? state.filters.window
         : '';
-    final row = Row(
+    final row = Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      runSpacing: 8,
       children: [
         GlazeDropdownChip(
           label: providerLabel(state.activeProvider),
@@ -172,61 +174,65 @@ class CatalogControls extends ConsumerWidget {
             ),
           ),
         ),
-        const Spacer(),
-        GlazeFilterIconButton(
-          count: _activeFilterCount(),
-          onTap: () => showGlazeSheet<void>(
-            context: context,
-            isScrollControlled: true,
-            useRootNavigator: true,
-            useSafeArea: true,
-            backgroundColor: Colors.transparent,
-            builder: (_) => CatalogFilterSheet(
-              filters: state.filters,
-              provider: state.activeProvider,
-              timelineMode: state.chubTimelineActive,
-              onApply: (f) => notifier.setFilters(f),
-              onBlockedTagsChanged: () => notifier.search(reset: true),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            GlazeFilterIconButton(
+              count: _activeFilterCount(),
+              onTap: () => showGlazeSheet<void>(
+                context: context,
+                isScrollControlled: true,
+                useRootNavigator: true,
+                useSafeArea: true,
+                backgroundColor: Colors.transparent,
+                builder: (_) => CatalogFilterSheet(
+                  filters: state.filters,
+                  provider: state.activeProvider,
+                  timelineMode: state.chubTimelineActive,
+                  onApply: (f) => notifier.setFilters(f),
+                  onBlockedTagsChanged: () => notifier.search(reset: true),
+                ),
+              ),
             ),
-          ),
+            if (state.activeProvider == CatalogProvider.datacat) ...[
+              const SizedBox(width: 8),
+              // One chip for the whole listing order: the sort field's icon and the
+              // time window's text, both edited in the same sheet.
+              GlazeActionChip(
+                icon: _currentSortIcon(),
+                label: datacatWindowLabel,
+                tooltip: '${_currentSortLabel()} · $datacatWindowLabel',
+                onTap: () => showDatacatSortSheet(
+                  context,
+                  filters: state.filters,
+                  onSort: notifier.setSort,
+                  onWindow: notifier.setWindow,
+                ),
+              ),
+            ] else ...[
+              const SizedBox(width: 8),
+              GlazeSortIconChip(
+                icon: _currentSortIcon(),
+                tooltip: _currentSortLabel(),
+                onTap: () => showGlazePickerSheet(
+                  context,
+                  title: 'sort_by'.tr(),
+                  items: sortOptionsForProvider(state.activeProvider).entries
+                      .map(
+                        (e) => GlazePickerItem(
+                          label: e.value,
+                          isActive: e.key == state.filters.sort,
+                          value: e.key,
+                          icon: sortIconForKey(e.key),
+                        ),
+                      )
+                      .toList(),
+                  onSelect: (v) => notifier.setSort(v as String),
+                ),
+              ),
+            ],
+          ],
         ),
-        if (state.activeProvider == CatalogProvider.datacat) ...[
-          const SizedBox(width: 8),
-          // One chip for the whole listing order: the sort field's icon and the
-          // time window's text, both edited in the same sheet.
-          GlazeActionChip(
-            icon: _currentSortIcon(),
-            label: datacatWindowLabel,
-            tooltip: '${_currentSortLabel()} · $datacatWindowLabel',
-            onTap: () => showDatacatSortSheet(
-              context,
-              filters: state.filters,
-              onSort: notifier.setSort,
-              onWindow: notifier.setWindow,
-            ),
-          ),
-        ] else ...[
-          const SizedBox(width: 8),
-          GlazeSortIconChip(
-            icon: _currentSortIcon(),
-            tooltip: _currentSortLabel(),
-            onTap: () => showGlazePickerSheet(
-              context,
-              title: 'sort_by'.tr(),
-              items: sortOptionsForProvider(state.activeProvider).entries
-                  .map(
-                    (e) => GlazePickerItem(
-                      label: e.value,
-                      isActive: e.key == state.filters.sort,
-                      value: e.key,
-                      icon: sortIconForKey(e.key),
-                    ),
-                  )
-                  .toList(),
-              onSelect: (v) => notifier.setSort(v as String),
-            ),
-          ),
-        ],
       ],
     );
 

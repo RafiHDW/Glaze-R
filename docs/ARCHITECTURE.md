@@ -435,8 +435,9 @@ GoRouter lives in `router.dart`, not `app.dart`. Shell tabs and overlay routes:
 |-------|--------|
 | `/` | `ChatHistoryScreen` (mobile); redirects to `/characters` on desktop (window ≥ 768 wide and, on a tablet, landscape; non-mobile force) |
 | `/characters` | `CharacterListScreen` |
-| `/tools` (+ nested `api`, `personas`, `presets`, `regex`, `lorebooks`, `embeddings`) | `ToolsScreen` |
-| `/menu` (+ `settings`, `themes`, `about`, `glossary`) | `MenuScreen` — the header search filters the tab's nested settings; `settings` is one flat screen of themed groups with its own header search, and takes `?highlight=<row id>` so a hit deep-links to the row (`features/menu/search/`) |
+| `/setup` | `SetupScreen` — `?section=presets\|api\|models`; old `/settings/api`, `/tools/api` and `/tools/presets` links redirect here |
+| `/browse` | `BrowseScreen` — the online catalog; redirects to `/characters` while the catalog is hidden, as does `/characters?tab=discover` |
+| `/settings` (+ `personas`, `regex`, `lorebooks`, `glossary`, `app`, `appearance`, `about`) | `MenuScreen` — the More tab, tools included; `app` is one flat screen of themed groups with its own header search, and takes `?highlight=<row id>` so a hit deep-links to the row (`features/menu/search/`). Old `/tools` and `/menu` links redirect here |
 | `/chat/:charId` | `ChatScreen` (query params: `?session=`, `?new=1`, `?msg=`) |
 | `/character/create`, `/character/:charId`, `…/edit`, `…/gallery` | Character CRUD overlays |
 | `/sync` | `SyncSheet` |

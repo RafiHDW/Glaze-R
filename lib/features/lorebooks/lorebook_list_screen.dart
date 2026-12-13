@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shared/shell/desktop/sidebar_sheet_provider.dart';
+import '../../shared/shell/nav_retap_provider.dart';
 import '../../core/import/st_lorebook_importer.dart';
 import '../../core/models/folder.dart';
 import '../../core/models/lorebook.dart';
@@ -286,7 +287,7 @@ class _LorebookListScreenState extends ConsumerState<LorebookListScreen> {
 
     return GlazeListScreen(
       startExpanded: widget.startExpanded,
-      shellBranchIndex: 2,
+      shellBranchIndex: kSettingsBranchIndex,
       title: editing ? _editorChrome.title : null,
       titleWidget: titleWidget,
       canPop:

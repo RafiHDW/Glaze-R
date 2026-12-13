@@ -394,12 +394,12 @@ class OnboardingCharacterStep extends ConsumerWidget {
   }
 }
 
-/// Compact 4-tab shell summary on the final step.
-class OnboardingDoneStep extends StatelessWidget {
+/// Compact shell summary on the final step.
+class OnboardingDoneStep extends ConsumerWidget {
   const OnboardingDoneStep({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final cs = context.cs;
     return GlassSurface(
       borderRadius: context.glazeBorderRadius(kGlazeCardRadius),
@@ -407,22 +407,25 @@ class OnboardingDoneStep extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
         child: Row(
           children: [
-            for (final item in kNavTabItems)
+            for (final item in ref.watch(visibleNavItemsProvider))
               Expanded(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(item.selectedIcon, size: 22, color: cs.primary),
                     const SizedBox(height: 6),
-                    Text(
-                      item.labelKey.tr(),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: cs.onSurface,
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        item.labelKey.tr(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: cs.onSurface,
+                        ),
                       ),
                     ),
                   ],

@@ -22,19 +22,15 @@ import '../../shared/shell/shell_header_provider.dart';
 import '../../shared/shell/title_bar_header.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../shared/widgets/glass_surface.dart';
+import '../../shared/shell/scroll_to_top.dart';
 import '../../shared/widgets/glaze_action_button.dart';
 import '../../shared/widgets/glaze_bottom_sheet.dart';
 import '../../shared/widgets/glaze_fab.dart';
 import '../../shared/widgets/glaze_spinner.dart';
-import '../../shared/widgets/glaze_tab_bar.dart';
-import '../../shared/widgets/swipe_tab_switcher.dart';
-import '../../shared/widgets/tab_scroll_memory.dart';
-import '../../shared/widgets/tab_slide_switcher.dart';
 import '../../shared/widgets/glaze_error_dialog.dart';
 import '../../shared/widgets/glaze_toast.dart';
-import '../catalog/catalog_provider.dart';
 import '../catalog/third_party_providers_provider.dart';
-import '../catalog/widgets/widgets.dart';
+import '../catalog/widgets/import_url_dialog.dart';
 import '../picks/widgets/picks_grid.dart';
 import '../settings/app_settings_provider.dart';
 import 'character_file_import_helper.dart';
@@ -49,13 +45,8 @@ import '../../shared/widgets/glaze_sheet.dart';
 
 class CharacterListScreen extends ConsumerStatefulWidget {
   final String? initialCharacterId;
-  final String? initialTab;
 
-  const CharacterListScreen({
-    super.key,
-    this.initialCharacterId,
-    this.initialTab,
-  });
+  const CharacterListScreen({super.key, this.initialCharacterId});
 
   @override
   ConsumerState<CharacterListScreen> createState() =>
@@ -66,7 +57,6 @@ class _CharacterListScreenState extends ConsumerState<CharacterListScreen>
     with ShellHeaderMixin {
   SortType _sortBy = SortType.date;
   SortDir _sortDir = SortDir.desc;
-  int _tabIndex = 0;
   String _searchQuery = '';
   bool _favOnly = false;
   String? _currentFolderId;
@@ -74,13 +64,9 @@ class _CharacterListScreenState extends ConsumerState<CharacterListScreen>
   bool _picksCanGoBack = false;
   VoidCallback? _picksGoBackFn;
 
-  // Inline header search (mirrors the Vue header: the loupe swaps the title for
-  // an input field that filters the current view in place — My Characters
-  // locally, Discover via the shared catalogProvider query).
   final TextEditingController _searchCtrl = TextEditingController();
   final FocusNode _searchFocus = FocusNode();
   bool _searchExpanded = false;
-  Timer? _catalogDebounce;
 
   /// Under the app's title bar (Windows desktop) the search is not a loupe in
   /// the header but a strip that always leads the column, and search mode
@@ -90,15 +76,7 @@ class _CharacterListScreenState extends ConsumerState<CharacterListScreen>
   String? _lastOpenedInitialCharacterId;
   bool _openingInitialCharacter = false;
 
-  // The tabs row floats below the shell header like a second header. Its
-  // hide-on-scroll state lives in [shellHeaderHiddenProvider] so it travels in
-  // step with the shell header. This constant is the block it occupies (its top
-  // padding + the bar itself) so content can reserve room.
-  static const double _kTabBarBlock = 52.0;
-
-  /// Width the desktop tab strip settles at, leaving the rest of the row to
-  /// the Add button (Vue's `.tabs-row`). Mobile keeps a full-width strip.
-  static const double _kTabStripWidth = 420.0;
+  static const double _addRowHeight = 52;
 
   /// Height of the search strip that leads the column under the app's title
   /// bar (see [_searchInStrip]), its bottom edge included.
@@ -109,23 +87,13 @@ class _CharacterListScreenState extends ConsumerState<CharacterListScreen>
   /// Zero unless the desktop strip is in use.
   double get _scrollbarTopPadding => _searchInStrip ? _kSearchStripBlock : 0.0;
 
-  // Owns one scroll position per sub-tab (the grids attach via
-  // PrimaryScrollController), so tapping the active tab can animate it back to
-  // the top and switching tabs returns each one to where it was left.
-  final TabScrollMemory _tabScroll = TabScrollMemory(tabCount: 2);
+  final _scroll = ScrollController();
   final HeaderScrollHider _headerScrollHider = HeaderScrollHider();
-
-  /// The controller of the sub-tab currently on screen.
-  ScrollController get _activeScrollController =>
-      _tabScroll.controllerFor(_tabIndex);
 
   @override
   void initState() {
     super.initState();
     _scheduleThumbnailBackfill();
-    if (widget.initialTab == 'discover' && ref.read(catalogVisibleProvider)) {
-      _tabIndex = 1;
-    }
     // The hidden flag lives in a branch-scoped provider that outlives this
     // screen, so a list left scrolled down would re-open with its header still
     // slid away. Opening the screen always starts from a visible header.
@@ -156,14 +124,13 @@ class _CharacterListScreenState extends ConsumerState<CharacterListScreen>
 
   @override
   void dispose() {
-    _catalogDebounce?.cancel();
     _searchCtrl.dispose();
     _searchFocus.dispose();
-    _tabScroll.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
-  /// Hides the floating tabs row while scrolling down, reveals it scrolling up.
+  /// Hides the header while scrolling down, reveals it scrolling up.
   /// Uses [HeaderScrollHider], ported from the chat header's algorithm.
   bool _onScrollNotification(ScrollNotification n) {
     final notifier = ref.read(
@@ -173,7 +140,7 @@ class _CharacterListScreenState extends ConsumerState<CharacterListScreen>
     return false;
   }
 
-  /// Forces the shell header + tabs row back into view (e.g. after navigating
+  /// Forces the shell header back into view (e.g. after navigating
   /// between views, where staying hidden would be jarring). Resets the hider
   /// too, otherwise it would keep believing the header is hidden and swallow
   /// the next hide, and the incoming view's scroll offset would read as one
@@ -186,33 +153,15 @@ class _CharacterListScreenState extends ConsumerState<CharacterListScreen>
     if (notifier.state) notifier.state = false;
   }
 
-  /// Animates the active list back to the top. Guarded so it never reads a
-  /// position while two scroll views are briefly attached during a tab switch.
-  void _scrollToTop() {
-    final controller = _activeScrollController;
-    if (!controller.hasClients) return;
-    if (controller.positions.length != 1) return;
-    controller.animateTo(
-      0,
-      duration: const Duration(milliseconds: 400),
-      curve: Curves.easeOutCubic,
-    );
-  }
-
   @override
-  int get headerBranchIndex => 1;
+  int get headerBranchIndex => kCharactersBranchIndex;
 
   @override
   ShellHeaderConfig buildShellHeader() {
-    final catalogVisible = ref.read(catalogVisibleProvider);
-    final inFolder = _tabIndex == 0 && _currentFolderId != null;
+    final inFolder = _currentFolderId != null;
     final inPicks = inFolder && _currentFolderId == kPicksFolderId;
     final searchStrip = _searchInStrip && !inPicks;
     final inSearch = _searchExpanded && !inPicks && !_searchInStrip;
-    // Chub's Timeline feed ignores free-text search, so the loupe is locked out
-    // while it's selected on the Discover tab.
-    final timelineLocked =
-        _tabIndex == 1 && ref.read(catalogProvider).chubTimelineActive;
     final folderTitle = inFolder ? _folderName(_currentFolderId!) : null;
     return ShellHeaderConfig(
       title: inSearch
@@ -235,35 +184,26 @@ class _CharacterListScreenState extends ConsumerState<CharacterListScreen>
                     size: 22,
                   ),
                   color: context.cs.primary,
-                  onPressed: timelineLocked && !_searchExpanded
-                      ? null
-                      : (_searchExpanded ? _closeSearch : _openSearch),
+                  onPressed: _searchExpanded ? _closeSearch : _openSearch,
                 ),
               ),
             ],
-      // The tabs ride inside the header (only at the top level) so they hide and
-      // reveal as a single unit with it — one animation, not two. Dropped
-      // entirely when the catalog is disabled (only "My Characters" remains) —
-      // except on desktop, where the same row also carries the Add button and
-      // so outlives a hidden catalog.
       below: searchStrip
           ? Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _buildSearchStrip(context, locked: timelineLocked),
-                if (!inFolder) _buildTabBar(),
+                _buildSearchStrip(context),
+                if (!inFolder) _buildAddRow(),
               ],
             )
-          : (!inFolder && (catalogVisible || isDesktopLayout(context)))
-          ? _buildTabBar()
+          : !inFolder && isDesktopLayout(context)
+          ? _buildAddRow()
           : null,
     );
   }
 
   void _openSearch() {
-    // Timeline ignores the query, so don't open the field for it.
-    if (_tabIndex == 1 && ref.read(catalogProvider).chubTimelineActive) return;
     setState(() => _searchExpanded = true);
     refreshShellHeader();
     WidgetsBinding.instance.addPostFrameCallback(
@@ -272,53 +212,15 @@ class _CharacterListScreenState extends ConsumerState<CharacterListScreen>
   }
 
   void _closeSearch() {
-    _catalogDebounce?.cancel();
     _searchCtrl.clear();
     setState(() {
       _searchExpanded = false;
       _searchQuery = '';
     });
     refreshShellHeader();
-    // Reset the catalog query so the Discover grid returns to its default feed.
-    if (ref.read(catalogProvider).query.isNotEmpty) {
-      final notifier = ref.read(catalogProvider.notifier);
-      notifier.setQuery('');
-      notifier.search(reset: true);
-    }
   }
 
-  void _onSearchChanged(String value) {
-    if (_tabIndex == 1) {
-      // Timeline ignores the query — the field is locked out while it's active.
-      if (ref.read(catalogProvider).chubTimelineActive) return;
-      // Discover: debounce the provider query (same 400ms as the Vue header).
-      _catalogDebounce?.cancel();
-      _catalogDebounce = Timer(const Duration(milliseconds: 400), () {
-        final notifier = ref.read(catalogProvider.notifier);
-        notifier.setQuery(value.trim());
-        notifier.search(reset: true);
-      });
-    } else {
-      // My Characters: local filter, live.
-      setState(() => _searchQuery = value);
-    }
-  }
-
-  /// Re-applies the current search text to whichever tab just became active, so
-  /// switching tabs mid-search keeps results consistent.
-  void _applySearchForActiveTab() {
-    final text = _searchCtrl.text;
-    if (_tabIndex == 1) {
-      // Timeline ignores the query — leave its results untouched.
-      if (ref.read(catalogProvider).chubTimelineActive) return;
-      _catalogDebounce?.cancel();
-      final notifier = ref.read(catalogProvider.notifier);
-      notifier.setQuery(text.trim());
-      notifier.search(reset: true);
-    } else {
-      _searchQuery = text;
-    }
-  }
+  void _onSearchChanged(String value) => setState(() => _searchQuery = value);
 
   CharacterSortField get _sortField => switch (_sortBy) {
     SortType.name => CharacterSortField.name,
@@ -349,16 +251,8 @@ class _CharacterListScreenState extends ConsumerState<CharacterListScreen>
     super.didUpdateWidget(oldWidget);
     if (oldWidget.initialCharacterId != widget.initialCharacterId) {
       _openingInitialCharacter = false;
+      _lastOpenedInitialCharacterId = null;
       _maybeOpenInitialCharacter();
-    }
-    if (oldWidget.initialTab != widget.initialTab &&
-        widget.initialTab == 'discover' &&
-        ref.read(catalogVisibleProvider) &&
-        _tabIndex != 1) {
-      setState(() => _switchTab(1));
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) refreshShellHeader();
-      });
     }
   }
 
@@ -374,19 +268,14 @@ class _CharacterListScreenState extends ConsumerState<CharacterListScreen>
     _openingInitialCharacter = true;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
-      if (_tabIndex != 0 || _searchExpanded) {
-        _catalogDebounce?.cancel();
-        setState(() {
-          _switchTab(0);
-          _searchExpanded = false;
-        });
-        refreshShellHeader();
+      if (_searchExpanded) {
+        _closeSearch();
         await Future<void>.delayed(const Duration(milliseconds: 250));
         if (!mounted) return;
       }
 
       await Future<void>.delayed(const Duration(milliseconds: 250));
-      if (!mounted) return;
+      if (!mounted || widget.initialCharacterId != charId) return;
       _lastOpenedInitialCharacterId = charId;
 
       final result = await showGlazeSheet<String>(
@@ -397,13 +286,18 @@ class _CharacterListScreenState extends ConsumerState<CharacterListScreen>
         builder: (_) => CharacterDetailScreen(charId: charId),
       );
 
-      if (!mounted) return;
+      if (!mounted || widget.initialCharacterId != charId) return;
       _openingInitialCharacter = false;
 
       final uri = GoRouterState.of(context).uri;
-      if (uri.path == '/characters' &&
-          uri.queryParameters.containsKey('open')) {
-        context.go('/characters');
+      if (uri.path == '/characters' && uri.queryParameters['open'] == charId) {
+        context.go(
+          uri
+              .replace(
+                queryParameters: {...uri.queryParametersAll}..remove('open'),
+              )
+              .toString(),
+        );
       }
 
       if (result != null && result.isNotEmpty && mounted) {
@@ -412,39 +306,13 @@ class _CharacterListScreenState extends ConsumerState<CharacterListScreen>
     });
   }
 
-  /// Handles a re-tap on the already-active Characters navbar tab: scroll the
-  /// current sub-view to the top, or — when Discover is already at the top —
-  /// switch back to the My Characters sub-tab.
   void _onCharactersTabReTap() {
-    // Inside a folder, a tap on the already-active Characters tab pops back out
-    // to the top-level My Characters grid before doing anything else.
-    if (_tabIndex == 0 && _currentFolderId != null) {
+    if (_currentFolderId != null) {
       _exitFolder();
       return;
     }
-
-    final controller = _activeScrollController;
-    final atTop =
-        !controller.hasClients ||
-        controller.positions.length != 1 ||
-        controller.position.pixels <= 0.5;
-
-    if (!atTop) {
-      _scrollToTop();
-      _showHeader();
-      return;
-    }
-
+    _scroll.scrollToTop(context);
     _showHeader();
-    // Already at the top: on Discover, fall back to My Characters.
-    if (_tabIndex == 1) {
-      ref.read(characterSelectionProvider.notifier).clear();
-      setState(() {
-        _switchTab(0);
-        if (_searchExpanded) _applySearchForActiveTab();
-      });
-      refreshShellHeader();
-    }
   }
 
   void _importPendingCharacterFiles() {
@@ -464,9 +332,6 @@ class _CharacterListScreenState extends ConsumerState<CharacterListScreen>
   Widget build(BuildContext context) {
     final navHeight = ref.watch(navHeightProvider);
     final selection = ref.watch(characterSelectionProvider);
-    final catalogVisible = ref.watch(catalogVisibleProvider);
-
-    // Re-tap on the active Characters navbar tab → scroll to top / Discover→My.
     ref.listen(navReTapProvider, (_, next) {
       if (next.branchIndex == kCharactersBranchIndex) _onCharactersTabReTap();
     });
@@ -486,49 +351,13 @@ class _CharacterListScreenState extends ConsumerState<CharacterListScreen>
       if (!hidden && _headerScrollHider.hidden) _headerScrollHider.reset();
     });
 
-    // If the catalog gets disabled while the Discover tab is active, fall back
-    // to My Characters. Either way refresh the shell header so the tab bar
-    // appears/disappears in step with the setting.
-    ref.listen(catalogVisibleProvider, (_, visible) {
-      if (!visible && _tabIndex != 0) {
-        ref.read(characterSelectionProvider.notifier).clear();
-        setState(() => _switchTab(0));
-      }
-      refreshShellHeader();
-    });
-
-    // Selecting Chub's Timeline feed locks the query out. If it lands while the
-    // Discover search is open, close it; either way republish the header so the
-    // loupe disables in step.
-    ref.listen(catalogProvider.select((s) => s.chubTimelineActive), (
-      _,
-      active,
-    ) {
-      if (active && _tabIndex == 1 && _searchExpanded) {
-        _closeSearch();
-      } else {
-        refreshShellHeader();
-      }
-    });
-
-    // With the catalog hidden the Discover tab can't be reached, so the body
-    // always resolves to My Characters even if _tabIndex is briefly stale.
-    final effectiveTab = catalogVisible ? _tabIndex : 0;
-
-    final topPad = MediaQuery.of(context).padding.top + 74.0;
-    // The tabs ride inside the shell header (its `below` slot) only at the top
-    // level; inside a folder the header shows a back button instead. Reserve the
-    // extra room for the tabs row when it's present so content clears it.
-    final inFolder = effectiveTab == 0 && _currentFolderId != null;
-    final showTabBar = catalogVisible && !inFolder;
-    // The desktop row survives a hidden catalog because Add lives in it, so
-    // the content below still has to clear it.
-    final showHeaderRow =
-        !inFolder && (catalogVisible || isDesktopLayout(context));
+    final topPad = MediaQuery.paddingOf(context).top + 74.0;
+    final inFolder = _currentFolderId != null;
+    final showHeaderRow = !inFolder && isDesktopLayout(context);
     final searchStrip =
         _searchInStrip && !(inFolder && _currentFolderId == kPicksFolderId);
     final contentTopPad =
-        (showHeaderRow ? topPad + _kTabBarBlock : topPad) +
+        (showHeaderRow ? topPad + _addRowHeight : topPad) +
         (searchStrip ? _kSearchStripBlock : 0);
 
     // While inside a folder, intercept the system/gesture back so it pops out to
@@ -536,10 +365,16 @@ class _CharacterListScreenState extends ConsumerState<CharacterListScreen>
     // the app). Back events reach this branch navigator's PopScope first; when
     // not in a folder we let them bubble up to the shell's "press again to exit".
     return PopScope(
-      canPop: !inFolder,
+      canPop: !inFolder && !_searchExpanded && !selection.active,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
-        _handleFolderBack();
+        if (selection.active) {
+          ref.read(characterSelectionProvider.notifier).clear();
+        } else if (_searchExpanded) {
+          _closeSearch();
+        } else if (inFolder) {
+          _handleFolderBack();
+        }
       },
       child: Scaffold(
         backgroundColor: Colors.transparent,
@@ -548,48 +383,18 @@ class _CharacterListScreenState extends ConsumerState<CharacterListScreen>
             Positioned.fill(
               child: NotificationListener<ScrollNotification>(
                 onNotification: _onScrollNotification,
-                child: SwipeTabSwitcher(
-                  // Only the top-level My/Catalog split is swipeable; inside a
-                  // folder the strip is hidden and horizontal drags belong to
-                  // the folder content.
-                  enabled: showTabBar,
-                  index: effectiveTab,
-                  length: 2,
-                  onChanged: _onTabSwipe,
-                  child: TabSlideSwitcher(
-                    index: effectiveTab,
-                    // Each body carries its own scroll controller instead of
-                    // sharing one above the switcher, so the tab sliding away
-                    // keeps scrolling with the controller it was built with and
-                    // every tab comes back at the offset it was left at.
-                    child: effectiveTab == 1
-                        ? _tabScrollScope(
-                            tab: 1,
-                            child: CatalogGrid(
-                              key: const ValueKey('catalog_grid'),
-                              topPadding: contentTopPad,
-                              bottomPadding: navHeight + 20,
-                            ),
-                          )
-                        : _tabScrollScope(
-                            tab: 0,
-                            child: KeyedSubtree(
-                              key: const ValueKey('my_characters'),
-                              child: _buildMyCharacters(
-                                context,
-                                contentTopPad,
-                                navHeight,
-                              ),
-                            ),
-                          ),
-                  ),
+                child: PrimaryScrollController(
+                  controller: _scroll,
+                  automaticallyInheritForPlatforms: TargetPlatform.values
+                      .toSet(),
+                  child: _buildMyCharacters(context, contentTopPad, navHeight),
                 ),
               ),
             ),
             // The selection bar and the add button share the same bottom slot and
             // cross-fade/slide between each other so the panel glides in and out
             // instead of popping.
-            if (effectiveTab == 0 && _currentFolderId != kPicksFolderId)
+            if (_currentFolderId != kPicksFolderId)
               Positioned(
                 left: 16,
                 right: 16,
@@ -624,7 +429,7 @@ class _CharacterListScreenState extends ConsumerState<CharacterListScreen>
                           onMore: () =>
                               _showSelectionActions(context, selection),
                         )
-                      // Desktop moves Add into the tabs row, so the slot
+                      // Desktop moves Add into the header, so the slot
                       // there holds nothing but the selection bar.
                       : isDesktopLayout(context)
                       ? const SizedBox.shrink(
@@ -700,10 +505,7 @@ class _CharacterListScreenState extends ConsumerState<CharacterListScreen>
 
     final catalogVisible = ref.watch(catalogVisibleProvider);
 
-    final key = InfiniteCharactersKey(
-      sort: _sortField,
-      dir: _sortDirEnum,
-    );
+    final key = InfiniteCharactersKey(sort: _sortField, dir: _sortDirEnum);
     final infinite = ref.watch(infiniteCharactersProvider(key));
 
     return infinite.when(
@@ -796,7 +598,7 @@ class _CharacterListScreenState extends ConsumerState<CharacterListScreen>
   Widget _buildEmptyLibrary(BuildContext context, bool catalogVisible) {
     return EmptyCharacterState(
       onAdd: () => _showAddSheet(context, ref),
-      onDiscover: catalogVisible ? () => _onTabSwipe(1) : null,
+      onDiscover: catalogVisible ? () => context.go('/browse') : null,
     );
   }
 
@@ -969,9 +771,7 @@ class _CharacterListScreenState extends ConsumerState<CharacterListScreen>
       decoration: InputDecoration(
         isDense: true,
         border: InputBorder.none,
-        hintText: _tabIndex == 1
-            ? 'catalog_search_placeholder'.tr()
-            : 'search_characters'.tr(),
+        hintText: 'search_characters'.tr(),
         hintStyle: TextStyle(color: context.cs.onSurfaceVariant, fontSize: 16),
       ),
     );
@@ -979,8 +779,8 @@ class _CharacterListScreenState extends ConsumerState<CharacterListScreen>
 
   /// The search strip leading the column under the app's title bar: the same
   /// field as the left sidebar's dialog search, run edge to edge with a line
-  /// under it. Disabled while Chub's Timeline (which ignores the query) is on.
-  Widget _buildSearchStrip(BuildContext context, {required bool locked}) {
+  /// under it.
+  Widget _buildSearchStrip(BuildContext context) {
     final textStyle = Theme.of(context).textTheme.bodyMedium;
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -1003,7 +803,6 @@ class _CharacterListScreenState extends ConsumerState<CharacterListScreen>
                 child: TextField(
                   controller: _searchCtrl,
                   focusNode: _searchFocus,
-                  enabled: !locked,
                   onChanged: _onSearchStripChanged,
                   textInputAction: TextInputAction.search,
                   cursorColor: context.cs.primary,
@@ -1011,9 +810,7 @@ class _CharacterListScreenState extends ConsumerState<CharacterListScreen>
                   decoration: InputDecoration(
                     isDense: true,
                     filled: false,
-                    hintText: _tabIndex == 1
-                        ? 'catalog_search_placeholder'.tr()
-                        : 'search_characters'.tr(),
+                    hintText: 'search_characters'.tr(),
                     hintStyle: textStyle?.copyWith(
                       color: context.cs.onSurfaceVariant,
                     ),
@@ -1061,114 +858,13 @@ class _CharacterListScreenState extends ConsumerState<CharacterListScreen>
     _onSearchChanged(value);
   }
 
-  /// Hands [child] the scroll controller that belongs to [tab].
-  ///
-  /// The grids scroll with the inherited primary controller; the default
-  /// mobile-only inheritance is widened to every platform so the desktop builds
-  /// attach too (otherwise scroll-to-top and the remembered offsets would be
-  /// silent no-ops there).
-  Widget _tabScrollScope({required int tab, required Widget child}) {
-    return PrimaryScrollController(
-      controller: _tabScroll.controllerFor(tab),
-      automaticallyInheritForPlatforms: TargetPlatform.values.toSet(),
-      child: child,
-    );
-  }
-
-  /// Moves the active sub-tab, handing its scroll position over: the tab being
-  /// left remembers where it sits and the one being entered re-attaches at the
-  /// offset it was left at. Callers run it inside their own [setState].
-  void _switchTab(int index) {
-    if (index == _tabIndex) return;
-    _tabScroll.switchTab(from: _tabIndex, to: index);
-    _tabIndex = index;
-  }
-
-  /// Switches the active tab in response to a body swipe. Mirrors the tab
-  /// strip's `onChanged`, minus the "tap the active tab" branch (a swipe always
-  /// resolves to a different tab).
-  void _onTabSwipe(int i) {
-    if (i == _tabIndex) return;
-    ref.read(characterSelectionProvider.notifier).clear();
-    _showHeader();
-    setState(() {
-      _switchTab(i);
-      if (_searchExpanded) _applySearchForActiveTab();
-    });
-    refreshShellHeader();
-  }
-
-  Widget _buildTabBar() {
-    // Rendered in the shell header's `below` slot. The phone header already
-    // supplies the horizontal padding there; the desktop column runs edge to
-    // edge, so the row takes the grid's 16px gutters itself and lines up with
-    // the sort/filter buttons below.
-    final desktop = isDesktopLayout(context);
-    return Padding(
-      padding: desktop
-          ? const EdgeInsets.fromLTRB(16, 10, 16, 0)
-          : const EdgeInsets.only(top: 10),
-      child: desktop ? _buildDesktopTabsRow() : _buildTabStrip(),
-    );
-  }
-
-  /// Vue's `.tabs-row`: the strip keeps its natural width on the left and the
-  /// Add button sits at the far right, instead of the strip spanning the whole
-  /// window with Add floating over the grid.
-  Widget _buildDesktopTabsRow() {
-    final catalogVisible = ref.watch(catalogVisibleProvider);
-    return Row(
-      children: [
-        Expanded(
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: catalogVisible
-                ? ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      maxWidth: _kTabStripWidth,
-                    ),
-                    child: _buildTabStrip(),
-                  )
-                : const SizedBox.shrink(),
-          ),
-        ),
-        // Mirrors `v-if="activeTab === 'characters'"` — Discover holds nothing
-        // of the user's to add to.
-        if (_tabIndex == 0 || !catalogVisible) ...[
-          const SizedBox(width: 12),
-          _AddButton(height: 42, onTap: () => _showAddSheet(context, ref)),
-        ],
-      ],
-    );
-  }
-
-  Widget _buildTabStrip() {
-    return GlazeTabBar(
-      tabs: [
-        GlazeTabItem(
-          label: 'tab_my_characters'.tr(),
-          icon: Icons.person_rounded,
-        ),
-        GlazeTabItem(label: 'tab_catalog'.tr(), icon: Icons.public_rounded),
-      ],
-      activeIndex: _tabIndex,
-      onChanged: (i) {
-        // Tapping the already-active tab scrolls its list back to the top.
-        if (i == _tabIndex) {
-          _scrollToTop();
-          _showHeader();
-          return;
-        }
-        ref.read(characterSelectionProvider.notifier).clear();
-        _showHeader();
-        setState(() {
-          _switchTab(i);
-          if (_searchExpanded) _applySearchForActiveTab();
-        });
-        refreshShellHeader();
-      },
-    );
-  }
+  Widget _buildAddRow() => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+    child: Align(
+      alignment: Alignment.centerRight,
+      child: _AddButton(height: 42, onTap: () => _showAddSheet(context, ref)),
+    ),
+  );
 
   Future<void> _showAddSheet(BuildContext context, WidgetRef ref) async {
     await GlazeBottomSheet.show<void>(
@@ -1532,7 +1228,7 @@ class _AddButton extends StatelessWidget {
   final VoidCallback onTap;
 
   /// 48 (the default) floats over the grid on mobile as a [GlazeFab]; 42 sits
-  /// inline in the desktop tabs row, lined up with the tab strip beside it.
+  /// inline in the desktop header.
   final double height;
 
   const _AddButton({required this.onTap, this.height = 48});
@@ -1551,43 +1247,46 @@ class _AddButton extends StatelessWidget {
         onTap: onTap,
       );
     }
-    return MouseRegion(cursor: SystemMouseCursors.click, child: GestureDetector(
-      onTap: onTap,
-      child: Container(
-        height: height,
-        padding: EdgeInsets.symmetric(horizontal: compact ? 16 : 20),
-        decoration: BoxDecoration(
-          color: context.cs.primary,
-          borderRadius: BorderRadius.circular(height / 2),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.3),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.add_rounded,
-              color: context.cs.onPrimary,
-              size: compact ? 20 : 24,
-            ),
-            SizedBox(width: compact ? 6 : 8),
-            Text(
-              'btn_add'.tr(),
-              style: TextStyle(
-                color: context.cs.onPrimary,
-                fontSize: compact ? 14 : 16,
-                fontWeight: FontWeight.w500,
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          height: height,
+          padding: EdgeInsets.symmetric(horizontal: compact ? 16 : 20),
+          decoration: BoxDecoration(
+            color: context.cs.primary,
+            borderRadius: BorderRadius.circular(height / 2),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.3),
+                blurRadius: 10,
+                offset: const Offset(0, 4),
               ),
-            ),
-          ],
+            ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.add_rounded,
+                color: context.cs.onPrimary,
+                size: compact ? 20 : 24,
+              ),
+              SizedBox(width: compact ? 6 : 8),
+              Text(
+                'btn_add'.tr(),
+                style: TextStyle(
+                  color: context.cs.onPrimary,
+                  fontSize: compact ? 14 : 16,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
-    ));
+    );
   }
 }
 

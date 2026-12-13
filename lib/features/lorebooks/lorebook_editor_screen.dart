@@ -13,6 +13,7 @@ import '../../core/utils/id_generator.dart';
 import '../../core/utils/time_helpers.dart';
 import '../../shared/shell/desktop/desktop_floating_provider.dart';
 import '../../shared/shell/desktop/sidebar_sheet_provider.dart';
+import '../../shared/shell/nav_retap_provider.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../shared/widgets/glass_surface.dart';
 import '../../shared/widgets/glaze_bottom_sheet.dart';
@@ -740,7 +741,7 @@ class LorebookEditorScreenState extends ConsumerState<LorebookEditorScreen> {
 
     return SheetView(
       showRouteBackground: false,
-      shellBranchIndex: 2,
+      shellBranchIndex: kSettingsBranchIndex,
       showBack: true,
       onBack: () {
         if (_view == _View.editEntry) {

@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../shell/nav_height_provider.dart';
 import 'glass_surface.dart';
 import 'nav_tab_button.dart';
 
-/// The shell's tab bar along the bottom of a phone held upright.
+/// Full-width navigation surface. The measured height includes system insets.
 class GlassNavBar extends ConsumerStatefulWidget {
   final int currentIndex;
   final ValueChanged<int> onTap;
@@ -35,42 +34,26 @@ class _GlassNavBarState extends ConsumerState<GlassNavBar> {
   @override
   Widget build(BuildContext context) {
     WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
-    final safePadding = MediaQuery.paddingOf(context);
-    final isIosLikeTargetPlatform =
-        !kIsWeb &&
-        (defaultTargetPlatform == TargetPlatform.iOS ||
-            defaultTargetPlatform == TargetPlatform.macOS);
-
-    final row = Padding(
-      padding: const EdgeInsets.all(4),
-      // Every tab takes an equal share of the bar, so a long label or a
-      // large system font can never push the tabs past the right edge.
-      child: Row(
-        children: [
-          for (final button in _buttons(
-            ref,
-            currentIndex: widget.currentIndex,
-            onTap: widget.onTap,
-            padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
-            expand: true,
-          ))
-            Expanded(child: button),
-        ],
-      ),
-    );
-
-    return Padding(
+    return ColoredBox(
       key: _key,
-      padding: EdgeInsets.fromLTRB(
-        12 + safePadding.left,
-        0,
-        12 + safePadding.right,
-        (isIosLikeTargetPlatform ? 6 : 8) + safePadding.bottom,
-      ),
-      child: GlassSurface(
-        style: GlassSurfaceStyle.pill,
-        borderRadius: const BorderRadius.all(Radius.circular(999)),
-        child: row,
+      color: Theme.of(context).colorScheme.surfaceContainer,
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: 80,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final button in _buttons(
+                ref,
+                currentIndex: widget.currentIndex,
+                onTap: widget.onTap,
+                padding: const EdgeInsets.symmetric(horizontal: 3),
+              ))
+                Expanded(child: button),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -169,17 +152,18 @@ List<Widget> _buttons(
   required ValueChanged<int> onTap,
   required EdgeInsets padding,
   bool expand = false,
-}) => List.generate(kNavTabItems.length, (i) {
+}) => ref.watch(visibleNavItemsProvider).map((item) {
   final button = NavTabButton(
-    item: kNavTabItems[i],
-    isActive: i == currentIndex,
+    key: ValueKey(item.branch),
+    item: item,
+    isActive: item.branch == currentIndex,
     padding: padding,
     onTap: () => handleNavTabTap(
       ref,
-      index: i,
+      index: item.branch,
       currentIndex: currentIndex,
       onTap: onTap,
     ),
   );
   return expand ? SizedBox(width: double.infinity, child: button) : button;
-});
+}).toList();

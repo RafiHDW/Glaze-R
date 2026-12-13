@@ -73,10 +73,7 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
     });
   }
 
-  void _goBranch(int index) => widget.navigationShell.goBranch(
-    index,
-    initialLocation: index == widget.navigationShell.currentIndex,
-  );
+  void _goBranch(int index) => selectShellBranch(widget.navigationShell, index);
 
   @override
   Widget build(BuildContext context) {
@@ -325,10 +322,8 @@ class _PersistentHeader extends ConsumerWidget {
   }
 }
 
-/// Cross-fade branch container, ported from the Vue `<Transition name="fade">`
-/// used in `src/App.vue`. While switching branches both old and new are
-/// visible — old fades 1 → 0 and new fades 0 → 1 simultaneously over 150ms
-/// with a CSS `ease` curve.
+/// Keep each navigator mounted. Fade through the shell background over
+/// 200 ms, with only the incoming branch accepting input.
 class FadeBranchContainer extends StatefulWidget {
   final int currentIndex;
   final List<Widget> children;
@@ -345,9 +340,9 @@ class FadeBranchContainer extends StatefulWidget {
 
 class _FadeBranchContainerState extends State<FadeBranchContainer>
     with SingleTickerProviderStateMixin {
-  // CSS `ease` ≈ cubic-bezier(0.25, 0.1, 0.25, 1.0)
-  static const _curve = Cubic(0.25, 0.1, 0.25, 1.0);
-  static const _duration = Duration(milliseconds: 150);
+  static const _out = Interval(0, 0.35, curve: Curves.easeIn);
+  static const _in = Interval(0.35, 1, curve: Curves.easeOut);
+  static const _duration = Duration(milliseconds: 200);
 
   late final AnimationController _controller;
   late int _displayIndex;
@@ -390,7 +385,7 @@ class _FadeBranchContainerState extends State<FadeBranchContainer>
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, _) {
-        final t = _curve.transform(_controller.value);
+        final t = _controller.value;
         final animating = _controller.status == AnimationStatus.forward;
         return Stack(
           fit: StackFit.expand,
@@ -408,7 +403,11 @@ class _FadeBranchContainerState extends State<FadeBranchContainer>
     final isPrevious = i == _previousIndex && _previousIndex != _displayIndex;
     final involved = isCurrent || isPrevious;
 
-    final opacity = isCurrent ? t : (isPrevious ? (1.0 - t) : 0.0);
+    final opacity = isCurrent
+        ? _in.transform(t)
+        : isPrevious
+        ? 1 - _out.transform(t)
+        : 0.0;
 
     // Detach the branch (state is preserved by the shell) when it is not part
     // of the active cross-fade, or once the outgoing branch's fade-out has
@@ -431,7 +430,7 @@ class _FadeBranchContainerState extends State<FadeBranchContainer>
           child: Offstage(
             offstage: offstage,
             child: TickerMode(
-              enabled: involved,
+              enabled: !offstage,
               child: Opacity(opacity: opacity, child: child),
             ),
           ),

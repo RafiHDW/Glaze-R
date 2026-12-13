@@ -56,11 +56,19 @@ const Duration _kFolderFade = Duration(milliseconds: 220);
 
 class PresetListScreen extends ConsumerStatefulWidget {
   final bool startExpanded;
+  final bool inSetup;
+  final bool active;
 
   /// Active chat, forwarded to the preset editor so the Author's Note block can
   /// edit the session-scoped note. Null when opened outside a chat.
   final String? charId;
-  const PresetListScreen({super.key, this.startExpanded = false, this.charId});
+  const PresetListScreen({
+    super.key,
+    this.startExpanded = false,
+    this.inSetup = false,
+    this.active = true,
+    this.charId,
+  });
 
   @override
   ConsumerState<PresetListScreen> createState() => _PresetListScreenState();
@@ -257,8 +265,11 @@ class _PresetListScreenState extends ConsumerState<PresetListScreen> {
     return SheetView(
       startExpanded: widget.startExpanded,
       showRouteBackground: false,
-      title: title,
-      showBack: true,
+      title: widget.inSetup && !_inAnyEditor && folderId == null ? null : title,
+      showBack:
+          !widget.inSetup ||
+          (widget.active &&
+              (_inAnyEditor || selection.active || folderId != null)),
       onBack: _handleBack,
       // Opened as a modal sheet, a back gesture unwinds the same chain the
       // header's back button walks — leave the editor, drop the selection, step
@@ -623,6 +634,7 @@ class _PresetListScreenState extends ConsumerState<PresetListScreen> {
   }
 
   Widget _buildAddButton(BuildContext context) {
+    final ink = widget.inSetup ? context.cs.onPrimary : Colors.white;
     return Material(
       color: context.cs.primary,
       borderRadius: BorderRadius.circular(14),
@@ -636,12 +648,12 @@ class _PresetListScreenState extends ConsumerState<PresetListScreen> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.add, color: Colors.white, size: 20),
+              Icon(Icons.add, color: ink, size: 20),
               const SizedBox(width: 8),
               Text(
                 'preset_add_import'.tr(),
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: ink,
                   fontSize: 15,
                   fontWeight: FontWeight.w600,
                 ),

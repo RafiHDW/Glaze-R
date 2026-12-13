@@ -17,13 +17,13 @@ import '../../features/diagnostics/logs_screen.dart';
 import '../../features/menu/about_screen.dart';
 import '../../features/menu/menu_screen.dart';
 import '../../features/personas/persona_list_screen.dart';
-import '../../features/presets/preset_list_screen.dart';
+import '../../features/catalog/browse_screen.dart';
+import '../../features/catalog/third_party_providers_provider.dart';
 import '../../features/regex/regex_sheet.dart';
-import '../../features/settings/api_settings_screen.dart';
+import '../../features/settings/setup_screen.dart';
 import '../../features/cloud_sync/widgets/sync_sheet.dart';
 import '../../features/settings/app_settings_screen.dart';
 import '../../features/settings/theme_preset_screen.dart';
-import '../../features/tools/tools_screen.dart';
 import '../../features/glossary/glossary_sheet.dart';
 import '../../shared/shell/shell_screen.dart';
 import '../../shared/shell/desktop/desktop_shell.dart';
@@ -108,15 +108,54 @@ const _legacyLocations = {
   '/menu/about': '/settings/about',
   '/menu/logs': '/settings/about/logs',
   '/menu/logs/view': '/settings/about/logs/view',
-  '/menu/glossary': '/tools/glossary',
-  '/tools/api': '/settings/api',
+  '/menu/glossary': '/settings/glossary',
+  '/tools': '/settings',
+  '/tools/personas': '/settings/personas',
+  '/tools/regex': '/settings/regex',
+  '/tools/lorebooks': '/settings/lorebooks',
+  '/tools/glossary': '/settings/glossary',
 };
 
 /// Constructs a router with its own navigator key so tests can isolate it.
-GoRouter buildRouter(GlobalKey<NavigatorState> navigatorKey) => GoRouter(
+GoRouter buildRouter(GlobalKey<NavigatorState> navigatorKey) =>
+    _buildRouter(navigatorKey, GlobalKey<NavigatorState>());
+
+// Keep the branch navigators alive below chat, within the desktop workspace.
+GoRouter _buildRouter(
+  GlobalKey<NavigatorState> navigatorKey,
+  GlobalKey<NavigatorState> workspaceKey,
+) => GoRouter(
   navigatorKey: navigatorKey,
   redirect: (context, state) {
-    final path = _legacyLocations[state.uri.path];
+    final uri = state.uri;
+    final discover =
+        uri.path == '/characters' && uri.queryParameters['tab'] == 'discover';
+    if (discover || uri.path == '/browse') {
+      final visible = ProviderScope.containerOf(
+        context,
+        listen: false,
+      ).read(catalogVisibleProvider);
+      if (discover || !visible) {
+        final query = {...uri.queryParametersAll};
+        if (discover) query.remove('tab');
+        // A card link takes precedence over the old sub-tab hint.
+        return uri
+            .replace(
+              path: visible && !query.containsKey('open')
+                  ? '/browse'
+                  : '/characters',
+              queryParameters: query,
+            )
+            .toString();
+      }
+    }
+    if (uri.path == '/settings/api' || uri.path == '/tools/api') {
+      return SetupSection.api.location(uri);
+    }
+    if (uri.path == '/tools/presets') {
+      return SetupSection.presets.location(uri);
+    }
+    final path = _legacyLocations[uri.path];
     return path == null ? null : state.uri.replace(path: path).toString();
   },
   onException: (_, state, router) {
@@ -130,6 +169,7 @@ GoRouter buildRouter(GlobalKey<NavigatorState> navigatorKey) => GoRouter(
   },
   routes: [
     ShellRoute(
+      navigatorKey: workspaceKey,
       builder: (_, state, child) => DesktopShell(child: child),
       routes: [
         StatefulShellRoute(
@@ -146,6 +186,32 @@ GoRouter buildRouter(GlobalKey<NavigatorState> navigatorKey) => GoRouter(
                 GoRoute(
                   path: '/',
                   builder: (_, _) => const ChatHistoryScreen(),
+                  routes: [
+                    GoRoute(
+                      parentNavigatorKey: workspaceKey,
+                      path: 'chat/:charId',
+                      pageBuilder: (_, state) {
+                        final charId = state.pathParameters['charId']!;
+                        final sessionIdx = int.tryParse(
+                          state.uri.queryParameters['session'] ?? '',
+                        );
+                        final isNew = state.uri.queryParameters['new'] == '1';
+                        final targetMsgId = state.uri.queryParameters['msg'];
+                        return _adaptivePage(
+                          state: state,
+                          child: ChatScreen(
+                            charId: charId,
+                            initialSessionIndex: sessionIdx,
+                            forceNewSession: isNew,
+                            targetMessageId:
+                                (targetMsgId != null && targetMsgId.isNotEmpty)
+                                ? targetMsgId
+                                : null,
+                          ),
+                        );
+                      },
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -155,7 +221,6 @@ GoRouter buildRouter(GlobalKey<NavigatorState> navigatorKey) => GoRouter(
                   path: '/characters',
                   builder: (_, state) => CharacterListScreen(
                     initialCharacterId: state.uri.queryParameters['open'],
-                    initialTab: state.uri.queryParameters['tab'],
                   ),
                 ),
               ],
@@ -163,22 +228,24 @@ GoRouter buildRouter(GlobalKey<NavigatorState> navigatorKey) => GoRouter(
             StatefulShellBranch(
               routes: [
                 GoRoute(
-                  path: '/tools',
+                  path: '/setup',
+                  builder: (_, state) =>
+                      SetupScreen(section: SetupSection.fromUri(state.uri)),
+                ),
+              ],
+            ),
+            StatefulShellBranch(
+              routes: [
+                GoRoute(
+                  path: '/settings',
                   pageBuilder: (_, state) =>
-                      _overlayPage(state: state, child: const ToolsScreen()),
+                      _overlayPage(state: state, child: const MenuScreen()),
                   routes: [
                     GoRoute(
                       path: 'personas',
                       pageBuilder: (_, state) => _fadePage(
                         state: state,
                         child: const PersonaListScreen(startExpanded: true),
-                      ),
-                    ),
-                    GoRoute(
-                      path: 'presets',
-                      pageBuilder: (_, state) => _fadePage(
-                        state: state,
-                        child: const PresetListScreen(startExpanded: true),
                       ),
                     ),
                     GoRoute(
@@ -202,17 +269,6 @@ GoRouter buildRouter(GlobalKey<NavigatorState> navigatorKey) => GoRouter(
                         child: const GlossarySheet(startExpanded: true),
                       ),
                     ),
-                  ],
-                ),
-              ],
-            ),
-            StatefulShellBranch(
-              routes: [
-                GoRoute(
-                  path: '/settings',
-                  pageBuilder: (_, state) =>
-                      _overlayPage(state: state, child: const MenuScreen()),
-                  routes: [
                     GoRoute(
                       path: 'app',
                       pageBuilder: (_, state) => _fadePage(
@@ -220,13 +276,6 @@ GoRouter buildRouter(GlobalKey<NavigatorState> navigatorKey) => GoRouter(
                         child: AppSettingsScreen(
                           highlightId: state.uri.queryParameters['highlight'],
                         ),
-                      ),
-                    ),
-                    GoRoute(
-                      path: 'api',
-                      pageBuilder: (_, state) => _fadePage(
-                        state: state,
-                        child: const ApiSettingsScreen(startExpanded: true),
                       ),
                     ),
                     GoRoute(
@@ -265,29 +314,15 @@ GoRouter buildRouter(GlobalKey<NavigatorState> navigatorKey) => GoRouter(
                 ),
               ],
             ),
+            StatefulShellBranch(
+              routes: [
+                GoRoute(
+                  path: '/browse',
+                  builder: (_, _) => const BrowseScreen(),
+                ),
+              ],
+            ),
           ],
-        ),
-        GoRoute(
-          path: '/chat/:charId',
-          pageBuilder: (_, state) {
-            final charId = state.pathParameters['charId']!;
-            final sessionIdx = int.tryParse(
-              state.uri.queryParameters['session'] ?? '',
-            );
-            final isNew = state.uri.queryParameters['new'] == '1';
-            final targetMsgId = state.uri.queryParameters['msg'];
-            return _adaptivePage(
-              state: state,
-              child: ChatScreen(
-                charId: charId,
-                initialSessionIndex: sessionIdx,
-                forceNewSession: isNew,
-                targetMessageId: (targetMsgId != null && targetMsgId.isNotEmpty)
-                    ? targetMsgId
-                    : null,
-              ),
-            );
-          },
         ),
         GoRoute(
           path: '/character/create',
