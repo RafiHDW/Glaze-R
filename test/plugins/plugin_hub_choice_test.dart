@@ -98,6 +98,7 @@ void main() {
         ),
       );
       final hub = _Hub();
+      const host = Key('hub-offer-host');
       late WidgetRef ref;
       late BuildContext context;
       await pumpLocalized(
@@ -106,7 +107,7 @@ void main() {
           builder: (ctx, r, _) {
             context = ctx;
             ref = r;
-            return const SizedBox();
+            return const SizedBox(key: host);
           },
         ),
         locale: Locale(follow ? 'en' : 'ru'),
@@ -116,6 +117,17 @@ void main() {
           tavoHubClientProvider.overrideWithValue(hub),
         ],
       );
+      // Asset loading uses real time and may outlast pumpLocalized's frames
+      // on a busy runner. Wait for the localized Consumer before using ref.
+      await tester.runAsync(() async {
+        final elapsed = Stopwatch()..start();
+        while (find.byKey(host).evaluate().isEmpty &&
+            elapsed.elapsed < const Duration(seconds: 5)) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+          await tester.pump(Duration.zero);
+        }
+      });
+      expect(find.byKey(host), findsOneWidget);
       await ref.read(pluginLibraryProvider.future);
       if (!context.mounted) return;
       await offerHubUpdates(context, ref, store.plugin);
