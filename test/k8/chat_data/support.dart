@@ -1,0 +1,117 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:glaze_flutter/shared/theme/app_theme.dart';
+import 'package:glaze_flutter/shared/theme/theme_preset.dart';
+
+import '../../helpers/live_chat_fixture.dart' show loadGoldenFonts;
+
+final previewsOn = Platform.environment['K8_PREVIEWS'] == '1';
+
+/// The app's strings with the wording this work package adds on top, until
+/// it is merged into `assets/translations`.
+class _Strings extends AssetLoader {
+  const _Strings();
+
+  static Map<String, dynamic> read(String path) =>
+      jsonDecode(File(path).readAsStringSync()) as Map<String, dynamic>;
+
+  @override
+  Future<Map<String, dynamic>?> load(String path, Locale locale) async => {
+    ...read('$path/${locale.languageCode}.json'),
+    ...read('test/k8/chat_data/translations/${locale.languageCode}.json'),
+  };
+}
+
+Future<void> setUpK8() async {
+  SharedPreferences.setMockInitialValues({});
+  EasyLocalization.logger.enableBuildModes = [];
+  await EasyLocalization.ensureInitialized();
+  if (previewsOn) await loadGoldenFonts();
+}
+
+/// The pages the previews and layout checks run at: a small phone, a common
+/// phone, a desktop window.
+const k8Sizes = [Size(320, 640), Size(412, 840), Size(1280, 800)];
+
+Future<void> pumpK8(
+  WidgetTester tester,
+  Widget home, {
+  List<Override> overrides = const [],
+  Size size = const Size(412, 840),
+  double textScale = 1,
+  Brightness brightness = Brightness.dark,
+  Locale locale = const Locale('en'),
+}) async {
+  await tester.binding.setSurfaceSize(size);
+  addTearDown(() => tester.binding.setSurfaceSize(null));
+  const preset = kGlazeDefault;
+  await tester.runAsync(() async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: overrides,
+        child: EasyLocalization(
+          supportedLocales: const [Locale('en'), Locale('ru')],
+          path: 'assets/translations',
+          assetLoader: const _Strings(),
+          fallbackLocale: const Locale('en'),
+          startLocale: locale,
+          saveLocale: false,
+          child: Builder(
+            builder: (context) => MaterialApp(
+              debugShowCheckedModeBanner: false,
+              localizationsDelegates: context.localizationDelegates,
+              supportedLocales: context.supportedLocales,
+              locale: context.locale,
+              theme: brightness == Brightness.dark
+                  ? AppTheme.dark(preset, fontFamily: 'Roboto')
+                  : AppTheme.light(preset, fontFamily: 'Roboto'),
+              builder: (context, child) => MediaQuery.withClampedTextScaling(
+                minScaleFactor: textScale,
+                maxScaleFactor: textScale,
+                child: child!,
+              ),
+              home: home,
+            ),
+          ),
+        ),
+      ),
+    );
+    await settleK8(tester);
+  });
+}
+
+/// Lets real IO, sheets and header measurement finish. Not pumpAndSettle:
+/// the noise texture repaints forever.
+Future<void> settleK8(WidgetTester tester) async {
+  // One pump per hop of an IO chain begun by a tap: a save is many hops.
+  for (var i = 0; i < 40; i++) {
+    await Future<void>.delayed(const Duration(milliseconds: 8));
+    await tester.pump(const Duration(milliseconds: 25));
+  }
+}
+
+Future<void> settle(WidgetTester tester) =>
+    tester.runAsync(() => settleK8(tester));
+
+Future<void> tapText(WidgetTester tester, String text) async {
+  await tester.ensureVisible(find.text(text).last);
+  await tester.pump();
+  await tester.tap(find.text(text).last);
+  await settle(tester);
+}
+
+Future<void> preview(String name) async {
+  if (!previewsOn) return;
+  await expectLater(
+    find.byType(MaterialApp),
+    matchesGoldenFile('../../../build/k8-chat-data/$name.png'),
+  );
+}

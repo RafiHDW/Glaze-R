@@ -27,7 +27,7 @@ bool openPluginHubLink(BuildContext context, Uri uri) {
   GlazeBottomSheet.show<void>(
     context,
     title: 'plugins_hub_title'.tr(),
-    child: PluginHubView(pluginRef: ref),
+    child: QuietMenuGroups(child: PluginHubView(pluginRef: ref)),
   );
   return true;
 }
@@ -201,15 +201,32 @@ class _PluginHubViewState extends ConsumerState<PluginHubView> {
           ),
         MenuGroup(
           header: plugin.name,
-          headerIcon: Icons.extension_rounded,
+          description: plugin.author,
           items: [
-            if (plugin.author != null)
+            if (warn)
               MenuItem(
-                icon: Icons.person_outline_rounded,
-                label: 'plugins_author'.tr(),
-                value: plugin.author,
+                icon: Icons.gpp_maybe_outlined,
+                label: 'plugins_hub_review_warn'.tr(),
+                subtitle: 'plugins_hub_review_warn_hint'.tr(),
                 onTap: () {},
               ),
+          ],
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (_error != null) ...[
+                GlazeErrorBlock(message: _error!),
+                const SizedBox(height: 12),
+              ],
+              action,
+            ],
+          ),
+        ),
+        MenuGroup(
+          items: [
             if (plugin.description case final d?)
               PluginDescriptionItem(text: d, initiallyExpanded: true),
             pluginVersionItem(
@@ -235,13 +252,6 @@ class _PluginHubViewState extends ConsumerState<PluginHubView> {
                 value: DateFormat.yMMMd(locale).format(updated.toLocal()),
                 onTap: () {},
               ),
-            if (warn)
-              MenuItem(
-                icon: Icons.gpp_maybe_outlined,
-                label: 'plugins_hub_review_warn'.tr(),
-                subtitle: 'plugins_hub_review_warn_hint'.tr(),
-                onTap: () {},
-              ),
             MenuItem(
               icon: Icons.open_in_new_rounded,
               label: 'plugins_hub_open_browser'.tr(),
@@ -251,19 +261,6 @@ class _PluginHubViewState extends ConsumerState<PluginHubView> {
               ),
             ),
           ],
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (_error != null) ...[
-                GlazeErrorBlock(message: _error!),
-                const SizedBox(height: 12),
-              ],
-              action,
-            ],
-          ),
         ),
       ],
     );

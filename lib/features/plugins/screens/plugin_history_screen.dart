@@ -99,79 +99,77 @@ class _PluginHistoryScreenState extends ConsumerState<PluginHistoryScreen> {
 
     return GlazeScaffold(
       title: 'plugins_history_title'.tr(),
-      showBackground: true,
       extendBodyBehindHeader: true,
       onBack: () => Navigator.of(context).pop(),
-      body: ListView(
-        padding: EdgeInsets.fromLTRB(0, topPad + 8, 0, bottomPad),
-        children: [
-          MenuGroup(
-            header: plugin == null
-                ? pluginId
-                : plugin
-                      .localizer(context.locale.toLanguageTag())
-                      .resolve(plugin.manifest.name),
-            headerIcon: Icons.extension_rounded,
-            description: history.isLoading
-                ? null
-                : records.isEmpty
-                ? 'plugins_history_empty'.tr()
-                : 'plugins_history_intro'.tr(),
-            items: const [],
-          ),
-          if (records.isNotEmpty) ...[
-            GlazeFilterChipBar<_Outcome>(
-              current: _outcome,
-              options: _Outcome.values,
-              labelBuilder: (o) => 'plugins_history_filter_${o.name}'.tr(),
-              onSelected: (o) => setState(() => _outcome = o),
+      body: QuietMenuGroups(
+        child: ListView(
+          padding: EdgeInsets.fromLTRB(0, topPad + 8, 0, bottomPad),
+          children: [
+            MenuGroup(
+              header: plugin == null
+                  ? pluginId
+                  : plugin
+                        .localizer(context.locale.toLanguageTag())
+                        .resolve(plugin.manifest.name),
+              description: history.isLoading
+                  ? null
+                  : records.isEmpty
+                  ? 'plugins_history_empty'.tr()
+                  : 'plugins_history_intro'.tr(),
+              items: const [],
             ),
-            if (categories.length > 1 || _category != null)
-              GlazeFilterChipBar<PluginPermissionCategory?>(
-                current: _category,
-                options: [
-                  null,
-                  for (final c in PluginPermissionCategory.values)
-                    if (categories.contains(c)) c,
-                ],
-                labelBuilder: (c) => c == null
-                    ? 'plugins_history_filter_any_kind'.tr()
-                    : 'plugins_permission_category_${c.name}'.tr(),
-                onSelected: (c) => setState(() => _category = c),
+            if (records.isNotEmpty) ...[
+              GlazeFilterChipBar<_Outcome>(
+                current: _outcome,
+                options: _Outcome.values,
+                labelBuilder: (o) => 'plugins_history_filter_${o.name}'.tr(),
+                onSelected: (o) => setState(() => _outcome = o),
               ),
-            const SizedBox(height: 8),
-            if (denied.isEmpty && allowed.isEmpty)
+              if (categories.length > 1 || _category != null)
+                GlazeFilterChipBar<PluginPermissionCategory?>(
+                  current: _category,
+                  options: [
+                    null,
+                    for (final c in PluginPermissionCategory.values)
+                      if (categories.contains(c)) c,
+                  ],
+                  labelBuilder: (c) => c == null
+                      ? 'plugins_history_filter_any_kind'.tr()
+                      : 'plugins_permission_category_${c.name}'.tr(),
+                  onSelected: (c) => setState(() => _category = c),
+                ),
+              const SizedBox(height: 8),
+              if (denied.isEmpty && allowed.isEmpty)
+                MenuGroup(
+                  description: 'plugins_history_filter_empty'.tr(),
+                  items: const [],
+                ),
+            ],
+            if (denied.isNotEmpty)
               MenuGroup(
-                description: 'plugins_history_filter_empty'.tr(),
-                items: const [],
+                header: 'plugins_history_denied'.tr(),
+                description: 'plugins_history_hint'.tr(),
+                items: [for (final r in denied) row(r, wasAllowed: false)],
+              ),
+            if (allowed.isNotEmpty)
+              MenuGroup(
+                header: 'plugins_history_allowed'.tr(),
+                items: [for (final r in allowed) row(r, wasAllowed: true)],
+              ),
+            if (records.isNotEmpty)
+              MenuGroup(
+                items: [
+                  MenuItem(
+                    icon: Icons.delete_sweep_outlined,
+                    label: 'plugins_history_clear'.tr(),
+                    onTap: () => ref
+                        .read(pluginHistoryProvider(pluginId).notifier)
+                        .clear(),
+                  ),
+                ],
               ),
           ],
-          if (denied.isNotEmpty)
-            MenuGroup(
-              header: 'plugins_history_denied'.tr(),
-              headerIcon: Icons.block_rounded,
-              description: 'plugins_history_hint'.tr(),
-              items: [for (final r in denied) row(r, wasAllowed: false)],
-            ),
-          if (allowed.isNotEmpty)
-            MenuGroup(
-              header: 'plugins_history_allowed'.tr(),
-              headerIcon: Icons.check_circle_outline_rounded,
-              items: [for (final r in allowed) row(r, wasAllowed: true)],
-            ),
-          if (records.isNotEmpty)
-            MenuGroup(
-              items: [
-                MenuItem(
-                  icon: Icons.delete_sweep_outlined,
-                  label: 'plugins_history_clear'.tr(),
-                  onTap: () => ref
-                      .read(pluginHistoryProvider(pluginId).notifier)
-                      .clear(),
-                ),
-              ],
-            ),
-        ],
+        ),
       ),
     );
   }
