@@ -67,4 +67,17 @@ Update this block at meaningful checkpoints, especially before switching tools. 
 | Device checks | No Android device connected. Interactive Windows app and live provider requests untested. U1a keyboard and clipboard checks still pending. |
 | Next action | Verify #37 against origin/main. If open, check the latest CI run before squash merge. Once merged, reconcile U1b in both trackers in the next authorized tracking update. Leave concurrent batches to their owners. |
 
+### U1d handoff (Antigravity)
+
+| Field | Current state |
+|---|---|
+| Batch and owner | U1d only · Antigravity |
+| Branch, worktree, base and PR | `feat/u1d-instant-message-edits` · `Glaze-R-worktrees/u1d-instant-message-edits` · base `3ab9344f` (#36) · [Glaze-R #39](https://github.com/RafiHDW/Glaze-R/pull/39) (draft) |
+| Changed files | `lib/features/chat/controllers/chat_message_ops_controller.dart`, `lib/features/chat/chat_session_service.dart`, `assets/translations/en.json`, `assets/translations/ru.json`, `test/chat_message_edit_outcome_test.dart`, `docs/UPSTREAM_SYNC.md`, `docs/plans/GLAZE_R_UPSTREAM.md` |
+| Completed and adaptations | Ported `hydall/Glaze` #920 (`8ab0ff96`): optimistic edit paint + immediate editor close, queued durable commit on `ChatSessionWriteQueue`, post-regex session/index guard, safe rollback with visible error toast (`error_edit_message_failed`), and Glaze-R cache-safe rollback (`ChatSessionService.restoreCacheIfSame`) across session switches. Added 18 deterministic regression tests. Code committed in `5c0c1b72`. |
+| Local verification | `test/chat_message_edit_outcome_test.dart` 18/18 passed; focused U1a/chat Flutter tests 254/254 passed; `agent_ops_localization_contract_test.dart` 1/1 passed after generating `locale_keys.g.dart`; `flutter analyze --no-fatal-infos --no-fatal-warnings` 0 errors (17 pre-existing nonfatal findings); full `flutter test` 5,018 passed, 93 skipped, with only the 2 known Windows `backup_secrets_test.dart` file-lock teardown failures (`errno 32`); WebView Playwright suite 355/355 passed (`npm ci`, `npx playwright install chromium`, `npm test`); `git diff --check` passed. |
+| CI and blockers | Waiting for CI on [Glaze-R #39](https://github.com/RafiHDW/Glaze-R/pull/39) and merge gate: do not merge until both U1b and U1c are merged into `origin/main`. |
+| Device checks | Android device and interactive Windows app manual checks untested in this environment. |
+| Next action | Monitor CI on #39 and merge status of U1b and U1c; once both merge into `origin/main`, incorporate `origin/main`, re-verify (including U1a regressions), wait for green CI, mark #39 ready and squash-merge. |
+
 When resuming, replace these values with the agent, branch, checkout location or worktree name, base SHA, PR link, changed files, pending edits, commands and outcomes, failures and one concrete next step. Keep machine-specific secrets out of the public record.
