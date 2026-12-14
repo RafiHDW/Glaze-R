@@ -112,6 +112,16 @@ class AppDatabase extends _$AppDatabase {
   @override
   int get schemaVersion => 147;
 
+  /// SQLite triggers keep the previews in step with the chats; drift cannot see
+  /// those writes, so streams over the previews are told here.
+  @override
+  StreamQueryUpdateRules get streamUpdateRules => StreamQueryUpdateRules([
+    WritePropagation(
+      on: TableUpdateQuery.onTable(chatSessions),
+      result: [TableUpdate.onTable(chatSessionPreviews)],
+    ),
+  ]);
+
   @override
   MigrationStrategy get migration => MigrationStrategy(
     // This repairs stored values within the existing schema. SQLite's storage

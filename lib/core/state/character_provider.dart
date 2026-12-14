@@ -120,6 +120,12 @@ final characterSessionCountsProvider =
       (ref) => ref.read(chatRepoProvider).watchSessionCountsByCharacter(),
     );
 
+/// Last chat time per character id, for the "Last chat" order of the lists that
+/// sort in memory (folders, Favorites, search). Never-chatted ids are absent.
+final characterLastChatProvider = StreamProvider.autoDispose<Map<String, int>>(
+  (ref) => ref.read(chatRepoProvider).watchLastChatAtByCharacter(),
+);
+
 final infiniteCharactersProvider =
     AsyncNotifierProvider.family<
       InfiniteCharactersNotifier,

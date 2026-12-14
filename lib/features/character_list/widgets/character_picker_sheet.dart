@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/models/character.dart';
-import '../../../core/state/character_folder_provider.dart';
 import '../../../core/state/character_provider.dart';
 import '../../../shared/theme/app_colors.dart';
 import '../../../shared/widgets/glaze_sheet.dart';
@@ -12,9 +11,12 @@ import '../../../shared/widgets/picker_search_field.dart';
 import '../../../shared/widgets/sheet_view.dart';
 import '../character_sort.dart';
 import '../filtered_characters_provider.dart';
-import 'character_folders_section.dart';
+import '../library_tabs_provider.dart';
 import 'character_grid.dart';
 import 'character_variations_sheet.dart';
+import 'library_message.dart';
+import 'library_sort_sheet.dart';
+import 'library_tab_bar.dart';
 
 /// What a tap on a card with several variations picks.
 enum CharacterPickTarget {
@@ -27,8 +29,8 @@ enum CharacterPickTarget {
   variation,
 }
 
-/// Opens the library — the same cards, folders, search, filters and sorting
-/// as the main My Characters screen — to pick one character for a binding.
+/// Opens the library — the same covers, tabs, search, filter and sorting
+/// as the Characters screen — to pick one character for a binding.
 ///
 /// [excludedIds] are already bound: group ids for [CharacterPickTarget.group],
 /// character ids for [CharacterPickTarget.variation] (a group stays listed
@@ -71,13 +73,9 @@ class CharacterPickerSheet extends ConsumerStatefulWidget {
 }
 
 class _CharacterPickerSheetState extends ConsumerState<CharacterPickerSheet> {
-  // Same defaults as the main screen, so the picker opens in the order the
-  // library is usually seen in.
-  SortType _sortBy = SortType.date;
-  SortDir _sortDir = SortDir.desc;
-  bool _favOnly = false;
+  LibraryView _view = const LibraryView();
   String _search = '';
-  String? _folderId;
+  String _tabId = kAllCharactersTabId;
   final TextEditingController _searchCtrl = TextEditingController();
 
   @override
@@ -86,43 +84,37 @@ class _CharacterPickerSheetState extends ConsumerState<CharacterPickerSheet> {
     super.dispose();
   }
 
-  CharacterQuery get _query => CharacterQuery(
-    search: _search,
-    favOnly: _folderId == kFavoritesFolderId || _favOnly,
-    sortBy: _sortBy,
-    sortDir: _sortDir,
-    folderId: _folderId == kFavoritesFolderId ? null : _folderId,
-  );
-
-  String _groupIdOf(Character c) =>
-      c.variantGroupId.isEmpty ? c.id : c.variantGroupId;
-
   /// Drops cards that have nothing left to bind.
   List<Character> _available(List<Character> cards, List<Character> all) {
     final excluded = widget.excludedIds;
     if (excluded.isEmpty) return cards;
     if (widget.target == CharacterPickTarget.group) {
-      return cards.where((c) => !excluded.contains(_groupIdOf(c))).toList();
+      return cards
+          .where((c) => !excluded.contains(characterGroupId(c)))
+          .toList();
     }
     final freeGroups = <String>{
       for (final c in all)
-        if (!excluded.contains(c.id)) _groupIdOf(c),
+        if (!excluded.contains(c.id)) characterGroupId(c),
     };
-    return cards.where((c) => freeGroups.contains(_groupIdOf(c))).toList();
+    return cards
+        .where((c) => freeGroups.contains(characterGroupId(c)))
+        .toList();
   }
 
   Future<void> _onPick(Character card) async {
     final nav = Navigator.of(context, rootNavigator: true);
     if (widget.target == CharacterPickTarget.variation) {
       final all = ref.read(charactersProvider).value ?? const <Character>[];
-      final groupId = _groupIdOf(card);
+      final groupId = characterGroupId(card);
       final free = all
           .where(
             (c) =>
-                _groupIdOf(c) == groupId && !widget.excludedIds.contains(c.id),
+                characterGroupId(c) == groupId &&
+                !widget.excludedIds.contains(c.id),
           )
           .toList();
-      final siblings = all.where((c) => _groupIdOf(c) == groupId).length;
+      final siblings = all.where((c) => characterGroupId(c) == groupId).length;
       if (siblings > 1) {
         // One free variation left: nothing to choose between.
         final picked = free.length == 1
@@ -147,88 +139,84 @@ class _CharacterPickerSheetState extends ConsumerState<CharacterPickerSheet> {
     nav.pop(card);
   }
 
-  String? _folderTitle() {
-    final id = _folderId;
-    if (id == null) return null;
-    if (id == kFavoritesFolderId) return 'section_favorites'.tr();
-    final folders = ref.watch(characterFoldersProvider).value ?? const [];
-    return folders.where((f) => f.id == id).firstOrNull?.name;
-  }
-
   @override
   Widget build(BuildContext context) {
-    final folderTitle = _folderTitle();
+    // Our Picks are not in the library yet, so there is nothing to bind.
+    final tabs = [
+      for (final t in ref.watch(libraryTabsProvider))
+        if (!t.isPicks) t,
+    ];
+    final tab = tabs.where((t) => t.id == _tabId).firstOrNull ?? tabs.first;
     return SheetView(
-      title: folderTitle ?? widget.title,
-      showBack: _folderId != null,
-      onBack: _folderId != null ? () => setState(() => _folderId = null) : null,
+      title: widget.title,
       // Opens nearly full height: the list is the whole point of the sheet.
       collapsedFraction: 0.92,
-      headerBottom: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-        child: PickerSearchField(
-          controller: _searchCtrl,
-          hint: 'search_characters'.tr(),
-          onChanged: (v) => setState(() => _search = v.trim()),
+      actions: [
+        SheetViewAction(
+          icon: const Icon(Icons.filter_list_rounded),
+          tooltip: 'library_sort_filter'.tr(),
+          color: _view.favOnly ? context.cs.primary : null,
+          onPressed: () => showLibrarySortSheet(
+            context,
+            view: _view,
+            showFavoritesFilter: !tab.isFavorites,
+            onChanged: (view) => setState(() => _view = view),
+          ),
         ),
+      ],
+      headerBottom: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: PickerSearchField(
+              controller: _searchCtrl,
+              hint: 'search_characters'.tr(),
+              onChanged: (v) => setState(() => _search = v.trim()),
+            ),
+          ),
+          LibraryTabBar(
+            tabs: tabs,
+            activeIndex: tabs.indexOf(tab),
+            onSelected: (t) => setState(() => _tabId = t.id),
+          ),
+        ],
       ),
-      body: Builder(builder: (context) => _buildBody(context)),
+      body: Builder(builder: (context) => _buildBody(context, tab)),
     );
   }
 
-  Widget _buildBody(BuildContext context) {
+  Widget _buildBody(BuildContext context, LibraryTab tab) {
     final inset = MediaQuery.paddingOf(context);
     final charsAsync = ref.watch(charactersProvider);
     if (charsAsync.isLoading && !charsAsync.hasValue) {
       return Center(child: GlazeSpinner(color: context.cs.primary));
     }
-    final all = charsAsync.value ?? const <Character>[];
     final cards = _available(
-      ref.watch(filteredCharactersProvider(_query)),
-      all,
+      ref.watch(
+        filteredCharactersProvider(libraryQuery(tab, _view, search: _search)),
+      ),
+      charsAsync.value ?? const [],
     );
-
-    final atRoot = _folderId == null;
-    final showFolders = atRoot && _search.isEmpty && !_favOnly;
-    final hasFavorites = all.any((c) => c.fav);
-
     return CharacterGrid(
       characters: cards,
-      totalCount: cards.length,
-      sortBy: _sortBy,
-      sortDir: _sortDir,
       topPadding: inset.top,
       bottomPadding: inset.bottom + 20,
-      favOnly: _folderId == kFavoritesFolderId ? false : _favOnly,
-      onFavOnlyToggle: _folderId == kFavoritesFolderId
-          ? null
-          : () => setState(() => _favOnly = !_favOnly),
-      onSortDirToggle: () => setState(() {
-        _sortDir = _sortDir == SortDir.asc ? SortDir.desc : SortDir.asc;
-      }),
-      onSortTypeChanged: (t) => setState(() => _sortBy = t),
+      storageId: 'picker/${tab.id}',
       onPick: _onPick,
-      headerSliver: showFolders
-          ? SliverToBoxAdapter(
-              child: CharacterFoldersSection(
-                editable: false,
-                showFavorites: hasFavorites,
-                onOpenFavorites: () =>
-                    setState(() => _folderId = kFavoritesFolderId),
-                onOpenFolder: (id) => setState(() => _folderId = id),
-              ),
-            )
-          : null,
-      emptyState: cards.isEmpty
-          ? Center(
-              child: Text(
-                _folderId != null && _search.isEmpty && !_favOnly
-                    ? 'folder_empty'.tr()
-                    : 'no_characters'.tr(),
-                style: TextStyle(color: context.cs.onSurfaceVariant),
-              ),
-            )
-          : null,
+      emptyState: LibraryMessage(
+        icon: _search.isEmpty
+            ? Icons.folder_open_rounded
+            : Icons.search_off_rounded,
+        title:
+            (_search.isNotEmpty
+                    ? 'no_results'
+                    : tab.folder != null && !_view.favOnly
+                    ? 'folder_empty'
+                    : 'no_characters')
+                .tr(),
+      ),
     );
   }
 }

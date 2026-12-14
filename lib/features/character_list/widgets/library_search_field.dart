@@ -1,0 +1,129 @@
+import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/material.dart';
+
+import '../../../shared/theme/app_colors.dart';
+
+/// Library search in the app bar, in the title's place.
+class LibrarySearchField extends StatelessWidget {
+  final TextEditingController controller;
+  final FocusNode focusNode;
+  final ValueChanged<String> onChanged;
+
+  const LibrarySearchField({
+    super.key,
+    required this.controller,
+    required this.focusNode,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      controller: controller,
+      focusNode: focusNode,
+      onChanged: onChanged,
+      textInputAction: TextInputAction.search,
+      cursorColor: context.cs.primary,
+      style: TextStyle(color: context.cs.onSurface, fontSize: 18),
+      decoration: InputDecoration(
+        isDense: true,
+        filled: false,
+        border: InputBorder.none,
+        enabledBorder: InputBorder.none,
+        focusedBorder: InputBorder.none,
+        hintText: 'search_characters'.tr(),
+        hintStyle: TextStyle(color: context.cs.onSurfaceVariant, fontSize: 18),
+      ),
+    );
+  }
+}
+
+/// Library search under the app's own title bar (Windows): always open, edge to
+/// edge, with a line under it, like the sidebar's dialog search.
+class LibrarySearchStrip extends StatelessWidget {
+  final TextEditingController controller;
+  final FocusNode focusNode;
+  final ValueChanged<String> onChanged;
+  final VoidCallback onClear;
+
+  const LibrarySearchStrip({
+    super.key,
+    required this.controller,
+    required this.focusNode,
+    required this.onChanged,
+    required this.onClear,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final textStyle = Theme.of(context).textTheme.bodyMedium;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // The field's own fill only spans its line of text, leaving a darker
+        // band under it; the strip carries the fill edge to edge instead.
+        ColoredBox(
+          color:
+              Theme.of(context).inputDecorationTheme.fillColor ??
+              context.cs.surfaceContainerHighest,
+          child: SizedBox(
+            height: 40,
+            child: ValueListenableBuilder<TextEditingValue>(
+              valueListenable: controller,
+              // Sized by its own even padding, like the sidebar's dialog
+              // search, and centred as a whole: stretched to the strip, the
+              // field left its text sitting high.
+              builder: (context, value, _) => Center(
+                child: TextField(
+                  controller: controller,
+                  focusNode: focusNode,
+                  onChanged: onChanged,
+                  textInputAction: TextInputAction.search,
+                  cursorColor: context.cs.primary,
+                  style: textStyle,
+                  decoration: InputDecoration(
+                    isDense: true,
+                    filled: false,
+                    hintText: 'search_characters'.tr(),
+                    hintStyle: textStyle?.copyWith(
+                      color: context.cs.onSurfaceVariant,
+                    ),
+                    // Lines the loupe up with the grid's 16px gutter.
+                    prefixIcon: Padding(
+                      padding: const EdgeInsets.only(left: 16, right: 10),
+                      child: Icon(
+                        Icons.search_rounded,
+                        size: 18,
+                        color: context.cs.primary,
+                      ),
+                    ),
+                    prefixIconConstraints: const BoxConstraints(),
+                    suffixIcon: value.text.isEmpty
+                        ? null
+                        : IconButton(
+                            icon: const Icon(Icons.close_rounded, size: 16),
+                            padding: EdgeInsets.zero,
+                            onPressed: onClear,
+                          ),
+                    // Kept within the strip, so clearing never resizes it.
+                    suffixIconConstraints: const BoxConstraints.tightFor(
+                      width: 40,
+                      height: 32,
+                    ),
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    disabledBorder: InputBorder.none,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        Divider(height: 1, color: context.cs.outlineVariant),
+      ],
+    );
+  }
+}

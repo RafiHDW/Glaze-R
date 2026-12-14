@@ -37,13 +37,7 @@ class CharacterQuery {
       other.folderId == folderId;
 
   @override
-  int get hashCode => Object.hash(
-    search,
-    favOnly,
-    sortBy,
-    sortDir,
-    folderId,
-  );
+  int get hashCode => Object.hash(search, favOnly, sortBy, sortDir, folderId);
 }
 
 /// Filtered + sorted characters for a [CharacterQuery]. Depends on
@@ -67,7 +61,10 @@ final filteredCharactersProvider = Provider.autoDispose
       }
 
       final result = list.where((g) => _passes(q, g)).toList();
-      _sort(result, q);
+      final lastChats = q.sortBy == SortType.lastChat
+          ? ref.watch(characterLastChatProvider).value ?? const <String, int>{}
+          : const <String, int>{};
+      _sort(result, q, lastChats);
       return [for (final g in result) g.rep];
     });
 
@@ -83,9 +80,11 @@ class GroupView {
   final Set<String> tags;
   final bool fav;
   final List<String> variantNames;
+  final List<String> memberIds;
 
   const GroupView({
     required this.rep,
+    required this.memberIds,
     required this.tags,
     required this.fav,
     required this.variantNames,
@@ -98,8 +97,7 @@ class GroupView {
 List<GroupView> _collapseGroups(List<Character> all) {
   final groups = <String, List<Character>>{};
   for (final c in all) {
-    final gid = c.variantGroupId.isEmpty ? c.id : c.variantGroupId;
-    groups.putIfAbsent(gid, () => <Character>[]).add(c);
+    groups.putIfAbsent(characterGroupId(c), () => <Character>[]).add(c);
   }
   final views = <GroupView>[];
   for (final members in groups.values) {
@@ -120,6 +118,7 @@ List<GroupView> _collapseGroups(List<Character> all) {
     views.add(
       GroupView(
         rep: members.first,
+        memberIds: [for (final m in members) m.id],
         tags: tags,
         fav: fav,
         variantNames: variantNames,
@@ -146,29 +145,35 @@ bool _passes(CharacterQuery q, GroupView g) {
   return true;
 }
 
-String _displayNameOf(Character c) {
-  final displayName = c.displayName?.trim();
-  return (displayName != null && displayName.isNotEmpty) ? displayName : c.name;
-}
-
-void _sort(List<GroupView> list, CharacterQuery q) {
-  // lastChat ordering isn't available client-side here; fall back to name.
-  final effectiveSort = q.sortBy == SortType.lastChat
-      ? SortType.name
-      : q.sortBy;
+void _sort(List<GroupView> list, CharacterQuery q, Map<String, int> lastChats) {
+  // A group was last used when any of its variations was.
+  final lastChatOf = <String, int>{};
+  for (final g in list) {
+    for (final id in g.memberIds) {
+      final at = lastChats[id];
+      if (at != null && at > (lastChatOf[g.rep.id] ?? -1)) {
+        lastChatOf[g.rep.id] = at;
+      }
+    }
+  }
   list.sort((ga, gb) {
     // Group-wide fav, so a favorite on any variation floats its card to the top.
     if (ga.fav != gb.fav) return ga.fav ? -1 : 1;
     final a = ga.rep, b = gb.rep;
-    final cmp = switch (effectiveSort) {
-      SortType.name => _displayNameOf(
-        a,
-      ).toLowerCase().compareTo(_displayNameOf(b).toLowerCase()),
-      SortType.date => a.createdAt.compareTo(b.createdAt),
-      SortType.lastChat => _displayNameOf(
-        a,
-      ).toLowerCase().compareTo(_displayNameOf(b).toLowerCase()),
-    };
+    final int cmp;
+    switch (q.sortBy) {
+      case SortType.name:
+        cmp = characterDisplayName(
+          a,
+        ).toLowerCase().compareTo(characterDisplayName(b).toLowerCase());
+      case SortType.date:
+        cmp = a.createdAt.compareTo(b.createdAt);
+      case SortType.lastChat:
+        final atA = lastChatOf[a.id], atB = lastChatOf[b.id];
+        // Never chatted goes last in both directions, as in the paged query.
+        if ((atA == null) != (atB == null)) return atA == null ? 1 : -1;
+        cmp = (atA ?? 0).compareTo(atB ?? 0);
+    }
     if (cmp != 0) return q.sortDir == SortDir.desc ? -cmp : cmp;
     return a.id.compareTo(b.id);
   });

@@ -31,6 +31,10 @@ class CharacterSelectionNotifier extends Notifier<CharacterSelectionState> {
         : CharacterSelectionState(active: true, ids: next);
   }
 
+  /// Replaces the selection, leaving selection mode when [ids] is empty.
+  void replace(Set<String> ids) =>
+      state = CharacterSelectionState(active: ids.isNotEmpty, ids: ids);
+
   void clear() => state = const CharacterSelectionState();
 }
 
