@@ -28,6 +28,10 @@ class ChatHeader extends ConsumerWidget {
   /// Sits right after the name / session text (the desktop search toggle).
   final Widget? trailing;
 
+  /// Gives the name all the room there is and puts [trailing] at the far end,
+  /// beside the header's other actions.
+  final bool expand;
+
   const ChatHeader({
     super.key,
     required this.character,
@@ -36,6 +40,7 @@ class ChatHeader extends ConsumerWidget {
     this.onTapAvatar,
     this.compact = false,
     this.trailing,
+    this.expand = false,
   });
 
   @override
@@ -142,65 +147,76 @@ class ChatHeader extends ConsumerWidget {
       );
     }
 
-    return Row(
-      // With a trailing widget the block hugs its content, so it has a width
-      // of its own that the desktop search field can take over.
-      mainAxisSize: trailing == null ? MainAxisSize.max : MainAxisSize.min,
-      children: [
-        MouseRegion(
-          cursor: SystemMouseCursors.click,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: onTapAvatar,
-            child: avatar,
-          ),
-        ),
-        const SizedBox(width: 10),
-        // With a trailing widget the text block only takes its own width, so
-        // the trailing one lands right after the session line.
-        Flexible(
-          fit: trailing == null ? FlexFit.tight : FlexFit.loose,
-          child: MouseRegion(
-            cursor: SystemMouseCursors.click,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: onTapInfo,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    character.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: textColor,
-                      fontSize: 16 * scale,
-                      fontWeight: FontWeight.w600,
-                      height: 1.1,
-                      letterSpacing: letterSpacing,
-                    ),
+    final fill = expand || trailing == null;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // A desktop column squeezed between its sidebars keeps the search
+        // toggle; the portrait is the first thing to make room for it.
+        final room = constraints.maxWidth;
+        if (room < 40) return const SizedBox.shrink();
+        return Row(
+          // With a trailing widget the block hugs its content, so it has a width
+          // of its own that the desktop search field can take over.
+          mainAxisSize: fill ? MainAxisSize.max : MainAxisSize.min,
+          children: [
+            if (room >= 110) ...[
+              MouseRegion(
+                cursor: SystemMouseCursors.click,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: onTapAvatar,
+                  child: avatar,
+                ),
+              ),
+              const SizedBox(width: 10),
+            ],
+            // With a trailing widget the text block only takes its own width, so
+            // the trailing one lands right after the session line.
+            Flexible(
+              fit: fill ? FlexFit.tight : FlexFit.loose,
+              child: MouseRegion(
+                cursor: SystemMouseCursors.click,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: onTapInfo,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        character.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: textColor,
+                          fontSize: 16 * scale,
+                          fontWeight: FontWeight.w600,
+                          height: 1.1,
+                          letterSpacing: letterSpacing,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        sessionName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: secondaryColor,
+                          fontSize: 12 * scale,
+                          fontWeight: FontWeight.w400,
+                          height: 1.1,
+                          letterSpacing: letterSpacing,
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    sessionName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: secondaryColor,
-                      fontSize: 12 * scale,
-                      fontWeight: FontWeight.w400,
-                      height: 1.1,
-                      letterSpacing: letterSpacing,
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
-          ),
-        ),
-        ?trailing,
-      ],
+            ?trailing,
+          ],
+        );
+      },
     );
   }
 }

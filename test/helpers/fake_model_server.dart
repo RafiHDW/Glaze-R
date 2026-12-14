@@ -1,0 +1,66 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+/// A chat-completions endpoint on this machine. It answers with whatever the
+/// test writes, one piece at a time, so a reply can be held mid-stream.
+class FakeModelServer {
+  FakeModelServer._(this._server) {
+    _server.listen(_serve);
+  }
+
+  static Future<FakeModelServer> start() async =>
+      FakeModelServer._(await HttpServer.bind(InternetAddress.loopbackIPv4, 0));
+
+  final HttpServer _server;
+  final List<Map<String, dynamic>> requests = [];
+  HttpResponse? _reply;
+
+  String get endpoint => 'http://127.0.0.1:${_server.port}/v1';
+
+  /// The reply now being written has been taken down by the app.
+  bool closedByApp = false;
+
+  Future<void> _serve(HttpRequest request) async {
+    final body = await utf8.decoder.bind(request).join();
+    if (!request.uri.path.endsWith('/chat/completions')) {
+      request.response.statusCode = HttpStatus.notFound;
+      return request.response.close();
+    }
+    requests.add(jsonDecode(body) as Map<String, dynamic>);
+    closedByApp = false;
+    final reply = request.response
+      ..bufferOutput = false
+      ..headers.contentType = ContentType('text', 'event-stream')
+      ..write(': open\n\n');
+    unawaited(
+      reply.done.then<void>((_) {}, onError: (_) {}).whenComplete(() {
+        if (identical(_reply, reply)) closedByApp = true;
+      }),
+    );
+    _reply = reply;
+  }
+
+  void write(String text) => _reply!.write(
+    'data: ${jsonEncode({
+      'choices': [
+        {
+          'index': 0,
+          'delta': {'content': text},
+        },
+      ],
+    })}\n\n',
+  );
+
+  Future<void> finish() async {
+    final reply = _reply!;
+    _reply = null;
+    reply.write(
+      'data: {"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}\n\n'
+      'data: [DONE]\n\n',
+    );
+    await reply.close();
+  }
+
+  Future<void> stop() => _server.close(force: true);
+}

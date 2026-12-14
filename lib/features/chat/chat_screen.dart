@@ -73,6 +73,7 @@ import 'widgets/chat_chrome_layout.dart';
 import 'widgets/chat_drawer_panel.dart';
 import 'widgets/chat_header.dart';
 import 'widgets/chat_input_bar.dart';
+import 'widgets/chat_load_error.dart';
 import 'widgets/chat_page_header.dart';
 import 'widgets/chat_quick_switchers.dart';
 import 'widgets/context_coverage_card.dart';
@@ -506,13 +507,16 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
         ? activeApi.model!
         : 'tab_api'.tr();
 
-    final actions = [
+    final flatChrome = preset.usesSolidSurfaces;
+    final flatHeader = !externalHeader && (desktop || flatChrome);
+    List<Widget> switchers({required bool iconOnly}) => [
       ChatHeaderSwitchPill(
         icon: Icons.description_outlined,
         label: activePresetName,
         tooltip: '${'tab_presets'.tr()}: $activePresetName',
-        iconOnly: !desktop,
+        iconOnly: iconOnly,
         inTitleBar: externalHeader,
+        flat: flatHeader && iconOnly,
         onTap: () => unawaited(
           showChatPresetSwitcher(
             context,
@@ -522,28 +526,32 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
           ),
         ),
       ),
-      if (desktop && !externalHeader) const SizedBox(width: 6),
+      if (!iconOnly && !externalHeader) const SizedBox(width: 6),
       ChatHeaderSwitchPill(
         icon: Icons.cloud_outlined,
         label: activeApiName,
         tooltip: '${'tab_api'.tr()}: $activeApiName',
-        iconOnly: !desktop,
+        iconOnly: iconOnly,
         inTitleBar: externalHeader,
+        flat: flatHeader && iconOnly,
         onTap: () =>
             unawaited(showChatApiSwitcher(context, ref, charId: charId)),
       ),
     ];
+    final actions = switchers(iconOnly: !desktop);
     final headerTitle = character == null
-        ? Text(title)
+        ? Text(title, maxLines: 1, overflow: TextOverflow.ellipsis)
         : ChatHeaderSearch(
             search: _search,
             charId: charId,
             mobile: !desktop,
             inTitleBar: externalHeader,
+            flat: flatHeader,
             headerBuilder: (toggle) => ChatHeader(
               character: character,
               sessionName: sessionName,
               compact: externalHeader,
+              expand: flatHeader,
               trailing: toggle,
               onTapInfo: () => unawaited(_showCharacterCard(charId)),
               onTapAvatar: avatarPath != null && avatarPath.isNotEmpty
@@ -560,6 +568,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
             onBack: _handleBack,
             title: headerTitle,
             actions: actions,
+            compactActions: desktop ? switchers(iconOnly: true) : null,
+            flat: flatChrome,
           );
 
     Widget withoutMessages(Widget child) => Stack(
@@ -573,8 +583,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
 
     final body = chatStateAsync.when(
       loading: () => withoutMessages(const Center(child: GlazeSpinner())),
-      error: (e, _) =>
-          withoutMessages(Center(child: Text('${'title_error'.tr()}: $e'))),
+      error: (e, _) => withoutMessages(
+        ChatLoadError(
+          error: e,
+          onRetry: () => ref.invalidate(chatProvider(charId)),
+        ),
+      ),
       data: (state) {
         // The index comparison only gates the INITIAL navigation to a
         // requested session (deep link / history open). Once that initial
@@ -983,6 +997,7 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
     required bool desktop,
     required bool editingMessage,
     required bool batterySaver,
+    required EdgeInsets sideInsets,
   }) {
     final session = widget.state.session;
     final notifier = ref.read(chatProvider(widget.charId).notifier);
@@ -991,6 +1006,7 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
       key: ValueKey(session?.id),
       focusNode: widget.drawerCtrl.inputFocus,
       batterySaver: batterySaver,
+      sideInsets: sideInsets,
       blurViaWebView: widget.blurChrome,
       charId: widget.charId,
       initialDraft: session?.draft ?? '',
@@ -1509,8 +1525,12 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
     final safeTop = MediaQuery.paddingOf(context).top;
     final sidePadding = MediaQuery.paddingOf(context);
     final desktop = isDesktopLayout(context);
+    final flatChrome = preset.usesSolidSurfaces;
     final messageListTop = widget.header != null
-        ? (_headerHeight > 0 ? _headerHeight : safeTop + 48)
+        ? (_headerHeight > 0
+              ? _headerHeight
+              : safeTop +
+                    (desktop || flatChrome ? ChatPageHeader.barHeight : 48))
         : safeTop + widget.externalHeaderInset;
 
     final bgBlur = preset.bgBlur > 0 ? preset.bgBlur : 0.0;
@@ -1636,6 +1656,10 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
           _lastMessageListBottom = insets.messageBottom;
           _lastNonScrollingInset = insets.nonScrolling;
           final gutter = ChatColumnScope.maybeOf(context)?.gutter ?? 0;
+          final composerSides = EdgeInsets.only(
+            left: math.max(gutter, sidePadding.left),
+            right: math.max(gutter, sidePadding.right),
+          );
           final showScrollBtn =
               _showScrollToBottom &&
               !widget.search.showSearch &&
@@ -2118,6 +2142,16 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
                       },
                     ),
                   ),
+                // The strip under the composer bar: the gesture inset, and what
+                // the drawer and keyboard have yet to cover as they move.
+                if (flatChrome && insets.overlayBottom > 0)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    height: insets.overlayBottom,
+                    child: ColoredBox(color: context.cs.surfaceContainer),
+                  ),
                 if (renderDrawer)
                   Positioned(
                     left: sidePadding.left,
@@ -2137,8 +2171,8 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
                     ),
                   ),
                 Positioned(
-                  left: math.max(gutter, sidePadding.left),
-                  right: math.max(gutter, sidePadding.right),
+                  left: flatChrome ? 0 : composerSides.left,
+                  right: flatChrome ? 0 : composerSides.right,
                   bottom: insets.overlayBottom,
                   child: AbsorbPointer(
                     absorbing: widget.busy,
@@ -2167,6 +2201,9 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
                               desktop: desktop,
                               editingMessage: isEditingMessage,
                               batterySaver: batterySaver,
+                              sideInsets: flatChrome
+                                  ? composerSides
+                                  : EdgeInsets.zero,
                             ),
                           ),
                         ),

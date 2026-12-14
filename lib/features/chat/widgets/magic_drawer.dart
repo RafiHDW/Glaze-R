@@ -251,12 +251,7 @@ class _MagicDrawerPanelState extends ConsumerState<MagicDrawerPanel> {
         .where((id) => !pinnedIds.contains(id))
         .map((id) => defs.where((item) => item.id == id).firstOrNull)
         .whereType<MagicDrawerItemDef>()
-        .map(
-          (def) => MagicDrawerCardItem(
-            def: def,
-            status: _statusFor(def.id),
-          ),
-        )
+        .map((def) => MagicDrawerCardItem(def: def, status: _statusFor(def.id)))
         .toList();
     return list;
   }
@@ -306,9 +301,9 @@ class _MagicDrawerPanelState extends ConsumerState<MagicDrawerPanel> {
   }
 
   Future<void> _showAddItemSheet() async {
-    final available = _visibleItems(context)
-        .where((item) => !_itemIds.contains(item.id))
-        .toList();
+    final available = _visibleItems(
+      context,
+    ).where((item) => !_itemIds.contains(item.id)).toList();
     if (available.isEmpty) return;
 
     await GlazeBottomSheet.show<MagicDrawerItemDef>(
@@ -406,22 +401,25 @@ class _MagicDrawerPanelState extends ConsumerState<MagicDrawerPanel> {
 
     final scrollable = RawScrollbar(
       controller: _scrollController,
-      padding: const EdgeInsets.only(top: kDrawerContentTopInset),
+      padding: EdgeInsets.only(top: drawerContentTopInset(context)),
       thickness: 3,
       radius: const Radius.circular(3),
-      thumbColor: Colors.white24,
+      thumbColor: magicDrawerInk(context).withValues(alpha: 0.24),
       child: ScrollConfiguration(
         behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
         child: LayoutBuilder(
           builder: (context, constraints) {
             final itemWidth = list
                 ? constraints.maxWidth
-                : (constraints.maxWidth - 24 - 12) / 3;
+                : magicCardWidth(
+                    constraints.maxWidth,
+                    magicCardColumns(context),
+                  );
             return SingleChildScrollView(
               controller: _scrollController,
               padding: EdgeInsets.fromLTRB(
                 list ? 0 : 12,
-                kDrawerContentTopInset,
+                drawerContentTopInset(context),
                 list ? 0 : 12,
                 16 + MediaQuery.of(context).padding.bottom,
               ),
@@ -455,7 +453,7 @@ class _MagicDrawerPanelState extends ConsumerState<MagicDrawerPanel> {
     required double itemWidth,
   }) {
     return MagicCardGrid(
-      columns: list ? 1 : 3,
+      columns: list ? 1 : magicCardColumns(context),
       runSpacing: list ? 0 : 8,
       cells: [
         ...List.generate(items.length, (index) {
@@ -518,10 +516,7 @@ class _MagicDrawerPanelState extends ConsumerState<MagicDrawerPanel> {
                     listRow: list,
                     child: card,
                   ),
-                  childWhenDragging: Opacity(
-                    opacity: 0.25,
-                    child: card,
-                  ),
+                  childWhenDragging: Opacity(opacity: 0.25, child: card),
                   child: card,
                 );
               },
@@ -547,10 +542,7 @@ class _MagicDrawerPanelState extends ConsumerState<MagicDrawerPanel> {
         if (canAdd)
           SizedBox(
             width: itemWidth,
-            child: AddMagicCard(
-              onTap: _showAddItemSheet,
-              listRow: list,
-            ),
+            child: AddMagicCard(onTap: _showAddItemSheet, listRow: list),
           ),
       ],
     );

@@ -1,0 +1,271 @@
+import 'package:flutter/material.dart';
+
+import '../../../shared/theme/app_colors.dart';
+import '../../../shared/theme/surface_colors.dart';
+import '../../../shared/widgets/glass_surface.dart';
+import 'action_glyph.dart';
+import 'chat_blur_region_tracker.dart';
+
+/// One button of the composer's row. On the [flat] bar of the built-in themes
+/// it is a bare icon that fills in while [active]; over a wallpaper it stays
+/// the floating glass circle imported themes were made with.
+class ComposerActionButton extends StatefulWidget {
+  final IconData icon;
+  final String label;
+
+  /// Short text token drawn in place of [icon] for the insert actions.
+  final String? glyph;
+  final VoidCallback? onTap;
+  final Color? color;
+
+  /// What the button opens is open: the drawer, the guidance field.
+  final bool active;
+  final bool flat;
+  final bool batterySaver;
+
+  /// Set on the buttons that float directly over the chat WebView (the bottom
+  /// row); buttons nested inside an already-blurred pill leave it null. Where
+  /// the blur is mirrored into the page, it is also the id of this button's
+  /// region (see [BlurRegionTracker]).
+  final String? blurRegionId;
+
+  /// True while the chrome's blur is mirrored into the WebView instead of
+  /// being drawn here — then a floating button drops its own blur pass and
+  /// registers its rect instead.
+  final bool blurViaWebView;
+
+  /// Backdrop capture shared with the rest of the floating chrome. Only for
+  /// buttons that float over the body ([blurRegionId] set): one nested inside
+  /// a pill is painted over that pill's own blur and cannot share a capture
+  /// taken before it.
+  final BackdropKey? backdropKey;
+
+  const ComposerActionButton({
+    super.key,
+    required this.icon,
+    required this.label,
+    this.glyph,
+    this.onTap,
+    this.color,
+    this.active = false,
+    this.flat = false,
+    this.batterySaver = false,
+    this.blurRegionId,
+    this.blurViaWebView = true,
+    this.backdropKey,
+  });
+
+  @override
+  State<ComposerActionButton> createState() => _ComposerActionButtonState();
+}
+
+class _ComposerActionButtonState extends State<ComposerActionButton>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _press;
+  late final Animation<double> _scale;
+
+  @override
+  void initState() {
+    super.initState();
+    _press = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 80),
+      reverseDuration: const Duration(milliseconds: 150),
+    );
+    _scale = Tween<double>(
+      begin: 1.0,
+      end: 0.82,
+    ).animate(CurvedAnimation(parent: _press, curve: Curves.easeOut));
+  }
+
+  @override
+  void dispose() {
+    _press.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final floating = widget.blurRegionId != null;
+    final still =
+        widget.batterySaver || MediaQuery.disableAnimationsOf(context);
+    final btn = Tooltip(
+      message: widget.label,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: GestureDetector(
+          onTap: widget.onTap,
+          onTapDown: (widget.onTap != null && !still)
+              ? (_) => _press.forward()
+              : null,
+          onTapUp: (widget.onTap != null && !still)
+              ? (_) => _press.reverse()
+              : null,
+          onTapCancel: (widget.onTap != null && !still)
+              ? () => _press.reverse()
+              : null,
+          child: ScaleTransition(
+            scale: _scale,
+            child: widget.flat ? _flat(context, still) : _glass(floating),
+          ),
+        ),
+      ),
+    );
+    final regionId = widget.blurRegionId;
+    if (widget.flat || regionId == null || !widget.blurViaWebView) return btn;
+    return BlurRegionTracker(id: regionId, radius: 20, child: btn);
+  }
+
+  Widget _flat(BuildContext context, bool still) => AnimatedContainer(
+    duration: still ? Duration.zero : const Duration(milliseconds: 150),
+    width: 44,
+    height: 44,
+    alignment: Alignment.center,
+    decoration: BoxDecoration(
+      color: widget.active
+          ? context.cs.primaryContainer
+          : context.cs.primaryContainer.withValues(alpha: 0),
+      shape: BoxShape.circle,
+    ),
+    child: ActionGlyph(
+      icon: widget.icon,
+      glyph: widget.glyph,
+      color: widget.active
+          ? context.cs.onPrimaryContainer
+          : context.cs.onSurfaceVariant,
+      size: 22,
+    ),
+  );
+
+  Widget _glass(bool floating) => SizedBox.square(
+    dimension: 40,
+    child: GlassSurface(
+      // Only the top-level circle buttons carry a blurRegionId (they float
+      // over the WebView); the ones nested inside the input pill always keep
+      // their own Flutter blur.
+      blurViaWebView: floating && widget.blurViaWebView,
+      backdropKey: floating ? widget.backdropKey : null,
+      borderRadius: BorderRadius.circular(20),
+      style: GlassSurfaceStyle.pill,
+      child: Center(
+        child: ActionGlyph(
+          icon: widget.icon,
+          glyph: widget.glyph,
+          color: widget.color ?? context.cs.primary,
+          size: 20,
+        ),
+      ),
+    ),
+  );
+}
+
+/// Sends, stops, or runs whatever the empty composer's slot is assigned to.
+class ComposerSendButton extends StatefulWidget {
+  final IconData icon;
+  final String label;
+
+  /// Short text token drawn in place of [icon] when the empty composer's slot
+  /// is assigned to an insert action.
+  final String? glyph;
+  final VoidCallback? onTap;
+  final bool batterySaver;
+  final bool sending;
+  final bool stopping;
+
+  const ComposerSendButton({
+    super.key,
+    required this.icon,
+    required this.sending,
+    required this.stopping,
+    required this.label,
+    this.glyph,
+    this.onTap,
+    this.batterySaver = false,
+  });
+
+  @override
+  State<ComposerSendButton> createState() => _ComposerSendButtonState();
+}
+
+class _ComposerSendButtonState extends State<ComposerSendButton>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _press;
+  late final Animation<double> _scale;
+
+  @override
+  void initState() {
+    super.initState();
+    _press = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 80),
+      reverseDuration: const Duration(milliseconds: 150),
+    );
+    _scale = Tween<double>(
+      begin: 1.0,
+      end: 0.82,
+    ).animate(CurvedAnimation(parent: _press, curve: Curves.easeOut));
+  }
+
+  @override
+  void dispose() {
+    _press.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final still =
+        widget.batterySaver || MediaQuery.disableAnimationsOf(context);
+    final button = InkWell(
+      mouseCursor: SystemMouseCursors.click,
+      customBorder: const CircleBorder(),
+      onTap: widget.onTap,
+      onTapDown: still ? null : (_) => _press.forward(),
+      onTapUp: still ? null : (_) => _press.reverse(),
+      onTapCancel: still ? null : () => _press.reverse(),
+      child: ScaleTransition(
+        scale: _scale,
+        child: Container(
+          height: 40,
+          width: 40,
+          decoration: BoxDecoration(
+            color: widget.stopping
+                ? context.cs.errorContainer
+                : widget.sending
+                ? context.surfaces.ctaPrimaryBg
+                : context.cs.primaryContainer,
+            shape: BoxShape.circle,
+          ),
+          child: Center(
+            child: AnimatedSwitcher(
+              duration: still
+                  ? Duration.zero
+                  : const Duration(milliseconds: 200),
+              transitionBuilder: (child, animation) => FadeTransition(
+                opacity: animation,
+                child: ScaleTransition(
+                  scale: Tween<double>(begin: 0.8, end: 1.0).animate(
+                    CurvedAnimation(parent: animation, curve: Curves.easeOut),
+                  ),
+                  child: child,
+                ),
+              ),
+              child: ActionGlyph(
+                key: ValueKey(widget.glyph ?? widget.icon),
+                icon: widget.icon,
+                glyph: widget.glyph,
+                color: widget.stopping
+                    ? context.cs.onErrorContainer
+                    : widget.sending
+                    ? context.surfaces.ctaPrimaryFg
+                    : context.cs.onPrimaryContainer,
+                size: 20,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    return Tooltip(message: widget.label, child: button);
+  }
+}

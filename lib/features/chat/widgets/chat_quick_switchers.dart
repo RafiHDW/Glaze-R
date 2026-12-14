@@ -209,6 +209,9 @@ class ChatHeaderSwitchPill extends StatelessWidget {
   final bool iconOnly;
   final bool inTitleBar;
 
+  /// Sized and coloured like the other icons of the flat header bar.
+  final bool flat;
+
   const ChatHeaderSwitchPill({
     super.key,
     required this.icon,
@@ -217,18 +220,24 @@ class ChatHeaderSwitchPill extends StatelessWidget {
     required this.onTap,
     this.iconOnly = false,
     this.inTitleBar = false,
+    this.flat = false,
   });
 
   @override
   Widget build(BuildContext context) {
     if (iconOnly || inTitleBar) {
       return IconButton(
-        icon: Icon(icon, size: 17),
+        icon: Icon(icon, size: flat ? 22 : 17),
+        color: flat ? Theme.of(context).colorScheme.onSurface : null,
         tooltip: tooltip,
         onPressed: onTap,
         padding: EdgeInsets.zero,
         constraints: BoxConstraints.tightFor(
-          width: iconOnly ? 36 : 32,
+          width: flat
+              ? 40
+              : iconOnly
+              ? 36
+              : 32,
           height: iconOnly ? 40 : 30,
         ),
       );
