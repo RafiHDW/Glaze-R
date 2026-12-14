@@ -17,6 +17,7 @@ class InstalledPlugin {
     this.blockedHosts = const {},
     this.localNetwork = false,
     this.hubSlug,
+    this.hubDeclined = false,
     this.foundInCode = const {},
     this.dataRevision = 0,
     this.suspended = false,
@@ -52,9 +53,16 @@ class InstalledPlugin {
   /// and use unencrypted http/ws.
   final bool localNetwork;
 
-  /// The plugin's page on Tavo's hub when it was installed from there; its
-  /// updates are looked up on the hub.
+  /// Followed Hub page, either from a Hub install or explicit opt-in.
   final String? hubSlug;
+
+  /// An explicit No survives file updates. Dismissal leaves this unset.
+  final bool hubDeclined;
+
+  bool get canOfferHubUpdates =>
+      hubSlug == null &&
+      !hubDeclined &&
+      (manifest.author?.trim().isNotEmpty ?? false);
 
   /// Of a converted package's permissions, those its manifest does not name
   /// and that were read off its scripts instead.
@@ -105,6 +113,8 @@ class InstalledPlugin {
     bool? localNetwork,
     int? dataRevision,
     bool? suspended,
+    String? hubSlug,
+    bool? hubDeclined,
   }) => InstalledPlugin(
     manifest: manifest,
     directory: directory,
@@ -117,7 +127,8 @@ class InstalledPlugin {
     networkHosts: networkHosts == null ? this.networkHosts : networkHosts(),
     blockedHosts: blockedHosts ?? this.blockedHosts,
     localNetwork: localNetwork ?? this.localNetwork,
-    hubSlug: hubSlug,
+    hubSlug: hubSlug ?? this.hubSlug,
+    hubDeclined: hubDeclined ?? this.hubDeclined,
     foundInCode: foundInCode,
     dataRevision: dataRevision ?? this.dataRevision,
     suspended: suspended ?? this.suspended,
@@ -162,5 +173,6 @@ class InstalledPlugin {
     'blockedHosts': blockedHosts.toList(),
     'localNetwork': localNetwork,
     'hub': ?hubSlug,
+    if (hubDeclined) 'hubDeclined': true,
   };
 }

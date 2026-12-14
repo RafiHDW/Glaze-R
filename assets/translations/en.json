@@ -4225,6 +4225,7 @@
   "plugins_hub_open_browser": "Open in the browser",
   "plugins_hub_source": "Tavo Hub",
   "plugins_hub_update_available": "Update available: {version}",
+  "plugins_hub_follow_desc": "Tavo Hub lists {author} as the publisher. Show update notices here? Each update needs your confirmation. Your permissions stay unchanged.",
   "plugins_hub_update_chip": "Update",
   "plugins_more": "More",
   "plugins_description": "Description",

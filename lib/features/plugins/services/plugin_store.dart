@@ -149,6 +149,7 @@ class PluginStore {
           ? {for (final h in blocked) '$h'}
           : const {},
       localNetwork: record['localNetwork'] == true,
+      hubDeclined: record['hubDeclined'] == true,
       hubSlug: record['hub'] is String ? record['hub'] as String : null,
       foundInCode: await _foundInCode(dir, manifest),
     );
@@ -363,6 +364,8 @@ class PluginStore {
           ? existing['localNetwork'] == true
           : false,
       'hub': ?(hubSlug ?? existing?['hub']),
+      if (hubSlug == null && existing?['hubDeclined'] == true)
+        'hubDeclined': true,
     };
     if (existing == null) {
       records.add(record);

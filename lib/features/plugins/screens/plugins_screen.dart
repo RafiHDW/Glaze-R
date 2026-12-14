@@ -23,6 +23,7 @@ import '../providers/plugin_library_provider.dart';
 import '../services/plugin_compatibility.dart';
 import '../services/plugin_package_reader.dart';
 import 'plugin_detail_screen.dart';
+import 'plugin_hub_link_offer.dart';
 import 'plugin_hub_sheet.dart';
 
 /// Opens the plugin list: a floating window on desktop, a pushed route on
@@ -239,14 +240,22 @@ Future<void> importPluginFromFile(BuildContext context, WidgetRef ref) async {
   );
   final picked = result?.files.singleOrNull;
   if (picked == null) return;
+  final InstalledPlugin? installed;
   try {
     final bytes = picked.bytes ?? await File(picked.path!).readAsBytes();
     if (!context.mounted) return;
-    await installPluginPackage(context, ref, readPluginPackage(bytes));
+    installed = await installPluginPackage(
+      context,
+      ref,
+      readPluginPackage(bytes),
+    );
   } catch (e) {
     if (!context.mounted) return;
     _installFailed(context, e);
+    return;
   }
+  if (installed == null || !context.mounted) return;
+  await offerHubUpdates(context, ref, installed);
 }
 
 /// Installs [package] the way every source does: a package that relies on

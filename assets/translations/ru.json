@@ -4272,6 +4272,7 @@
   "plugins_hub_open_browser": "Открыть в браузере",
   "plugins_hub_source": "Tavo Hub",
   "plugins_hub_update_available": "Есть обновление: {version}",
+  "plugins_hub_follow_desc": "На Tavo Hub указан издатель {author}. Показывать здесь уведомления об обновлениях? Каждое обновление требует подтверждения. Разрешения не изменятся.",
   "plugins_hub_update_chip": "Обновить",
   "plugins_more": "Ещё",
   "plugins_description": "Описание",
