@@ -1342,6 +1342,11 @@ the cloud payload; a pull or push first folds the cloud slots into a local cache
 (per-key maximum, never lowering a count), and the stats sheet shows the sum of
 all slots. It never raises a conflict and is never deleted, so a reinstall gets
 its old counts back and two devices add up rather than overwrite each other.
+The file is read even when the manifest does not list it, since an older version
+drops the entry and leaves the file. Only a file that is really absent counts as
+empty: a failed or unreadable download stops the sync before anything is
+uploaded. A `.glz` backup is merged the same way, keeping the slot of the device
+it was made on, so a restore neither lowers counts nor takes over a device id.
 Each slot also carries the device's display name (the OS, plus the computer
 name on desktop). When the data holds more than one device, the General tab
 gets an Overall / per-device picker above its hero; a device narrows time

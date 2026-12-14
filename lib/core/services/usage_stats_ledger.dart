@@ -108,10 +108,26 @@ class UsageStatsLedger {
   static const deviceIdKey = 'usage_stats_device_id';
   static const otherDevicesKey = 'usage_stats_other_devices';
 
+  /// This device's name, kept so a backup can say whose counters it holds.
+  static const deviceNameKey = 'usage_stats_device_name';
+
+  /// Whether a preference belongs to the ledger. A backup restore must not
+  /// write these one by one, see [restoreBackup].
+  static bool ownsKey(String key) =>
+      key.startsWith(chatTimePrefix) ||
+      key == modelUsageKey ||
+      key == deviceIdKey ||
+      key == deviceNameKey ||
+      key == otherDevicesKey;
+
   /// Marks a cloud payload as usage stats.
   static const payloadMarker = '__usageStats';
 
   static Future<String> deviceId(SharedPreferences prefs) async {
+    final name = ownDeviceName();
+    if (prefs.getString(deviceNameKey) != name) {
+      await prefs.setString(deviceNameKey, name);
+    }
     final existing = prefs.getString(deviceIdKey);
     if (existing != null && existing.isNotEmpty) return existing;
     final random = Random.secure();
@@ -152,26 +168,35 @@ class UsageStatsLedger {
   }
 
   /// This device's own counters.
-  static UsageCounters ownCounters(SharedPreferences prefs) {
+  static UsageCounters ownCounters(SharedPreferences prefs) =>
+      _countersFrom(prefs.getKeys(), prefs.get, name: ownDeviceName());
+
+  static UsageCounters _countersFrom(
+    Iterable<String> keys,
+    Object? Function(String key) read, {
+    String? name,
+  }) {
     final chatTime = <String, int>{};
-    for (final key in prefs.getKeys()) {
+    for (final key in keys) {
       if (!key.startsWith(chatTimePrefix)) continue;
-      final value = prefs.get(key);
+      final value = read(key);
       if (value is int && value > 0) {
         chatTime[key.substring(chatTimePrefix.length)] = value;
       }
     }
     return UsageCounters(
-      name: ownDeviceName(),
+      name: name,
       chatTime: chatTime,
-      modelUsage: decodeModelUsage(prefs.getString(modelUsageKey)),
+      modelUsage: decodeModelUsage(read(modelUsageKey)),
     );
   }
 
   /// The other devices' counters, as last seen in the cloud.
-  static Map<String, UsageCounters> otherDevices(SharedPreferences prefs) {
-    final raw = prefs.getString(otherDevicesKey);
-    if (raw == null || raw.isEmpty) return {};
+  static Map<String, UsageCounters> otherDevices(SharedPreferences prefs) =>
+      _decodeDevices(prefs.get(otherDevicesKey));
+
+  static Map<String, UsageCounters> _decodeDevices(Object? raw) {
+    if (raw is! String || raw.isEmpty) return {};
     try {
       final decoded = jsonDecode(raw);
       if (decoded is! Map) return {};
@@ -239,22 +264,65 @@ class UsageStatsLedger {
   /// This device's own slot in the cloud can be ahead of the local counters
   /// only when the local ones were rolled back (a backup restored over them);
   /// those then move up to the cloud values.
+  ///
+  /// Throws a [FormatException] when [data] is not a usage payload. Treating
+  /// it as empty would let the next push replace counters it never read.
   static Future<void> merge(
     SharedPreferences prefs,
     Map<String, dynamic> data,
   ) async {
     final devices = data['devices'];
-    if (devices is! Map) return;
+    if (data[payloadMarker] != true ||
+        devices is! Map ||
+        devices.values.any((slot) => slot is! Map)) {
+      throw const FormatException('Cloud usage statistics are unreadable');
+    }
+    await _mergeDevices(prefs, {
+      for (final entry in devices.entries)
+        entry.key.toString(): UsageCounters.fromJson(entry.value),
+    });
+  }
+
+  /// Folds the counters of a backup's [backup] preferences into the local
+  /// ones. Never lowers a count.
+  ///
+  /// The backup keeps the slot of the device it was made on. Writing its
+  /// counters over this device's would count them twice once that slot comes
+  /// back from the cloud, and taking over its id would leave two devices
+  /// sharing one slot. A backup from before slots existed names no device, so
+  /// its counters raise this device's own.
+  static Future<void> restoreBackup(
+    SharedPreferences prefs,
+    Map<String, dynamic> backup,
+  ) async {
+    final name = backup[deviceNameKey];
+    final counters = _countersFrom(
+      backup.keys,
+      (key) => backup[key],
+      name: name is String && name.trim().isNotEmpty ? name.trim() : null,
+    );
+    final id = backup[deviceIdKey];
+    if (id is! String || id.isEmpty) {
+      await _raiseOwnCounters(prefs, counters);
+      return;
+    }
+    await _mergeDevices(prefs, {
+      ..._decodeDevices(backup[otherDevicesKey]),
+      if (!counters.isEmpty) id: counters,
+    });
+  }
+
+  static Future<void> _mergeDevices(
+    SharedPreferences prefs,
+    Map<String, UsageCounters> devices,
+  ) async {
     final ownId = await deviceId(prefs);
     final others = otherDevices(prefs);
     var othersChanged = false;
     for (final entry in devices.entries) {
-      final id = entry.key.toString();
-      final cloud = UsageCounters.fromJson(entry.value);
-      if (id == ownId) {
-        await _raiseOwnCounters(prefs, cloud);
-        continue;
-      }
+      final id = entry.key;
+      if (id == ownId) continue;
+      final cloud = entry.value;
       final current = others[id];
       final merged = current == null ? cloud : current.maxWith(cloud);
       if (current == null ||
@@ -270,10 +338,12 @@ class UsageStatsLedger {
         jsonEncode({for (final id in ids) id: others[id]!.toJson()}),
       );
     }
+    final own = devices[ownId];
+    if (own != null) await _raiseOwnCounters(prefs, own);
   }
 
-  static Map<String, int> decodeModelUsage(String? raw) {
-    if (raw == null || raw.isEmpty) return <String, int>{};
+  static Map<String, int> decodeModelUsage(Object? raw) {
+    if (raw is! String || raw.isEmpty) return <String, int>{};
     try {
       return _decodeCounts(jsonDecode(raw));
     } catch (_) {

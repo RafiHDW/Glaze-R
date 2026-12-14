@@ -209,4 +209,96 @@ void main() {
     );
     expect(UsageStatsLedger.otherDevices(prefs)['pc']!.name, 'Windows · NEW');
   });
+
+  test('a payload that is not usage stats is refused', () async {
+    final prefs = await SharedPreferences.getInstance();
+    for (final data in <Map<String, dynamic>>[
+      {},
+      {'devices': <String, dynamic>{}},
+      {UsageStatsLedger.payloadMarker: true},
+      {
+        UsageStatsLedger.payloadMarker: true,
+        'devices': {'phone': 'broken'},
+      },
+    ]) {
+      await expectLater(
+        UsageStatsLedger.merge(prefs, data),
+        throwsFormatException,
+      );
+    }
+  });
+
+  group('restoring a backup', () {
+    const backup = <String, dynamic>{
+      UsageStatsLedger.deviceIdKey: 'old',
+      UsageStatsLedger.deviceNameKey: 'Windows · OLD',
+      'chat_time_alice': 100,
+      UsageStatsLedger.modelUsageKey: '{"gpt":3}',
+      UsageStatsLedger.otherDevicesKey:
+          '{"phone":{"name":"Android","chatTime":{"bob":7}}}',
+    };
+
+    test('on a reinstall counts the old device once', () async {
+      SharedPreferences.setMockInitialValues({
+        UsageStatsLedger.deviceIdKey: 'new',
+        'chat_time_alice': 5,
+      });
+      final prefs = await SharedPreferences.getInstance();
+
+      await UsageStatsLedger.restoreBackup(prefs, backup);
+      await UsageStatsLedger.restoreBackup(prefs, backup);
+      // The cloud brings back the same slot, which had moved on.
+      await UsageStatsLedger.merge(
+        prefs,
+        _cloud({
+          'old': {
+            'name': 'Windows · OLD',
+            'chatTime': {'alice': 120},
+            'modelUsage': {'gpt': 3},
+          },
+        }),
+      );
+
+      expect(await UsageStatsLedger.deviceId(prefs), 'new');
+      expect(await UsageStatsLedger.chatTimeTotals(prefs), {
+        'alice': 125,
+        'bob': 7,
+      });
+      expect(await UsageStatsLedger.modelUsageTotals(prefs), {'gpt': 3});
+      expect(UsageStatsLedger.otherDevices(prefs)['old']!.name, 'Windows · OLD');
+    });
+
+    test('on the same device never lowers its counters', () async {
+      SharedPreferences.setMockInitialValues({
+        UsageStatsLedger.deviceIdKey: 'old',
+        'chat_time_alice': 150,
+      });
+      final prefs = await SharedPreferences.getInstance();
+
+      await UsageStatsLedger.restoreBackup(prefs, backup);
+
+      expect(await UsageStatsLedger.chatTimeTotals(prefs), {
+        'alice': 150,
+        'bob': 7,
+      });
+      expect(await UsageStatsLedger.modelUsageTotals(prefs), {'gpt': 3});
+    });
+
+    test('without a device raises this device\'s own counters', () async {
+      SharedPreferences.setMockInitialValues({
+        UsageStatsLedger.deviceIdKey: 'me',
+        'chat_time_bob': 50,
+      });
+      final prefs = await SharedPreferences.getInstance();
+
+      await UsageStatsLedger.restoreBackup(prefs, {
+        'chat_time_alice': 100,
+        'chat_time_bob': 20,
+      });
+
+      expect(prefs.getInt('chat_time_alice'), 100);
+      expect(prefs.getInt('chat_time_bob'), 50);
+      expect(UsageStatsLedger.otherDevices(prefs), isEmpty);
+    });
+  });
 }

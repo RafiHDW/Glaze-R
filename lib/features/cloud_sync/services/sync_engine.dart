@@ -154,7 +154,7 @@ class SyncEngine {
     await _mergeCloudReconciliationState(cloudManifest, previousManifest);
     // Fold the other devices' counters in first, so the upload is the union
     // rather than this device's view alone.
-    await _mergeCloudUsageStats(cloudManifest, previousManifest);
+    await _mergeCloudUsageStats(cloudManifest);
     final localManifest = await _manifestBuilder.buildLocalManifest(
       cloudManifest: cloudManifest,
     );
@@ -356,7 +356,7 @@ class SyncEngine {
     if (cloudManifest == null) return;
     final previousManifest = await _manifestBuilder.readLocalManifest();
     final isFirstSync = previousManifest.lastSync == 0;
-    await _mergeCloudUsageStats(cloudManifest, previousManifest);
+    await _mergeCloudUsageStats(cloudManifest);
     final localManifest = await _manifestBuilder.buildLocalManifest(
       cloudManifest: cloudManifest,
     );
@@ -476,7 +476,7 @@ class SyncEngine {
         await _downloadCloudManifest();
     if (cloudManifest == null) return;
     final previousManifest = await _manifestBuilder.readLocalManifest();
-    await _mergeCloudUsageStats(cloudManifest, previousManifest);
+    await _mergeCloudUsageStats(cloudManifest);
     final localManifest = await _manifestBuilder.buildLocalManifest(
       cloudManifest: cloudManifest,
     );
@@ -1485,27 +1485,43 @@ class SyncEngine {
   }
 
   /// Folds the cloud's usage counters into the local ones. Skipped when the
-  /// cloud copy is the one this device last pushed or merged.
+  /// local counters already equal the cloud copy. The last accepted manifest
+  /// cannot decide that: a restored or cleared preferences file can lose the
+  /// cached counters and keep the manifest.
   ///
-  /// A failed download stops the sync: pushing without the merge would upload
-  /// a copy missing the other devices' counters, and the counters of a device
-  /// that is gone (an old install) would then be lost for good.
-  Future<void> _mergeCloudUsageStats(
-    SyncManifest? cloudManifest,
-    SyncManifest previousManifest,
-  ) async {
-    final key = entryKey(usageStatsType, usageStatsType);
-    final entry = cloudManifest?.entries[key];
-    if (entry == null || entry.deleted) return;
-    if (previousManifest.entries[key]?.hash == entry.hash) return;
+  /// The file is read even when the manifest does not list it. A push from a
+  /// version without usage stats drops the entry but leaves the file, and so
+  /// does a first push cut off before its manifest.
+  ///
+  /// Only a file that is really absent counts as empty. Any other failure
+  /// stops the sync: pushing without the merge would upload a copy missing the
+  /// other devices' counters, and the counters of a device that is gone (an
+  /// old install) would then be lost for good.
+  Future<void> _mergeCloudUsageStats(SyncManifest? cloudManifest) async {
+    final prefs = await SharedPreferences.getInstance();
+    final listed =
+        cloudManifest?.entries[entryKey(usageStatsType, usageStatsType)];
+    if (listed != null && !listed.deleted) {
+      final local = await UsageStatsLedger.payload(prefs);
+      if (SyncSerialization.computeSyncHash(local) == listed.hash) return;
+    }
     final Map<String, dynamic> data;
     try {
-      data = await SyncSerialization.readRequiredCloudEntity(_adapter, entry);
+      data = await SyncSerialization.readRequiredCloudEntity(
+        _adapter,
+        SyncManifestEntry(
+          type: usageStatsType,
+          id: usageStatsType,
+          path: cloudPath(usageStatsType, usageStatsType),
+          updatedAt: 0,
+          hash: '',
+        ),
+      );
     } on CloudFileNotFoundException {
-      // Listed but missing: nothing to merge, and the push re-uploads it.
+      // Nothing to merge, and the push uploads the file.
       return;
     }
-    await UsageStatsLedger.merge(await SharedPreferences.getInstance(), data);
+    await UsageStatsLedger.merge(prefs, data);
   }
 
   Future<void> _mergeCloudReconciliationState(
