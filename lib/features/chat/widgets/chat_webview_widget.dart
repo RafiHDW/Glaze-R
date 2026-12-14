@@ -22,6 +22,7 @@ import '../chrome/chat_chrome_channel.dart';
 import '../bridge/chat_webview_theme_builder.dart';
 import '../../../core/models/chat_message.dart';
 import '../../../shared/widgets/glaze_error_dialog.dart';
+import '../../character_list/character_colors.dart';
 import '../bridge/chat_bridge_registry.dart';
 import '../chat_provider.dart';
 import '../editing_message_provider.dart';
@@ -1455,7 +1456,11 @@ class ChatWebViewWidgetState extends ConsumerState<ChatWebViewWidget>
     final preset = themeSettings.activePreset;
     final directScheme = preset.isMaterialYou
         ? null
-        : AppTheme.colorSchemeFor(preset, isDark: themeSettings.isDark);
+        : AppTheme.colorSchemeFor(
+            preset,
+            isDark: themeSettings.isDark,
+            accent: CharacterAccent.of(context),
+          );
     final theme = ChatWebViewThemeBuilder.build(
       context,
       ChatWebViewThemeInput(

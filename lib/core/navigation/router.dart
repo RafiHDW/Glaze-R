@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../utils/id_generator.dart';
+import '../../features/character_list/character_colors.dart';
 import '../../features/character_list/character_detail_launcher.dart';
 import '../../features/character_list/character_editor_screen.dart';
 import '../../features/character_list/character_list_screen.dart';
@@ -199,14 +200,18 @@ GoRouter _buildRouter(
                         final targetMsgId = state.uri.queryParameters['msg'];
                         return _adaptivePage(
                           state: state,
-                          child: ChatScreen(
+                          child: CharacterColors(
                             charId: charId,
-                            initialSessionIndex: sessionIdx,
-                            forceNewSession: isNew,
-                            targetMessageId:
-                                (targetMsgId != null && targetMsgId.isNotEmpty)
-                                ? targetMsgId
-                                : null,
+                            child: ChatScreen(
+                              charId: charId,
+                              initialSessionIndex: sessionIdx,
+                              forceNewSession: isNew,
+                              targetMessageId:
+                                  (targetMsgId != null &&
+                                      targetMsgId.isNotEmpty)
+                                  ? targetMsgId
+                                  : null,
+                            ),
                           ),
                         );
                       },

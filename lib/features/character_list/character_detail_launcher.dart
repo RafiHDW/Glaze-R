@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../shared/widgets/glaze_sheet.dart';
 import '../../shared/widgets/glaze_spinner.dart';
+import 'character_colors.dart';
 import 'character_detail_screen.dart';
 import 'widgets/character_variations_sheet.dart';
 
@@ -13,7 +14,10 @@ Future<String?> showCharacterDetailSheet(BuildContext context, String charId) =>
       isScrollControlled: true,
       useRootNavigator: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => CharacterDetailScreen(charId: charId),
+      builder: (_) => CharacterColors(
+        charId: charId,
+        child: CharacterDetailScreen(charId: charId),
+      ),
     );
 
 /// Opens a character's sheet and follows the location it closes with.

@@ -41,6 +41,7 @@ void main() {
       'lorebookBuildChunkTokens': int,
       'useStandardRandomizer': bool,
       'hideContextCard': bool,
+      'characterColors': bool,
     };
 
     test('AppSettings defaults match SharedPrefs fallbacks', () {
@@ -352,6 +353,8 @@ bool _getBoolDefault(AppSettings s, String key) {
       return s.useStandardRandomizer;
     case 'hideContextCard':
       return s.hideContextCard;
+    case 'characterColors':
+      return s.characterColors;
     default:
       return false;
   }

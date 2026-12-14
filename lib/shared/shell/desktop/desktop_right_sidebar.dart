@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/platform/desktop_window.dart';
+import '../../../features/character_list/character_colors.dart';
 import '../../../features/chat/bridge/chat_bridge_registry.dart';
 import '../../../features/chat/widgets/chat_drawer_panel.dart';
 import '../../../features/chat/widgets/magic_drawer_widgets.dart';
@@ -127,7 +128,10 @@ class _DesktopRightSidebarState extends ConsumerState<DesktopRightSidebar>
     final collapsed = width < kSidebarCollapseThreshold;
     final panel = _shown;
     if (charId != null) {
-      return _buildChatBody(context, panel, charId, collapsed: collapsed);
+      return CharacterColors(
+        charId: charId,
+        child: _buildChatBody(context, panel, charId, collapsed: collapsed),
+      );
     }
 
     // Collapsed: nothing but the strip — which is the whole point of the

@@ -1,0 +1,117 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/painting.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:palette_generator/palette_generator.dart';
+
+import '../../core/state/character_provider.dart';
+import '../../core/utils/platform_paths.dart';
+
+/// Longest side a portrait is sampled at. Enough to tell its colors apart, and
+/// small enough to be read between two frames.
+const int _kSampleSize = 72;
+
+/// Below this a color reads as grey.
+const double _kMinSaturation = 0.25;
+
+/// Below this a color reads as black, whatever its hue.
+const double _kMinLightness = 0.12;
+
+/// Above this a color reads as white.
+const double _kMaxLightness = 0.92;
+
+/// The accent of the portrait at a stored path, or null when it has none to
+/// give: no file, not an image, or nothing but greys.
+///
+/// Read once and kept for the run of the app. A replaced portrait may keep its
+/// path, so every portrait change looks at the files again, and reads only the
+/// ones that differ.
+final characterAccentProvider = FutureProvider.family<Color?, String>((
+  ref,
+  avatarPath,
+) async {
+  ref.watch(avatarVersionProvider);
+  final path = resolveGlazeFilePath(avatarPath);
+  if (path == null || path.isEmpty) return null;
+  return ref.read(portraitAccentCacheProvider).accentOf(path);
+});
+
+final portraitAccentCacheProvider = Provider((_) => PortraitAccentCache());
+
+/// Accents by file, in memory only.
+class PortraitAccentCache {
+  PortraitAccentCache({this.read = readPortraitAccent});
+
+  final Future<Color?> Function(String path) read;
+  final _accents = <String, ({DateTime modified, int size, Color? accent})>{};
+
+  Future<Color?> accentOf(String path) async {
+    try {
+      final stat = await File(path).stat();
+      if (stat.type == FileSystemEntityType.notFound) return null;
+      final known = _accents[path];
+      if (known != null &&
+          known.modified == stat.modified &&
+          known.size == stat.size) {
+        return known.accent;
+      }
+      final accent = await read(path);
+      _accents[path] = (
+        modified: stat.modified,
+        size: stat.size,
+        accent: accent,
+      );
+      return accent;
+    } on FileSystemException {
+      return null;
+    }
+  }
+}
+
+/// Samples the image at [path] on this device. Null for anything unusable.
+Future<Color?> readPortraitAccent(String path) async {
+  ui.Image? image;
+  try {
+    final buffer = await ui.ImmutableBuffer.fromFilePath(path);
+    final codec = await ui.instantiateImageCodecWithSize(
+      buffer,
+      getTargetSize: (width, height) => width >= height
+          ? ui.TargetImageSize(width: width.clamp(1, _kSampleSize))
+          : ui.TargetImageSize(height: height.clamp(1, _kSampleSize)),
+    );
+    try {
+      image = (await codec.getNextFrame()).image;
+    } finally {
+      codec.dispose();
+    }
+    return pickAccent(await PaletteGenerator.fromImage(image));
+  } catch (_) {
+    // A broken portrait is drawn as a missing one; it has no color either.
+    return null;
+  } finally {
+    image?.dispose();
+  }
+}
+
+/// The most telling color of [palette], or null when all of it is too grey, too
+/// dark or too light to be an accent.
+Color? pickAccent(PaletteGenerator palette) {
+  for (final candidate in [
+    palette.vibrantColor,
+    palette.lightVibrantColor,
+    palette.darkVibrantColor,
+    palette.dominantColor,
+    palette.mutedColor,
+    palette.lightMutedColor,
+  ]) {
+    if (candidate == null) continue;
+    final hsl = HSLColor.fromColor(candidate.color);
+    if (hsl.saturation >= _kMinSaturation &&
+        hsl.lightness >= _kMinLightness &&
+        hsl.lightness <= _kMaxLightness) {
+      return candidate.color.withValues(alpha: 1);
+    }
+  }
+  return null;
+}
