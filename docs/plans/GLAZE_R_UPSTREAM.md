@@ -1,6 +1,6 @@
 # Glaze-R upstream implementation plan
 
-**U1 and U2 are merged. U3a · Macro compatibility** is tracked in [Glaze-R #42](https://github.com/RafiHDW/Glaze-R/pull/42). K7 landed in [Glaze-R #33](https://github.com/RafiHDW/Glaze-R/pull/33) and [#34](https://github.com/RafiHDW/Glaze-R/pull/34). Pause K8 until U1–U4 are complete. K9 remains the Android and Windows release review.
+**U1, U2 and U3a are merged.** [Glaze-R #42](https://github.com/RafiHDW/Glaze-R/pull/42) landed at `1f5cd5cd`. Merge U3b before U4a, then U4b. K7 landed in [Glaze-R #33](https://github.com/RafiHDW/Glaze-R/pull/33) and [#34](https://github.com/RafiHDW/Glaze-R/pull/34). Pause K8 until U1–U4 are complete. K9 remains the Android and Windows release review.
 
 The [sync log](../UPSTREAM_SYNC.md) maps every source PR to its merged commit and fork status. Numbers below refer to hydall/Glaze unless labeled Glaze-R. Each checkbox is a proposed Glaze-R PR. Check it after confirming the merge. Keep the active branch and evidence in the handoff below.
 
@@ -32,7 +32,7 @@ The 15 Port rows applied together in a temporary index against `8e8d045d`. This 
 
 ### U3 · Prompt compatibility
 
-- [ ] **U3a · #914 includes #911.** Port macro behavior without Studio dependencies. Test chat and global variable isolation, assignments, fallback operators, nesting, ordinary if and #if whitespace. Verify previews cannot repeat writes and existing presets still render.
+- [x] **U3a · #914 includes #911.** Port macro behavior without Studio dependencies. Test chat and global variable isolation, assignments, fallback operators, nesting, ordinary if and #if whitespace. Verify previews cannot repeat writes and existing presets still render.
 - [ ] **U3b · #912 after U3a.** Reconcile shared generation code. Test context roles, ordering after history, invalid positions, limits, denied capabilities and disabled plugins. Check final payload and inspector against U1b budgets. Replace removed extension test fixtures with focused plugin tests.
 
 ### U4 · Sync and character names
@@ -55,6 +55,15 @@ Carry forward #902 for lorebook settings, search and selection without vectors, 
 
 Update this block at meaningful checkpoints, especially before switching tools. Keep it in the active branch. Uncommitted work stays in its original worktree. For another machine, push a checkpoint when authorized and record its branch and PR. Reconcile merged work in the next batch.
 
+### U3b handoff (Codex)
+
+- `codex/u3b-plugin-context` in `u3b/Glaze-R` from `1f5cd5cd07d6c940b155bc186bf76e67739625e9`. PR pending.
+- Verified GitHub MERGED and ancestry on fetched RafiHDW/Glaze-R main for #41 plugin compatibility (`feat/u2b-plugin-compatibility`, `e50ba2cd`), #40 Hub notices (`codex/u2a-plugin-hub`, `1564c6bd`) and #42 macros (`feat/u3a-macro-compatibility`, `1f5cd5cd`).
+- Adapted [pusyagirrrl's #912](https://github.com/hydall/Glaze/pull/912) at `839c0f7f`. Each successful handler gets eight contexts. Recheck generation permission, page ownership and chat lifetime. Use request-local depth-zero blocks even for empty history and preset-free requests.
+- Changed `plugin_sdk.js`, `plugin_host.js`, `plugin_hooks.dart`, `plugin_chat_runtime.dart`, `prompt_build_providers.dart`, `stream_generation_service.dart`, `prompt_payload_builder.dart`, `fallback_prompt_builder.dart`, `plugin_chat_runtime_test.dart`, `plugin_prompt_context_test.dart`, `memory_history_window_fit_test.dart`, `plugin_add_context.spec.js`, ARCHITECTURE and both trackers.
+- Verification pending. No dependency blockers. Android and interactive Windows untested. Hot restart after changing WebView assets.
+- Next action is to verify the final U3b head and checks against fresh main before squash merge. Reconcile the checkbox and sync log in the next batch after confirming the merge SHA on main.
+
 ### U2a handoff · Codex
 
 - Branch `codex/u2a-plugin-hub` in `u2a/Glaze-R` from `13f085aedaac62567d5aa3e949d0ad2ca1de35ae`.
@@ -62,7 +71,6 @@ Update this block at meaningful checkpoints, especially before switching tools. 
 - Changed files under `lib/features/plugins/` are `models/installed_plugin.dart`, `providers/plugin_library_provider.dart`, `services/plugin_store.dart`, `screens/plugins_screen.dart` and `screens/plugin_hub_link_offer.dart`. Also changed `assets/translations/{en,ru}.json`, `test/plugins/plugin_hub_{link_offer,choice}_test.dart` and both upstream trackers.
 - Local checks passed for all 139 plugin tests, analysis with CI flags (17 existing findings), all 355 WebView tests after npm ci and Playwright Chromium installation, and git diff --check. Full Windows Flutter run (5,064 passed, 94 skipped) reproduced both backup_secrets_test teardown locks (errno 32), also seen before the port on the unchanged app. The first complete Linux run caught a localization race in the new widget test. It now waits for the localized host before using its widget reference. See [Glaze-R #40](https://github.com/RafiHDW/Glaze-R/pull/40) for final totals and [CI results](https://github.com/RafiHDW/Glaze-R/pull/40/checks).
 - Device checks pending. No Android device connected. Interactive Windows file picker and live Hub were not tested. Automated checks used temporary packages, a simulated Hub and phone and desktop widget layouts.
-- Next action is to check #40 on origin/main. If open, require green checks on the final push before squash merge. Reconcile the checkbox and sync rows after confirming the merge in the next tracking update.
 - Integrated origin/main at `e50ba2cd` after #41 landed. Only the sync table conflicted. U3a remains independent.
 - Status: Merged in [Glaze-R #40](https://github.com/RafiHDW/Glaze-R/pull/40) at `1564c6bd` on `origin/main`.
 
@@ -130,8 +138,7 @@ U1a merged in [Glaze-R #36](https://github.com/RafiHDW/Glaze-R/pull/36) at `3ab9
 | Changed files | `lib/core/llm/{macro_engine,variable_macros,st_variable_ops,st_macros,st_macro_values_builder,macro_limits,prompt_builder,fallback_prompt_builder,prompt_worker_codec}.dart`, `lib/core/llm/prompt/prompt_result.dart`, `lib/features/chat/{chat_screen,bridge/bridge_handlers,bridge/chat_bridge_controller,bridge/chat_message_mapper,services/stream_generation_service,services/saved_message_writer,services/continuation_message_merger,widgets/chat_webview_callbacks,widgets/chat_webview_surface,widgets/chat_webview_widget,widgets/webview_callbacks,widgets/macro_limit_sheet}.dart`, `assets/chat_webview/{bridge/interaction_dispatch.js,renderer/message_renderer.js,styles.css}`, `assets/translations/{en,ru}.json`, `docs/{ARCHITECTURE,THEME_LAYOUTS,UPSTREAM_SYNC,plans/GLAZE_R_UPSTREAM}.md`, `test/{variable_macros,st_variable_macros,st_macros,macro_limits,u3a_macro_compatibility}_test.dart`, `test/characterization/{bridge_selection_edit_swipe,webview_callback_contract}_test.dart`, `test/webview_js/specs/macro_limit_chip.spec.js` |
 | Completed and adaptations | Adapted `hydall/Glaze` #914 (`66705786`, includes #911) in `69447382`: ported ST variable shorthand/operators, variable macros, `{{if}}`/`{{#if}}` whitespace handling, utility/chat/card/model/time macros, `MacroLimits` caps, and the "Macro limit reached" chip/sheet. Excluded `lib/core/llm/studio/studio_context_preparer.dart` and Studio branches in `stream_generation_service.dart` (Studio removed in Glaze-R). Added 11 Glaze-R-specific tests in `test/u3a_macro_compatibility_test.dart`. Reconciled U2a (#40, `1564c6bd`) and U2b (#41, `e50ba2cd`) after merging `origin/main`. |
 | Local verification | Post-merge focused U3a/U2a/macro/prompt/bridge/localization tests: 194/194 passed; `flutter analyze --no-fatal-infos --no-fatal-warnings`: 0 errors (17 pre-existing nonfatal baseline findings); pre-merge full `flutter test` (Windows host): 5,113 passed, 94 skipped, 2 failed (only the 2 known Windows `backup_secrets_test.dart` teardown file-lock failures, `errno 32`); WebView Playwright suite: 381/381 passed (including U2b and U3a specs); `git diff --check` passed. |
-| CI and blockers | U2a (#40) and U2b (#41) confirmed merged into `origin/main`; waiting for green CI on the post-merge push of [Glaze-R #42](https://github.com/RafiHDW/Glaze-R/pull/42). |
+| Merge | GitHub confirmed #42 merged at `1f5cd5cd` on `origin/main`. |
 | Device checks | Android device testing, interactive Windows app testing, and live paid model requests untested in this environment. |
-| Next action | Wait for green CI on #42 after merging `origin/main`, mark #42 ready, squash-merge into `origin/main`, and verify the resulting merge commit. |
 
 When resuming, replace these values with the agent, branch, checkout location or worktree name, base SHA, PR link, changed files, pending edits, commands and outcomes, failures and one concrete next step. Keep machine-specific secrets out of the public record.

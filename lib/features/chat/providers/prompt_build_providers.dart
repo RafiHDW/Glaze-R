@@ -4,6 +4,7 @@ import '../../../core/llm/prompt_builder.dart';
 import '../../../core/llm/prompt_inputs_collector.dart';
 import '../../../core/llm/prompt_payload_builder.dart';
 import '../../../core/models/chat_message.dart';
+import '../../../core/plugins/plugin_hooks.dart';
 import '../../settings/api_list_provider.dart';
 
 Future<List<ChatMessage>> _passthroughHistory({
@@ -13,6 +14,24 @@ Future<List<ChatMessage>> _passthroughHistory({
 
 List<RuntimePromptBlock> _emptyRuntimePromptBlocks(String sessionId) =>
     const [];
+
+/// The messages plugins added with `event.addContext` as prompt blocks for
+/// the request being built. They are handed to that request's
+/// `collectGenerationContext` and kept nowhere else, so a preview or the
+/// next turn never sees them.
+List<RuntimePromptBlock> pluginContextBlocks(
+  List<PluginPromptContext> contexts,
+) => List.unmodifiable([
+  for (var i = 0; i < contexts.length; i++)
+    RuntimePromptBlock(
+      id: 'plugin:${contexts[i].pluginId}:$i',
+      content: contexts[i].text,
+      // Depth 0: right after the last message of the history, where Tavo's
+      // `afterChatHistory` puts it.
+      depth: 0,
+      role: contexts[i].role,
+    ),
+]);
 
 final promptInputsCollectorProvider = Provider<PromptInputsCollector>((ref) {
   return PromptInputsCollector(

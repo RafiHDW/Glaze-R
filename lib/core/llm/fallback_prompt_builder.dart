@@ -83,13 +83,28 @@ PromptResult buildFallbackPrompt(PromptPayload payload) {
     if (payload.arcContent case final content? when content.isNotEmpty)
       PromptMessage(role: 'system', content: content, blockId: 'arc_state'),
   ];
+  final afterHistory = <PromptMessage>[];
+  for (final block in payload.runtimePromptBlocks) {
+    if (block.placement != RuntimePromptPlacement.depth || block.depth != 0) {
+      continue;
+    }
+    final text = replaceMacros(block.content, macroCtx).text.trim();
+    if (text.isEmpty) continue;
+    afterHistory.add(
+      PromptMessage(
+        role: block.role,
+        content: text,
+        blockId: 'runtime_prompt:${block.id}',
+      ),
+    );
+  }
   final breakdown = calculator.calculate(
     staticBlocks: [
       const StaticBlock(
         id: 'fallback_system',
         content: 'You are a helpful assistant.',
       ),
-      for (final message in ledgerMessages)
+      for (final message in [...ledgerMessages, ...afterHistory])
         StaticBlock(id: message.blockId ?? 'preset', content: message.content),
     ],
     historyMessages: history,
@@ -103,6 +118,7 @@ PromptResult buildFallbackPrompt(PromptPayload payload) {
         breakdown.trimmedHistory,
         payload.continueInstruction,
       ),
+      ...afterHistory,
     ],
     breakdown: breakdown,
     sessionVars: payload.sessionVars,
