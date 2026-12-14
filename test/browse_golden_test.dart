@@ -8,6 +8,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:glaze_flutter/features/catalog/catalog_models.dart';
 import 'package:glaze_flutter/features/catalog/catalog_provider.dart';
 import 'package:glaze_flutter/features/catalog/services/catalog_creators.dart';
+import 'package:glaze_flutter/features/catalog/services/chub_provider.dart'
+    show ChubAccessRestricted;
 import 'package:glaze_flutter/features/catalog/services/janitor_webview_proxy.dart';
 import 'package:glaze_flutter/features/catalog/third_party_providers_provider.dart';
 import 'package:glaze_flutter/features/catalog/widgets/catalog_card.dart';
@@ -212,6 +214,20 @@ void main() {
     catalog.error = const JanitorAuthException();
     unawaited(app.container.read(catalogProvider.notifier).search(reset: true));
     await _shoot(app, 'phone_session_expired');
+    await app.finish();
+  }, skip: !_runGoldens);
+
+  testWidgets('phone, Chub access notices', (tester) async {
+    final app = await open(tester);
+    for (final (signedIn, name) in const [
+      (false, 'phone_chub_login_required'),
+      (true, 'phone_chub_age_required'),
+    ]) {
+      catalog.cardError = ChubAccessRestricted(signedIn: signedIn);
+      await app.tap(find.byType(CatalogCard).first);
+      await _shoot(app, name);
+      await app.back();
+    }
     await app.finish();
   }, skip: !_runGoldens);
 
