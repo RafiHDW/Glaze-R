@@ -1,0 +1,326 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:glaze_flutter/core/models/api_config.dart';
+import 'package:glaze_flutter/core/navigation/router.dart';
+import 'package:glaze_flutter/core/state/db_provider.dart';
+import 'package:glaze_flutter/features/character_list/widgets/library_message.dart';
+import 'package:glaze_flutter/features/chat/widgets/chat_quick_switchers.dart';
+import 'package:glaze_flutter/features/chat_history/chat_history_screen.dart';
+import 'package:glaze_flutter/features/settings/api/api_settings_form.dart';
+import 'package:glaze_flutter/features/settings/api_list_provider.dart';
+import 'package:glaze_flutter/features/settings/api_settings_screen.dart';
+import 'package:glaze_flutter/features/settings/widgets/auxiliary_slots_tab.dart';
+import 'package:glaze_flutter/shared/widgets/glaze_error_block.dart';
+import 'package:glaze_flutter/shared/widgets/glaze_list_item.dart';
+import 'package:glaze_flutter/shared/widgets/glaze_spinner.dart';
+import 'package:glaze_flutter/shared/widgets/menu_group.dart';
+
+import 'helpers/character_library_fixture.dart';
+import 'helpers/pump_glaze_app.dart';
+import 'helpers/setup_fixture.dart';
+
+void main() {
+  setUpAll(initLocalizationOnce);
+
+  late FakeTransport transport;
+  setUp(() => transport = FakeTransport());
+
+  Future<LibraryFixture> open(
+    WidgetTester tester, {
+    String section = 'api',
+    List<ApiConfig> configs = const [harbour, quill],
+  }) async {
+    final app = setupApp(tester, transport);
+    await app.connections(configs);
+    await app.open(location: '/setup?section=$section');
+    return app;
+  }
+
+  Future<ApiConfig?> stored(LibraryFixture app, String id) =>
+      app.tester.runAsync<ApiConfig?>(
+        () => app.container.read(apiConfigRepoProvider).getById(id),
+      );
+
+  ApiConfig? active(LibraryFixture app) =>
+      app.container.read(activeApiConfigProvider);
+
+  Future<void> go(LibraryFixture app, String location) async {
+    app.container.read(routerProvider).go(location);
+    await app.settle();
+  }
+
+  /// Switches the way chat does.
+  Future<void> activate(LibraryFixture app, String id) async {
+    app.container.read(activeApiPresetIdProvider.notifier).state = id;
+    await app.settle();
+  }
+
+  testWidgets('switching the connection saves the edit to the one it was made '
+      'on', (tester) async {
+    final app = await open(tester);
+    await tester.enterText(
+      find.widgetWithText(TextField, 'harbour-mini'),
+      'harbour-typed',
+    );
+    await tester.tap(find.text('Harbour').first);
+    await app.settle();
+    await app.tap(find.widgetWithText(GlazeListItem, 'Quill'));
+
+    expect(active(app)?.id, 'quill');
+    expect((await stored(app, 'harbour'))!.model, 'harbour-typed');
+    expect((await stored(app, 'quill'))!.model, 'quill-2');
+    expect(find.widgetWithText(TextField, 'quill-2'), findsOneWidget);
+    await app.finish();
+  });
+
+  testWidgets('an edit left in Setup is not written to the connection chat '
+      'switched to', (tester) async {
+    final app = await open(tester);
+    await tester.enterText(
+      find.widgetWithText(TextField, 'harbour-mini'),
+      'harbour-typed',
+    );
+    // Both happen before the typing debounce is over.
+    app.container.read(routerProvider).go('/');
+    await tester.pump();
+    app.container.read(activeApiPresetIdProvider.notifier).state = 'quill';
+    await app.settle();
+    await tester.pump(const Duration(seconds: 1));
+    await app.settle();
+
+    expect((await stored(app, 'harbour'))!.model, 'harbour-typed');
+    final other = (await stored(app, 'quill'))!;
+    expect(other.model, 'quill-2');
+    expect(other.endpoint, startsWith('https://quill.test'));
+    expect(other.apiKey, quill.apiKey);
+
+    await go(app, '/setup?section=api');
+    expect(find.widgetWithText(TextField, 'quill-2'), findsOneWidget);
+    await app.finish();
+  });
+
+  testWidgets('a model picked in Setup is the one chat uses, and back', (
+    tester,
+  ) async {
+    final app = await open(tester, section: 'models');
+    await app.tap(find.text('Fetch models'));
+    await app.tap(find.widgetWithText(MenuItem, 'harbour-large'));
+    expect(active(app)?.model, 'harbour-large');
+
+    // Chat's own switcher.
+    await go(app, '/');
+    final chats = tester.element(find.byType(ChatHistoryScreen));
+    unawaited(showChatApiSwitcher(chats, chats as WidgetRef, charId: 'c1'));
+    await app.settle();
+    await app.tap(find.widgetWithText(GlazeListItem, 'Quill'));
+    expect(active(app)?.id, 'quill');
+
+    await go(app, '/setup?section=models');
+    expect(find.widgetWithText(TextField, 'quill-2'), findsOneWidget);
+    expect(find.widgetWithText(MenuItem, 'Quill'), findsOneWidget);
+    // The other provider's models are gone with it.
+    expect(find.widgetWithText(MenuItem, 'harbour-large'), findsNothing);
+    await app.finish();
+  });
+
+  testWidgets('what was saved in Setup is there after a restart', (
+    tester,
+  ) async {
+    final app = await open(tester);
+    await app.tap(find.text('Harbour').first);
+    await app.tap(find.widgetWithText(GlazeListItem, 'Quill'));
+    await tester.enterText(
+      find.widgetWithText(TextField, 'quill-2'),
+      'quill-3',
+    );
+    // Closing the app right away still saves it.
+    await app.finish();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+
+    final restarted = ProviderContainer(
+      overrides: [appDbProvider.overrideWithValue(app.db)],
+    );
+    addTearDown(restarted.dispose);
+    await tester.runAsync(() => restarted.read(apiListProvider.future));
+    final config = restarted.read(activeApiConfigProvider)!;
+    expect(config.id, 'quill');
+    expect(config.model, 'quill-3');
+    expect(config.apiKey, quill.apiKey);
+  });
+
+  testWidgets('with no API configured Setup offers to add one, and cancelling '
+      'adds nothing', (tester) async {
+    final app = await open(tester, configs: const []);
+    expect(find.byType(LibraryMessage), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+    await go(app, '/setup?section=models');
+    expect(find.text('No API configs yet'), findsOneWidget);
+
+    await app.tap(find.text('Add API Config'));
+    await tester.enterText(find.byType(TextField), 'Dropped');
+    await app.back();
+    expect(app.container.read(apiListProvider).value, isEmpty);
+
+    await app.tap(find.text('Add API Config'));
+    await tester.enterText(find.byType(TextField), 'First');
+    await app.tap(find.text('Create'));
+    expect(active(app)?.name, 'First');
+    expect(find.widgetWithText(MenuItem, 'First'), findsOneWidget);
+    // Nothing to ask a provider about yet.
+    expect(transport.endpoints, isEmpty);
+    await app.finish();
+  });
+
+  testWidgets('cancelling a delete keeps every connection, confirming it moves '
+      'to one that is left', (tester) async {
+    final app = await open(tester);
+    Future<void> selectHarbour() async {
+      await app.tap(find.text('Harbour').first);
+      await tester.longPress(find.widgetWithText(GlazeListItem, 'Harbour'));
+      await app.settle();
+      await app.tap(find.byTooltip('Delete'));
+    }
+
+    await selectHarbour();
+    await app.tap(find.text('Cancel'));
+    expect(app.container.read(apiListProvider).value, hasLength(2));
+    await app.back();
+
+    // An edit pending on it must not bring the deleted row back.
+    await tester.enterText(
+      find.widgetWithText(TextField, 'harbour-mini'),
+      'typed',
+    );
+    await selectHarbour();
+    // The sheet's title says Delete too, and comes last.
+    await app.tap(find.text('Delete').first);
+    await tester.pump(const Duration(seconds: 1));
+    await app.settle();
+    expect(await stored(app, 'harbour'), isNull);
+    expect(active(app)?.id, 'quill');
+    await app.back();
+    expect(find.widgetWithText(TextField, 'quill-2'), findsOneWidget);
+    await app.finish();
+  });
+
+  testWidgets('the model list loads, fails and retries in place', (
+    tester,
+  ) async {
+    final app = await open(tester, section: 'models');
+    expect(transport.endpoints, isEmpty, reason: 'fetched only on request');
+
+    transport
+      ..gate = Completer()
+      ..error = StateError('offline');
+    await app.tap(find.text('Fetch models'));
+    expect(find.byType(GlazeSpinner), findsOneWidget);
+    transport.gate!.complete();
+    await app.settle();
+    expect(find.byType(GlazeErrorBlock), findsOneWidget);
+    expect(active(app)?.model, 'harbour-mini');
+
+    transport
+      ..gate = null
+      ..error = null;
+    await app.tap(find.text('Retry'));
+    expect(find.byType(GlazeErrorBlock), findsNothing);
+    expect(find.widgetWithText(MenuItem, 'quill-2'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).last, 'large');
+    await app.settle();
+    expect(find.widgetWithText(MenuItem, 'harbour-large'), findsOneWidget);
+    expect(find.widgetWithText(MenuItem, 'harbour-mini'), findsNothing);
+    await tester.enterText(find.byType(TextField).last, 'zzz');
+    await app.settle();
+    expect(find.text('No results'), findsOneWidget);
+    await app.finish();
+  });
+
+  testWidgets('an answer for the connection left behind is dropped', (
+    tester,
+  ) async {
+    final app = await open(tester, section: 'models');
+    transport.gate = Completer();
+    await app.tap(find.text('Fetch models'));
+    await activate(app, 'quill');
+    expect(find.byType(GlazeSpinner), findsNothing);
+    transport.gate!.complete();
+    await app.settle();
+    expect(find.widgetWithText(MenuItem, 'harbour-large'), findsNothing);
+    expect(find.text('Fetch models'), findsOneWidget);
+    await app.finish();
+  });
+
+  testWidgets('the connection test reports failure and success', (
+    tester,
+  ) async {
+    final app = await open(tester);
+    transport.error = StateError('refused');
+    await app.tap(find.text('Test Connection'));
+    expect(find.text('Failed'), findsOneWidget);
+    expect(find.byType(GlazeErrorBlock), findsOneWidget);
+
+    transport.error = null;
+    await app.tap(find.text('Test Connection'));
+    expect(find.text('Connected'), findsOneWidget);
+    expect(find.byType(GlazeErrorBlock), findsNothing);
+    expect(transport.endpoints, everyElement(startsWith('https://harbour.')));
+    await tester.pump(const Duration(seconds: 5));
+
+    // The verdict belongs to the connection it was about.
+    await activate(app, 'quill');
+    expect(find.text('Connected'), findsNothing);
+    await app.finish();
+  });
+
+  testWidgets('each API tab opens on its own settings', (tester) async {
+    final app = await open(tester);
+    expect(
+      tester.getCenter(find.text('LLM')).dx,
+      lessThan(tester.getCenter(find.text('Agents')).dx),
+    );
+    expect(find.text('Embeddings'), findsNothing);
+    await app.tap(find.text('Agents'));
+    expect(find.byType(AuxiliarySlotsTab), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'harbour-mini'), findsNothing);
+    await app.tap(find.text('LLM'));
+    expect(find.byType(AuxiliarySlotsTab), findsNothing);
+    expect(find.widgetWithText(TextField, 'harbour-mini'), findsOneWidget);
+    await app.finish();
+  });
+
+  testWidgets('a deep link at the MemoryBook slot opens the Agents tab', (
+    tester,
+  ) async {
+    final app = await open(tester);
+    unawaited(
+      showApiSettingsSheet(
+        tester.element(find.byType(ApiSettingsScreen)),
+        focusSection: ApiSettingsSection.memoryBook,
+      ),
+    );
+    await app.settle();
+    await app.settle();
+    expect(find.byType(AuxiliarySlotsTab), findsOneWidget);
+    await app.back();
+    await app.finish();
+  });
+
+  test('a merged save keeps what another surface changed meanwhile', () {
+    final merged = mergeApiConfigEdits(
+      before: harbour,
+      edited: harbour.copyWith(model: 'typed'),
+      current: harbour.copyWith(endpoint: 'https://new.test', temperature: 1),
+    );
+    expect(merged.model, 'typed');
+    expect(merged.endpoint, 'https://new.test');
+    expect(merged.temperature, 1);
+    expect(merged.apiKey, harbour.apiKey);
+  });
+}

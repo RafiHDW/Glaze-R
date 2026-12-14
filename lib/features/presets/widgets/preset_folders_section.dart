@@ -16,7 +16,14 @@ import 'preset_folder_card.dart';
 class PresetFoldersSection extends ConsumerWidget {
   final ValueChanged<String> onOpenFolder;
 
-  const PresetFoldersSection({super.key, required this.onOpenFolder});
+  /// Folders as plain rows instead of cards, where the presets are too.
+  final bool flat;
+
+  const PresetFoldersSection({
+    super.key,
+    required this.onOpenFolder,
+    this.flat = false,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -32,9 +39,10 @@ class PresetFoldersSection extends ConsumerWidget {
       children: [
         for (final folder in folders)
           Padding(
-            padding: const EdgeInsets.only(bottom: 10),
+            padding: EdgeInsets.only(bottom: flat ? 0 : 10),
             child: PresetFolderCard(
               folder: folder,
+              flat: flat,
               count: memberships.countFor(folder.id),
               onTap: () => onOpenFolder(folder.id),
               onMenu: () => showPresetFolderActions(context, ref, folder),
