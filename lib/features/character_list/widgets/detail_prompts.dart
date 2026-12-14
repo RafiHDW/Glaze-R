@@ -1,0 +1,416 @@
+import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/material.dart';
+
+import '../../../core/models/character.dart';
+import '../../../shared/theme/app_colors.dart';
+import '../../../shared/theme/ui_scale.dart';
+
+/// Every prompt field the card carries, each collapsed to a faded taste.
+class DetailPrompts extends StatefulWidget {
+  final Character character;
+  const DetailPrompts({super.key, required this.character});
+
+  static bool hasContent(Character character) =>
+      _promptSections(character).isNotEmpty ||
+      characterFirstMessages(character).isNotEmpty;
+
+  @override
+  State<DetailPrompts> createState() => _DetailPromptsState();
+}
+
+class _DetailPromptsState extends State<DetailPrompts> {
+  final Map<String, bool> _expanded = {};
+
+  @override
+  Widget build(BuildContext context) {
+    final sections = _promptSections(widget.character);
+    final firstMessages = characterFirstMessages(widget.character);
+
+    return Column(
+      children: [
+        ...sections.map(
+          (s) => _AccordionCard(
+            key: ValueKey(s.key),
+            label: s.label,
+            text: s.text,
+            expanded: _expanded[s.key] ?? false,
+            onToggle: () =>
+                setState(() => _expanded[s.key] = !(_expanded[s.key] ?? false)),
+          ),
+        ),
+        if (firstMessages.isNotEmpty)
+          _FirstMessagesCard(
+            key: const ValueKey('firstMessages'),
+            messages: firstMessages,
+            expanded: _expanded['firstMessages'] ?? false,
+            onToggle: () => setState(
+              () => _expanded['firstMessages'] =
+                  !(_expanded['firstMessages'] ?? false),
+            ),
+            isMessageExpanded: (n) => _expanded['firstMessage_$n'] ?? false,
+            onToggleMessage: (n) => setState(
+              () => _expanded['firstMessage_$n'] =
+                  !(_expanded['firstMessage_$n'] ?? false),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+List<({String key, String label, String text})> _promptSections(Character c) {
+  return [
+    (
+      key: 'description',
+      label: 'label_description'.tr(),
+      text: c.description ?? '',
+    ),
+    (
+      key: 'personality',
+      label: 'label_personality'.tr(),
+      text: c.personality ?? '',
+    ),
+    (key: 'scenario', label: 'label_scenario'.tr(), text: c.scenario ?? ''),
+    (
+      key: 'appearance',
+      label: 'label_appearance'.tr(),
+      text: c.appearance ?? '',
+    ),
+    (
+      key: 'mesExample',
+      label: 'label_mes_example'.tr(),
+      text: c.mesExample ?? '',
+    ),
+    (
+      key: 'systemPrompt',
+      label: 'role_system'.tr(),
+      text: c.systemPrompt ?? '',
+    ),
+    (
+      key: 'postHistory',
+      label: 'role_system'.tr(),
+      text: c.postHistoryInstructions ?? '',
+    ),
+  ].where((s) => s.text.isNotEmpty).toList();
+}
+
+/// The opening lines a character carries, numbered the way the character
+/// editor numbers them: slot 1 is `firstMes`, the alternate greetings follow.
+/// Empty slots are dropped but do not renumber the ones after them, so the
+/// message shown as "#3" in the sheet is the one the editor opens as "#3".
+List<({int number, String text})> characterFirstMessages(Character c) {
+  final all = [c.firstMes ?? '', ...c.alternateGreetings];
+  return [
+    for (var i = 0; i < all.length; i++)
+      if (all[i].isNotEmpty) (number: i + 1, text: all[i]),
+  ];
+}
+
+/// Every opening line in one card instead of one loose card per greeting, each
+/// numbered `First message #N`. The old layout gave the character's own first
+/// message a different label from the alternates that follow it, and labelled
+/// those with the *placeholder* string, ellipsis and all ("Greeting... 2").
+class _FirstMessagesCard extends StatelessWidget {
+  final List<({int number, String text})> messages;
+  final bool expanded;
+  final VoidCallback onToggle;
+  final bool Function(int number) isMessageExpanded;
+  final ValueChanged<int> onToggleMessage;
+
+  const _FirstMessagesCard({
+    super.key,
+    required this.messages,
+    required this.expanded,
+    required this.onToggle,
+    required this.isMessageExpanded,
+    required this.onToggleMessage,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    // A character with a single opening line has nothing to choose between, so
+    // opening the card shows it rather than asking for a second tap.
+    final single = messages.length == 1;
+    return _AccordionShell(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _AccordionHeader(
+            label: 'label_first_messages'.tr(),
+            expanded: expanded,
+            onToggle: onToggle,
+            badge: messages.length > 1 ? '${messages.length}' : null,
+          ),
+          AnimatedCrossFade(
+            crossFadeState: expanded
+                ? CrossFadeState.showSecond
+                : CrossFadeState.showFirst,
+            duration: const Duration(milliseconds: 280),
+            sizeCurve: Curves.easeOutCubic,
+            firstChild: const SizedBox(width: double.infinity),
+            secondChild: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final m in messages)
+                  _FirstMessageRow(
+                    key: ValueKey(m.number),
+                    number: m.number,
+                    text: m.text,
+                    expanded: single || isMessageExpanded(m.number),
+                    onToggle: single ? null : () => onToggleMessage(m.number),
+                  ),
+                const SizedBox(height: 4),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One opening line inside [_FirstMessagesCard]. Collapsible in its own right —
+/// a character with a dozen greetings is a wall of text otherwise — unless it
+/// is the only one, in which case [onToggle] is null and it stays open.
+class _FirstMessageRow extends StatelessWidget {
+  final int number;
+  final String text;
+  final bool expanded;
+  final VoidCallback? onToggle;
+
+  const _FirstMessageRow({
+    super.key,
+    required this.number,
+    required this.text,
+    required this.expanded,
+    required this.onToggle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Divider(height: 1, thickness: 1, color: context.cs.outlineVariant),
+        GestureDetector(
+          onTap: onToggle,
+          behavior: HitTestBehavior.opaque,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 12, 10),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'label_first_message_n'.tr(args: ['$number']),
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 0.5,
+                      color: context.cs.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                if (onToggle != null)
+                  AnimatedRotation(
+                    turns: expanded ? 0.0 : 0.5,
+                    duration: const Duration(milliseconds: 280),
+                    curve: Curves.easeOutCubic,
+                    child: Icon(
+                      Icons.keyboard_arrow_up_rounded,
+                      color: context.cs.onSurfaceVariant,
+                      size: 20,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        _CollapsibleText(text: text, expanded: expanded),
+      ],
+    );
+  }
+}
+
+class _AccordionCard extends StatelessWidget {
+  final String label;
+  final String text;
+  final bool expanded;
+  final VoidCallback onToggle;
+
+  const _AccordionCard({
+    super.key,
+    required this.label,
+    required this.text,
+    required this.expanded,
+    required this.onToggle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return _AccordionShell(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _AccordionHeader(
+            label: label,
+            expanded: expanded,
+            onToggle: onToggle,
+          ),
+          _CollapsibleText(text: text, expanded: expanded),
+        ],
+      ),
+    );
+  }
+}
+
+/// The card the prompt accordions are drawn on.
+class _AccordionShell extends StatelessWidget {
+  final Widget child;
+
+  const _AccordionShell({required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      decoration: BoxDecoration(
+        color: context.cs.onSurface.withValues(alpha: 0.05),
+        borderRadius: context.glazeBorderRadius(12),
+        border: Border.all(color: context.cs.outlineVariant),
+      ),
+      child: child,
+    );
+  }
+}
+
+/// Title row of a prompt accordion: the label, an optional count, and the
+/// chevron that turns as the card opens.
+class _AccordionHeader extends StatelessWidget {
+  final String label;
+  final bool expanded;
+  final VoidCallback onToggle;
+  final String? badge;
+
+  const _AccordionHeader({
+    required this.label,
+    required this.expanded,
+    required this.onToggle,
+    this.badge,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        onTap: onToggle,
+        behavior: HitTestBehavior.opaque,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  label.toUpperCase(),
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.65,
+                    color: context.cs.primary,
+                  ),
+                ),
+              ),
+              if (badge != null) ...[
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: context.cs.primary.withValues(alpha: 0.12),
+                    borderRadius: context.glazeBorderRadius(8),
+                    border: Border.all(
+                      color: context.cs.primary.withValues(alpha: 0.2),
+                    ),
+                  ),
+                  child: Text(
+                    badge!,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: context.cs.primary,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+              ],
+              AnimatedRotation(
+                turns: expanded ? 0.0 : 0.5,
+                duration: const Duration(milliseconds: 280),
+                curve: Curves.easeOutCubic,
+                child: Icon(
+                  Icons.keyboard_arrow_up_rounded,
+                  color: context.cs.onSurfaceVariant,
+                  size: 24,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Body of a prompt accordion: a faded three-line taste when closed, the whole
+/// selectable text when open.
+class _CollapsibleText extends StatelessWidget {
+  final String text;
+  final bool expanded;
+
+  const _CollapsibleText({required this.text, required this.expanded});
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedCrossFade(
+      crossFadeState: expanded
+          ? CrossFadeState.showSecond
+          : CrossFadeState.showFirst,
+      duration: const Duration(milliseconds: 280),
+      sizeCurve: Curves.easeOutCubic,
+      firstChild: ShaderMask(
+        shaderCallback: (bounds) => const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          stops: [0.45, 1.0],
+          colors: [Colors.white, Colors.transparent],
+        ).createShader(bounds),
+        blendMode: BlendMode.dstIn,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+          child: Text(
+            text,
+            maxLines: 3,
+            overflow: TextOverflow.clip,
+            style: TextStyle(
+              fontSize: 13.5,
+              height: 1.55,
+              color: context.cs.onSurfaceVariant,
+            ),
+          ),
+        ),
+      ),
+      secondChild: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: SelectableText(
+          text,
+          style: TextStyle(
+            fontSize: 13.5,
+            height: 1.55,
+            color: context.cs.onSurfaceVariant,
+          ),
+        ),
+      ),
+    );
+  }
+}

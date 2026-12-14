@@ -12,7 +12,7 @@ import '../../../shared/shell/desktop/desktop_layout_provider.dart';
 import '../../../shared/shell/desktop/sidebar_sheet_provider.dart';
 import '../../../shared/widgets/glaze_error_dialog.dart';
 import '../../../shared/widgets/glaze_toast.dart';
-import '../../character_list/character_detail_screen.dart';
+import '../../character_list/character_detail_launcher.dart';
 import '../../glossary/glossary_sheet.dart';
 import '../../lorebooks/lorebook_list_screen.dart';
 import '../../personas/persona_list_screen.dart';
@@ -71,13 +71,7 @@ class DrawerItemLauncher {
       case 'sessions':
         await _showSessionsSheet(context);
       case 'char-card':
-        final result = await showGlazeSheet<String>(
-          context: context,
-          isScrollControlled: true,
-          useRootNavigator: true,
-          backgroundColor: Colors.transparent,
-          builder: (_) => CharacterDetailScreen(charId: charId),
-        );
+        final result = await showCharacterDetailSheet(context, charId);
         if (result != null && result.isNotEmpty && context.mounted) {
           // Real navigation away from the chat - close the panel first.
           onClose?.call();

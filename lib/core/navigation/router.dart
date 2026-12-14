@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../utils/id_generator.dart';
-import '../../features/character_list/character_detail_screen.dart';
+import '../../features/character_list/character_detail_launcher.dart';
 import '../../features/character_list/character_editor_screen.dart';
 import '../../features/character_list/character_list_screen.dart';
 import '../../features/character_gallery/gallery_screen.dart';

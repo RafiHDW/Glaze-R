@@ -21,14 +21,21 @@ const _artShadow = [
 class CharacterCoverImage extends StatelessWidget {
   final Character character;
 
-  const CharacterCoverImage({super.key, required this.character});
+  /// Shown instead of the panel when there is no art.
+  final Widget? fallback;
+
+  const CharacterCoverImage({
+    super.key,
+    required this.character,
+    this.fallback,
+  });
 
   /// Widest a cover gets: past this the grid adds a column.
   static const _maxCoverWidth = 300.0;
 
   @override
   Widget build(BuildContext context) {
-    final fallback = _CoverFallback(character: character);
+    final fallback = this.fallback ?? _CoverFallback(character: character);
     final avatarPath = character.avatarPath;
     if (avatarPath == null || avatarPath.isEmpty) return fallback;
     // The thumbnail when there is one, so scrolling does not decode full cards.

@@ -8,7 +8,7 @@ import 'widgets/character_gallery_view.dart';
 
 /// Standalone `/character/:charId/gallery` route.
 ///
-/// The gallery's primary home is now the character sheet's third tab; this
+/// The gallery's primary home is now the character profile's images row; this
 /// route stays for deep links and shares the same [CharacterGalleryView], so
 /// the two cannot drift apart.
 class GalleryScreen extends ConsumerWidget {

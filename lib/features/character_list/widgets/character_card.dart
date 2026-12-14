@@ -1,7 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../core/models/character.dart';
 import '../../../core/state/character_provider.dart';
@@ -9,13 +8,11 @@ import '../../../shared/theme/app_colors.dart';
 import '../../../shared/theme/ui_scale.dart';
 import '../../../shared/utils/variant_label.dart';
 import '../../../shared/widgets/dust_disintegration.dart';
-import '../../../shared/widgets/glaze_sheet.dart';
 import '../../../shared/widgets/variation_chip.dart';
 import '../character_actions.dart';
-import '../character_detail_screen.dart';
+import '../character_detail_launcher.dart';
 import '../character_selection_provider.dart';
 import 'character_cover.dart';
-import 'character_variations_sheet.dart';
 
 /// A character's cover with its name over the art.
 ///
@@ -255,7 +252,7 @@ class _CharacterCardState extends ConsumerState<CharacterCard>
     final count =
         ref.read(variantGroupStatsProvider).value?[groupId]?.count ?? 1;
     if (!widget.inVariationsGrid && count > 1) {
-      showCharacterVariationsSheet(
+      openCharacterVariations(
         context,
         groupId: groupId,
         sourceId: character.id,
@@ -271,23 +268,5 @@ class _CharacterCardState extends ConsumerState<CharacterCard>
     if (!mounted || data == null) return;
     setState(() => _dust = data);
     await _dustCtrl.forward(from: 0);
-  }
-}
-
-/// Opens a character's sheet. Completes with the location it closes to, if any.
-Future<String?> showCharacterDetailSheet(BuildContext context, String charId) =>
-    showGlazeSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      useRootNavigator: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => CharacterDetailScreen(charId: charId),
-    );
-
-/// Opens a character's sheet and follows the location it closes with.
-Future<void> openCharacterDetail(BuildContext context, String charId) async {
-  final location = await showCharacterDetailSheet(context, charId);
-  if (location != null && location.isNotEmpty && context.mounted) {
-    context.go(location);
   }
 }

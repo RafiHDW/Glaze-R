@@ -15,13 +15,13 @@ import 'character_editor_screen.dart';
 import 'character_selection_provider.dart';
 import 'character_update_from_file_helper.dart';
 import 'widgets/add_to_folder_sheet.dart';
-import 'widgets/character_variations_sheet.dart';
+import 'character_detail_launcher.dart';
 
 /// How long a deleted cover takes to crumble before its row is removed.
 const kCharacterDustDuration = Duration(milliseconds: 900);
 
 /// A menu row that closes its sheet before it runs.
-BottomSheetItem _menuAction(
+BottomSheetItem menuAction(
   BuildContext context, {
   required IconData icon,
   required String label,
@@ -72,7 +72,7 @@ void showSelectionActions(
         : characterDisplayName(single),
     items: [
       if (single != null) ...[
-        _menuAction(
+        menuAction(
           context,
           icon: Icons.edit_rounded,
           label: 'action_edit'.tr(),
@@ -81,7 +81,7 @@ void showSelectionActions(
             openCharacterEditor(context, single.id);
           },
         ),
-        _menuAction(
+        menuAction(
           context,
           icon: Icons.dynamic_feed_rounded,
           label: 'variations_title'.tr(),
@@ -90,7 +90,7 @@ void showSelectionActions(
               : 'variations_hint_single'.tr(),
           run: () {
             clearSelection();
-            showCharacterVariationsSheet(
+            openCharacterVariations(
               context,
               groupId: characterGroupId(single),
               sourceId: single.id,
@@ -100,7 +100,7 @@ void showSelectionActions(
         // A group stands for several variations and the file would only reach
         // one of them; each variation's own menu offers the update.
         if (variationCount <= 1)
-          _menuAction(
+          menuAction(
             context,
             icon: Icons.upload_file_rounded,
             label: 'action_update_from_file'.tr(),
@@ -110,14 +110,14 @@ void showSelectionActions(
             },
           ),
       ],
-      _menuAction(
+      menuAction(
         context,
         icon: Icons.share_rounded,
         label: 'action_export'.tr(),
         run: () =>
             showExportOptions(context, ref, characters, onDone: clearSelection),
       ),
-      _menuAction(
+      menuAction(
         context,
         icon: allFavorite ? Icons.heart_broken_rounded : Icons.favorite_rounded,
         label: (allFavorite ? 'action_remove_fav' : 'action_add_fav').tr(),
@@ -129,7 +129,7 @@ void showSelectionActions(
           }
         },
       ),
-      _menuAction(
+      menuAction(
         context,
         icon: Icons.create_new_folder_outlined,
         label: 'action_add_to_folder'.tr(),
@@ -146,7 +146,7 @@ void showSelectionActions(
         ),
       ),
       if (folderId != null)
-        _menuAction(
+        menuAction(
           context,
           icon: Icons.folder_off_outlined,
           label: 'action_remove_from_folder'.tr(),
@@ -158,7 +158,7 @@ void showSelectionActions(
             }
           },
         ),
-      _menuAction(
+      menuAction(
         context,
         icon: Icons.delete_rounded,
         label: 'action_delete'.tr(),
@@ -306,44 +306,44 @@ void showVariationActions(
   GlazeBottomSheet.show<void>(
     context,
     items: [
-      _menuAction(
+      menuAction(
         context,
         icon: Icons.share_rounded,
         label: 'action_export'.tr(),
         run: () => showExportOptions(context, ref, [variation]),
       ),
-      _menuAction(
+      menuAction(
         context,
         icon: Icons.upload_file_rounded,
         label: 'action_update_from_file'.tr(),
         run: () => updateCharacterFromFile(context, ref, variation),
       ),
-      _menuAction(
+      menuAction(
         context,
         icon: Icons.edit_rounded,
         label: 'action_edit'.tr(),
         run: () => openCharacterEditor(context, variation.id),
       ),
-      _menuAction(
+      menuAction(
         context,
         icon: Icons.drive_file_rename_outline,
         label: 'action_rename'.tr(),
         run: () => _promptRenameVariation(context, ref, variation),
       ),
-      _menuAction(
+      menuAction(
         context,
         icon: Icons.copy_all_outlined,
         label: 'variation_duplicate'.tr(),
         run: () => notifier.addVariant(variation, ''),
         hint: 'variation_duplicate_hint'.tr(),
       ),
-      _menuAction(
+      menuAction(
         context,
         icon: Icons.favorite_rounded,
         label: (isFavorite ? 'action_remove_fav' : 'action_add_fav').tr(),
         run: () => notifier.setGroupFav(variation.id, !isFavorite),
       ),
-      _menuAction(
+      menuAction(
         context,
         icon: Icons.create_new_folder_outlined,
         label: 'action_add_to_folder'.tr(),
@@ -356,7 +356,7 @@ void showVariationActions(
           builder: (_) => AddToFolderSheet(characterId: variation.id),
         ),
       ),
-      _menuAction(
+      menuAction(
         context,
         icon: Icons.delete_rounded,
         label: 'action_delete'.tr(),

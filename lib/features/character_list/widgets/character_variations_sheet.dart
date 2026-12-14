@@ -14,13 +14,14 @@ import '../../../shared/widgets/glaze_sheet.dart';
 ///
 /// Shared by the library card and the character sheet so the presentation
 /// options (root navigator, transparent background, safe area) stay in one
-/// place — the sheet stacks over whatever opened it and returns nothing.
-void showCharacterVariationsSheet(
+/// place — the sheet stacks over whatever opened it. Completes with the location
+/// it closes to, if any; `openCharacterVariations` follows it.
+Future<String?> showCharacterVariationsSheet(
   BuildContext context, {
   required String groupId,
   required String sourceId,
 }) {
-  showGlazeSheet<void>(
+  return showGlazeSheet<String>(
     context: context,
     isScrollControlled: true,
     useRootNavigator: true,

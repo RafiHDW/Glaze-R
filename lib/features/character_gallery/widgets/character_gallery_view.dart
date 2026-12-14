@@ -110,7 +110,7 @@ class CharacterGalleryView extends ConsumerWidget {
                   icon: Icons.add_photo_alternate,
                   label: 'action_import'.tr(),
                   tone: GlazeActionTone.primary,
-                  onTap: () => _addImage(context, ref),
+                  onTap: () => addGalleryImage(context, ref, charId),
                 ),
               ],
             ],
@@ -148,7 +148,7 @@ class CharacterGalleryView extends ConsumerWidget {
                 icon: Icons.add_photo_alternate,
                 label: 'action_import'.tr(),
                 tooltip: 'action_import'.tr(),
-                onTap: () => _addImage(context, ref),
+                onTap: () => addGalleryImage(context, ref, charId),
               ),
           ],
         ),
@@ -174,7 +174,13 @@ class CharacterGalleryView extends ConsumerWidget {
         itemBuilder: (context, index) => GalleryTile(
           entry: entries[index],
           charId: charId,
-          onTap: () => _openViewer(context, ref, entries, index),
+          onTap: () => openGalleryViewer(
+            context,
+            ref,
+            charId: charId,
+            entries: entries,
+            initialIndex: index,
+          ),
         ),
       ),
     );
@@ -187,53 +193,60 @@ class CharacterGalleryView extends ConsumerWidget {
       ],
     );
   }
+}
 
-  Future<void> _addImage(BuildContext context, WidgetRef ref) async {
-    final result = await FilePicker.pickFiles(
-      type: FileType.image,
-      allowMultiple: false,
-      withData: true,
-    );
-    if (result == null || result.files.isEmpty) return;
+/// Picks an image file and adds it to the gallery of [charId].
+Future<void> addGalleryImage(
+  BuildContext context,
+  WidgetRef ref,
+  String charId,
+) async {
+  final result = await FilePicker.pickFiles(
+    type: FileType.image,
+    allowMultiple: false,
+    withData: true,
+  );
+  if (result == null || result.files.isEmpty) return;
 
-    final path = result.files.single.path;
-    if (path == null) return;
+  final path = result.files.single.path;
+  if (path == null) return;
 
-    try {
-      final service = await ref.read(galleryServiceProvider.future);
-      await service.addImage(charId, path);
-      ref.invalidate(galleryProvider(charId));
-    } catch (e) {
-      if (context.mounted) {
-        GlazeErrorDialog.show(
-          context,
-          e,
-          prefix: '${'settings_err_failed'.tr()} ',
-        );
-      }
+  try {
+    final service = await ref.read(galleryServiceProvider.future);
+    await service.addImage(charId, path);
+    ref.invalidate(galleryProvider(charId));
+  } catch (e) {
+    if (context.mounted) {
+      GlazeErrorDialog.show(
+        context,
+        e,
+        prefix: '${'settings_err_failed'.tr()} ',
+      );
     }
   }
+}
 
-  void _openViewer(
-    BuildContext context,
-    WidgetRef ref,
-    List<GalleryEntry> entries,
-    int initialIndex,
-  ) {
-    // Root navigator: pushed on the local one, the viewer would land *below*
-    // the imperatively-pushed character sheet that hosts this grid.
-    Navigator.of(context, rootNavigator: true)
-        .push(
-          MaterialPageRoute<void>(
-            builder: (_) => GalleryViewer(
-              charId: charId,
-              entries: entries,
-              initialIndex: initialIndex,
-            ),
+/// Opens the fullscreen pager on image [initialIndex] of [entries].
+void openGalleryViewer(
+  BuildContext context,
+  WidgetRef ref, {
+  required String charId,
+  required List<GalleryEntry> entries,
+  required int initialIndex,
+}) {
+  // Root navigator: pushed on the local one, the viewer would land *below*
+  // the imperatively-pushed character sheet that hosts this grid.
+  Navigator.of(context, rootNavigator: true)
+      .push(
+        MaterialPageRoute<void>(
+          builder: (_) => GalleryViewer(
+            charId: charId,
+            entries: entries,
+            initialIndex: initialIndex,
           ),
-        )
-        .then((_) => ref.invalidate(galleryProvider(charId)));
-  }
+        ),
+      )
+      .then((_) => ref.invalidate(galleryProvider(charId)));
 }
 
 /// One gallery thumbnail. Long-press exposes set-as-avatar and delete.

@@ -6,10 +6,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shared/widgets/glaze_bottom_sheet.dart';
 import '../settings/app_settings_provider.dart';
+import 'character_detail_launcher.dart';
 import 'filtered_characters_provider.dart';
 import 'library_folder_actions.dart';
 import 'library_tabs_provider.dart';
-import 'widgets/character_card.dart';
 
 /// The top bar's ⋮ menu: a random character, folders, and what can be done to
 /// the open tab.
