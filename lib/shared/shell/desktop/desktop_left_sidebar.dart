@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
-import '../../../features/chat_history/chat_history_list.dart';
+import '../../../features/chat/chat_provider.dart';
 import '../../../features/chat_history/chat_history_screen.dart';
 import 'desktop_sidebar_surface.dart';
 import 'sidebar_drag_handle.dart';
@@ -16,6 +17,15 @@ class DesktopRecentChats extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final controller = ref.watch(leftSidebarControllerProvider);
+    final uri = GoRouterState.of(context).uri;
+    final charId = uri.pathSegments[1];
+    // Follow drawer switches too. Only the open chat is observed, and the
+    // URL identifies the requested session while that chat is loading.
+    final session = ref.watch(
+      chatProvider(charId).select((s) => s.value?.session?.id),
+    );
+    final index = int.tryParse(uri.queryParameters['session'] ?? '');
+    final activeId = session ?? (index == null ? null : '${charId}_$index');
     return DesktopSidebarSurface(
       width: width,
       edge: SidebarEdge.left,
@@ -23,9 +33,7 @@ class DesktopRecentChats extends ConsumerWidget {
       child: Stack(
         children: [
           Positioned.fill(
-            child: width < kSidebarCollapseThreshold
-                ? const ChatHistoryList(collapsed: true)
-                : const ChatHistoryScreen(embedded: true),
+            child: ChatHistoryScreen(embedded: true, activeId: activeId),
           ),
           Positioned(
             top: 0,

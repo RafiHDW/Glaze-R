@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../shared/widgets/glaze_bottom_sheet.dart';
 import '../chat/chat_actions_service.dart';
 import '../chat/chat_provider.dart';
+import '../chat/widgets/session_actions.dart' show sessionTitle;
 import 'chat_history_provider.dart';
 import 'chat_history_selection_provider.dart';
 
@@ -24,7 +25,9 @@ Future<void> showChatSessionActions(
   final rootNav = Navigator.of(context, rootNavigator: true);
   final result = await GlazeBottomSheet.show<String>(
     context,
-    title: single ? 'Session' : '${sessions.length} ${'selected_count'.tr()}',
+    title: single
+        ? sessions.first.fullCharacterName
+        : '${sessions.length} ${'selected_count'.tr()}',
     items: [
       BottomSheetItem(
         icon: Icons.upload_file,
@@ -84,19 +87,14 @@ void _showRenameSheet(
   WidgetRef ref,
   ChatSessionInfo info,
 ) {
-  final currentName = info.sessionName?.isNotEmpty == true
-      ? info.sessionName!
-      : 'session_name'.tr(
-          namedArgs: {'id': (info.sessionIndex + 1).toString()},
-        );
   final history = ref.read(chatHistoryProvider.notifier);
   final selection = ref.read(chatHistorySelectionProvider.notifier);
   GlazeBottomSheet.show<void>(
     context,
-    title: 'Rename Session',
+    title: 'action_rename'.tr(),
     input: BottomSheetInput(
-      placeholder: 'Session name',
-      value: currentName,
+      placeholder: 'memory_books_session'.tr(),
+      value: sessionTitle(info),
       confirmLabel: 'action_rename'.tr(),
       onConfirm: (val) {
         Navigator.of(context, rootNavigator: true).pop();
@@ -126,7 +124,7 @@ void _confirmDelete(
     bigInfo: BottomSheetBigInfo(
       icon: Icons.delete_outline,
       description: count == 1
-          ? '${'action_delete_session'.tr()} — ${sessions.first.fullCharacterName}? ${'chat_clear_confirm'.tr()}'
+          ? '${'action_delete_session'.tr()} — ${sessions.first.fullCharacterName} · ${sessionTitle(sessions.first)}? ${'chat_clear_confirm'.tr()}'
           : 'dialogs_delete_selected_confirm'.plural(count),
     ),
     items: [

@@ -1,5 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shared/shell/header_scroll_hider.dart';
@@ -9,8 +10,6 @@ import '../../shared/shell/scroll_to_top.dart';
 import '../../shared/shell/shell_header_provider.dart';
 import '../../shared/theme/app_colors.dart';
 
-import '../../shared/widgets/glow_ripple.dart';
-import '../settings/app_settings_provider.dart';
 import 'chat_history_actions.dart';
 import 'chat_history_list.dart';
 import 'chat_history_provider.dart';
@@ -20,7 +19,8 @@ class ChatHistoryScreen extends ConsumerStatefulWidget {
   /// When true, renders an inline search bar and skips shell-header integration.
   /// Used by the desktop left sidebar.
   final bool embedded;
-  const ChatHistoryScreen({super.key, this.embedded = false});
+  final String? activeId;
+  const ChatHistoryScreen({super.key, this.embedded = false, this.activeId});
 
   @override
   ConsumerState<ChatHistoryScreen> createState() => _ChatHistoryScreenState();
@@ -30,7 +30,6 @@ class _ChatHistoryScreenState extends ConsumerState<ChatHistoryScreen> {
   String _searchQuery = '';
   final TextEditingController _searchCtrl = TextEditingController();
 
-  // Full-screen only
   final FocusNode _searchFocus = FocusNode();
   bool _searchExpanded = false;
   ShellHeaderRegistry? _registry;
@@ -65,6 +64,9 @@ class _ChatHistoryScreenState extends ConsumerState<ChatHistoryScreen> {
   /// in while scrolling up. Uses [HeaderScrollHider], ported from the chat
   /// header's algorithm.
   bool _onScrollNotification(ScrollNotification n) {
+    if (_searchExpanded || ref.read(chatHistorySelectionProvider).active) {
+      return false;
+    }
     final notifier = ref.read(
       shellHeaderHiddenProvider(kDialogsBranchIndex).notifier,
     );
@@ -104,45 +106,41 @@ class _ChatHistoryScreenState extends ConsumerState<ChatHistoryScreen> {
     final selection = ref.read(chatHistorySelectionProvider);
     if (selection.active) return _selectionHeader(selection.count);
     return ShellHeaderConfig(
-      title: _searchExpanded ? null : 'tab_dialogs'.tr(),
+      flat: true,
+      title: 'tab_dialogs'.tr(),
+      showBack: _searchExpanded,
+      onBack: _searchExpanded ? _closeSearch : null,
       titleWidget: _searchExpanded ? _buildSearchField() : null,
       actions: [
-        SizedBox(
-          width: 44,
-          height: 44,
-          child: IconButton(
-            icon: Icon(
-              _searchExpanded ? Icons.close_rounded : Icons.search_rounded,
-              size: 22,
-            ),
-            color: context.cs.primary,
-            onPressed: _searchExpanded ? _closeSearch : _openSearch,
+        IconButton(
+          tooltip: _searchExpanded
+              ? MaterialLocalizations.of(context).clearButtonTooltip
+              : 'search_dialogs'.tr(),
+          icon: Icon(
+            _searchExpanded ? Icons.close_rounded : Icons.search_rounded,
           ),
+          onPressed: _searchExpanded ? _clearSearch : _openSearch,
         ),
       ],
     );
   }
 
-  /// While rows are selected the header stops being the Chats tab: the logo
-  /// gives way to a close button, the title to the running count, and the
-  /// search button to the overflow menu that a long press used to open.
+  void _clearSearch() {
+    _searchCtrl.clear();
+    setState(() => _searchQuery = '');
+    _searchFocus.requestFocus();
+  }
+
   ShellHeaderConfig _selectionHeader(int count) => ShellHeaderConfig(
-    leading: IconButton(
-      icon: const Icon(Icons.close_rounded, size: 22),
-      color: context.cs.primary,
-      tooltip: 'btn_cancel'.tr(),
-      onPressed: () => ref.read(chatHistorySelectionProvider.notifier).clear(),
-    ),
+    flat: true,
+    showBack: true,
+    onBack: () => ref.read(chatHistorySelectionProvider.notifier).clear(),
     title: '$count ${'selected_count'.tr()}',
     actions: [
-      SizedBox(
-        width: 44,
-        height: 44,
-        child: IconButton(
-          icon: const Icon(Icons.more_vert_rounded, size: 22),
-          color: context.cs.primary,
-          onPressed: _openSelectionActions,
-        ),
+      IconButton(
+        tooltip: MaterialLocalizations.of(context).moreButtonTooltip,
+        icon: const Icon(Icons.more_vert_rounded),
+        onPressed: _openSelectionActions,
       ),
     ],
   );
@@ -165,9 +163,9 @@ class _ChatHistoryScreenState extends ConsumerState<ChatHistoryScreen> {
     _showHeader();
     setState(() => _searchExpanded = true);
     _refreshShellHeader();
-    WidgetsBinding.instance.addPostFrameCallback(
-      (_) => _searchFocus.requestFocus(),
-    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _searchExpanded) _searchFocus.requestFocus();
+    });
   }
 
   void _closeSearch() {
@@ -183,13 +181,15 @@ class _ChatHistoryScreenState extends ConsumerState<ChatHistoryScreen> {
     return TextField(
       controller: _searchCtrl,
       focusNode: _searchFocus,
-      autofocus: true,
       onChanged: (v) => setState(() => _searchQuery = v),
       textInputAction: TextInputAction.search,
       cursorColor: context.cs.primary,
       style: TextStyle(color: context.cs.onSurface, fontSize: 16),
       decoration: InputDecoration(
         isDense: true,
+        filled: false,
+        enabledBorder: InputBorder.none,
+        focusedBorder: InputBorder.none,
         border: InputBorder.none,
         hintText: 'search_dialogs'.tr(),
         hintStyle: TextStyle(color: context.cs.onSurfaceVariant, fontSize: 16),
@@ -199,13 +199,14 @@ class _ChatHistoryScreenState extends ConsumerState<ChatHistoryScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return widget.embedded ? _buildEmbedded(context) : _buildFullScreen(context);
+    return widget.embedded
+        ? _buildEmbedded(context)
+        : _buildFullScreen(context);
   }
 
   Widget _buildFullScreen(BuildContext context) {
-    final settingsAsync = ref.watch(appSettingsProvider);
-    final topPad = MediaQuery.of(context).padding.top + 66.0 + 16.0;
-    final bottomPad = ref.watch(navHeightProvider) + 20;
+    final topPad = MediaQuery.of(context).padding.top + 56;
+    final bottomPad = ref.watch(navHeightProvider) + 8;
 
     // The header *is* the selection bar, so it has to be on screen and current
     // for as long as rows are selected.
@@ -236,10 +237,12 @@ class _ChatHistoryScreenState extends ConsumerState<ChatHistoryScreen> {
       bottomPadding: bottomPad,
       selectable: true,
     );
-    final body = settingsAsync.value?.batterySaver ?? false
-        ? list
-        : GlowRippleOverlay(radiusFactor: 0.18, intensity: 0.32, child: list);
-
+    final body = Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 800),
+        child: list,
+      ),
+    );
     final selecting = ref.watch(
       chatHistorySelectionProvider.select((s) => s.active),
     );
@@ -271,53 +274,66 @@ class _ChatHistoryScreenState extends ConsumerState<ChatHistoryScreen> {
     );
     return Material(
       type: MaterialType.transparency,
-      child: Column(
-      children: [
-        if (hasChats)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
-            child: TextField(
-              controller: _searchCtrl,
-              onChanged: (v) => setState(() => _searchQuery = v),
-              textInputAction: TextInputAction.search,
-              cursorColor: context.cs.primary,
-              style: TextStyle(color: context.cs.onSurface, fontSize: 13),
-              decoration: InputDecoration(
-                isDense: true,
-                hintText: 'search_dialogs'.tr(),
-                hintStyle: TextStyle(
-                  color: context.cs.onSurfaceVariant,
-                  fontSize: 13,
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final strip = box.maxWidth < 120;
+          return Column(
+            children: [
+              if ((hasChats || _searchQuery.isNotEmpty) && !strip)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
+                  child: Focus(
+                    onKeyEvent: (_, event) {
+                      if (event is KeyDownEvent &&
+                          event.logicalKey == LogicalKeyboardKey.escape) {
+                        _clearSearch();
+                        _searchFocus.unfocus();
+                        return KeyEventResult.handled;
+                      }
+                      return KeyEventResult.ignored;
+                    },
+                    child: TextField(
+                      controller: _searchCtrl,
+                      focusNode: _searchFocus,
+                      onChanged: (v) => setState(() => _searchQuery = v),
+                      textInputAction: TextInputAction.search,
+                      style: Theme.of(context).textTheme.bodyMedium,
+                      decoration: InputDecoration(
+                        isDense: true,
+                        hintText: 'search_dialogs'.tr(),
+                        prefixIcon: box.maxWidth < 200
+                            ? null
+                            : const Icon(Icons.search_rounded, size: 18),
+                        suffixIcon: _searchQuery.isEmpty
+                            ? null
+                            : IconButton(
+                                tooltip: MaterialLocalizations.of(
+                                  context,
+                                ).clearButtonTooltip,
+                                icon: const Icon(Icons.close_rounded, size: 18),
+                                onPressed: _clearSearch,
+                              ),
+                        filled: true,
+                        fillColor: context.cs.surfaceContainerHighest,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: BorderSide.none,
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
-                prefixIcon: Icon(
-                  Icons.search_rounded,
-                  size: 18,
-                  color: context.cs.onSurfaceVariant,
-                ),
-                suffixIcon: _searchQuery.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.close_rounded, size: 16),
-                        onPressed: () {
-                          _searchCtrl.clear();
-                          setState(() => _searchQuery = '');
-                        },
-                      )
-                    : null,
-                filled: true,
-                fillColor: Colors.white.withValues(alpha: 0.06),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
-                  borderSide: BorderSide.none,
-                ),
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
+              Expanded(
+                child: ChatHistoryList(
+                  controller: _scrollController,
+                  embedded: true,
+                  activeId: widget.activeId,
+                  searchQuery: strip ? '' : _searchQuery,
                 ),
               ),
-            ),
-          ),
-        Expanded(child: ChatHistoryList(searchQuery: _searchQuery)),
-      ],
+            ],
+          );
+        },
       ),
     );
   }
