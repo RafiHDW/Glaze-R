@@ -38,7 +38,7 @@ void main() {
       ),
     );
 
-    expect(find.text('1-15 · $range'), findsOneWidget);
+    expect(find.text(range), findsOneWidget);
   });
 
   testWidgets('content-bearing pending draft offers explicit regeneration', (
@@ -72,10 +72,11 @@ void main() {
       ),
     );
 
-    // Regenerate is a labelled tile under the body, so the word itself is on
-    // screen; the rest of the row's actions stay icon buttons with tooltips.
-    expect(find.text('memory_books_btn_regenerate'), findsOneWidget);
     expect(find.text('existing memory'), findsOneWidget);
+    // One of several things to do with a draft, so it waits in the menu.
+    expect(find.text('memory_books_btn_regenerate'), findsNothing);
+    await tester.tap(find.byTooltip('memory_books_more_actions'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('memory_books_btn_regenerate'));
     expect(regenerations, 1);
   });
@@ -113,7 +114,7 @@ void main() {
 
     expect(find.text('safe old content'), findsOneWidget);
     expect(find.text('request failed'), findsOneWidget);
-    expect(find.text('memory_books_btn_regenerate'), findsOneWidget);
+    expect(find.text('memory_draft_retry'), findsOneWidget);
   });
 
   testWidgets(
@@ -146,11 +147,15 @@ void main() {
         ),
       );
 
-      expect(find.byTooltip('memory_books_btn_approve'), findsNothing);
+      expect(find.text('memory_books_btn_approve'), findsNothing);
       expect(find.text('memory_books_btn_regenerate'), findsNothing);
       expect(find.byTooltip('action_edit'), findsNothing);
-      expect(find.byTooltip('memory_books_btn_stop'), findsOneWidget);
-      expect(find.byTooltip('btn_delete'), findsOneWidget);
+      expect(find.text('memory_books_btn_stop'), findsOneWidget);
+      await tester.tap(find.byTooltip('memory_books_more_actions'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('btn_delete'), findsOneWidget);
+      expect(find.text('action_edit'), findsNothing);
     },
   );
 
@@ -263,6 +268,6 @@ void main() {
 
     expect(find.text('safe old content'), findsOneWidget);
     expect(find.text('HTTP 400 - Bad Request'), findsNothing);
-    expect(find.byTooltip('memory_books_btn_stop'), findsOneWidget);
+    expect(find.text('memory_books_btn_stop'), findsOneWidget);
   });
 }

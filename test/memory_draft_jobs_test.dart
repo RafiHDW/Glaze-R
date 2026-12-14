@@ -161,7 +161,7 @@ Future<void> _openSheet(WidgetTester tester, _Harness harness) async {
       await tester.pump(const Duration(milliseconds: 80));
     }
   });
-  await tester.tap(find.byIcon(Icons.drafts_outlined).last);
+  await tester.tap(find.text('memory_tab_drafts'.tr(args: ['1'])));
   await tester.pump(const Duration(milliseconds: 500));
   await tester.pump(const Duration(milliseconds: 500));
 }
@@ -260,7 +260,7 @@ void main() {
     expect(
       find.descendant(
         of: row,
-        matching: find.byIcon(Icons.auto_awesome_rounded),
+        matching: find.byIcon(Icons.auto_awesome_outlined),
       ),
       findsNothing,
     );

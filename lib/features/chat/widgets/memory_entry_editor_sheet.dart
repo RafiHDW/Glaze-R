@@ -1,9 +1,12 @@
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/models/memory_book.dart';
 import '../../../shared/widgets/generic_editor.dart';
+import '../../../shared/widgets/glaze_sheet.dart';
 import '../../../shared/widgets/glaze_toast.dart';
+import '../../../shared/widgets/menu_group.dart';
 import 'memory/memory_books_controls.dart';
 
 /// Editor for one memory entry or draft.
@@ -14,13 +17,33 @@ import 'memory/memory_books_controls.dart';
 /// It is a [GenericEditor] field list now, so the rows are `MenuGroup` rows
 /// like every other form in the app.
 ///
+/// Save is in the header, and leaving with unsaved text asks first.
+///
 /// The keys field is a `tags` field rather than free text, which also retires
 /// the comma-splitting this sheet used to do by hand, and the duplicated
 /// caption that repeated the field's own label back at it.
 class MemoryEntryEditorSheet extends StatefulWidget {
   final MemoryEntry entry;
+  final String title;
 
-  const MemoryEntryEditorSheet({super.key, required this.entry});
+  const MemoryEntryEditorSheet({
+    super.key,
+    required this.entry,
+    required this.title,
+  });
+
+  /// The edited entry, or null when the reader left without saving.
+  static Future<MemoryEntry?> show(
+    BuildContext context, {
+    required MemoryEntry entry,
+    required String title,
+  }) => showGlazeSheet<MemoryEntry>(
+    context: context,
+    useRootNavigator: true,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (_) => MemoryEntryEditorSheet(entry: entry, title: title),
+  );
 
   @override
   State<MemoryEntryEditorSheet> createState() => _MemoryEntryEditorSheetState();
@@ -38,6 +61,14 @@ class _MemoryEntryEditorSheetState extends State<MemoryEntryEditorSheet> {
       'content': widget.entry.content,
     };
   }
+
+  bool _isDirty() =>
+      _values['title'] != widget.entry.title ||
+      _values['content'] != widget.entry.content ||
+      !listEquals(
+        List<String>.from(_values['keys'] as List? ?? const []),
+        widget.entry.keys,
+      );
 
   void _save() {
     final content = (_values['content'] as String? ?? '').trim();
@@ -73,65 +104,46 @@ class _MemoryEntryEditorSheetState extends State<MemoryEntryEditorSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        GenericEditor(
-          item: _values,
-          // The host bottom sheet already scrolls, and lays this out with an
-          // unbounded height — a scroll view of its own would not resolve.
-          scrollable: false,
-          padding: EdgeInsets.zero,
-          onChanged: (values) => _values = values,
-          config: [
-            GenericEditorSection(
-              fields: [
-                GenericEditorField(
-                  key: 'title',
-                  label: 'label_block_name'.tr(),
-                  placeholder: 'placeholder_block_name'.tr(),
-                ),
-                GenericEditorField(
-                  key: 'keys',
-                  type: 'tags',
-                  label: 'search_type_keys'.tr(),
-                  placeholder: 'hint_comma_separated'.tr(),
-                ),
-                GenericEditorField(
-                  key: 'content',
-                  type: 'textarea',
-                  rows: 8,
-                  expandable: true,
-                  label: 'label_content'.tr(),
-                  placeholder: 'placeholder_lore_content'.tr(),
-                ),
-              ],
-            ),
-          ],
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-          child: Row(
-            children: [
-              Expanded(
-                child: MemoryEditorButton(
-                  label: 'btn_cancel'.tr(),
-                  onTap: () => Navigator.pop(context),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: MemoryEditorButton(
-                  label: 'btn_save'.tr(),
-                  emphasised: true,
-                  onTap: _save,
-                ),
+    return QuietMenuGroups(
+      child: MemoryEditorView(
+        title: widget.title,
+        isDirty: _isDirty,
+        onSave: _save,
+        children: [
+          GenericEditor(
+            item: _values,
+            // The sheet's own list scrolls.
+            scrollable: false,
+            padding: EdgeInsets.zero,
+            onChanged: (values) => _values = values,
+            config: [
+              GenericEditorSection(
+                fields: [
+                  GenericEditorField(
+                    key: 'title',
+                    label: 'label_block_name'.tr(),
+                    placeholder: 'placeholder_block_name'.tr(),
+                  ),
+                  GenericEditorField(
+                    key: 'keys',
+                    type: 'tags',
+                    label: 'search_type_keys'.tr(),
+                    placeholder: 'hint_comma_separated'.tr(),
+                  ),
+                  GenericEditorField(
+                    key: 'content',
+                    type: 'textarea',
+                    rows: 12,
+                    expandable: true,
+                    label: 'label_content'.tr(),
+                    placeholder: 'placeholder_lore_content'.tr(),
+                  ),
+                ],
               ),
             ],
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

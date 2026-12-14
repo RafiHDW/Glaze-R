@@ -11,7 +11,6 @@ import '../../../core/models/summary_block.dart';
 import '../../../core/state/summary_providers.dart';
 import '../../../shared/theme/app_colors.dart';
 import '../../../shared/widgets/glaze_action_button.dart';
-import '../../../shared/widgets/glaze_bottom_sheet.dart';
 import '../../../shared/widgets/glaze_error_block.dart';
 import '../../../shared/widgets/glaze_expansion_tile.dart';
 import '../../../shared/widgets/glaze_toast.dart';
@@ -19,6 +18,7 @@ import '../chat_provider.dart';
 import '../services/summary_generation_service.dart';
 import '../state/summary_compaction_provider.dart';
 import '../state/summary_regeneration_provider.dart';
+import 'memory/memory_books_controls.dart';
 import 'summary_block_card.dart';
 import 'summary_block_editor_sheet.dart';
 import 'summary_nothing_to_compact_note.dart';
@@ -37,6 +37,10 @@ import 'summary_nothing_to_compact_note.dart';
 /// draft becomes an entry; so does a block shortened to the block size, which
 /// the card of a block past that size offers.
 ///
+/// Picking blocks for a merge is a mode of its own, entered from a block's
+/// menu or by a long press; the action bar then holds the merge and nothing
+/// else.
+///
 /// Everything else — the master switch, the template, when compaction runs,
 /// the injection point — is behind the header's settings button, in
 /// `SummarySettingsSheet`.
@@ -52,6 +56,12 @@ class SummaryTab extends ConsumerStatefulWidget {
 class _SummaryTabState extends ConsumerState<SummaryTab> {
   List<SummaryBlock> _blocks = const [];
   final Set<String> _selected = {};
+
+  bool get _selecting => _selected.isNotEmpty;
+
+  void _toggle(SummaryBlock block) => setState(() {
+    if (!_selected.remove(block.id)) _selected.add(block.id);
+  });
   bool _loading = true;
   bool _busy = false;
   Object? _error;
@@ -253,7 +263,7 @@ class _SummaryTabState extends ConsumerState<SummaryTab> {
     final current = draft?.content ?? block.content;
     final text = await SummaryBlockEditorSheet.show(
       context,
-      title: block.isNote ? _level(block) : _range(block) ?? _level(block),
+      title: _title(block),
       description: block.isNote
           ? 'summary_note_hint'.tr()
           : [
@@ -303,39 +313,16 @@ class _SummaryTabState extends ConsumerState<SummaryTab> {
     await _run((session) => _generator.clear(session: session));
   }
 
-  Future<bool> _confirm(String title, String description) async {
-    final confirmed = await GlazeBottomSheet.show<bool>(
-      context,
-      title: title,
-      bigInfo: BottomSheetBigInfo(
-        icon: Icons.delete_outline,
-        description: description,
-      ),
-      items: [
-        BottomSheetItem(
-          label: 'action_delete'.tr(),
-          centered: true,
-          isDestructive: true,
-          onTap: () => Navigator.of(context, rootNavigator: true).pop(true),
-        ),
-        BottomSheetItem(
-          label: 'action_cancel'.tr(),
-          centered: true,
-          onTap: () => Navigator.of(context, rootNavigator: true).pop(false),
-        ),
-      ],
-    );
-    return confirmed == true;
-  }
+  Future<bool> _confirm(String title, String description) =>
+      confirmMemoryDelete(context, title: title, description: description);
 
   static String _level(SummaryBlock block) => block.isNote
       ? 'summary_note'.tr()
       : 'summary_block_level'.tr(args: ['${block.level}']);
 
-  /// The level, and the messages the block covers — "Level 1 · 641-650", as a
-  /// Memory Books row reads "title · range".
+  /// The messages the block retells, or what it is when none is known.
   String _title(SummaryBlock block) => switch (_range(block)) {
-    final range? => '${_level(block)} · $range',
+    final range? => 'memory_messages_range'.tr(namedArgs: {'range': range}),
     null => _level(block),
   };
 
@@ -404,6 +391,8 @@ class _SummaryTabState extends ConsumerState<SummaryTab> {
     final active = SummaryChain.ordered(_blocks, messages);
     final archived = _blocks.where((b) => b.archived).toList()
       ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    final notes = active.where((b) => b.isNote).toList();
+    final retold = active.where((b) => !b.isNote).toList();
     final live = active.where((b) => !SummaryChain.isStale(b, byId));
     final liveTokens = live.fold(0, (sum, b) => sum + b.tokens);
     final covered = {for (final b in live) ...b.messageIds}.length;
@@ -415,26 +404,22 @@ class _SummaryTabState extends ConsumerState<SummaryTab> {
           child: _loading
               ? const SizedBox.shrink()
               : ListView(
-                  padding: EdgeInsets.fromLTRB(
-                    16,
-                    MediaQuery.paddingOf(context).top + 8,
-                    16,
-                    16,
+                  padding: EdgeInsets.only(
+                    top: MediaQuery.paddingOf(context).top + 12,
+                    bottom: 16,
                   ),
                   children: [
-                    _Summary(
-                      text: active.isEmpty
+                    _Overview(
+                      covered: covered,
+                      total: messages.where(SummaryChain.isSummarizable).length,
+                      text: live.isEmpty
                           ? 'summary_empty'.tr()
-                          : 'summary_stats'.tr(
-                              args: [
-                                '${live.length}',
-                                '$liveTokens',
-                                '$covered',
-                              ],
-                            ),
+                          : [
+                              'summary_blocks_n'.plural(live.length),
+                              'memory_tokens_n'.plural(liveTokens),
+                            ].join(' · '),
                     ),
-                    const SizedBox(height: 12),
-                    for (final block in active)
+                    for (final block in retold)
                       SummaryBlockCard(
                         key: ValueKey(block.id),
                         block: block,
@@ -447,19 +432,13 @@ class _SummaryTabState extends ConsumerState<SummaryTab> {
                           ),
                           null => false,
                         },
-                        selected: _selected.contains(block.id),
-                        onToggleSelected: block.isNote
-                            ? null
-                            : () => setState(() {
-                                if (!_selected.remove(block.id)) {
-                                  _selected.add(block.id);
-                                }
-                              }),
+                        selected: _selecting
+                            ? _selected.contains(block.id)
+                            : null,
+                        onToggleSelected: () => _toggle(block),
                         onEdit: () => _edit(block),
                         onDelete: () => _delete(block),
-                        onRegenerate: block.isNote
-                            ? null
-                            : () => _regenerate(block),
+                        onRegenerate: () => _regenerate(block),
                         onShorten: _canShorten(block, byId, blockTarget)
                             ? () => _shorten(block)
                             : null,
@@ -471,32 +450,56 @@ class _SummaryTabState extends ConsumerState<SummaryTab> {
                         onDiscardDraft: () => _discardDraft(block),
                         busy: held,
                       ),
-                    if (archived.isNotEmpty) ...[
-                      const SizedBox(height: 8),
-                      GlazeExpansionTile(
-                        title: Text(
-                          'summary_archive'.tr(args: ['${archived.length}']),
+                    MemoryListHeading(
+                      'summary_notes_title'.tr(),
+                      hint: 'summary_notes_hint'.tr(),
+                      trailing: GlazeActionButton.iconOnly(
+                        icon: Icons.add_rounded,
+                        label: 'summary_note_new'.tr(),
+                        onTap: _busy || compacting != null ? null : _addNote,
+                      ),
+                    ),
+                    for (final block in notes)
+                      SummaryBlockCard(
+                        key: ValueKey(block.id),
+                        block: block,
+                        title: _title(block),
+                        onEdit: _selecting ? null : () => _edit(block),
+                        onDelete: () => _delete(block),
+                        busy: held,
+                      ),
+                    if (archived.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 12),
+                        child: GlazeExpansionTile(
+                          title: Text(
+                            'summary_archive'.tr(args: ['${archived.length}']),
+                          ),
+                          subtitle: Text('summary_archive_hint'.tr()),
+                          childrenPadding: EdgeInsets.zero,
+                          children: [
+                            for (final block in archived)
+                              SummaryBlockCard(
+                                key: ValueKey(block.id),
+                                block: block,
+                                title: _title(block),
+                              ),
+                          ],
                         ),
-                        subtitle: Text('summary_archive_hint'.tr()),
-                        children: [
-                          for (final block in archived)
-                            SummaryBlockCard(
-                              key: ValueKey(block.id),
-                              block: block,
-                              title: _title(block),
-                            ),
-                        ],
                       ),
-                    ],
-                    if (_blocks.isNotEmpty) ...[
-                      const SizedBox(height: 16),
-                      GlazeActionButton(
-                        icon: Icons.delete_sweep_outlined,
-                        label: 'summary_clear'.tr(),
-                        tone: GlazeActionTone.destructive,
-                        onTap: held ? null : _clear,
+                    if (_blocks.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
+                        child: Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: GlazeActionButton(
+                            icon: Icons.delete_sweep_outlined,
+                            label: 'summary_clear'.tr(),
+                            tone: GlazeActionTone.destructive,
+                            onTap: held ? null : _clear,
+                          ),
+                        ),
                       ),
-                    ],
                   ],
                 ),
         ),
@@ -520,13 +523,12 @@ class _SummaryTabState extends ConsumerState<SummaryTab> {
   }) {
     final error = _error;
     final nothing = compacting == null ? _nothing : null;
-    final canMerge = _selected.length >= 2 && compacting == null;
     return Container(
       padding: EdgeInsets.fromLTRB(
         16,
+        12,
         16,
-        16,
-        MediaQuery.paddingOf(context).bottom + 24,
+        MediaQuery.paddingOf(context).bottom + 16,
       ),
       decoration: BoxDecoration(
         border: Border(top: BorderSide(color: context.cs.outlineVariant)),
@@ -535,59 +537,62 @@ class _SummaryTabState extends ConsumerState<SummaryTab> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (canMerge) ...[
-            GlazeActionButton(
-              icon: Icons.merge_rounded,
-              label: 'summary_merge_selected'.tr(args: ['${_selected.length}']),
-              tone: GlazeActionTone.primary,
-              expand: true,
-              busy: _busy,
-              onTap: regenerating ? null : _mergeSelected,
+          if (_selecting) ...[
+            MemoryRowMeta('summary_merge_hint_pick'.tr()),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                GlazeActionButton.iconOnly(
+                  icon: Icons.close_rounded,
+                  label: 'action_cancel'.tr(),
+                  onTap: () => setState(_selected.clear),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: GlazeActionButton(
+                    icon: Icons.merge_rounded,
+                    label: 'summary_merge_selected'.tr(
+                      args: ['${_selected.length}'],
+                    ),
+                    tone: GlazeActionTone.primary,
+                    expand: true,
+                    busy: _busy,
+                    onTap:
+                        regenerating ||
+                            compacting != null ||
+                            _selected.length < 2
+                        ? null
+                        : _mergeSelected,
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 8),
-          ],
-          if (compacting != null) ...[
+          ] else if (compacting != null) ...[
             _CompactionProgress(
               run: compacting,
               range: _rangeOf(compacting.progress.sourceIds),
             ),
-            const SizedBox(height: 8),
-          ],
-          Row(
-            children: [
-              Expanded(
-                child: compacting != null
-                    ? GlazeActionButton(
-                        icon: Icons.stop_rounded,
-                        label: compacting.stopping
-                            ? 'summary_compact_stopping'.tr()
-                            : 'summary_compact_stop'.tr(),
-                        tone: GlazeActionTone.primary,
-                        expand: true,
-                        busy: compacting.stopping,
-                        onTap: _stopCompaction,
-                      )
-                    : GlazeActionButton(
-                        icon: Icons.compress_rounded,
-                        label: _busy
-                            ? 'summary_generating'.tr()
-                            : 'summary_compact_now'.tr(),
-                        tone: canMerge
-                            ? GlazeActionTone.neutral
-                            : GlazeActionTone.primary,
-                        expand: true,
-                        busy: _busy && !canMerge,
-                        onTap: regenerating ? null : () => _compact(),
-                      ),
-              ),
-              const SizedBox(width: 8),
-              GlazeActionButton(
-                icon: Icons.note_add_outlined,
-                label: 'summary_note_add'.tr(),
-                onTap: _busy || compacting != null ? null : _addNote,
-              ),
-            ],
-          ),
+            const SizedBox(height: 10),
+            GlazeActionButton(
+              icon: Icons.stop_rounded,
+              label: compacting.stopping
+                  ? 'summary_compact_stopping'.tr()
+                  : 'summary_compact_stop'.tr(),
+              expand: true,
+              busy: compacting.stopping,
+              onTap: _stopCompaction,
+            ),
+          ] else
+            GlazeActionButton(
+              icon: Icons.compress_rounded,
+              label: _busy
+                  ? 'summary_generating'.tr()
+                  : 'summary_compact_now'.tr(),
+              tone: GlazeActionTone.primary,
+              expand: true,
+              busy: _busy,
+              onTap: regenerating ? null : () => _compact(),
+            ),
           if (nothing != null) ...[
             const SizedBox(height: 12),
             SummaryNothingToCompactNote(
@@ -656,14 +661,55 @@ class _CompactionProgress extends StatelessWidget {
   }
 }
 
-class _Summary extends StatelessWidget {
+/// How much of the chat the summary stands in for, as a line and a bar, and
+/// what it costs.
+class _Overview extends StatelessWidget {
+  final int covered;
+  final int total;
   final String text;
 
-  const _Summary({required this.text});
+  const _Overview({
+    required this.covered,
+    required this.total,
+    required this.text,
+  });
 
   @override
-  Widget build(BuildContext context) => Text(
-    text,
-    style: TextStyle(fontSize: 12, color: context.cs.onSurfaceVariant),
-  );
+  Widget build(BuildContext context) {
+    final cs = context.cs;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (covered > 0) ...[
+            Text(
+              'summary_covered'.tr(
+                namedArgs: {'n': '$covered', 'total': '$total'},
+              ),
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w600,
+                color: cs.onSurface,
+              ),
+            ),
+            const SizedBox(height: 10),
+            ExcludeSemantics(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(3),
+                child: LinearProgressIndicator(
+                  value: total == 0 ? 0 : (covered / total).clamp(0.0, 1.0),
+                  minHeight: 6,
+                  color: cs.primary,
+                  backgroundColor: cs.onSurface.withValues(alpha: 0.12),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+          ],
+          MemoryRowMeta(text),
+        ],
+      ),
+    );
+  }
 }

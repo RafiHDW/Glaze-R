@@ -39,5 +39,78 @@
   "plugins_review_later": "Решить позже",
   "plugins_update_new_hosts": "Он указывает новые адреса; они выключены:",
   "plugins_update_more_hosts": "и ещё {count}",
-  "plugins_found_in_code": "Найдено в коде"
+  "plugins_found_in_code": "Найдено в коде",
+  "memory_select": "Выбрать",
+  "memory_messages_range": "Сообщения {range}",
+  "memory_entry_outdated": "Её сообщения изменились. Отредактируйте её или создайте заново.",
+  "memory_draft_retry": "Повторить",
+  "memory_draft_write": "Написать",
+  "memory_draft_discard": "Отклонить",
+  "memory_draft_failed": "Не удалось написать.",
+  "memory_draft_unwritten": "Ещё не написан",
+  "memory_draft_ready": "Прочитайте и одобрите, чтобы добавить в память.",
+  "memory_add": "Добавить память",
+  "memory_write_all": "Написать все",
+  "memory_tab_drafts": "Черновики ({})",
+  "memory_drafts_empty": "Черновиков нет. Просканируйте чат, чтобы найти отрезки без памяти.",
+  "memory_selected_n": {
+    "one": "Выбрана {}",
+    "few": "Выбрано {}",
+    "many": "Выбрано {}",
+    "other": "Выбрано {}"
+  },
+  "memory_approve_n": {
+    "one": "Одобрить {} черновик",
+    "few": "Одобрить {} черновика",
+    "many": "Одобрить {} черновиков",
+    "other": "Одобрить {} черновика"
+  },
+  "memory_write_n": {
+    "one": "Написать {} черновик",
+    "few": "Написать {} черновика",
+    "many": "Написать {} черновиков",
+    "other": "Написать {} черновика"
+  },
+  "memory_delete_n": {
+    "one": "Удалить {} запись",
+    "few": "Удалить {} записи",
+    "many": "Удалить {} записей",
+    "other": "Удалить {} записи"
+  },
+  "memory_delete_drafts_hint": "Текст пропадёт. Сообщения останутся в чате, их можно просканировать снова.",
+  "memory_delete_entries_hint": "Персонаж больше не будет это помнить. Сообщения останутся в чате.",
+  "memory_edit_title": "Изменить память",
+  "memory_edit_draft_title": "Изменить черновик",
+  "memory_new_title": "Новая память",
+  "summary_select_merge": "Выбрать для объединения",
+  "summary_draft_use": "Взять эту версию",
+  "summary_draft_waiting": "Готова новая версия. Пока вы её не примете, отправляется старая.",
+  "summary_blocks_n": {
+    "one": "{} блок",
+    "few": "{} блока",
+    "many": "{} блоков",
+    "other": "{} блока"
+  },
+  "summary_notes_title": "Заметки для пересказа",
+  "summary_notes_hint": "Подсказывают, как пересказывать. В чат не отправляются.",
+  "summary_note_new": "Добавить заметку",
+  "summary_merge_hint_pick": "Выберите два или больше соседних блока одного уровня.",
+  "summary_covered": "Пересказано {n} из {total} сообщений",
+  "memory_section_writing": "Промпт и подключение",
+  "memory_graph_rebuild": "Прочитать память заново",
+  "memory_graph_empty": "Имён пока нет. Прочитайте память, чтобы собрать, о ком и о чём она.",
+  "memory_graph_people": "Персонажи",
+  "memory_graph_places": "Места и предметы",
+  "memory_graph_mentions_n": {
+    "one": "{} упоминание",
+    "few": "{} упоминания",
+    "many": "{} упоминаний",
+    "other": "{} упоминания"
+  },
+  "memory_show_all_n": {
+    "one": "Показать {}",
+    "few": "Показать все {}",
+    "many": "Показать все {}",
+    "other": "Показать все {}"
+  }
 }

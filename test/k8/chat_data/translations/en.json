@@ -39,5 +39,64 @@
   "plugins_review_later": "Decide later",
   "plugins_update_new_hosts": "It lists new addresses; they start off:",
   "plugins_update_more_hosts": "and {count} more",
-  "plugins_found_in_code": "Found in its code"
+  "plugins_found_in_code": "Found in its code",
+  "memory_select": "Select",
+  "memory_messages_range": "Messages {range}",
+  "memory_entry_outdated": "Its messages changed. Edit it or write it again.",
+  "memory_draft_retry": "Try again",
+  "memory_draft_write": "Write it",
+  "memory_draft_discard": "Discard",
+  "memory_draft_failed": "Could not be written.",
+  "memory_draft_unwritten": "Not written yet",
+  "memory_draft_ready": "Read it, then approve it to add it to memory.",
+  "memory_add": "Add memories",
+  "memory_write_all": "Write them",
+  "memory_tab_drafts": "Drafts ({})",
+  "memory_drafts_empty": "No drafts. Scan the chat to find stretches no memory covers yet.",
+  "memory_selected_n": {
+    "one": "{} selected",
+    "other": "{} selected"
+  },
+  "memory_approve_n": {
+    "one": "Approve {} draft",
+    "other": "Approve {} drafts"
+  },
+  "memory_write_n": {
+    "one": "Write {} draft",
+    "other": "Write {} drafts"
+  },
+  "memory_delete_n": {
+    "one": "Delete {} item",
+    "other": "Delete {} items"
+  },
+  "memory_delete_drafts_hint": "The text is lost. The messages stay in the chat and can be scanned again.",
+  "memory_delete_entries_hint": "The character stops remembering it. The messages stay in the chat.",
+  "memory_edit_title": "Edit memory",
+  "memory_edit_draft_title": "Edit draft",
+  "memory_new_title": "New memory",
+  "summary_select_merge": "Select to merge",
+  "summary_draft_use": "Use this version",
+  "summary_draft_waiting": "A new version is waiting. The old one is sent until you take it.",
+  "summary_blocks_n": {
+    "one": "{} block",
+    "other": "{} blocks"
+  },
+  "summary_notes_title": "Notes for the summarizer",
+  "summary_notes_hint": "Guides how messages are retold. Never sent in the chat.",
+  "summary_note_new": "Add a note",
+  "summary_merge_hint_pick": "Pick two or more blocks of the same level that follow each other.",
+  "summary_covered": "{n} of {total} messages retold",
+  "memory_section_writing": "Prompt and connection",
+  "memory_graph_rebuild": "Read the memories again",
+  "memory_graph_empty": "No names found yet. Read the memories to collect who and what they mention.",
+  "memory_graph_people": "People",
+  "memory_graph_places": "Places and things",
+  "memory_graph_mentions_n": {
+    "one": "{} mention",
+    "other": "{} mentions"
+  },
+  "memory_show_all_n": {
+    "one": "Show {}",
+    "other": "Show all {}"
+  }
 }

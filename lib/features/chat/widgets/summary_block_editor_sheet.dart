@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 
 import '../../../shared/shell/desktop/desktop_layout_provider.dart';
 import '../../../shared/widgets/fullscreen_editor.dart';
-import '../../../shared/widgets/glaze_bottom_sheet.dart';
 import '../../../shared/widgets/glaze_sheet.dart';
 import '../../../shared/widgets/glaze_toast.dart';
 import '../../../shared/widgets/menu_group.dart';
@@ -12,11 +11,10 @@ import 'memory/memory_books_controls.dart';
 /// Editor for the text of a summary block, of the draft a regeneration left on
 /// one, or of a new note.
 ///
-/// The sheet a Memory Books entry or draft is edited in
-/// (`MemoryEntryEditorSheet`) — the same field group, the same Cancel / Save
-/// pair, a title naming the messages the block covers the way a memory entry
-/// is named — with the one field a block has.
+/// The same sheet a Memory Books entry is edited in ([MemoryEditorView]), with
+/// the one field a block has.
 class SummaryBlockEditorSheet extends StatefulWidget {
+  final String title;
   final String initialValue;
 
   /// Muted line under the field's label: what is being edited.
@@ -25,22 +23,26 @@ class SummaryBlockEditorSheet extends StatefulWidget {
 
   const SummaryBlockEditorSheet({
     super.key,
+    required this.title,
     required this.initialValue,
     this.description,
     this.placeholder,
   });
 
-  /// The saved text, trimmed; null when the sheet was cancelled or dismissed.
+  /// The saved text, trimmed; null when the reader left without saving.
   static Future<String?> show(
     BuildContext context, {
     required String title,
     String initialValue = '',
     String? description,
     String? placeholder,
-  }) => GlazeBottomSheet.show<String>(
-    context,
-    title: title,
-    child: SummaryBlockEditorSheet(
+  }) => showGlazeSheet<String>(
+    context: context,
+    useRootNavigator: true,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (_) => SummaryBlockEditorSheet(
+      title: title,
       initialValue: initialValue,
       description: description,
       placeholder: placeholder,
@@ -54,7 +56,7 @@ class SummaryBlockEditorSheet extends StatefulWidget {
 
 class _SummaryBlockEditorSheetState extends State<SummaryBlockEditorSheet> {
   /// Lines the field keeps, as the Memory Books body field does.
-  static const _rows = 8;
+  static const _rows = 12;
 
   /// Everything in the desktop window besides the field's text: the title,
   /// the label and its description, the field's padding and the buttons.
@@ -107,47 +109,28 @@ class _SummaryBlockEditorSheetState extends State<SummaryBlockEditorSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final desktop = isDesktopLayout(context);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        MenuGroup(
-          items: [
-            MenuFieldItem(
-              label: 'label_content'.tr(),
-              description: widget.description,
-              controller: _controller,
-              placeholder: widget.placeholder,
-              keyboardType: TextInputType.multiline,
-              maxLines: _maxLines(context),
-              minLines: desktop ? _rows : null,
-              onExpand: _expand,
-            ),
-          ],
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-          child: Row(
-            children: [
-              Expanded(
-                child: MemoryEditorButton(
-                  label: 'btn_cancel'.tr(),
-                  onTap: () => Navigator.pop(context),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: MemoryEditorButton(
-                  label: 'btn_save'.tr(),
-                  emphasised: true,
-                  onTap: _save,
-                ),
+    return QuietMenuGroups(
+      child: MemoryEditorView(
+        title: widget.title,
+        isDirty: () => _controller.text != widget.initialValue,
+        onSave: _save,
+        children: [
+          MenuGroup(
+            items: [
+              MenuFieldItem(
+                label: 'label_content'.tr(),
+                description: widget.description,
+                controller: _controller,
+                placeholder: widget.placeholder,
+                keyboardType: TextInputType.multiline,
+                maxLines: _maxLines(context),
+                minLines: isDesktopLayout(context) ? _rows : null,
+                onExpand: _expand,
               ),
             ],
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

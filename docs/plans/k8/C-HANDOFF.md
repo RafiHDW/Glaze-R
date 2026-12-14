@@ -61,3 +61,21 @@ arriving by sync or backup:
 
 Until then a native `.glzp` arriving by sync with extra declared hosts is not
 put up for review. Hosts found in code stay off either way.
+
+## Memory and summaries
+
+Done:
+
+- Summary and Memory Books are flat rows. Each says its state once and spells
+  out actions only when a decision waits. The rest is in the row's menu.
+- Summary leads with how much of the chat is retold. Notes have a section of
+  their own. Merging is a mode with its own bar.
+- Memory Books: selection by long press or menu, with approve, write and delete
+  for the picked rows. Batches run one after another through the existing
+  controller; nothing in the controller changed.
+- Deleting an approved memory or a written draft now asks first.
+- Entry and block editors are sheets with Save in the header, and ask before
+  unsaved text is dropped. Both settings sheets ask too.
+- Settings stay one scroll; prompt, connection, budget, selection, blocks and
+  injection are folded.
+- The memory graph is a translated sheet instead of an English-only dialog.

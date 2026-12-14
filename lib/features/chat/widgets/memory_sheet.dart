@@ -8,7 +8,6 @@ import '../../../shared/widgets/glaze_spinner.dart';
 import '../../../shared/widgets/glaze_tab_bar.dart';
 import '../../../shared/widgets/sheet_view.dart';
 import '../chat_provider.dart';
-import 'memory/memory_books_controls.dart';
 import 'memory/memory_books_toolbar.dart';
 import 'memory/memory_tab_store.dart';
 import 'memory_books_tab.dart';
@@ -115,22 +114,16 @@ class _MemorySheetState extends ConsumerState<MemorySheet> {
           _summarySettingsAction(session.id),
         if (tab == MemoryTab.books && _booksActions != null)
           SheetViewAction(
-            // The chat input bar's round glass button, not a bare icon: this
-            // is the one control the books tab keeps in the chrome, and it
-            // should read as a button.
-            icon: MemoryCircleButton(
-              icon: Icons.tune_rounded,
-              label: 'memory_books_settings_title'.tr(),
-              onTap: _booksActions!.openSettings,
-            ),
+            icon: const Icon(Icons.tune_rounded),
+            tooltip: 'memory_books_settings_title'.tr(),
             onPressed: _booksActions!.openSettings,
           ),
       ],
-      floatingActionButton: tab == MemoryTab.books && _booksActions != null
+      floatingActionButton:
+          tab == MemoryTab.books && _booksActions?.selecting == false
           ? MemoryBooksActionsFab(
               onScanChat: _booksActions!.scanChat,
               onAddEntry: _booksActions!.addEntry,
-              onDeleteAllDrafts: _booksActions!.deleteAllDrafts,
             )
           : null,
       body: session == null || tab == null
@@ -176,11 +169,8 @@ class _MemorySheetState extends ConsumerState<MemorySheet> {
       ),
     );
     return SheetViewAction(
-      icon: MemoryCircleButton(
-        icon: Icons.tune_rounded,
-        label: 'summary_settings_title'.tr(),
-        onTap: open,
-      ),
+      icon: const Icon(Icons.tune_rounded),
+      tooltip: 'summary_settings_title'.tr(),
       onPressed: open,
     );
   }

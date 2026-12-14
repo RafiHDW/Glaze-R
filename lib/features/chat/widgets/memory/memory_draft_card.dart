@@ -4,15 +4,12 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/models/memory_book.dart';
-import '../../../../shared/theme/app_colors.dart';
+import '../../../../shared/widgets/glaze_action_button.dart';
 import 'memory_books_controls.dart';
+import 'memory_entry_card.dart';
 
-const Color _kAmber = Color(0xFFFFC107);
-const Color _kGreen = Color(0xFF4CAF50);
-const Color _kDanger = Color(0xFFFF5252);
-const Color _kCyan = Color(0xFF26C6DA);
-
-/// One pending draft in the "Scan drafts" tab.
+/// One draft waiting to be written, read or approved. Its state is one line,
+/// and what can be done about that state is spelled out under the text.
 ///
 /// Stateful only for the elapsed counter: that ticker used to live on the tab
 /// and call `setState` on the whole `ListView` five times a second, rebuilding
@@ -32,6 +29,10 @@ class MemoryDraftCard extends StatefulWidget {
   final VoidCallback onEdit;
   final VoidCallback onDelete;
 
+  /// Null outside selection.
+  final bool? selected;
+  final VoidCallback? onSelect;
+
   const MemoryDraftCard({
     super.key,
     required this.draft,
@@ -43,6 +44,8 @@ class MemoryDraftCard extends StatefulWidget {
     required this.onApprove,
     required this.onEdit,
     required this.onDelete,
+    this.selected,
+    this.onSelect,
   });
 
   @override
@@ -95,195 +98,143 @@ class _MemoryDraftCardState extends State<MemoryDraftCard> {
   @override
   Widget build(BuildContext context) {
     final hasContent = _draft.content.isNotEmpty;
-    final title = _draft.title.isNotEmpty
-        ? _draft.title
-        : 'memory_books_untitled_draft'.tr();
-    final ledgerRange = _draft.ledgerRange.trim();
-    final displayTitle = ledgerRange.isEmpty ? title : '$title · $ledgerRange';
+    final title = memoryTitle(
+      _draft.title,
+      untitled: 'memory_books_untitled_draft'.tr(),
+    );
+    final selecting = widget.selected != null;
     return MemoryRow(
-      accent: widget.isGenerating
-          ? _kAmber
-          : _needsRegen
-          ? _kDanger
-          : null,
-      // Tapping the row is Edit, the way an approved entry's row already is.
-      // A pencil in the action row said the same thing a second time; while a
-      // generation is running there is nothing safe to edit, so the row is
-      // inert instead.
-      onTap: widget.isGenerating ? null : widget.onEdit,
+      selected: widget.selected,
+      // While a generation is running there is nothing safe to edit.
+      onTap: selecting
+          ? widget.onSelect
+          : widget.isGenerating
+          ? null
+          : widget.onEdit,
+      onLongPress: widget.onSelect,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      displayTitle,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w600,
-                        height: 1.3,
-                        color: context.cs.onSurface,
+          MemoryRowTitle(
+            title,
+            trailing: selecting
+                ? null
+                : MemoryRowMenuButton(
+                    title: title,
+                    itemsBuilder: (menu) => [
+                      if (!widget.isGenerating)
+                        memoryMenuItem(
+                          menu,
+                          icon: Icons.edit_outlined,
+                          label: 'action_edit'.tr(),
+                          onTap: widget.onEdit,
+                        ),
+                      if (hasContent && !widget.isGenerating)
+                        memoryMenuItem(
+                          menu,
+                          icon: Icons.refresh_rounded,
+                          label: 'memory_books_btn_regenerate'.tr(),
+                          onTap: widget.onRegenerate,
+                        ),
+                      if (widget.onSelect case final onSelect?)
+                        memoryMenuItem(
+                          menu,
+                          icon: Icons.check_circle_outline_rounded,
+                          label: 'memory_select'.tr(),
+                          onTap: onSelect,
+                        ),
+                      memoryMenuItem(
+                        menu,
+                        icon: Icons.delete_outline_rounded,
+                        label: 'btn_delete'.tr(),
+                        isDestructive: true,
+                        onTap: widget.onDelete,
                       ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      _statusLabel(),
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        color: _statusColor(context),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              MemoryPill(
-                label: _badgeLabel(),
-                icon: _badgeIcon(),
-                color: _badgeColor(),
-                fontSize: 10,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 6,
-                  vertical: 3,
-                ),
-              ),
-            ],
+                    ],
+                  ),
           ),
-          if (hasContent) ...[
-            const SizedBox(height: 6),
-            Text(
-              _draft.content,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 12.5,
-                height: 1.35,
-                color: context.cs.onSurfaceVariant,
-              ),
-            ),
-          ],
-          // Not while a retry is running: the draft keeps
-          // `needs_regeneration` until the new attempt lands, so the card used
-          // to read "Generating... 21.6s" and show the previous failure in red
-          // underneath it at the same time.
-          if (_draft.error != null && _needsRegen && !widget.isGenerating) ...[
-            const SizedBox(height: 4),
-            Text(
-              _draft.error!,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 11, color: _kDanger),
-            ),
-          ],
-          // Regenerate is the one action a draft awaiting approval is most
-          // likely to want and the least likely to find as an unlabelled
-          // glyph, so it sits under the body as a tile that says the word.
-          if (hasContent && !widget.isGenerating) ...[
-            const SizedBox(height: 8),
-            MemoryActionTile(
-              icon: Icons.refresh_rounded,
-              label: 'memory_books_btn_regenerate'.tr(),
-              accent: _kAmber,
-              onTap: widget.onRegenerate,
-            ),
-          ],
-          const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              if (widget.isGenerating)
-                MemoryCircleButton(
-                  icon: Icons.stop_rounded,
-                  label: 'memory_books_btn_stop'.tr(),
-                  color: _kAmber,
-                  onTap: widget.onCancel,
-                )
-              else if (_needsGeneration)
-                MemoryCircleButton(
-                  icon: Icons.auto_awesome_rounded,
-                  label: 'memory_books_btn_generate'.tr(),
-                  color: _kAmber,
-                  onTap: widget.onGenerate,
-                )
-              else if (hasContent)
-                MemoryCircleButton(
-                  icon: Icons.check_rounded,
-                  label: 'memory_books_btn_approve'.tr(),
-                  color: _kGreen,
-                  onTap: widget.onApprove,
-                ),
-              const SizedBox(width: 4),
-              MemoryCircleButton(
-                icon: Icons.delete_outline,
-                label: 'btn_delete'.tr(),
-                color: _kDanger,
-                onTap: widget.onDelete,
-              ),
-            ],
+          MemoryRowMeta(
+            memorySourceLabel(_draft.ledgerRange, _draft.messageIds.length),
           ),
+          _state(),
+          if (hasContent) MemoryRowPreview(_draft.content, maxLines: 4),
+          if (!selecting)
+            MemoryRowActions(
+              children: [
+                if (widget.isGenerating)
+                  GlazeActionButton(
+                    icon: Icons.stop_rounded,
+                    label: 'memory_books_btn_stop'.tr(),
+                    onTap: widget.onCancel,
+                  )
+                else if (_needsGeneration || !hasContent)
+                  GlazeActionButton(
+                    icon: _needsRegen
+                        ? Icons.refresh_rounded
+                        : Icons.auto_awesome_outlined,
+                    label: _needsRegen
+                        ? 'memory_draft_retry'.tr()
+                        : 'memory_draft_write'.tr(),
+                    onTap: widget.onGenerate,
+                  )
+                else ...[
+                  if (_needsRegen)
+                    GlazeActionButton(
+                      icon: Icons.refresh_rounded,
+                      label: 'memory_draft_retry'.tr(),
+                      onTap: widget.onRegenerate,
+                    ),
+                  GlazeActionButton(
+                    icon: Icons.check_rounded,
+                    label: 'memory_books_btn_approve'.tr(),
+                    onTap: widget.onApprove,
+                  ),
+                  GlazeActionButton(
+                    icon: Icons.delete_outline_rounded,
+                    label: 'memory_draft_discard'.tr(),
+                    onTap: widget.onDelete,
+                  ),
+                ],
+              ],
+            ),
         ],
       ),
     );
   }
 
-  String _statusLabel() {
+  Widget _state() {
     if (widget.isGenerating) {
       final start = widget.generatingSince;
-      if (start != null) {
-        final elapsed =
-            DateTime.now().difference(start).inMilliseconds / 1000.0;
-        return 'memory_books_generating_elapsed_n'.tr(
-          namedArgs: {'seconds': elapsed.toStringAsFixed(1)},
-        );
-      }
-      return 'memory_books_generating_elapsed'.tr();
+      return MemoryRowState(
+        icon: Icons.autorenew_rounded,
+        label: start == null
+            ? 'memory_books_generating_elapsed'.tr()
+            : 'memory_books_generating_elapsed_n'.tr(
+                namedArgs: {
+                  'seconds':
+                      (DateTime.now().difference(start).inMilliseconds / 1000.0)
+                          .toStringAsFixed(1),
+                },
+              ),
+      );
     }
-    if (_needsRegen) return 'memory_books_badge_needs_regen'.tr();
-    if (_draft.content.isEmpty && _draft.status == 'pending_generation') {
-      return 'memory_books_needs_generation'.tr();
+    // Not while a retry is running: the draft keeps its failed state until
+    // the new attempt lands.
+    if (_needsRegen) {
+      return MemoryRowState(
+        icon: Icons.error_outline_rounded,
+        label: _draft.error ?? 'memory_draft_failed'.tr(),
+        problem: true,
+      );
     }
-    if (_draft.content.isNotEmpty) return 'memory_books_pending_approval'.tr();
-    return _draft.status;
-  }
-
-  Color _statusColor(BuildContext context) {
-    if (widget.isGenerating) return _kAmber;
-    if (_needsRegen) return _kDanger;
-    if (_draft.content.isEmpty) return _kAmber;
-    return context.cs.onSurfaceVariant;
-  }
-
-  IconData _badgeIcon() {
-    if (widget.isGenerating) return Icons.autorenew_rounded;
-    if (_needsRegen) return Icons.error_outline_rounded;
-    if (_draft.content.isEmpty && _draft.status == 'pending_generation') {
-      return Icons.pending_outlined;
-    }
-    return Icons.drafts_outlined;
-  }
-
-  String _badgeLabel() {
-    if (widget.isGenerating) return 'memory_books_badge_generating'.tr();
-    if (_needsRegen) return 'memory_books_badge_needs_regen'.tr();
-    if (_draft.content.isEmpty && _draft.status == 'pending_generation') {
-      return 'memory_books_badge_needs_gen'.tr();
-    }
-    return 'memory_books_badge_draft'.tr();
-  }
-
-  Color _badgeColor() {
-    if (widget.isGenerating) return _kAmber;
-    if (_needsRegen) return _kDanger;
-    if (_draft.content.isEmpty && _draft.status == 'pending_generation') {
-      return _kAmber;
-    }
-    return _kCyan;
+    return _draft.content.isEmpty
+        ? MemoryRowState(
+            icon: Icons.hourglass_empty_rounded,
+            label: 'memory_draft_unwritten'.tr(),
+          )
+        : MemoryRowState(
+            icon: Icons.rate_review_outlined,
+            label: 'memory_draft_ready'.tr(),
+          );
   }
 }

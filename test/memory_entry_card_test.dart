@@ -1,3 +1,4 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:glaze_flutter/core/models/memory_book.dart';
@@ -27,6 +28,10 @@ void main() {
       ),
     );
 
-    expect(find.text('1-15 · $range'), findsOneWidget);
+    expect(
+      find.text('memory_messages_range'.tr(namedArgs: {'range': '1-15'})),
+      findsOneWidget,
+    );
+    expect(find.textContaining(range), findsOneWidget);
   });
 }
