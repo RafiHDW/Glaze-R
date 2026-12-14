@@ -20,7 +20,7 @@ Port means start from the upstream patch. Adapt means retain selected behavior i
 | [#902](https://github.com/hydall/Glaze/pull/902) | d320c68a | Adapt | K8 | Lorebook search, settings and multi-select without vectors | Deferred |
 | [#903](https://github.com/hydall/Glaze/pull/903) | 60dfa63c | Adapt | K8 | Theme folders, filters, search and multi-select | Deferred |
 | [#904](https://github.com/hydall/Glaze/pull/904) | 6d8c74f6 | Adapt | U4a | Sync usage totals and add a device picker | Pending |
-| [#905](https://github.com/hydall/Glaze/pull/905) | 5eae0da6 | Port | U1c | Explain Chub access restrictions | Pending |
+| [#905](https://github.com/hydall/Glaze/pull/905) | 5eae0da6 | Port | U1c | Explain Chub access restrictions | Ported in [Glaze-R #38](https://github.com/RafiHDW/Glaze-R/pull/38) |
 | [#906](https://github.com/hydall/Glaze/pull/906) | 45ee928c | Port | U1a | Copy stored text before display transformations | Ported in [Glaze-R #36](https://github.com/RafiHDW/Glaze-R/pull/36) |
 | [#907](https://github.com/hydall/Glaze/pull/907) | 3ae54f73 | Port | U2b | Resolve plugin assets in CSS | Pending |
 | [#908](https://github.com/hydall/Glaze/pull/908) | 31a0c5dc | Port | U1b | Respect Unicode mode in regex scripts and lore keys | Pending |
@@ -38,7 +38,7 @@ Port means start from the upstream patch. Adapt means retain selected behavior i
 | [#920](https://github.com/hydall/Glaze/pull/920) | 8ab0ff96 | Port | U1d | Show edits immediately and recover failed writes | Pending |
 | [#921](https://github.com/hydall/Glaze/pull/921) | — | Watch | — | Closed without merge, revisit selection scrolling if superseded | — |
 | [#922](https://github.com/hydall/Glaze/pull/922) | 74aed38d | Port | U2b | Handle fractional viewport widths after #917 | Pending |
-| [#923](https://github.com/hydall/Glaze/pull/923) | 8de35403 | Port | U1c | Read Janitor lore from the latest user turn | Pending |
+| [#923](https://github.com/hydall/Glaze/pull/923) | 8de35403 | Port | U1c | Read Janitor lore from the latest user turn | Ported in [Glaze-R #38](https://github.com/RafiHDW/Glaze-R/pull/38) |
 
 ## Next review
 

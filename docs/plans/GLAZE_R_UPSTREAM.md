@@ -65,4 +65,17 @@ Update this block at meaningful checkpoints, especially before switching tools. 
 | Device checks | No Android device connected. Interactive Windows app and OS clipboard untested. Hot restart before checking multiline edits, caret movement both ways, save, cancel and exact copied whitespace on device. |
 | Next action | Verify #36 against origin/main. If open, resume the branch and check CI before squash merge. If merged, reconcile U1a in both documents on the next authorized batch. |
 
+### U1c handoff · Claude Code
+
+| Field | Current state |
+|---|---|
+| Batch and owner | U1c only · Claude Code |
+| Branch, worktree, base and PR | `feat/u1c-imports` · `.claude/worktrees/u1c-imports` in the original checkout · base `3ab9344f` (#36) · [Glaze-R #38](https://github.com/RafiHDW/Glaze-R/pull/38) |
+| Completed and local changes | Cherry-picked #905 and #923 with `-x`. #905: chub_provider.dart, chub_login_sheet.dart, catalog_detail_launcher.dart, en.json and ru.json. The notice is adapted to the K5 card sheet (`_CardPlaceholder` with `LibraryMessage`, upstream's `_ErrorView` is gone here) and that placeholder now scrolls when text outgrows it. #923: janitor_separate.dart, janitor_extractor.dart, janitor_lore_budget.dart and janitor_webview_proxy.dart, unchanged from upstream. Added chub_access_flow_test.dart, two review images, and cases in chub_access_restricted_test.dart and janitor_separate_test.dart. fake_chat_page.dart can now answer page scripts. No pending app changes. |
+| Local verification | flutter analyze with CI flags reported 17 nonfatal findings, as on the base. 214 focused catalog, Chub, Janitor and Browse tests, 78 database migration tests and all 355 WebView cases passed. Full flutter test on the Windows host had 4,952 passes, 94 skips and two backup_secrets_test teardown failures (Windows file lock, errno 32), reproduced on unmodified 3ab9344f. git diff --check passed. |
+| CI | [Latest checks](https://github.com/RafiHDW/Glaze-R/pull/38/checks) |
+| Device checks | No Android device and no interactive Windows app test. Outstanding: Chub sign-in and age verification on the real site in a restricted region, and a live Janitor closed-lorebook extraction. |
+| Known, not changed | The Chub sign-in sheet's header overflows at 320 px with doubled text. It did so before this batch. |
+| Next action | Merge only after U1b is on origin/main: merge main into this branch, rerun the checks, wait for green CI, then squash-merge. Afterwards check off U1c and mark #905 and #923 Merged in the next batch. |
+
 When resuming, replace these values with the agent, branch, checkout location or worktree name, base SHA, PR link, changed files, pending edits, commands and outcomes, failures and one concrete next step. Keep machine-specific secrets out of the public record.
