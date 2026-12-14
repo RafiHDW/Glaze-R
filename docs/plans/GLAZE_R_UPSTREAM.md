@@ -93,4 +93,17 @@ Update this block at meaningful checkpoints, especially before switching tools. 
 | Device checks | Android device and interactive Windows app manual checks untested in this environment. |
 | Next action | Monitor CI on #39 and merge status of U1b and U1c; once both merge into `origin/main`, incorporate `origin/main`, re-verify (including U1a regressions), wait for green CI, mark #39 ready and squash-merge. |
 
+### U2b handoff · Claude Code
+
+| Field | Current state |
+|---|---|
+| Batch and owner | U2b only · Claude Code |
+| Branch, worktree, base and PR | `feat/u2b-plugin-compatibility` · `.claude/worktrees/u2b-plugins` in the original checkout · base `13f085ae` (#38) · [Glaze-R #41](https://github.com/RafiHDW/Glaze-R/pull/41) |
+| Changed files | `assets/chat_webview/plugins/plugin_host.js`, `plugin_sdk.js` and `compat/tavo_compat.js`; `test/webview_js/harness/plugins.html`, `specs/plugins.spec.js`, `specs/plugin_files_in_css.spec.js`, `specs/plugin_compatibility.spec.js`; `docs/ARCHITECTURE.md` and both tracking documents |
+| Completed and adaptations | Cherry-picked #910, #907, #909, #917 and #922 with `-x`, unchanged. #918 is covered by #922. One adaptation: the Tavo layer reshapes only the names the SDK delivers as app events, so a plugin's own `generation:mine` keeps its payload too. Insets come from the `layout` message of the native chat screen. Sandboxes, frame policies and permissions unchanged. |
+| Local verification | On base `13f085ae`: flutter analyze with CI flags reported 17 nonfatal findings, as on the base. Full flutter test on the Windows host had 5053 passes, 94 skips and 2 failures, both the known backup_secrets_test teardown file lock (errno 32), reproduced on the unmodified base. All 378 WebView cases passed (npm ci, npx playwright install chromium, npm test), 23 of them new. The fork cases that cover each port fail on the base assets. git diff --check passed. |
+| CI | [Latest checks](https://github.com/RafiHDW/Glaze-R/pull/41/checks) |
+| Device checks | Chromium fixtures only. Outstanding: Android WebView (status bar, keyboard, a fractional-width phone), Windows WebView2, iOS, and a real Tavo plugin such as PUSYA SOCIAL. |
+| Next action | Do not merge before U2a ([Glaze-R #40](https://github.com/RafiHDW/Glaze-R/pull/40)) is on origin/main. Then merge origin/main into this branch, rerun the checks, wait for green CI, mark ready and squash-merge. Once merged, check off U2b and mark its five rows Merged in the next batch. |
+
 When resuming, replace these values with the agent, branch, checkout location or worktree name, base SHA, PR link, changed files, pending edits, commands and outcomes, failures and one concrete next step. Keep machine-specific secrets out of the public record.

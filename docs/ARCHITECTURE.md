@@ -1913,7 +1913,16 @@ count as network. Package files go out with CORS and a policy that lets a
 file loaded as a page run nothing. Without the server, frames are made inline
 (srcdoc) as before. Layout insets are exposed as
 `--glaze-inset-*` CSS variables. The top bar inset is the status bar alone:
-panels draw over the app's header.
+panels draw over the app's header. The status bar and the gesture strip are the
+app's own measure, which the chrome writes to the document element as `--sat` /
+`--sab`; `env(safe-area-inset-*)` answers only until the app has laid the page
+out, since it reads 0 in a WKWebView without `viewport-fit=cover`.
+Files a plugin saved (`files/chat|global|tmp/…`) cannot be loaded by a
+null-origin frame, so the SDK asks for them as data URLs through
+`glaze.files.dataUrl` (and so only with the files permission) wherever its HTML
+names them: `src`, `href`, `poster`, and `url(…)` in style attributes and
+`<style>` elements, also when set later. Other URLs, and a file that is missing,
+stay as written.
 The soft keyboard lays over the WebView and shrinks only the page's visual
 viewport, never a frame's own, so the panel frame holding the focus is fitted
 to the visual viewport while the keyboard is up; plugins laid out on `100vh`,
@@ -1925,7 +1934,8 @@ safe top and the safe bottom by the SDK — after a drag, when they appear and
 when the insets settle — so one dropped on the status bar or the gesture
 strip stays reachable. The app's header and composer may be overlapped. A box
 taller or wider than that band keeps the off edge on screen; only a panel
-covering the whole viewport is left alone.
+covering the whole viewport is left alone, to within a pixel: `innerWidth` is
+rounded, the layout on a fractional screen width is not.
 
 **The ExtBlocks page** (`extensions/services/page/ext_blocks_page.dart`).
 With the active ExtBlocks preset's `chat_page` permission, `PluginChatHost`
@@ -1964,7 +1974,10 @@ chat bridge is published and registers a `PluginHookRunner` in
   file; images still attach, other files are staged in the plugin's
   `files/tmp` and the first matching handler that does not answer
   `unsupported_format` turns them into text for the composer.
-- `glaze.plugin.emit(name, detail)` delivers to the plugin's other frames.
+- `glaze.plugin.emit(name, detail)` delivers to the plugin's other frames, and,
+  in a `onePage` frame, to that frame's own handlers as well (the main script
+  and its panels are one frame there). A main script in a frame of its own does
+  not hear itself.
 
 **Tavo compatibility** (`compat/tavo/`, `compat/tavo_compat.js`). A Tavo
 `.tpg` (`manifest.json`, spec v1/v2) is converted to `plugin.json` on import
@@ -1989,7 +2002,9 @@ grouped: general, variables, the library, other chats
 all of it (`PluginLibraryNotifier.setPermissions`). For converted
 plugins the runtime also loads `tavo_compat.js`, which defines `tavo.*` (and
 `triggerSlash`) on top of `glaze.*` and then removes `glaze`, maps
-`input:beforeSend|afterSend` onto `send:*`, reports Tavo's version from
+`input:beforeSend|afterSend` onto `send:*` (only app events are reshaped for
+Tavo; a plugin's own events reach its handlers with the payload as sent),
+reports Tavo's version from
 `tavo.app` and sets the `--tavo-inset-*` variables instead of Glaze's.
 Tavo runs a plugin's entry script and its `/chat` fragments in its chat page,
 and plugins share globals between them, so a converted plugin's payload says
