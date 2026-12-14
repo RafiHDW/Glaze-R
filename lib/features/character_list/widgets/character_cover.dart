@@ -7,6 +7,7 @@ import '../../../core/models/character.dart';
 import '../../../core/utils/platform_paths.dart';
 import '../../../shared/theme/app_colors.dart';
 import '../../../shared/theme/ui_scale.dart';
+import 'fitted_card_name.dart';
 
 /// The pieces a library cover is drawn from.
 
@@ -136,10 +137,10 @@ class CoverTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Text(
-      name,
+    return FittedCardName(
+      name: name,
       maxLines: 2,
-      overflow: TextOverflow.ellipsis,
+      minFontSize: 11,
       style: const TextStyle(
         fontSize: 13,
         height: 1.35,

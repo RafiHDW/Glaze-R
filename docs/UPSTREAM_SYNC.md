@@ -29,12 +29,12 @@ Port means start from the upstream patch. Adapt means retain selected behavior i
 | [#911](https://github.com/hydall/Glaze/pull/911) | — | Covered | U3a | Closed, conditional macro support included in #914 | — |
 | [#912](https://github.com/hydall/Glaze/pull/912) | 839c0f7f | Adapt | U3b | Allow bounded plugin context after history | Pending |
 | [#913](https://github.com/hydall/Glaze/pull/913) | f0bca7ef | Adapt | K8 | Show detected network hosts and review permissions | Deferred |
-| [#914](https://github.com/hydall/Glaze/pull/914) | 66705786 | Adapt | U3a | SillyTavern variables, operators and conditional whitespace | Adapted in [Glaze-R #42](https://github.com/RafiHDW/Glaze-R/pull/42) |
+| [#914](https://github.com/hydall/Glaze/pull/914) | 66705786 | Adapt | U3a | SillyTavern variables, operators and conditional whitespace | Merged at `1f5cd5cd` in [Glaze-R #42](https://github.com/RafiHDW/Glaze-R/pull/42) |
 | [#915](https://github.com/hydall/Glaze/pull/915) | 12cb47bd | Adapt | K8 | Update original contributor credits in About | Deferred |
 | [#916](https://github.com/hydall/Glaze/pull/916) | 35a64ffa | Skip | — | Upstream website credits only | — |
 | [#917](https://github.com/hydall/Glaze/pull/917) | cf62ca29 | Port | U2b | Preserve custom Tavo event payloads | Merged at `e50ba2cd` in [Glaze-R #41](https://github.com/RafiHDW/Glaze-R/pull/41) |
 | [#918](https://github.com/hydall/Glaze/pull/918) | — | Covered | U2b | Closed, replaced by #922 | — |
-| [#919](https://github.com/hydall/Glaze/pull/919) | 65652ab9 | Adapt | U4b | Fit names in the redesigned grid and profile | Pending |
+| [#919](https://github.com/hydall/Glaze/pull/919) | 65652ab9 | Adapt | U4b | Fit names in the redesigned grid and profile | In progress on `feat/u4b-character-names` |
 | [#920](https://github.com/hydall/Glaze/pull/920) | 8ab0ff96 | Port | U1d | Show edits immediately and recover failed writes | Merged at `4950b849` in [Glaze-R #39](https://github.com/RafiHDW/Glaze-R/pull/39) |
 | [#921](https://github.com/hydall/Glaze/pull/921) | — | Watch | — | Closed without merge, revisit selection scrolling if superseded | — |
 | [#922](https://github.com/hydall/Glaze/pull/922) | 74aed38d | Port | U2b | Handle fractional viewport widths after #917 | Merged at `e50ba2cd` in [Glaze-R #41](https://github.com/RafiHDW/Glaze-R/pull/41) |

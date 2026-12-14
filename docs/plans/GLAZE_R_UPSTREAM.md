@@ -1,6 +1,6 @@
 # Glaze-R upstream implementation plan
 
-**U1 and U2 are merged. U3a · Macro compatibility** is tracked in [Glaze-R #42](https://github.com/RafiHDW/Glaze-R/pull/42). K7 landed in [Glaze-R #33](https://github.com/RafiHDW/Glaze-R/pull/33) and [#34](https://github.com/RafiHDW/Glaze-R/pull/34). Pause K8 until U1–U4 are complete. K9 remains the Android and Windows release review.
+**U1, U2 and U3a are merged.** U3a · Macro compatibility merged in [Glaze-R #42](https://github.com/RafiHDW/Glaze-R/pull/42) (`1f5cd5cd`). K7 landed in [Glaze-R #33](https://github.com/RafiHDW/Glaze-R/pull/33) and [#34](https://github.com/RafiHDW/Glaze-R/pull/34). Pause K8 until U1–U4 are complete. K9 remains the Android and Windows release review.
 
 The [sync log](../UPSTREAM_SYNC.md) maps every source PR to its merged commit and fork status. Numbers below refer to hydall/Glaze unless labeled Glaze-R. Each checkbox is a proposed Glaze-R PR. Check it after confirming the merge. Keep the active branch and evidence in the handoff below.
 
@@ -32,7 +32,7 @@ The 15 Port rows applied together in a temporary index against `8e8d045d`. This 
 
 ### U3 · Prompt compatibility
 
-- [ ] **U3a · #914 includes #911.** Port macro behavior without Studio dependencies. Test chat and global variable isolation, assignments, fallback operators, nesting, ordinary if and #if whitespace. Verify previews cannot repeat writes and existing presets still render.
+- [x] **U3a · #914 includes #911.** Port macro behavior without Studio dependencies. Test chat and global variable isolation, assignments, fallback operators, nesting, ordinary if and #if whitespace. Verify previews cannot repeat writes and existing presets still render.
 - [ ] **U3b · #912 after U3a.** Reconcile shared generation code. Test context roles, ordering after history, invalid positions, limits, denied capabilities and disabled plugins. Check final payload and inspector against U1b budgets. Replace removed extension test fixtures with focused plugin tests.
 
 ### U4 · Sync and character names
@@ -133,5 +133,19 @@ U1a merged in [Glaze-R #36](https://github.com/RafiHDW/Glaze-R/pull/36) at `3ab9
 | CI and blockers | U2a (#40) and U2b (#41) confirmed merged into `origin/main`; waiting for green CI on the post-merge push of [Glaze-R #42](https://github.com/RafiHDW/Glaze-R/pull/42). |
 | Device checks | Android device testing, interactive Windows app testing, and live paid model requests untested in this environment. |
 | Next action | Wait for green CI on #42 after merging `origin/main`, mark #42 ready, squash-merge into `origin/main`, and verify the resulting merge commit. |
+| Status | Merged in [Glaze-R #42](https://github.com/RafiHDW/Glaze-R/pull/42) at `1f5cd5cd` on `origin/main`. |
+
+### U4b handoff (Antigravity · Gemini 4 Neon)
+
+| Field | Current state |
+|---|---|
+| Batch and owner | U4b only · Antigravity (Gemini 4 Neon) |
+| Branch, worktree, base and PR | `feat/u4b-character-names` · `Glaze-R-worktrees/u4b-character-names` · base `1f5cd5cd` (#42) · draft PR pending creation |
+| Changed files | `lib/features/character_list/widgets/{fitted_card_name,hero_name_marquee,character_cover,detail_header}.dart`, `test/character_name_fit_test.dart`, `docs/UPSTREAM_SYNC.md`, `docs/plans/GLAZE_R_UPSTREAM.md` |
+| Completed and adaptations | Adapted `hydall/Glaze` #919 (`65652ab9`) to Glaze-R's K3 cover grid (`CoverTitle`) and K4 single-page profile (`DetailHeader`) without restoring the old profile sheet. `FittedCardName` keeps short K3 names stable at 13px (`growFontSize` optional/off by default), shrinks long and unbroken space-delimited words in 0.5 steps down to 11px before ellipsizing, and lets CJK/Kana/Thai wrap naturally across 2 lines. `HeroNameMarquee` keeps 1–2 line names calm in `DetailHeader`, runs overflowing or unbroken words as a single-line horizontal ticker tape respecting LTR/RTL reading order, excludes the duplicate loop copy from semantics so full names are announced once, and disables forced animation without clipping under reduced motion or large text scale (`> 1.35x`). Preserved K7 portrait colors, existing actions, navigation, and typography. |
+| Local verification | Focused U4b/K3/K4/K7 tests: 25/25 in `test/character_name_fit_test.dart` + 46/46 in `character_detail_test.dart`, `character_library_test.dart`, `character_detail_prompts_test.dart`, `character_colors_test.dart`; rendered visual comparisons inspected on phone layouts (K3 grid & K4 detail normal/marquee/reduced-motion); `flutter analyze --no-fatal-infos --no-fatal-warnings`: 0 errors (17 pre-existing nonfatal baseline findings); full `flutter test` (Windows host): 5,148 passed, 94 skipped, 3 failed (2 known Windows `backup_secrets_test.dart` teardown file locks `errno 32` + 1 `live_chat_generation_test.dart` parallel-load failure that passed 1/1 on isolated re-run); WebView Playwright suite: 381/381 passed (`npm ci`, `npx playwright install chromium`, `npm test`); `git diff --check` passed. |
+| CI and blockers | Waiting on mandatory merge-order prerequisites: U3b (`codex/u3b-plugin-context`, draft [Glaze-R #43](https://github.com/RafiHDW/Glaze-R/pull/43)) and U4a (`feat/u4a-usage-sync`, not yet merged). Keeping U4b PR as draft without auto-merge until both are verified merged on `origin/main`. |
+| Device checks | Physical Android device and interactive Windows app visual/motion checks untested in this environment. |
+| Next action | Push `feat/u4b-character-names`, open draft PR against `RafiHDW/Glaze-R:main`, monitor U3b and U4a merges, integrate `origin/main`, re-verify, and merge once all gates and checks are green. |
 
 When resuming, replace these values with the agent, branch, checkout location or worktree name, base SHA, PR link, changed files, pending edits, commands and outcomes, failures and one concrete next step. Keep machine-specific secrets out of the public record.
