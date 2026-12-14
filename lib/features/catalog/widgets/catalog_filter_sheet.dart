@@ -466,7 +466,7 @@ class _CatalogFilterSheetState extends ConsumerState<CatalogFilterSheet> {
           // DataCat's Client API filters by text, tags, sort and paging only —
           // there are no token bounds to send. Showing the range anyway would
           // be a control that silently does nothing.
-          if (CatalogControls.supportsTokenRange(widget.provider)) _cardGroup(),
+          if (catalogSupportsTokenRange(widget.provider)) _cardGroup(),
           if (_isChub) ..._chubSections(),
           FilterTagsSection(
             title: 'catalog_tags'.tr(),

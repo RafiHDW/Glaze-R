@@ -5,26 +5,24 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/models/character.dart';
 import '../../../core/utils/error_format.dart';
 import '../../../shared/theme/app_colors.dart';
+import '../../../shared/widgets/glaze_action_button.dart';
 import '../../../shared/widgets/glaze_error_dialog.dart';
 import '../../../shared/widgets/glaze_spinner.dart';
+import '../../../shared/widgets/sheet_view.dart';
 import '../../character_list/character_detail_screen.dart';
+import '../../character_list/widgets/library_message.dart';
 import '../../settings/app_settings_provider.dart';
 import '../catalog_models.dart';
 import '../catalog_provider.dart';
 import '../chub_account_provider.dart';
 import '../janitor_account_provider.dart';
+import '../services/catalog_card_source.dart';
 import '../services/catalog_creators.dart';
-import '../services/chub_provider.dart';
-// `ExtractionResult` here is DataCat's own; the one this file uses is
-// JanitorExtractor's, so the DataCat name is hidden to keep it unambiguous.
-import '../services/datacat_provider.dart' hide ExtractionResult;
 import '../services/janitor_extractor.dart';
-import '../services/datacat/datacat_cards.dart';
 import '../services/janitor_provider.dart';
 import '../services/janitor_public_lorebook.dart';
 import '../services/janitor_waiting_room.dart';
 import '../services/janitor_webview_proxy.dart';
-import '../services/janny_provider.dart';
 import '../third_party_providers_provider.dart';
 import 'catalog_creator_screen.dart';
 import 'datacat_phase_label.dart';
@@ -61,6 +59,8 @@ class CatalogDetailLauncher extends ConsumerStatefulWidget {
 
 class _CatalogDetailLauncherState
     extends ConsumerState<CatalogDetailLauncher> {
+  CatalogCardSource get _cards => ref.read(catalogCardSourceProvider);
+
   DownloadedCharacter? _downloaded;
   String? _error;
   bool _importing = false;
@@ -102,11 +102,11 @@ class _CatalogDetailLauncherState
         case CatalogProvider.janitor:
           result = await _fetchJanitorCard();
         case CatalogProvider.janny:
-          result = await jannyFetchCharacter(widget.item.id, widget.item.slug);
+          result = await _cards.janny(widget.item.id, widget.item.slug);
         case CatalogProvider.datacat:
           result = await _fetchDatacatCard();
         case CatalogProvider.chub:
-          result = await chubGetCharacter(
+          result = await _cards.chub(
             widget.item.fullPath ?? widget.item.id,
             apiKey: ref.read(chubAccountProvider).apiKey,
           );
@@ -127,7 +127,7 @@ class _CatalogDetailLauncherState
   /// has read the page and pressed Import is worse. One lease covers twenty
   /// characters, so browsing a few in a row verifies once.
   Future<DownloadedCharacter> _fetchDatacatCard() {
-    return datacatFetchCard(
+    return _cards.datacat(
       widget.item.id,
       sourceKind: widget.item.sourceKind,
       obtainLease: () =>
@@ -190,7 +190,7 @@ class _CatalogDetailLauncherState
   /// Reads `/hampter/characters/{id}` through the WebView proxy and records what
   /// the rest of the preview needs from it.
   Future<void> _loadJanitorMeta() async {
-    final meta = await janitorFetchCharacterMeta(widget.item.id);
+    final meta = await _cards.janitorMeta(widget.item.id);
     _janitorMeta = meta;
     _definitionPublic = janitorDefinitionPublic(meta);
   }
@@ -249,7 +249,7 @@ class _CatalogDetailLauncherState
       );
     }
     try {
-      final res = await datacatExtractAndPoll(
+      final res = await _cards.datacatCopy(
         url,
         // DataCat reports its own phase names, and sends an empty one between
         // steps — keep the opening line rather than blanking the label.
@@ -530,37 +530,44 @@ class _CatalogDetailLauncherState
   @override
   Widget build(BuildContext context) {
     if (_loginRequired) {
-      return _ErrorView(
-        icon: Icons.lock_outline_rounded,
-        message: 'catalog_janitor_login_required'.tr(),
-        actionLabel: 'catalog_janitor_login_required_btn'.tr(),
-        onRetry: _loginAndRetry,
+      // Not a failure to retry but a login to make.
+      return _CardPlaceholder(
+        name: widget.item.name,
+        child: LibraryMessage(
+          icon: Icons.lock_outline_rounded,
+          title: 'catalog_janitor_login_required'.tr(),
+          action: GlazeActionButton(
+            icon: Icons.login_rounded,
+            label: 'catalog_janitor_login_required_btn'.tr(),
+            tone: GlazeActionTone.primary,
+            onTap: _loginAndRetry,
+          ),
+        ),
       );
     }
     if (_error != null) {
-      return _ErrorView(message: _error!, onRetry: () {
-        setState(() => _error = null);
-        _fetch();
-      });
+      return _CardPlaceholder(
+        name: widget.item.name,
+        child: LibraryMessage(
+          icon: Icons.cloud_off_rounded,
+          title: 'catalog_card_load_error'.tr(),
+          hint: _error,
+          action: GlazeActionButton(
+            icon: Icons.refresh_rounded,
+            label: 'btn_retry'.tr(),
+            onTap: () {
+              setState(() => _error = null);
+              _fetch();
+            },
+          ),
+        ),
+      );
     }
     final downloaded = _downloaded;
     if (downloaded == null) {
-      if (widget.provider != CatalogProvider.janitor) {
-        return _LoadingView(phase: _loadPhase);
-      }
-      // The JanitorAI proxy may be sitting in the admission queue; name that
-      // instead of leaving a spinner with no explanation.
-      return ValueListenableBuilder<JanitorWaitingRoom?>(
-        valueListenable: JanitorWebViewProxy.instance.waitingRoom,
-        builder: (context, room, _) => _LoadingView(
-          phase: room == null
-              ? _loadPhase
-              : room.estimatedWait == null
-              ? 'catalog_janitor_queue'.tr()
-              : 'catalog_janitor_queue_wait'.tr(
-                  namedArgs: {'wait': room.estimatedWait!},
-                ),
-        ),
+      return _CardPlaceholder(
+        name: widget.item.name,
+        child: _buildLoading(),
       );
     }
     final char = _toCharacter(downloaded);
@@ -590,6 +597,26 @@ class _CatalogDetailLauncherState
       onBeforeImport: _confirmImportPossible,
       importing: _importing,
       importPhase: _importPhase,
+    );
+  }
+
+  Widget _buildLoading() {
+    if (widget.provider != CatalogProvider.janitor) {
+      return _LoadingView(phase: _loadPhase);
+    }
+    // The JanitorAI proxy may be sitting in the admission queue; name that
+    // instead of leaving a spinner with no explanation.
+    return ValueListenableBuilder<JanitorWaitingRoom?>(
+      valueListenable: JanitorWebViewProxy.instance.waitingRoom,
+      builder: (context, room, _) => _LoadingView(
+        phase: room == null
+            ? _loadPhase
+            : room.estimatedWait == null
+            ? 'catalog_janitor_queue'.tr()
+            : 'catalog_janitor_queue_wait'.tr(
+                namedArgs: {'wait': room.estimatedWait!},
+              ),
+      ),
     );
   }
 
@@ -641,6 +668,20 @@ class _CatalogDetailLauncherState
   }
 }
 
+/// What fills the profile's place until the card is here: the wait, or why it
+/// cannot be shown and the one thing to do about it.
+class _CardPlaceholder extends StatelessWidget {
+  /// Empty when the card was opened from a pasted link.
+  final String name;
+  final Widget child;
+
+  const _CardPlaceholder({required this.name, required this.child});
+
+  @override
+  Widget build(BuildContext context) =>
+      SheetView(title: name.isEmpty ? null : name, body: Center(child: child));
+}
+
 class _LoadingView extends StatelessWidget {
   /// What the wait is for, when it is long enough to need saying (the DataCat
   /// card fetch). Null renders the bare spinner.
@@ -650,92 +691,19 @@ class _LoadingView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: 360,
-      decoration: BoxDecoration(
-        color: context.cs.surfaceContainerHighest,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      child: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            GlazeSpinner(color: context.cs.primary),
-            if (phase != null) ...[
-              const SizedBox(height: 12),
-              Text(
-                phase!,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: context.cs.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// The card that could not be shown, and the one thing to do about it. Doubles
-/// as the "visible to logged-in visitors only" notice, which is not a failure
-/// to retry but a login to make — hence the icon and the action label.
-class _ErrorView extends StatelessWidget {
-  final String message;
-  final VoidCallback onRetry;
-  final IconData icon;
-  final String? actionLabel;
-
-  const _ErrorView({
-    required this.message,
-    required this.onRetry,
-    this.icon = Icons.error_outline_rounded,
-    this.actionLabel,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 360,
-      decoration: BoxDecoration(
-        color: context.cs.surfaceContainerHighest,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      padding: const EdgeInsets.all(32),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(icon, size: 48, color: context.cs.onSurfaceVariant),
-          const SizedBox(height: 16),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        GlazeSpinner(color: context.cs.primary),
+        if (phase != null) ...[
+          const SizedBox(height: 12),
           Text(
-            message,
-            style: TextStyle(
-              color: context.cs.onSurfaceVariant,
-              fontSize: 13,
-            ),
+            phase!,
             textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 13, color: context.cs.onSurfaceVariant),
           ),
-          const SizedBox(height: 16),
-          MouseRegion(cursor: SystemMouseCursors.click, child: GestureDetector(
-            onTap: onRetry,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-              decoration: BoxDecoration(
-                color: context.cs.primary,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Text(
-                actionLabel ?? 'Retry',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          )),
         ],
-      ),
+      ],
     );
   }
 }

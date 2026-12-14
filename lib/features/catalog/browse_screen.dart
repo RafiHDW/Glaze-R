@@ -9,10 +9,16 @@ import '../../shared/shell/nav_height_provider.dart';
 import '../../shared/shell/nav_retap_provider.dart';
 import '../../shared/shell/scroll_to_top.dart';
 import '../../shared/shell/shell_header_provider.dart';
+import '../../shared/shell/title_bar_header.dart';
+import '../../shared/theme/app_colors.dart';
 import '../../shared/widgets/glaze_spinner.dart';
+import '../../shared/widgets/glaze_tab_bar.dart';
+import '../character_list/widgets/library_search_field.dart';
 import 'catalog_provider.dart';
 import 'third_party_providers_provider.dart';
+import 'widgets/catalog_controls.dart';
 import 'widgets/catalog_grid.dart';
+import 'widgets/third_party_providers_screen.dart';
 
 class BrowseScreen extends ConsumerWidget {
   const BrowseScreen({super.key});
@@ -50,30 +56,29 @@ class _BrowseCatalog extends ConsumerStatefulWidget {
 class _BrowseCatalogState extends ConsumerState<_BrowseCatalog>
     with ShellHeaderMixin {
   final _scroll = ScrollController();
+  final _searchFocus = FocusNode();
   late final _query = TextEditingController(
     text: ref.read(catalogProvider).query,
   );
-  bool _searching = false;
+  late bool _searching = _query.text.isNotEmpty;
   Timer? _debounce;
 
   @override
   int get headerBranchIndex => kBrowseBranchIndex;
 
   @override
-  void initState() {
-    super.initState();
-    _searching = _query.text.isNotEmpty;
-  }
-
-  @override
   void dispose() {
     _debounce?.cancel();
     _query.dispose();
+    _searchFocus.dispose();
     _scroll.dispose();
     super.dispose();
   }
 
+  // ── Search ──
+
   void _search(String text) {
+    _debounce?.cancel();
     if (!mounted || !ref.read(catalogVisibleProvider)) return;
     final state = ref.read(catalogProvider);
     if (state.chubTimelineActive || state.query == text.trim()) return;
@@ -82,62 +87,106 @@ class _BrowseCatalogState extends ConsumerState<_BrowseCatalog>
       ..search(reset: true);
   }
 
-  void _toggleSearch() {
-    if (_searching) {
-      _debounce?.cancel();
-      _query.clear();
-      _search('');
-    }
-    setState(() => _searching = !_searching);
+  void _searchLater(String text) {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 400), () => _search(text));
+  }
+
+  void _openSearch() {
+    setState(() => _searching = true);
+    refreshShellHeader();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _searchFocus.requestFocus();
+    });
+  }
+
+  void _closeSearch() {
+    _query.clear();
+    _searchFocus.unfocus();
+    _search('');
+    setState(() => _searching = false);
     refreshShellHeader();
   }
 
+  void _clearSearch() {
+    _query.clear();
+    _search('');
+    _searchFocus.requestFocus();
+  }
+
+  // ── Top bar ──
+
   @override
   ShellHeaderConfig buildShellHeader() {
-    final locked = ref.read(catalogProvider).chubTimelineActive;
+    final state = ref.read(catalogProvider);
+    final notifier = ref.read(catalogProvider.notifier);
     final labels = MaterialLocalizations.of(context);
     return ShellHeaderConfig(
-      title: _searching ? null : 'tab_browse'.tr(),
-      titleWidget: !_searching
-          ? null
-          : TextField(
+      flat: true,
+      title: 'tab_browse'.tr(),
+      titleWidget: _searching
+          ? LibrarySearchField(
               controller: _query,
-              autofocus: true,
-              textInputAction: TextInputAction.search,
-              decoration: InputDecoration(
-                isDense: true,
-                border: InputBorder.none,
-                hintText: 'catalog_search_placeholder'.tr(),
-              ),
-              onChanged: (value) {
-                _debounce?.cancel();
-                _debounce = Timer(
-                  const Duration(milliseconds: 400),
-                  () => _search(value),
-                );
-              },
-              onSubmitted: _search,
-            ),
+              focusNode: _searchFocus,
+              onChanged: _searchLater,
+            )
+          : null,
+      showBack: _searching,
+      onBack: _searching ? _closeSearch : null,
       actions: [
+        if (_searching)
+          IconButton(
+            tooltip: labels.clearButtonTooltip,
+            onPressed: _clearSearch,
+            icon: const Icon(Icons.close_rounded),
+          )
+        else
+          IconButton(
+            tooltip: labels.searchFieldLabel,
+            // Chub's Timeline is a fixed feed without a search.
+            onPressed: state.chubTimelineActive ? null : _openSearch,
+            icon: const Icon(Icons.search_rounded),
+          ),
         IconButton(
-          tooltip: _searching
-              ? labels.closeButtonTooltip
-              : labels.searchFieldLabel,
-          icon: Icon(_searching ? Icons.close_rounded : Icons.search_rounded),
-          onPressed: locked ? null : _toggleSearch,
+          tooltip: 'catalog_filters'.tr(),
+          // Tinted while it hides part of the results.
+          color: catalogActiveFilterCount(state) > 0
+              ? context.cs.primary
+              : null,
+          onPressed: () => showCatalogFilterSheet(
+            context,
+            state: ref.read(catalogProvider),
+            notifier: notifier,
+          ),
+          icon: const Icon(Icons.filter_list_rounded),
         ),
+        IconButton(
+          tooltip: '${'sort_by'.tr()}: ${catalogSortLabel(state)}',
+          onPressed: () => showCatalogSortSheet(
+            context,
+            state: ref.read(catalogProvider),
+            notifier: notifier,
+          ),
+          icon: const Icon(Icons.sort_rounded),
+        ),
+        if (!_searching)
+          IconButton(
+            tooltip: 'third_party_providers_title'.tr(),
+            onPressed: () => openThirdPartyProvidersScreen(context),
+            icon: const Icon(Icons.settings_outlined),
+          ),
       ],
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    ref.listen(catalogProvider.select((s) => s.chubTimelineActive), (
+    ref.listen(catalogProvider.select((s) => (s.activeProvider, s.filters)), (
       _,
-      locked,
+      _,
     ) {
-      if (locked && _searching) {
-        _toggleSearch();
+      if (ref.read(catalogProvider).chubTimelineActive && _searching) {
+        _closeSearch();
       } else {
         refreshShellHeader();
       }
@@ -150,16 +199,50 @@ class _BrowseCatalogState extends ConsumerState<_BrowseCatalog>
     return PopScope(
       canPop: !_searching,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && _searching) _toggleSearch();
+        if (!didPop && _searching) _closeSearch();
       },
-      child: PrimaryScrollController(
-        controller: _scroll,
-        automaticallyInheritForPlatforms: TargetPlatform.values.toSet(),
-        child: CatalogGrid(
-          topPadding: MediaQuery.paddingOf(context).top + 74,
-          bottomPadding: ref.watch(navHeightProvider) + 20,
-        ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // The shell paints the app bar over this strip.
+          SizedBox(
+            height:
+                MediaQuery.paddingOf(context).top + kTitleBarHiddenHeaderHeight,
+          ),
+          _buildSourceTabs(),
+          Divider(height: 1, color: context.cs.outlineVariant),
+          Expanded(
+            child: CatalogGrid(
+              controller: _scroll,
+              bottomPadding: ref.watch(navHeightProvider) + 20,
+            ),
+          ),
+        ],
       ),
+    );
+  }
+
+  Widget _buildSourceTabs() {
+    final sources = ref.watch(enabledCatalogProvidersProvider);
+    final active = sources.indexOf(
+      ref.watch(catalogProvider.select((s) => s.activeProvider)),
+    );
+    return GlazeTabBar(
+      style: GlazeTabBarStyle.underline,
+      scrollable: true,
+      tabs: [
+        for (final source in sources)
+          GlazeTabItem(label: catalogProviderLabel(source)),
+      ],
+      // The saved source may still be loading.
+      activeIndex: active < 0 ? 0 : active,
+      onChanged: (index) {
+        if (index == active) {
+          _scroll.scrollToTop(context);
+        } else {
+          ref.read(catalogProvider.notifier).setProvider(sources[index]);
+        }
+      },
     );
   }
 }

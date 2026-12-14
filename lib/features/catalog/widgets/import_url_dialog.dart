@@ -119,7 +119,7 @@ class _ImportUrlDialogState extends ConsumerState<ImportUrlDialog> {
 
   Future<void> _startExtraction() async {
     final url = _controller.text.trim();
-    if (url.isEmpty) return;
+    if (url.isEmpty || _loading) return;
 
     // Catalog-hosted links open the catalog card instead of extracting from
     // here: the card handles the public-vs-closed decision, the Lorebooks tab,
@@ -224,7 +224,7 @@ class _ImportUrlDialogState extends ConsumerState<ImportUrlDialog> {
         await notifier.importCharacter(downloaded, sourceUrl: url);
         if (mounted) {
           Navigator.pop(context);
-          GlazeToast.show(context, 'Imported ${result.charData!.name}');
+          GlazeToast.show(context, 'catalog_imported'.tr(namedArgs: {'name': result.charData!.name}));
         }
       }
     } catch (e) {
@@ -287,7 +287,7 @@ class _ImportUrlDialogState extends ConsumerState<ImportUrlDialog> {
       if (mounted) {
         Navigator.pop(context);
         GlazeToast.show(
-            context, 'Imported ${result.character.charData.name}');
+            context, 'catalog_imported'.tr(namedArgs: {'name': result.character.charData.name}));
       }
     } catch (e) {
       if (mounted) {
@@ -448,7 +448,7 @@ class _ImportUrlDialogState extends ConsumerState<ImportUrlDialog> {
     }
     if (mounted) {
       Navigator.pop(context);
-      GlazeToast.show(context, 'Imported ${result.character.name}');
+      GlazeToast.show(context, 'catalog_imported'.tr(namedArgs: {'name': result.character.name}));
     }
   }
 
@@ -468,7 +468,7 @@ class _ImportUrlDialogState extends ConsumerState<ImportUrlDialog> {
         );
     if (mounted) {
       Navigator.pop(context);
-      GlazeToast.show(context, 'Imported ${data.name}');
+      GlazeToast.show(context, 'catalog_imported'.tr(namedArgs: {'name': data.name}));
     }
   }
 
@@ -607,7 +607,7 @@ class _ImportUrlDialogState extends ConsumerState<ImportUrlDialog> {
     setState(() {
       _loading = true;
       _error = null;
-      _phase = 'checking link';
+      _phase = 'catalog_checking_link'.tr();
     });
 
     Uint8List bytes;
@@ -654,7 +654,7 @@ class _ImportUrlDialogState extends ConsumerState<ImportUrlDialog> {
 
       if (mounted) {
         Navigator.pop(context);
-        GlazeToast.show(context, 'Imported ${result.character.name}');
+        GlazeToast.show(context, 'catalog_imported'.tr(namedArgs: {'name': result.character.name}));
       }
       return true;
     } catch (e) {
@@ -751,7 +751,10 @@ class _ImportUrlDialogState extends ConsumerState<ImportUrlDialog> {
         importedCharId.isEmpty) {
       return;
     }
-    GlazeToast.show(rootContext, 'Imported');
+    GlazeToast.show(
+      rootContext,
+      'catalog_imported_unnamed'.tr(),
+    );
     if (!openCard) return;
     rootContext.go(
       '/characters?open=${Uri.encodeQueryComponent(importedCharId)}',
