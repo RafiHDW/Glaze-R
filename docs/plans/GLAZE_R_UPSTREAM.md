@@ -1,6 +1,6 @@
 # Glaze-R upstream implementation plan
 
-**U1b · Memory and Unicode** is tracked in [Glaze-R #37](https://github.com/RafiHDW/Glaze-R/pull/37). U1a merged in [Glaze-R #36](https://github.com/RafiHDW/Glaze-R/pull/36) at `3ab9344f`. K7 landed in [Glaze-R #33](https://github.com/RafiHDW/Glaze-R/pull/33) and [#34](https://github.com/RafiHDW/Glaze-R/pull/34). Pause K8 until U1–U4 are complete. K9 remains the Android and Windows release review.
+**U1 is merged. U2a · Hub notices** is active on `codex/u2a-plugin-hub`. K7 landed in [Glaze-R #33](https://github.com/RafiHDW/Glaze-R/pull/33) and [#34](https://github.com/RafiHDW/Glaze-R/pull/34). Pause K8 until U1–U4 are complete. K9 remains the Android and Windows release review.
 
 The [sync log](../UPSTREAM_SYNC.md) maps every source PR to its merged commit and fork status. Numbers below refer to hydall/Glaze unless labeled Glaze-R. Each checkbox is a proposed Glaze-R PR. Check it after confirming the merge. Keep the active branch and evidence in the handoff below.
 
@@ -21,9 +21,9 @@ The 15 Port rows applied together in a temporary index against `8e8d045d`. This 
 ### U1 · Chat, prompts and imports
 
 - [x] **U1a · #897 → #901, #906.** Test long multiline edits with the Android keyboard open, moving the caret in both directions, cancel and save. Check stable scroll, full editor height and native K7 controls. Copy a regex-rendered message and a plain message. Compare clipboard text with stored source including whitespace.
-- [ ] **U1b · #900, #908.** Test tight and generous context budgets with overlapping memory and visible history. Preserve recent turns, avoid duplicate memory and check inspector totals. Exercise Unicode property escapes with and without the u flag in both scripts and lore keys.
-- [ ] **U1c · #905, #923.** Test Chub success, restricted access, cancelled sign-in and unrelated failures. Use sanitized Janitor fixtures for legacy system lore, leading user context, both and neither. Preserve actual user prose and prevent duplicate entries. Keep K5 Browse navigation.
-- [ ] **U1d · #920 after U1a.** Test immediate edit display on long chats, delayed and failed writes, a second edit, immediate generation and switching chats. Confirm rollback and visible errors without overwriting newer edits. Reopen to check persistence.
+- [x] **U1b · #900, #908.** Test tight and generous context budgets with overlapping memory and visible history. Preserve recent turns, avoid duplicate memory and check inspector totals. Exercise Unicode property escapes with and without the u flag in both scripts and lore keys.
+- [x] **U1c · #905, #923.** Test Chub success, restricted access, cancelled sign-in and unrelated failures. Use sanitized Janitor fixtures for legacy system lore, leading user context, both and neither. Preserve actual user prose and prevent duplicate entries. Keep K5 Browse navigation.
+- [x] **U1d · #920 after U1a.** Test immediate edit display on long chats, delayed and failed writes, a second edit, immediate generation and switching chats. Confirm rollback and visible errors without overwriting newer edits. Reopen to check persistence.
 
 ### U2 · Plugins
 
@@ -55,6 +55,15 @@ Carry forward #902 for lorebook settings, search and selection without vectors, 
 
 Update this block at meaningful checkpoints, especially before switching tools. Keep it in the active branch. Uncommitted work stays in its original worktree. For another machine, push a checkpoint when authorized and record its branch and PR. Reconcile merged work in the next batch.
 
+### U2a handoff · Codex
+
+- Branch `codex/u2a-plugin-hub` in `u2a/Glaze-R` from `13f085aedaac62567d5aa3e949d0ad2ca1de35ae`.
+- First merge priority. U2b (Claude Code) and U3a (Antigravity with Neon) remain independent.
+
+## Completed U1 handoffs
+
+U1a merged in [Glaze-R #36](https://github.com/RafiHDW/Glaze-R/pull/36) at `3ab9344f`. All five GitHub checks passed on each U1 PR. Device checks below remain open.
+
 ### U1b · Memory and Unicode
 
 | Field | Current state |
@@ -65,7 +74,7 @@ Update this block at meaningful checkpoints, especially before switching tools. 
 | Local verification | 142 focused Flutter tests passed, including tight and generous budgets, fully visible and partially visible sources, exact recent turns, inspector counts against provider messages and Unicode with and without u. All 355 WebView cases passed (npm ci, npx playwright install chromium, npm test). flutter analyze with CI flags matched the 17 nonfatal baseline findings. git diff --check passed. |
 | Windows host and CI | Full flutter test reproduced both backup_secrets_test cleanup failures (file lock, errno 32) seen on unmodified `3ab9344f`. See [Glaze-R #37](https://github.com/RafiHDW/Glaze-R/pull/37) for final totals and [latest checks](https://github.com/RafiHDW/Glaze-R/pull/37/checks). |
 | Device checks | No Android device connected. Interactive Windows app and live provider requests untested. U1a keyboard and clipboard checks still pending. |
-| Next action | Verify #37 against origin/main. If open, check the latest CI run before squash merge. Once merged, reconcile U1b in both trackers in the next authorized tracking update. Leave concurrent batches to their owners. |
+| Status | Merged in Glaze-R #37 at `d9a1473c` on origin/main. |
 
 ### U1c handoff · Claude Code
 
@@ -78,19 +87,19 @@ Update this block at meaningful checkpoints, especially before switching tools. 
 | CI | [Latest checks](https://github.com/RafiHDW/Glaze-R/pull/38/checks) |
 | Device checks | No Android device and no interactive Windows app test. Outstanding: Chub sign-in and age verification on the real site in a restricted region, and a live Janitor closed-lorebook extraction. |
 | Known, not changed | The Chub sign-in sheet's header overflows at 320 px with doubled text. It did so before this batch. |
-| Next action | U1b and U1d are on origin/main and merged into this branch. Verify #38 against origin/main. If open, squash-merge once CI is green on the latest push. Once merged, check off U1c and mark #905 and #923 Merged in the next batch. |
+| Status | Merged in Glaze-R #38 at `13f085ae` on origin/main. |
 
 ### U1d handoff (Antigravity)
 
 | Field | Current state |
 |---|---|
 | Batch and owner | U1d only · Antigravity |
-| Branch, worktree, base and PR | `feat/u1d-instant-message-edits` · `Glaze-R-worktrees/u1d-instant-message-edits` · base `3ab9344f` (#36) · [Glaze-R #39](https://github.com/RafiHDW/Glaze-R/pull/39) (draft) |
+| Branch, worktree, base and PR | `feat/u1d-instant-message-edits` · `Glaze-R-worktrees/u1d-instant-message-edits` · base `3ab9344f` (#36) · [Glaze-R #39](https://github.com/RafiHDW/Glaze-R/pull/39) |
 | Changed files | `lib/features/chat/controllers/chat_message_ops_controller.dart`, `lib/features/chat/chat_session_service.dart`, `assets/translations/en.json`, `assets/translations/ru.json`, `test/chat_message_edit_outcome_test.dart`, `docs/UPSTREAM_SYNC.md`, `docs/plans/GLAZE_R_UPSTREAM.md` |
 | Completed and adaptations | Ported `hydall/Glaze` #920 (`8ab0ff96`): optimistic edit paint + immediate editor close, queued durable commit on `ChatSessionWriteQueue`, post-regex session/index guard, safe rollback with visible error toast (`error_edit_message_failed`), and Glaze-R cache-safe rollback (`ChatSessionService.restoreCacheIfSame`) across session switches. Added 18 deterministic regression tests. Code committed in `5c0c1b72`. |
 | Local verification | `test/chat_message_edit_outcome_test.dart` 18/18 passed; focused U1a/chat Flutter tests 254/254 passed; `agent_ops_localization_contract_test.dart` 1/1 passed after generating `locale_keys.g.dart`; `flutter analyze --no-fatal-infos --no-fatal-warnings` 0 errors (17 pre-existing nonfatal findings); full `flutter test` 5,018 passed, 93 skipped, with only the 2 known Windows `backup_secrets_test.dart` file-lock teardown failures (`errno 32`); WebView Playwright suite 355/355 passed (`npm ci`, `npx playwright install chromium`, `npm test`); `git diff --check` passed. |
-| CI and blockers | Waiting for CI on [Glaze-R #39](https://github.com/RafiHDW/Glaze-R/pull/39) and merge gate: do not merge until both U1b and U1c are merged into `origin/main`. |
+| CI | [All checks passed](https://github.com/RafiHDW/Glaze-R/pull/39/checks). |
 | Device checks | Android device and interactive Windows app manual checks untested in this environment. |
-| Next action | Monitor CI on #39 and merge status of U1b and U1c; once both merge into `origin/main`, incorporate `origin/main`, re-verify (including U1a regressions), wait for green CI, mark #39 ready and squash-merge. |
+| Status | Merged in Glaze-R #39 at `4950b849` on origin/main. |
 
 When resuming, replace these values with the agent, branch, checkout location or worktree name, base SHA, PR link, changed files, pending edits, commands and outcomes, failures and one concrete next step. Keep machine-specific secrets out of the public record.
