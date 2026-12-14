@@ -1,0 +1,11 @@
+# K8 Agent A · foundation ready
+
+**B and C branch from 0da759a7faa4d4323c2ab04c14e57ecb2fcc833b.** This file is recorded in a following documentation commit. Use the pinned foundation even if A advances. No push required on the same machine.
+
+Base fd735b52, upstream f84e68de, branch codex/k8-foundation, worktree k8-a/Glaze-R. Read DESIGN.md, OWNERSHIP.md and VERIFICATION.md in this folder. The untracked Komikku roadmap remains in the original working directory. Reviewed local Flutter references are in the Agent A worktree under build/k8-foundation.
+
+Foundation includes grouped More, shared destination and settings search, direct diagnostics access, live summaries, palette previews, accessible selection actions, editorFloating and confirmDismiss on GlazeListScreen, explicit Save and discard helpers, localized text, regression fixtures, and corrected U4b status. No production data, routes or WebView assets were migrated.
+
+Verification commands and baseline caveats are recorded in VERIFICATION.md. Final analysis with CI flags returned the same 17 nonfatal findings as baseline. Focused tests passed, git diff --check passed. Full baseline has two Windows teardown locks. Physical Android, interactive Windows, integrated tests and CI remain pending. No pending foundation edits or B/C prerequisites.
+
+Next A action is theme organization (#903). Inspect folder sync and unknown-domain fallback before introducing the theme domain. Continue app settings, provider and onboarding workflows, diagnostics, glossary, credits (#915), shared requests and C's startup review hook. B owns remaining #902, C owns #913. Preserve all protected behavior in OWNERSHIP.md. No publishing or merging to main without authorization.
