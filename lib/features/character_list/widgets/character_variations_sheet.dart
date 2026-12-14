@@ -6,9 +6,11 @@ import '../../../core/models/character.dart';
 import '../../../core/state/character_provider.dart';
 import '../../../shared/widgets/glaze_bottom_sheet.dart';
 import '../../../shared/widgets/glaze_fab.dart';
+import '../../../shared/widgets/glaze_sheet.dart';
+import '../../../shared/widgets/responsive_grid.dart';
 import '../../../shared/widgets/sheet_view.dart';
 import 'character_card.dart';
-import '../../../shared/widgets/glaze_sheet.dart';
+import 'library_message.dart';
 
 /// Opens the variations grid for [groupId] as a modal sheet.
 ///
@@ -90,36 +92,46 @@ class CharacterVariationsSheet extends ConsumerWidget {
       body: Builder(
         builder: (context) {
           final inset = MediaQuery.paddingOf(context);
-          return CustomScrollView(
-            slivers: [
-              SliverToBoxAdapter(child: SizedBox(height: inset.top + 8)),
-              SliverGrid(
-                // Same delegate as the library grid, so a variation card reads
-                // as the same kind of object as the card you came from.
-                gridDelegate:
-                    const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 2,
-                      mainAxisSpacing: 10,
-                      crossAxisSpacing: 10,
-                      childAspectRatio: 2 / 3,
-                    ),
-                delegate: SliverChildBuilderDelegate((context, i) {
-                  final variant = variants[i];
-                  return CharacterCard(
-                    key: ValueKey(variant.id),
-                    character: variant,
-                    inVariationsGrid: true,
-                    onPick: picking
-                        ? (c) => Navigator.of(context, rootNavigator: true).pop(c)
-                        : null,
-                  );
-                }, childCount: variants.length),
+          if (variants.isEmpty) {
+            return Padding(
+              padding: EdgeInsets.only(top: inset.top, bottom: inset.bottom),
+              child: LibraryMessage(
+                icon: Icons.dynamic_feed_outlined,
+                title: 'no_results'.tr(),
               ),
-              // Trailing room so the last row can scroll clear of the FAB.
-              SliverToBoxAdapter(
-                child: SizedBox(height: inset.bottom + kVariationsFabClearance),
-              ),
-            ],
+            );
+          }
+          return LayoutBuilder(
+            builder: (context, constraints) => CustomScrollView(
+              slivers: [
+                SliverToBoxAdapter(child: SizedBox(height: inset.top + 8)),
+                SliverGrid(
+                  gridDelegate: ResponsiveGridDelegate(
+                    availableWidth: constraints.maxWidth,
+                    minCellExtent: 170,
+                    minColumns: 2,
+                    mainAxisSpacing: 10,
+                    crossAxisSpacing: 10,
+                    childAspectRatio: 2 / 3,
+                  ),
+                  delegate: SliverChildBuilderDelegate((context, i) {
+                    final variant = variants[i];
+                    return CharacterCard(
+                      key: ValueKey(variant.id),
+                      character: variant,
+                      inVariationsGrid: true,
+                      onPick: picking
+                          ? (c) => Navigator.of(context, rootNavigator: true).pop(c)
+                          : null,
+                    );
+                  }, childCount: variants.length),
+                ),
+                // Trailing room so the last row can scroll clear of the FAB.
+                SliverToBoxAdapter(
+                  child: SizedBox(height: inset.bottom + kVariationsFabClearance),
+                ),
+              ],
+            ),
           );
         },
       ),

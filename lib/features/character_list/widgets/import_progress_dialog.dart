@@ -25,7 +25,9 @@ Future<void> showImportProgressDialog(
     barrierDismissible: false,
     barrierColor: Colors.black.withValues(alpha: 0.55),
     barrierLabel: 'import_progress',
-    transitionDuration: const Duration(milliseconds: 200),
+    transitionDuration: MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 200),
     pageBuilder: (_, _, _) =>
         _ImportProgressContent(progress: progress, onCancel: onCancel),
     transitionBuilder: (ctx, anim, _, child) => FadeTransition(
@@ -58,7 +60,7 @@ class _ImportProgressContent extends StatelessWidget {
         insetPadding: const EdgeInsets.symmetric(horizontal: 32),
         child: GlassSurface(
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0x33FFFFFF)),
+          border: Border.all(color: cs.outlineVariant),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
             child: ValueListenableBuilder<CharacterBulkImportProgress>(
@@ -90,7 +92,7 @@ class _ImportProgressContent extends StatelessWidget {
                         args: ['${value.completed}', '${value.total}'],
                       ),
                       style: TextStyle(
-                        color: cs.onSurface.withValues(alpha: 0.75),
+                        color: cs.onSurfaceVariant,
                         fontSize: 13,
                       ),
                     ),
@@ -101,7 +103,7 @@ class _ImportProgressContent extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          color: cs.onSurface.withValues(alpha: 0.45),
+                          color: cs.onSurfaceVariant,
                           fontSize: 12,
                         ),
                       ),

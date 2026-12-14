@@ -4,9 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/state/character_folder_provider.dart';
 import '../../../shared/theme/app_colors.dart';
+import '../../../shared/theme/ui_scale.dart';
+import '../../../shared/widgets/folder_name_dialog.dart';
 import '../../../shared/widgets/glaze_bottom_sheet.dart';
 import '../../../shared/widgets/sheet_view.dart';
-import '../../../shared/widgets/folder_name_dialog.dart';
 
 /// Multi-select sheet to toggle a character's folder memberships. A character
 /// may be in many folders; tapping a row toggles that membership immediately
@@ -133,7 +134,10 @@ class AddCharactersToFolderSheet extends ConsumerWidget {
             _FolderToggleTile(
               name: folder.name,
               count: memberships.countFor(folder.id),
-              selected: false,
+              selected: characterIds.every(
+                (id) => memberships.foldersOf(id).contains(folder.id),
+              ),
+              bulkAction: true,
               onTap: () async {
                 await addAllTo(folder.id);
                 if (context.mounted) {
@@ -154,28 +158,36 @@ class _NewFolderTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = context.cs;
+    final radius = context.glazeBorderRadius(kGlazeControlRadius);
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Material(
-        color: context.cs.primary.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(12),
+        color: cs.primaryContainer.withValues(alpha: 0.45),
+        shape: RoundedRectangleBorder(
+          borderRadius: radius,
+          side: BorderSide(color: cs.primary.withValues(alpha: 0.3)),
+        ),
         child: InkWell(
           mouseCursor: SystemMouseCursors.click,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: radius,
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
             child: Row(
               children: [
-                Icon(Icons.create_new_folder_rounded,
-                    size: 20, color: context.cs.primary),
+                Icon(
+                  Icons.create_new_folder_rounded,
+                  size: 20,
+                  color: cs.primary,
+                ),
                 const SizedBox(width: 12),
                 Text(
                   'folder_new'.tr(),
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
-                    color: context.cs.primary,
+                    color: cs.primary,
                   ),
                 ),
               ],
@@ -191,67 +203,85 @@ class _FolderToggleTile extends StatelessWidget {
   final String name;
   final int count;
   final bool selected;
+  final bool bulkAction;
   final VoidCallback onTap;
 
   const _FolderToggleTile({
     required this.name,
     required this.count,
     required this.selected,
+    this.bulkAction = false,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
+    final cs = context.cs;
+    final radius = context.glazeBorderRadius(kGlazeControlRadius);
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: Material(
-        color: Colors.white.withValues(alpha: 0.04),
-        borderRadius: BorderRadius.circular(12),
-        child: InkWell(
-          mouseCursor: SystemMouseCursors.click,
-          borderRadius: BorderRadius.circular(12),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.folder_rounded,
-                  size: 20,
-                  color: selected
-                      ? context.cs.primary
-                      : context.cs.onSurfaceVariant,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 15,
-                      color: context.cs.onSurface,
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: '$name ($count)',
+        child: Material(
+          color: selected
+              ? cs.primaryContainer.withValues(alpha: 0.25)
+              : cs.surfaceContainer,
+          shape: RoundedRectangleBorder(
+            borderRadius: radius,
+            side: BorderSide(
+              color: selected
+                  ? cs.primary.withValues(alpha: 0.4)
+                  : cs.outlineVariant,
+            ),
+          ),
+          child: InkWell(
+            mouseCursor: SystemMouseCursors.click,
+            borderRadius: radius,
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.folder_rounded,
+                    size: 20,
+                    color: selected ? cs.primary : cs.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: selected
+                            ? FontWeight.w600
+                            : FontWeight.w400,
+                        color: cs.onSurface,
+                      ),
                     ),
                   ),
-                ),
-                Text(
-                  '$count',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: context.cs.onSurfaceVariant,
+                  Text(
+                    '$count',
+                    style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant),
                   ),
-                ),
-                const SizedBox(width: 12),
-                Icon(
-                  selected
-                      ? Icons.check_circle_rounded
-                      : Icons.radio_button_unchecked_rounded,
-                  size: 22,
-                  color: selected
-                      ? context.cs.primary
-                      : context.cs.onSurfaceVariant.withValues(alpha: 0.5),
-                ),
-              ],
+                  const SizedBox(width: 12),
+                  Icon(
+                    selected
+                        ? Icons.check_circle_rounded
+                        : bulkAction
+                        ? Icons.add_circle_outline_rounded
+                        : Icons.radio_button_unchecked_rounded,
+                    size: 22,
+                    color: selected
+                        ? cs.primary
+                        : cs.onSurfaceVariant.withValues(alpha: 0.6),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
