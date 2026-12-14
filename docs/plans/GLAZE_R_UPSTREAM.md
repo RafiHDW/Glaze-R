@@ -57,11 +57,11 @@ Update this block at meaningful checkpoints, especially before switching tools. 
 
 ### U3b handoff (Codex)
 
-- `codex/u3b-plugin-context` in `u3b/Glaze-R` from `1f5cd5cd07d6c940b155bc186bf76e67739625e9`. PR pending.
+- `codex/u3b-plugin-context` in `u3b/Glaze-R` from `1f5cd5cd07d6c940b155bc186bf76e67739625e9`. [Glaze-R #43](https://github.com/RafiHDW/Glaze-R/pull/43).
 - Verified GitHub MERGED and ancestry on fetched RafiHDW/Glaze-R main for #41 plugin compatibility (`feat/u2b-plugin-compatibility`, `e50ba2cd`), #40 Hub notices (`codex/u2a-plugin-hub`, `1564c6bd`) and #42 macros (`feat/u3a-macro-compatibility`, `1f5cd5cd`).
 - Adapted [pusyagirrrl's #912](https://github.com/hydall/Glaze/pull/912) at `839c0f7f`. Each successful handler gets eight contexts. Recheck generation permission, page ownership and chat lifetime. Use request-local depth-zero blocks even for empty history and preset-free requests.
 - Changed `plugin_sdk.js`, `plugin_host.js`, `plugin_hooks.dart`, `plugin_chat_runtime.dart`, `prompt_build_providers.dart`, `stream_generation_service.dart`, `prompt_payload_builder.dart`, `fallback_prompt_builder.dart`, `plugin_chat_runtime_test.dart`, `plugin_prompt_context_test.dart`, `memory_history_window_fit_test.dart`, `plugin_add_context.spec.js`, ARCHITECTURE and both trackers.
-- Verification pending. No dependency blockers. Android and interactive Windows untested. Hot restart after changing WebView assets.
+- 175 focused Flutter tests and three focused Chromium tests passed. Analysis passed with 17 existing findings. Windows reproduced the two backup teardown locks on unchanged `1f5cd5cd` and the branch. The memory draft hint missed its translation during the full run and passed separately on base. See [#43](https://github.com/RafiHDW/Glaze-R/pull/43) for final local results and [checks](https://github.com/RafiHDW/Glaze-R/pull/43/checks) for CI. No dependency blockers. Physical Android, interactive Windows and live model calls untested. Hot restart after changing WebView assets.
 - Next action is to verify the final U3b head and checks against fresh main before squash merge. Reconcile the checkbox and sync log in the next batch after confirming the merge SHA on main.
 
 ### U2a handoff · Codex
