@@ -9,18 +9,21 @@ class GDriveFolders {
   // root instead of writing into one shared tree.
   static const _folderName = cloudRootFolderName;
 
-  final Dio _dio = Dio(
-    BaseOptions(
-      connectTimeout: const Duration(seconds: 30),
-      receiveTimeout: const Duration(seconds: 60),
-    ),
-  );
+  final Dio _dio;
 
   final Map<String, String> _folderIdCache = {};
   String? _glazeFolderId;
   final Future<String> Function() _getAccessToken;
 
-  GDriveFolders(this._getAccessToken);
+  GDriveFolders(this._getAccessToken, {Dio? dio})
+    : _dio =
+          dio ??
+          Dio(
+            BaseOptions(
+              connectTimeout: const Duration(seconds: 30),
+              receiveTimeout: const Duration(seconds: 60),
+            ),
+          );
 
   String? get glazeFolderId => _glazeFolderId;
 
@@ -119,6 +122,9 @@ class GDriveFolders {
     if (path == '/$_folderName') _glazeFolderId = null;
   }
 
+  /// Null only when Drive answers that there is no such folder. A failed
+  /// lookup throws, or the caller would create a second, empty folder and
+  /// report every file in the real one as missing.
   Future<String?> _findFolderByName(
     String name,
     String parentId,
@@ -135,8 +141,9 @@ class GDriveFolders {
       final files = response.data?['files'] as List? ?? [];
       if (files.isEmpty) return null;
       return files[0]['id'] as String;
-    } catch (_) {
-      return null;
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 404) return null;
+      rethrow;
     }
   }
 }

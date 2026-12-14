@@ -12,6 +12,7 @@ import '../../../features/plugins/services/plugin_store.dart';
 import '../../db/app_db.dart';
 import '../file_export_service.dart';
 import '../image_storage_service.dart';
+import '../usage_stats_ledger.dart';
 import 'backup_secrets.dart';
 
 class BackupExporter {
@@ -195,6 +196,8 @@ class BackupExporter {
 
     // 3. preferences.json
     final prefs = await SharedPreferences.getInstance();
+    // Makes sure the usage counters in the backup name their device.
+    await UsageStatsLedger.deviceId(prefs);
     final prefsMap = <String, dynamic>{};
     for (final key in prefs.getKeys()) {
       final value = prefs.get(key);

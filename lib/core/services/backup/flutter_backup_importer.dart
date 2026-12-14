@@ -16,6 +16,7 @@ import '../../llm/vector_math.dart';
 import '../../models/studio_agent_codec.dart';
 import '../../models/studio_preset_codec.dart';
 import '../image_storage_service.dart';
+import '../usage_stats_ledger.dart';
 import 'archive_stream.dart';
 import 'backup_cancel.dart';
 import 'backup_exporter.dart';
@@ -351,7 +352,8 @@ class FlutterBackupImporter extends BackupHelpers {
   });
 
   /// Restores all SharedPreferences from [preferences.json] inside the ZIP.
-  /// Keys are written as-is; missing file is silently ignored (v1 legacy or
+  /// Keys are written as-is, except usage counters, which are merged into this
+  /// device's (see [UsageStatsLedger.restoreBackup]); missing file is silently ignored (v1 legacy or
   /// older backups that pre-date the preferences export).
   ///
   /// With [keysStripped] the archive's blanked secret fields inside JSON
@@ -378,8 +380,10 @@ class FlutterBackupImporter extends BackupHelpers {
     }
 
     final prefs = await SharedPreferences.getInstance();
+    await UsageStatsLedger.restoreBackup(prefs, map);
     for (final entry in map.entries) {
       final key = entry.key;
+      if (UsageStatsLedger.ownsKey(key)) continue;
       final value = keysStripped
           ? BackupSecrets.refillPref(entry.value, prefs.get(key))
           : entry.value;

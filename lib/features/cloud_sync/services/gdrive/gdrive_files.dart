@@ -7,18 +7,21 @@ import '../../cloud_adapter.dart';
 import 'gdrive_folders.dart';
 
 class GDriveFiles {
-  final Dio _dio = Dio(
-    BaseOptions(
-      connectTimeout: const Duration(seconds: 30),
-      receiveTimeout: const Duration(seconds: 120),
-    ),
-  );
+  final Dio _dio;
 
   final Map<String, String> _fileIdCache = {};
   final GDriveFolders _folders;
   final Future<String> Function() _getAccessToken;
 
-  GDriveFiles(this._folders, this._getAccessToken);
+  GDriveFiles(this._folders, this._getAccessToken, {Dio? dio})
+    : _dio =
+          dio ??
+          Dio(
+            BaseOptions(
+              connectTimeout: const Duration(seconds: 30),
+              receiveTimeout: const Duration(seconds: 120),
+            ),
+          );
 
   void cacheFileId(String path, String id) => _fileIdCache[path] = id;
   String? getCachedFileId(String path) => _fileIdCache[path];
@@ -184,6 +187,9 @@ class GDriveFiles {
     _fileIdCache.remove(path);
   }
 
+  /// Null only when Drive answers that there is no such file. A failed lookup
+  /// throws: reported as a missing file, it would let a push treat the cloud
+  /// as empty and write over data it never read.
   Future<String?> _findFileByName(
     String name,
     String parentId,
@@ -199,8 +205,10 @@ class GDriveFiles {
       final files = response.data?['files'] as List? ?? [];
       if (files.isEmpty) return null;
       return files[0]['id'] as String;
-    } catch (_) {
-      return null;
+    } on DioException catch (e) {
+      // The parent folder itself is gone.
+      if (e.response?.statusCode == 404) return null;
+      rethrow;
     }
   }
 
