@@ -141,7 +141,9 @@ class _ApiSettingsScreenState extends ConsumerState<ApiSettingsScreen> {
       if (target == null || !mounted) return;
       Scrollable.ensureVisible(
         target,
-        duration: const Duration(milliseconds: 350),
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 350),
         curve: Curves.easeOutCubic,
         alignment: 0.1,
       );
