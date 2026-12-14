@@ -59,6 +59,7 @@ class GlazeSelectionBar extends StatelessWidget {
           children: [
             _CircleIconBtn(
               icon: Icons.close_rounded,
+              tooltip: 'action_cancel'.tr(),
               onTap: onCancel,
               size: 32,
             ),
@@ -85,6 +86,7 @@ class GlazeSelectionBar extends StatelessWidget {
             ],
             _CircleIconBtn(
               icon: Icons.more_horiz_rounded,
+              tooltip: 'selection_more'.tr(),
               onTap: count > 0 ? onMore : null,
               size: 32,
             ),
@@ -105,7 +107,11 @@ class GlazeSelectionBar extends StatelessWidget {
           child: Row(
             children: [
               const SizedBox(width: 8),
-              _CircleIconBtn(icon: Icons.close_rounded, onTap: onCancel),
+              _CircleIconBtn(
+                icon: Icons.close_rounded,
+                tooltip: 'action_cancel'.tr(),
+                onTap: onCancel,
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
@@ -129,6 +135,7 @@ class GlazeSelectionBar extends StatelessWidget {
               ],
               _CircleIconBtn(
                 icon: Icons.more_horiz_rounded,
+                tooltip: 'selection_more'.tr(),
                 onTap: count > 0 ? onMore : null,
               ),
               const SizedBox(width: 8),
@@ -155,33 +162,18 @@ class _CircleIconBtn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final btn = MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: GestureDetector(
-        onTap: onTap,
-        child: SizedBox(
-          width: size,
-          height: size,
-          child: GlassSurface(
-            borderRadius: BorderRadius.circular(size / 2),
-            tint: context.cs.surface,
-            border: Border.all(
-              color: context.cs.primary.withValues(alpha: 0.18),
-            ),
-            child: Center(
-              child: Icon(
-                icon,
-                size: 20,
-                color: onTap != null
-                    ? context.cs.primary
-                    : context.cs.onSurfaceVariant.withValues(alpha: 0.5),
-              ),
-            ),
-          ),
-        ),
+    return IconButton(
+      tooltip: tooltip,
+      onPressed: onTap,
+      icon: Icon(icon),
+      iconSize: 20,
+      padding: EdgeInsets.zero,
+      constraints: BoxConstraints.tightFor(width: size, height: size),
+      style: IconButton.styleFrom(
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),
+      color: context.cs.primary,
+      disabledColor: context.cs.onSurfaceVariant.withValues(alpha: 0.5),
     );
-    if (tooltip == null) return btn;
-    return Tooltip(message: tooltip!, child: btn);
   }
 }

@@ -12,7 +12,7 @@ import '../../shared/shell/desktop/desktop_floating_provider.dart';
 import '../../shared/shell/desktop/sidebar_sheet_provider.dart';
 import '../../shared/shell/desktop/sidebar_tool_panels.dart';
 import '../../shared/widgets/glaze_sheet.dart';
-import '../../shared/widgets/menu_group.dart';
+
 import '../chat/widgets/chat_stats_sheet.dart';
 import '../menu/menu_actions.dart';
 import '../personas/persona_list_provider.dart';
@@ -73,7 +73,15 @@ class ToolsScreen extends ConsumerWidget {
   /// In the sidebar the items open panels there instead of navigating the app.
   final bool inSidebar;
 
-  const ToolsScreen({super.key, this.inSidebar = false});
+  final Widget Function(
+    List<ToolTile> roleplay,
+    List<ToolTile> data,
+    ToolTile glossary,
+  )?
+  moreBuilder;
+
+  const ToolsScreen({super.key, this.inSidebar = false, this.moreBuilder})
+    : assert(inSidebar || moreBuilder != null);
 
   void _openTool(BuildContext context, WidgetRef ref, String id) {
     if (inSidebar) {
@@ -120,16 +128,18 @@ class ToolsScreen extends ConsumerWidget {
               ),
             ),
       label: 'menu_personas'.tr(),
+      showSummary: true,
       subtitle: personaName ?? 'label_default'.tr(),
       onTap: () => _openTool(context, ref, 'personas'),
     );
     final preset = ToolTile(
       icon: Icons.tune_rounded,
       label: 'tab_presets'.tr(),
+      showSummary: true,
       subtitle: presetName,
       onTap: () => _openTool(context, ref, 'presets'),
     );
-    final tools = [
+    final roleplay = [
       ToolTile(
         icon: Icons.menu_book_outlined,
         label: 'menu_lorebooks'.tr(),
@@ -148,17 +158,13 @@ class ToolsScreen extends ConsumerWidget {
         subtitle: 'tools_plugins_subtitle'.tr(),
         onTap: () => openPluginsScreen(context),
       ),
+    ];
+    final data = [
       ToolTile(
         icon: Icons.bar_chart_rounded,
         label: 'stats_title'.tr(),
         subtitle: 'stats_subtitle'.tr(),
         onTap: () => _openStats(context),
-      ),
-      ToolTile(
-        icon: Icons.help_outline_rounded,
-        label: 'menu_glossary'.tr(),
-        subtitle: 'menu_glossary_hint'.tr(),
-        onTap: () => context.push('/settings/glossary'),
       ),
       ToolTile(
         icon: Icons.backup_outlined,
@@ -181,24 +187,16 @@ class ToolsScreen extends ConsumerWidget {
         },
       ),
     ];
-
+    final glossary = ToolTile(
+      icon: Icons.help_outline_rounded,
+      label: 'menu_glossary'.tr(),
+      subtitle: 'menu_glossary_hint'.tr(),
+      onTap: () => context.push('/settings/glossary'),
+    );
     if (!inSidebar) {
-      return MenuGroup(
-        header: 'tab_tools'.tr(),
-        headerIcon: Icons.build_outlined,
-        items: [
-          for (final tile in [persona, preset, ...tools])
-            MenuItem(
-              icon: tile.icon,
-              iconWidget: tile.iconWidget,
-              label: tile.label,
-              subtitle: tile.subtitle,
-              onTap: tile.onTap,
-            ),
-        ],
-      );
+      return moreBuilder!([persona, preset, ...roleplay], data, glossary);
     }
-
+    final tools = [...roleplay, data.first, glossary, ...data.skip(1)];
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: ToolsWorkspace(persona: persona, preset: preset, tools: tools),

@@ -11,7 +11,7 @@ import '../../shared/theme/messenger_palette.dart';
 import '../../shared/theme/surface_colors.dart';
 import '../../shared/theme/theme_preset.dart';
 import '../../shared/theme/theme_provider.dart';
-import '../../shared/widgets/accent_swatch.dart';
+import 'widgets/palette_preview.dart';
 import '../../shared/widgets/glaze_scaffold.dart';
 import '../../shared/widgets/menu_group.dart';
 import 'app_settings_provider.dart';
@@ -148,8 +148,8 @@ class ThemePresetScreen extends ConsumerWidget {
       (p) => p.id == kGlazeDefault.id,
       orElse: () => kGlazeDefault,
     );
-    final preview = AppTheme.colorSchemeFor(
-      kGlazeDefault.copyWith(pureBlack: saved.pureBlack ?? true),
+    ColorScheme scheme(String hex) => AppTheme.colorSchemeFor(
+      saved.copyWith(accentColor: hex, pureBlack: saved.pureBlack ?? true),
       isDark: theme.isDark,
     );
 
@@ -157,58 +157,36 @@ class ThemePresetScreen extends ConsumerWidget {
       header: 'theme_accent_color'.tr(),
       headerIcon: Icons.palette_outlined,
       items: [
-        Semantics(
-          selected: glazeSelected,
-          button: true,
-          child: MenuItem(
-            label: 'Glaze',
-            iconWidget: DecoratedBox(
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: preview.primary,
-                border: Border.all(color: context.cs.outline),
-              ),
-              child: glazeSelected
-                  ? Icon(
-                      Icons.check_rounded,
-                      size: 16,
-                      color: preview.onPrimary,
-                    )
-                  : null,
-            ),
-            trailing: _PalettePreview(scheme: preview, selected: glazeSelected),
-            onTap: notifier.selectGlaze,
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-          child: Wrap(
-            spacing: 4,
-            runSpacing: 4,
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              PalettePreview(
+                label: 'Glaze',
+                scheme: scheme(kGlazeAmberHex),
+                selected: glazeSelected,
+                onTap: notifier.selectGlaze,
+              ),
               for (final MapEntry(key: hex, value: key)
                   in _appearanceAccents.entries)
-                AccentSwatch(
-                  color: parseHexColor(hex),
-                  label: '${key.tr()} · $hex',
+                PalettePreview(
+                  label: key.tr(),
+                  semanticsLabel: '${key.tr()} · $hex',
+                  scheme: scheme(hex),
                   selected: isDefault && currentHex == hex,
                   onTap: () => notifier.setAccentHex(hex),
                 ),
-              AccentSwatch(
-                label: 'theme_accent_custom'.tr(),
-                icon: Icons.colorize_rounded,
-                color: customSelected
-                    ? parseHexColor(currentHex)
-                    : context.cs.surfaceContainerHighest,
-                selected: customSelected,
-                onTap: () => _openCustomColorPicker(
-                  context,
-                  ref,
-                  currentHex: currentHex,
-                ),
-              ),
             ],
           ),
+        ),
+        MenuItem(
+          label: 'theme_accent_custom'.tr(),
+          icon: Icons.colorize_rounded,
+          value: customSelected ? currentHex : null,
+          onTap: () =>
+              _openCustomColorPicker(context, ref, currentHex: currentHex),
         ),
         if (showMaterialYou)
           MenuSwitchItem(
@@ -308,69 +286,6 @@ class ThemePresetScreen extends ConsumerWidget {
           ref.read(themeProvider.notifier).setAccentHex(hex);
         }
       },
-    );
-  }
-}
-
-/// A compact preview of the canvas, raised surface and action contrast.
-class _PalettePreview extends StatelessWidget {
-  const _PalettePreview({required this.scheme, required this.selected});
-
-  final ColorScheme scheme;
-  final bool selected;
-
-  @override
-  Widget build(BuildContext context) {
-    return ExcludeSemantics(
-      child: Container(
-        width: 104,
-        height: 42,
-        padding: const EdgeInsets.all(5),
-        decoration: BoxDecoration(
-          color: scheme.surface,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color: selected ? scheme.primary : context.cs.outline,
-            width: selected ? 2 : 1,
-          ),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7),
-                decoration: BoxDecoration(
-                  color: scheme.surfaceContainerLow,
-                  borderRadius: BorderRadius.circular(5),
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(height: 4, color: scheme.onSurface),
-                    const SizedBox(height: 4),
-                    Container(
-                      width: 24,
-                      height: 3,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(width: 5),
-            CircleAvatar(
-              radius: 12,
-              backgroundColor: scheme.primary,
-              child: Icon(
-                Icons.arrow_forward,
-                size: 15,
-                color: scheme.onPrimary,
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

@@ -519,7 +519,9 @@ class _MenuItemState extends State<MenuItem> {
     }
 
     final row = AnimatedContainer(
-      duration: const Duration(milliseconds: 120),
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 120),
       color: _pressed
           ? context.cs.primary.withValues(alpha: 0.08)
           : Colors.transparent,
@@ -529,7 +531,11 @@ class _MenuItemState extends State<MenuItem> {
           if (widget.iconWidget != null)
             SizedBox(width: 22, height: 22, child: widget.iconWidget)
           else if (widget.icon != null)
-            Icon(widget.icon, size: 22, color: const Color(0xFF99A2AD)),
+            Icon(
+              widget.icon,
+              size: 22,
+              color: quiet ? context.cs.primary : context.cs.onSurfaceVariant,
+            ),
           if (widget.icon != null || widget.iconWidget != null)
             const SizedBox(width: 16),
           Expanded(
@@ -542,8 +548,8 @@ class _MenuItemState extends State<MenuItem> {
                     color: quiet
                         ? context.cs.onSurface
                         : context.cs.onSurfaceVariant,
-                    fontSize: quiet ? 13 : 16,
-                    fontWeight: quiet ? FontWeight.w700 : FontWeight.w400,
+                    fontSize: quiet ? 15 : 16,
+                    fontWeight: quiet ? FontWeight.w500 : FontWeight.w400,
                   ),
                 ),
                 if (widget.badge != null) ...[

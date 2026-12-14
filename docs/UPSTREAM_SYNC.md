@@ -34,7 +34,7 @@ Port means start from the upstream patch. Adapt means retain selected behavior i
 | [#916](https://github.com/hydall/Glaze/pull/916) | 35a64ffa | Skip | — | Upstream website credits only | — |
 | [#917](https://github.com/hydall/Glaze/pull/917) | cf62ca29 | Port | U2b | Preserve custom Tavo event payloads | Merged at `e50ba2cd` in [Glaze-R #41](https://github.com/RafiHDW/Glaze-R/pull/41) |
 | [#918](https://github.com/hydall/Glaze/pull/918) | — | Covered | U2b | Closed, replaced by #922 | — |
-| [#919](https://github.com/hydall/Glaze/pull/919) | 65652ab9 | Adapt | U4b | Fit names in the redesigned grid and profile | Adapted in [Glaze-R #44](https://github.com/RafiHDW/Glaze-R/pull/44) (`feat/u4b-character-names`) |
+| [#919](https://github.com/hydall/Glaze/pull/919) | 65652ab9 | Adapt | U4b | Fit names in the redesigned grid and profile | Merged at `fd735b52` in [Glaze-R #44](https://github.com/RafiHDW/Glaze-R/pull/44) |
 | [#920](https://github.com/hydall/Glaze/pull/920) | 8ab0ff96 | Port | U1d | Show edits immediately and recover failed writes | Merged at `4950b849` in [Glaze-R #39](https://github.com/RafiHDW/Glaze-R/pull/39) |
 | [#921](https://github.com/hydall/Glaze/pull/921) | — | Watch | — | Closed without merge, revisit selection scrolling if superseded | — |
 | [#922](https://github.com/hydall/Glaze/pull/922) | 74aed38d | Port | U2b | Handle fractional viewport widths after #917 | Merged at `e50ba2cd` in [Glaze-R #41](https://github.com/RafiHDW/Glaze-R/pull/41) |
