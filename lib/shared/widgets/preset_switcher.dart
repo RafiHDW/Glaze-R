@@ -13,10 +13,9 @@ import '../theme/ui_scale.dart';
 
 /// The preset dropdown shared by every screen that runs on a named preset.
 ///
-/// It started on the LLM API screen — an accent pill showing the active preset,
-/// tapped to open a sheet of the others, sorted or dragged into place. This
-/// file is that pair, lifted out so other screens do not have to reinvent it:
-/// [PresetPill] is the button, [PresetSwitcher.show] is the sheet behind it.
+/// [PresetSwitcher.show] opens a sheet of the saved presets, sorted or dragged
+/// into place. The screen names the active one in a row of its own and opens
+/// the sheet from there.
 ///
 /// Everything a preset list needs lives in the sheet rather than on the screen.
 /// Actions are never loose buttons: the list's own (new, import) sit in one
@@ -399,59 +398,5 @@ class _Header extends ConsumerWidget {
         action.onTap();
       },
     );
-  }
-}
-
-/// The accent pill that opens a [PresetSwitcher]. Tapping it is the only way
-/// into preset management, so it is never hidden — a null [onTap] greys it out
-/// rather than removing it.
-class PresetPill extends StatelessWidget {
-  const PresetPill({
-    required this.label,
-    required this.onTap,
-    this.maxWidth = 220,
-    super.key,
-  });
-
-  final String label;
-  final VoidCallback? onTap;
-  final double maxWidth;
-
-  @override
-  Widget build(BuildContext context) {
-    final enabled = onTap != null;
-    final color = enabled ? context.cs.primary : context.cs.onSurfaceVariant;
-    return MouseRegion(cursor: SystemMouseCursors.click, child: GestureDetector(
-      onTap: onTap,
-      child: Container(
-        height: 32,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        constraints: BoxConstraints(maxWidth: maxWidth),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.12),
-          borderRadius: context.glazeBorderRadius(16),
-          border: Border.all(color: color.withValues(alpha: 0.22)),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Flexible(
-              child: Text(
-                label,
-                style: TextStyle(
-                  color: color,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 13,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            const SizedBox(width: 2),
-            Icon(Icons.keyboard_arrow_down_rounded, color: color, size: 16),
-          ],
-        ),
-      ),
-    ));
   }
 }

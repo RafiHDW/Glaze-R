@@ -27,23 +27,25 @@ class ApiConfigRepo implements SyncApiConfigStore {
     return row != null ? _toModel(row) : null;
   }
 
+  /// [config] as [put] stores it, with its endpoints in canonical form.
+  static ApiConfig persisted(ApiConfig config) => config.copyWith(
+    endpoint: EndpointNormalizer.persistedLlmEndpoint(
+      raw: config.endpoint,
+      protocol: config.protocol,
+      model: config.model,
+      stream: config.stream,
+      useResponsesApi: config.useResponsesApi,
+    ),
+    embeddingEndpoint: EndpointNormalizer.persistedEmbeddingEndpoint(
+      config.embeddingEndpoint,
+    ),
+  );
+
   @override
   Future<void> put(ApiConfig config) async {
-    final persisted = config.copyWith(
-      endpoint: EndpointNormalizer.persistedLlmEndpoint(
-        raw: config.endpoint,
-        protocol: config.protocol,
-        model: config.model,
-        stream: config.stream,
-        useResponsesApi: config.useResponsesApi,
-      ),
-      embeddingEndpoint: EndpointNormalizer.persistedEmbeddingEndpoint(
-        config.embeddingEndpoint,
-      ),
-    );
     await _db
         .into(_db.apiConfigs)
-        .insertOnConflictUpdate(_toCompanion(persisted));
+        .insertOnConflictUpdate(_toCompanion(persisted(config)));
   }
 
   @override

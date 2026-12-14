@@ -1,21 +1,23 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../shared/shell/nav_retap_provider.dart';
 import '../../shared/shell/shell_header_provider.dart';
 import '../../shared/shell/title_bar_header.dart';
+import '../../shared/theme/app_colors.dart';
 import '../../shared/widgets/glaze_tab_bar.dart';
 import '../presets/preset_list_screen.dart';
 import 'api_settings_screen.dart';
 
 enum SetupSection {
-  presets('tab_presets', Icons.tune),
-  api('tab_api', Icons.cloud_outlined),
-  models('tab_models', Icons.memory_outlined);
+  presets('tab_presets'),
+  api('tab_api'),
+  models('tab_models');
 
-  const SetupSection(this.labelKey, this.icon);
+  const SetupSection(this.labelKey);
   final String labelKey;
-  final IconData icon;
 
   static SetupSection fromUri(Uri uri) =>
       values.asNameMap()[uri.queryParameters['section']] ?? presets;
@@ -28,21 +30,56 @@ enum SetupSection {
       .toString();
 }
 
+/// Pseudo-branches the two kept-alive sections publish their headers under, so
+/// the one behind never reaches the app bar. Between the title bar's (-800)
+/// and the glossary's (-900).
+const int _presetsHeaderBranch = -801;
+const int _apiHeaderBranch = -802;
+
 /// The section is part of the branch URL, so a restored branch and a legacy
 /// link both select the correct view. API and Models share one form state.
-class SetupScreen extends StatefulWidget {
+class SetupScreen extends ConsumerStatefulWidget {
   const SetupScreen({super.key, required this.section});
   final SetupSection section;
 
   @override
-  State<SetupScreen> createState() => _SetupScreenState();
+  ConsumerState<SetupScreen> createState() => _SetupScreenState();
 }
 
-class _SetupScreenState extends State<SetupScreen> {
+class _SetupScreenState extends ConsumerState<SetupScreen>
+    with ShellHeaderMixin {
   bool _visitedPresets = false;
   bool _visitedApi = false;
 
   bool get _showPresets => widget.section == SetupSection.presets;
+
+  int get _sectionBranch =>
+      _showPresets ? _presetsHeaderBranch : _apiHeaderBranch;
+
+  @override
+  int get headerBranchIndex => kSetupBranchIndex;
+
+  /// The section's own title, back step and actions, drawn as Setup's app bar.
+  @override
+  ShellHeaderConfig buildShellHeader() {
+    final section = resolveShellHeader(
+      ref.read(shellHeaderProvider),
+      _sectionBranch,
+    )?.config;
+    return ShellHeaderConfig(
+      flat: true,
+      title: section?.title ?? 'tab_setup'.tr(),
+      titleWidget: section?.titleWidget,
+      actions: section?.actions,
+      showBack: section?.showBack ?? false,
+      onBack: section?.onBack,
+      innerBack: section?.innerBack,
+    );
+  }
+
+  /// Deferred: this is asked for while the header registry is notifying.
+  void _refreshHeaderLater() =>
+      WidgetsBinding.instance.addPostFrameCallback((_) => refreshShellHeader());
 
   void _visit() {
     _visitedPresets |= _showPresets;
@@ -59,70 +96,79 @@ class _SetupScreenState extends State<SetupScreen> {
   void didUpdateWidget(SetupScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     _visit();
+    if (oldWidget.section != widget.section) _refreshHeaderLater();
   }
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(
+      shellHeaderProvider.select(
+        (entries) => resolveShellHeader(entries, _sectionBranch)?.config,
+      ),
+      (_, _) => _refreshHeaderLater(),
+    );
     return Material(
       type: MaterialType.transparency,
-      child: SafeArea(
-        bottom: false,
-        minimum: EdgeInsets.only(
-          top: TitleBarHeaderScope.of(context)
-              ? kTitleBarHiddenHeaderHeight
-              : 0,
-        ),
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              child: GlazeTabBar(
-                style: GlazeTabBarStyle.underline,
-                tabs: [
-                  for (final section in SetupSection.values)
-                    GlazeTabItem(
-                      label: section.labelKey.tr(),
-                      icon: section.icon,
-                    ),
-                ],
-                activeIndex: widget.section.index,
-                onChanged: (next) {
-                  if (next == widget.section.index) return;
-                  context.go(
-                    SetupSection.values[next].location(
-                      GoRouterState.of(context).uri,
-                    ),
-                  );
-                },
-              ),
-            ),
-            Expanded(
-              child: DetachedShellHost(
-                child: IndexedStack(
-                  index: _showPresets ? 0 : 1,
-                  children: [
-                    if (_visitedPresets)
-                      PresetListScreen(
-                        startExpanded: true,
-                        inSetup: true,
-                        active: _showPresets,
-                      )
-                    else
-                      const SizedBox.shrink(),
-                    if (_visitedApi)
-                      ApiSettingsScreen(
-                        startExpanded: true,
-                        inSetup: true,
-                        modelsOnly: widget.section == SetupSection.models,
-                      )
-                    else
-                      const SizedBox.shrink(),
-                  ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // The shell paints the app bar over this strip.
+          SizedBox(
+            height:
+                MediaQuery.paddingOf(context).top + kTitleBarHiddenHeaderHeight,
+          ),
+          GlazeTabBar(
+            style: GlazeTabBarStyle.underline,
+            scrollable: true,
+            tabs: [
+              for (final section in SetupSection.values)
+                GlazeTabItem(label: section.labelKey.tr()),
+            ],
+            activeIndex: widget.section.index,
+            onChanged: (next) {
+              if (next == widget.section.index) return;
+              context.go(
+                SetupSection.values[next].location(
+                  GoRouterState.of(context).uri,
                 ),
+              );
+            },
+          ),
+          Divider(height: 1, color: context.cs.outlineVariant),
+          Expanded(
+            child: MediaQuery.removePadding(
+              context: context,
+              removeTop: true,
+              child: IndexedStack(
+                index: _showPresets ? 0 : 1,
+                children: [
+                  DetachedShellHost(
+                    hasChrome: true,
+                    headerBranch: _presetsHeaderBranch,
+                    child: _visitedPresets
+                        ? PresetListScreen(
+                            startExpanded: true,
+                            inSetup: true,
+                            active: _showPresets,
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+                  DetachedShellHost(
+                    hasChrome: true,
+                    headerBranch: _apiHeaderBranch,
+                    child: _visitedApi
+                        ? ApiSettingsScreen(
+                            startExpanded: true,
+                            inSetup: true,
+                            modelsOnly: widget.section == SetupSection.models,
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+                ],
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
