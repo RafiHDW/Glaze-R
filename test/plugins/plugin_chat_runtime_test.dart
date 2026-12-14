@@ -1,6 +1,8 @@
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:glaze_flutter/features/chat/bridge/chat_bridge_controller.dart';
+import 'package:glaze_flutter/features/plugins/models/installed_plugin.dart';
+import 'package:glaze_flutter/features/plugins/services/plugin_manifest_parser.dart';
 import 'package:glaze_flutter/features/plugins/runtime/plugin_bridge_service.dart';
 import 'package:glaze_flutter/features/plugins/runtime/plugin_chat_runtime.dart';
 import 'package:glaze_flutter/features/plugins/widgets/plugin_layer.dart';
@@ -25,7 +27,26 @@ class _FakePage implements InAppWebViewController {
   dynamic noSuchMethod(Invocation invocation) => null;
 }
 
-class _NoService implements PluginBridgeService {
+class _Service implements PluginBridgeService {
+  final disabled = <String>{};
+  final denied = <String>{};
+
+  @override
+  InstalledPlugin? Function(String) get pluginById =>
+      (id) => InstalledPlugin(
+        manifest: parsePluginManifest({
+          'format': 1,
+          'id': 'test.$id',
+          'name': 'Test',
+          'version': '1.0.0',
+          'permissions': ['generate'],
+        }),
+        directory: '/nowhere',
+        enabled: !disabled.contains(id),
+        installedAt: 0,
+        revoked: denied.contains(id) ? {'generate'} : {},
+      );
+
   @override
   dynamic noSuchMethod(Invocation invocation) => null;
 }
@@ -40,6 +61,13 @@ Map<String, Object?> _plugin(String id, {bool onePage = false}) => {
 
 void main() {
   late List<String> log;
+  late _Service service;
+  void Function()? onIntercept;
+  var cancel = false;
+  setUp(() {
+    onIntercept = null;
+    cancel = false;
+  });
   late PluginChatRuntime runtime;
 
   /// A page running `intercept` the way the host does: appends its own tag
@@ -51,11 +79,19 @@ void main() {
     if (body.contains('intercept(')) {
       final only = (args['only'] as List?)?.cast<String>();
       log.add('$name:${only?.join(',')}');
+      onIntercept?.call();
       final payload = args['payload'] as Map;
       return {
         'text':
             '${payload['text']}${only?.map((id) => '[$id]').join() ?? '[all]'}',
-        'cancelled': false,
+        'cancelled': cancel,
+        'contexts': [
+          {'pluginId': 'unknown', 'role': 'user', 'text': 'fake'},
+          if (name == 'layer')
+            {'pluginId': 'a', 'role': 'user', 'text': 'wrong page'},
+          for (final id in only ?? const <String>[])
+            {'pluginId': id, 'text': 'note $id', 'role': 'system'},
+        ],
       };
     }
     if (body.contains('runAction(')) {
@@ -74,7 +110,7 @@ void main() {
     runtime = PluginChatRuntime(
       bridge: chat,
       layer: layer,
-      service: _NoService(),
+      service: service = _Service(),
       chatId: () => 's1',
       onCancelledSend: (_) {},
     );
@@ -88,14 +124,59 @@ void main() {
     });
   }
 
+  test(
+    'skip disabled and revoked plugins before invoking either page',
+    () async {
+      await start(withLayer: true);
+      service.disabled.add('t');
+      service.denied.add('b');
+      final result = await runtime.prepareGeneration(
+        'x',
+        source: 'reply',
+        generationId: 'g',
+      );
+      expect(result.text, 'x[a][u]');
+      expect(result.contexts.map((c) => c.pluginId), ['a', 'u']);
+    },
+  );
+
+  test(
+    'discard cancelled and revoked replies, retry with fresh contexts',
+    () async {
+      await start(withLayer: true);
+      Future<List<String>> notes(String id) async =>
+          (await runtime.prepareGeneration(
+            'x',
+            source: 'reply',
+            generationId: id,
+          )).contexts.map((c) => c.pluginId).toList();
+      cancel = true;
+      expect(await notes('1'), isEmpty);
+      cancel = false;
+      onIntercept = () => service.disabled.add('a');
+      expect(await notes('2'), isEmpty);
+      onIntercept = null;
+      expect(await notes('3'), ['t', 'u', 'b']);
+      runtime.dispose();
+      expect(await notes('4'), isEmpty);
+    },
+  );
+
   test('hooks run in plugin order across the two pages', () async {
     await start(withLayer: true);
-    final text = await runtime.prepareGeneration(
+    final result = await runtime.prepareGeneration(
       'x',
       source: 'reply',
       generationId: 'g',
     );
-    expect(text, 'x[a][t][u][b]');
+    expect(result.text, 'x[a][t][u][b]');
+    // Each page's contexts, in plugin order.
+    expect(result.contexts.map((c) => '${c.pluginId}:${c.role}:${c.text}'), [
+      'a:system:note a',
+      't:system:note t',
+      'u:system:note u',
+      'b:system:note b',
+    ]);
     expect(log, ['chat:a', 'layer:t,u', 'chat:b']);
   });
 
@@ -108,13 +189,13 @@ void main() {
 
   test('without a plugin layer everything is in the chat page', () async {
     await start(withLayer: false);
-    final text = await runtime.prepareGeneration(
+    final result = await runtime.prepareGeneration(
       'x',
       source: 'reply',
       generationId: 'g',
     );
-    expect(text, 'x[all]');
+    expect(result.text, 'x[a][t][u][b]');
     await runtime.runAction('t', 'action:composer:go');
-    expect(log, ['chat:null', 'chat:action:t']);
+    expect(log, ['chat:a,t,u,b', 'chat:action:t']);
   });
 }

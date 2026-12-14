@@ -10,6 +10,8 @@ import 'package:glaze_flutter/core/models/character.dart';
 import 'package:glaze_flutter/core/models/chat_message.dart';
 import 'package:glaze_flutter/core/models/memory_book.dart';
 import 'package:glaze_flutter/core/models/preset.dart';
+import 'package:glaze_flutter/core/plugins/plugin_hooks.dart';
+import 'package:glaze_flutter/features/chat/providers/prompt_build_providers.dart';
 
 /// ~[tokens] tokens under the approximate counter (4 chars per token).
 String _text(String word, int tokens) =>
@@ -19,6 +21,7 @@ PromptPayload _payload({
   required List<ChatMessage> history,
   required MemoryEntry entry,
   required int contextSize,
+  List<RuntimePromptBlock> contexts = const [],
 }) {
   final selection = MemorySelector.select(
     MemorySelectionInput(
@@ -50,6 +53,7 @@ PromptPayload _payload({
       ],
     ),
     history: history,
+    runtimePromptBlocks: contexts,
     apiConfig: ApiConfig(
       id: 'api',
       name: 'API',
@@ -141,6 +145,34 @@ void main() {
     expect(result.messages.where((m) => m.blockId == 'memory'), isEmpty);
     expect(result.breakdown.memoryTokens, 0);
     checkRequest(result, 2);
+  });
+
+  test('plugin context shares the tight window with partial recall', () {
+    final entry = MemoryEntry(
+      id: 'e1',
+      title: 'Bridge',
+      keys: const ['bridge'],
+      content: _text('bri', 100),
+      messageIds: const ['m2', 'm3'],
+    );
+    final result = buildPrompt(
+      _payload(
+        history: history,
+        entry: entry,
+        contextSize: 1150,
+        contexts: pluginContextBlocks(const [
+          PluginPromptContext(
+            pluginId: 'w',
+            role: 'system',
+            text: 'Note for {{char}}',
+          ),
+        ]),
+      ),
+    );
+    checkRequest(result, 2);
+    expect(result.messages.where((m) => m.blockId == 'memory'), hasLength(1));
+    expect(result.messages.last.content, 'Note for Alice');
+    expect(result.breakdown.totalTokens, lessThanOrEqualTo(1050));
   });
 
   test('partial overlap retains one summary for the missing source turn', () {
