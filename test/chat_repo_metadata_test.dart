@@ -57,6 +57,38 @@ void main() {
     },
   );
 
+  test(
+    'history preview stops before a split emoji and keeps the full message',
+    () async {
+      for (final length in [248, 249]) {
+        final prefix = 'a' * length;
+        final content = '$prefix🌊 end';
+        await repo.put(
+          ChatSession(
+            id: 'session',
+            characterId: 'character',
+            sessionIndex: 0,
+            updatedAt: 42,
+            messages: [
+              ChatMessage(
+                id: 'reply',
+                role: 'assistant',
+                content: content,
+                timestamp: 1000,
+              ),
+            ],
+          ),
+        );
+        final row = (await repo.getAllSessionMetadata()).single;
+        expect(row.lastMessageContent, length == 248 ? '$prefix🌊' : prefix);
+        expect(
+          (await repo.getById('session'))!.messages.single.content,
+          content,
+        );
+      }
+    },
+  );
+
   // The chat-list row truncates from the front, so a message a Continue run
   // extended would keep previewing the opening the user already read
   // (INV-CM7). Both projections have to slice at the boundary — the

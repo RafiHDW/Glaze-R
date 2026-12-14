@@ -1255,7 +1255,11 @@ FROM chat_session_previews''';
           lastMessage['continuationOffset'] as int?,
         );
         if (lastContent.length > 250) {
-          lastContent = lastContent.substring(0, 250);
+          // The preview budget is in UTF-16 units. Never hand TextSpan
+          // half an emoji when a surrogate pair crosses the boundary.
+          final last = lastContent.codeUnitAt(249);
+          final splitPair = last >= 0xD800 && last <= 0xDBFF;
+          lastContent = lastContent.substring(0, splitPair ? 249 : 250);
         }
         lastTimestamp = (lastMessage['timestamp'] as int?) ?? 0;
       } catch (_) {}
