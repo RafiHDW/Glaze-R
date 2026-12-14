@@ -212,7 +212,7 @@ class _RegexSheetState extends ConsumerState<RegexSheet> {
       decoration: InputDecoration(
         isDense: true,
         border: InputBorder.none,
-        hintText: 'action_search'.tr(),
+        hintText: 'search'.tr(),
         hintStyle: TextStyle(color: context.cs.onSurfaceVariant, fontSize: 16),
       ),
     );
@@ -925,7 +925,7 @@ class _RegexSheetState extends ConsumerState<RegexSheet> {
               _searchExpanded ? Icons.close_rounded : Icons.search,
               size: 20,
             ),
-            tooltip: (_searchExpanded ? 'btn_close' : 'action_search').tr(),
+            tooltip: (_searchExpanded ? 'btn_close' : 'search_dialogs').tr(),
             onPressed: _searchExpanded ? _closeSearch : _openSearch,
           ),
       ],

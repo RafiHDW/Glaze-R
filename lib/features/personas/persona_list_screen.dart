@@ -264,7 +264,7 @@ class _PersonaListScreenState extends ConsumerState<PersonaListScreen> {
       decoration: InputDecoration(
         isDense: true,
         border: InputBorder.none,
-        hintText: 'action_search'.tr(),
+        hintText: 'search'.tr(),
         hintStyle: TextStyle(color: context.cs.onSurfaceVariant, fontSize: 16),
       ),
     );
@@ -320,7 +320,7 @@ class _PersonaListScreenState extends ConsumerState<PersonaListScreen> {
             _searchExpanded ? Icons.close_rounded : Icons.search,
             size: 20,
           ),
-          tooltip: (_searchExpanded ? 'btn_close' : 'action_search').tr(),
+          tooltip: (_searchExpanded ? 'btn_close' : 'search_dialogs').tr(),
           onPressed: _searchExpanded ? _closeSearch : _openSearch,
         ),
       ],

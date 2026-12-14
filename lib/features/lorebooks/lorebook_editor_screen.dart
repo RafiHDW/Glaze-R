@@ -771,7 +771,7 @@ class LorebookEditorScreenState extends ConsumerState<LorebookEditorScreen> {
             _searchExpanded ? Icons.close_rounded : Icons.search,
             size: 20,
           ),
-          tooltip: (_searchExpanded ? 'btn_close' : 'action_search').tr(),
+          tooltip: (_searchExpanded ? 'btn_close' : 'search_dialogs').tr(),
           onPressed: _searchExpanded ? _closeSearch : _openSearch,
         ),
         if (desktop && !selecting)
