@@ -15,6 +15,8 @@ import 'package:glaze_flutter/core/models/memory_book.dart';
 import 'package:glaze_flutter/core/models/persona.dart';
 import 'package:glaze_flutter/core/models/preset.dart';
 import 'package:glaze_flutter/core/models/studio_config.dart';
+import 'package:glaze_flutter/core/services/model_usage_service.dart';
+import 'package:glaze_flutter/core/services/usage_stats_ledger.dart';
 import 'package:glaze_flutter/core/utils/cast_helpers.dart';
 import 'package:glaze_flutter/core/utils/sync_deletion_tracker.dart';
 import 'package:glaze_flutter/core/application/session_deletion_store.dart';
@@ -1393,7 +1395,11 @@ void main() {
 
     await world.engine.pushEntities(onProgress: (_) {});
 
-    expect(world.cloud.downloadCalls, [cloudPath('manifest', 'manifest')]);
+    // The usage counters are looked for even when the manifest lists none.
+    expect(world.cloud.downloadCalls, [
+      cloudPath('manifest', 'manifest'),
+      cloudPath(usageStatsType, usageStatsType),
+    ]);
     expect(reconciliationStates.data[sessionId], isNull);
   });
 
@@ -3897,4 +3903,367 @@ void main() {
       );
     },
   );
+
+  group('usage stats', () {
+    final statsPath = cloudPath(usageStatsType, usageStatsType);
+
+    Future<Map<String, Object>> snapshotPrefs() async {
+      final prefs = await SharedPreferences.getInstance();
+      return {
+        for (final key in prefs.getKeys())
+          if (prefs.get(key) != null) key: prefs.get(key)!,
+      };
+    }
+
+    Future<Map<String, int>> chatTimeTotals() async =>
+        UsageStatsLedger.chatTimeTotals(await SharedPreferences.getInstance());
+
+    test(
+      'a reinstall gets its time and model counts back from the cloud',
+      () async {
+        SharedPreferences.setMockInitialValues({
+          'chat_time_alice': 3600,
+          UsageStatsLedger.modelUsageKey: jsonEncode({'gpt': 7}),
+        });
+        final old = SyncWorld();
+        await old.engine.pushEntities(onProgress: (_) {});
+        expect(old.cloud.files[statsPath], isNotNull);
+
+        // Fresh install: empty prefs, same cloud.
+        SharedPreferences.setMockInitialValues({});
+        final fresh = SyncWorld();
+        fresh.cloud.files.addAll(old.cloud.files);
+        final conflicts = <SyncConflict>[];
+        await fresh.engine.pullEntities(
+          onProgress: (_) {},
+          onConflict: conflicts.add,
+        );
+
+        expect(conflicts, isEmpty);
+        expect(await chatTimeTotals(), {'alice': 3600});
+        expect(await ModelUsageService().getUsageCounts(), {'gpt': 7});
+      },
+    );
+
+    test('two devices add up instead of overwriting each other', () async {
+      SharedPreferences.setMockInitialValues({'chat_time_alice': 100});
+      final desktop = SyncWorld();
+      await desktop.engine.pushEntities(onProgress: (_) {});
+      final desktopPrefs = await snapshotPrefs();
+
+      // The phone chatted too, then syncs: pull, push.
+      SharedPreferences.setMockInitialValues({'chat_time_alice': 40});
+      final phone = SyncWorld();
+      phone.cloud.files.addAll(desktop.cloud.files);
+      final conflicts = <SyncConflict>[];
+      await phone.engine.pullEntities(
+        onProgress: (_) {},
+        onConflict: conflicts.add,
+      );
+      await phone.engine.pushEntities(onProgress: (_) {});
+      expect(conflicts, isEmpty);
+      expect(await chatTimeTotals(), {'alice': 140});
+
+      // The desktop chats more before it syncs again, and must not lose the
+      // phone's share to its own newer copy (or the other way round).
+      SharedPreferences.setMockInitialValues({
+        ...desktopPrefs,
+        'chat_time_alice': 160,
+      });
+      desktop.cloud.files
+        ..clear()
+        ..addAll(phone.cloud.files);
+      await desktop.engine.pullEntities(
+        onProgress: (_) {},
+        onConflict: conflicts.add,
+      );
+      await desktop.engine.pushEntities(onProgress: (_) {});
+      expect(conflicts, isEmpty);
+      expect(await chatTimeTotals(), {'alice': 200});
+
+      final devices =
+          (jsonDecode(desktop.cloud.files[statsPath]!) as Map)['devices']
+              as Map;
+      expect(devices, hasLength(2));
+    });
+
+    test('a push without a pull first still keeps the other devices', () async {
+      SharedPreferences.setMockInitialValues({'chat_time_alice': 100});
+      final desktop = SyncWorld();
+      await desktop.engine.pushEntities(onProgress: (_) {});
+
+      SharedPreferences.setMockInitialValues({'chat_time_bob': 5});
+      final phone = SyncWorld();
+      phone.cloud.files.addAll(desktop.cloud.files);
+      await phone.engine.pushEntities(onProgress: (_) {});
+
+      final devices =
+          (jsonDecode(phone.cloud.files[statsPath]!) as Map)['devices'] as Map;
+      expect(devices, hasLength(2));
+      expect(await chatTimeTotals(), {'alice': 100, 'bob': 5});
+    });
+
+    // Glaze-R: transfers that fail, stop halfway or meet an older version.
+
+    final manifestPath = cloudPath('manifest', 'manifest');
+
+    /// Cloud files as another device with [prefs] leaves them.
+    Future<Map<String, String>> pushedBy(Map<String, Object> prefs) async {
+      SharedPreferences.setMockInitialValues(prefs);
+      final other = SyncWorld();
+      await other.engine.pushEntities(onProgress: (_) {});
+      return Map.of(other.cloud.files);
+    }
+
+    Map<String, dynamic> slots(FakeCloudAdapter cloud) =>
+        ((jsonDecode(cloud.files[statsPath]!) as Map)['devices'] as Map)
+            .cast<String, dynamic>();
+
+    Future<void> sync(SyncWorld world, List<SyncConflict> conflicts) async {
+      await world.engine.pullEntities(
+        onProgress: (_) {},
+        onConflict: conflicts.add,
+      );
+      await world.engine.pushEntities(onProgress: (_) {});
+    }
+
+    test('syncing again and again counts nothing twice', () async {
+      final cloud = await pushedBy({
+        UsageStatsLedger.deviceIdKey: 'desktop',
+        'chat_time_alice': 100,
+      });
+      SharedPreferences.setMockInitialValues({
+        UsageStatsLedger.deviceIdKey: 'phone',
+        'chat_time_alice': 40,
+      });
+      final phone = SyncWorld()..cloud.files.addAll(cloud);
+      final conflicts = <SyncConflict>[];
+      await sync(phone, conflicts);
+      final uploaded = phone.cloud.files[statsPath];
+
+      for (var i = 0; i < 3; i++) {
+        await sync(phone, conflicts);
+      }
+
+      expect(conflicts, isEmpty);
+      expect(phone.cloud.files[statsPath], uploaded);
+      expect(await chatTimeTotals(), {'alice': 140});
+    });
+
+    test('a failed download never replaces the cloud counters', () async {
+      final cloud = await pushedBy({
+        UsageStatsLedger.deviceIdKey: 'desktop',
+        'chat_time_alice': 100,
+      });
+      SharedPreferences.setMockInitialValues({
+        UsageStatsLedger.deviceIdKey: 'phone',
+        'chat_time_bob': 5,
+      });
+      final phone = SyncWorld()..cloud.files.addAll(cloud);
+      phone.cloud.downloadFailures.add(statsPath);
+
+      await expectLater(
+        phone.engine.pushEntities(onProgress: (_) {}),
+        throwsException,
+      );
+      await expectLater(
+        phone.engine.pullEntities(onProgress: (_) {}, onConflict: (_) {}),
+        throwsException,
+      );
+      expect(phone.cloud.files, cloud);
+      expect(await chatTimeTotals(), {'bob': 5});
+
+      phone.cloud.downloadFailures.clear();
+      await phone.engine.pushEntities(onProgress: (_) {});
+      expect(slots(phone.cloud).keys, {'desktop', 'phone'});
+      expect(await chatTimeTotals(), {'alice': 100, 'bob': 5});
+    });
+
+    for (final (name, content) in [
+      ('cut short', '{"__usageStats":true,"devi'),
+      ('empty', ''),
+      ('of another shape', '{"items":[]}'),
+      ('with a broken slot', '{"__usageStats":true,"devices":{"a":1}}'),
+    ]) {
+      test('a cloud file $name is not overwritten', () async {
+        final cloud = await pushedBy({'chat_time_alice': 100});
+        cloud[statsPath] = content;
+        SharedPreferences.setMockInitialValues({'chat_time_bob': 5});
+        final phone = SyncWorld()..cloud.files.addAll(cloud);
+
+        await expectLater(
+          phone.engine.pushEntities(onProgress: (_) {}),
+          throwsA(anything),
+        );
+        expect(phone.cloud.files[statsPath], content);
+        expect(await chatTimeTotals(), {'bob': 5});
+      });
+    }
+
+    test('a listed file that is gone is uploaded again', () async {
+      final cloud = await pushedBy({
+        UsageStatsLedger.deviceIdKey: 'desktop',
+        'chat_time_alice': 100,
+      });
+      cloud.remove(statsPath);
+      SharedPreferences.setMockInitialValues({
+        UsageStatsLedger.deviceIdKey: 'phone',
+        'chat_time_bob': 5,
+      });
+      final phone = SyncWorld()..cloud.files.addAll(cloud);
+      final conflicts = <SyncConflict>[];
+      await sync(phone, conflicts);
+
+      expect(conflicts, isEmpty);
+      expect(slots(phone.cloud).keys, {'phone'});
+    });
+
+    test('a cloud from before usage stats takes the local counts', () async {
+      final cloud = await pushedBy({});
+      cloud.remove(statsPath);
+      final old = jsonDecode(cloud[manifestPath]!) as Map<String, dynamic>
+        ..['version'] = 15;
+      (old['entries'] as Map).remove(entryKey(usageStatsType, usageStatsType));
+      cloud[manifestPath] = jsonEncode(old);
+
+      SharedPreferences.setMockInitialValues({'chat_time_alice': 70});
+      final upgraded = SyncWorld()..cloud.files.addAll(cloud);
+      final conflicts = <SyncConflict>[];
+      await sync(upgraded, conflicts);
+
+      expect(conflicts, isEmpty);
+      expect(await chatTimeTotals(), {'alice': 70});
+      expect(slots(upgraded.cloud).values.single['chatTime'], {'alice': 70});
+      final manifest =
+          jsonDecode(upgraded.cloud.files[manifestPath]!) as Map;
+      expect(manifest['version'], SyncManifest.currentVersion);
+    });
+
+    test('counters survive a push from a version that drops them', () async {
+      final cloud = await pushedBy({
+        UsageStatsLedger.deviceIdKey: 'old-install',
+        'chat_time_alice': 100,
+      });
+      // That version knows no usage stats: the file stays, its entry goes.
+      final manifest = jsonDecode(cloud[manifestPath]!) as Map<String, dynamic>
+        ..['version'] = 15;
+      (manifest['entries'] as Map).remove(
+        entryKey(usageStatsType, usageStatsType),
+      );
+      cloud[manifestPath] = jsonEncode(manifest);
+
+      SharedPreferences.setMockInitialValues({
+        UsageStatsLedger.deviceIdKey: 'reinstall',
+        'chat_time_bob': 5,
+      });
+      final fresh = SyncWorld()..cloud.files.addAll(cloud);
+      await fresh.engine.pushEntities(onProgress: (_) {});
+
+      expect(slots(fresh.cloud).keys, {'old-install', 'reinstall'});
+      expect(await chatTimeTotals(), {'alice': 100, 'bob': 5});
+    });
+
+    test('a first push cut off before its manifest loses nothing', () async {
+      SharedPreferences.setMockInitialValues({
+        UsageStatsLedger.deviceIdKey: 'desktop',
+        'chat_time_alice': 100,
+      });
+      final desktop = SyncWorld();
+      desktop.cloud.uploadFailures.add(manifestPath);
+      await expectLater(
+        desktop.engine.pushEntities(onProgress: (_) {}),
+        throwsException,
+      );
+      expect(desktop.cloud.files.containsKey(manifestPath), isFalse);
+
+      SharedPreferences.setMockInitialValues({
+        UsageStatsLedger.deviceIdKey: 'phone',
+        'chat_time_alice': 40,
+      });
+      final phone = SyncWorld()..cloud.files.addAll(desktop.cloud.files);
+      await phone.engine.pushEntities(onProgress: (_) {});
+
+      expect(slots(phone.cloud).keys, {'desktop', 'phone'});
+      expect(await chatTimeTotals(), {'alice': 140});
+    });
+
+    test('lost cached counters come back though the manifest is kept', () async {
+      final cloud = await pushedBy({
+        UsageStatsLedger.deviceIdKey: 'desktop',
+        'chat_time_alice': 100,
+      });
+      SharedPreferences.setMockInitialValues({
+        UsageStatsLedger.deviceIdKey: 'phone',
+        'chat_time_alice': 40,
+      });
+      final phone = SyncWorld()..cloud.files.addAll(cloud);
+      await sync(phone, []);
+
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(UsageStatsLedger.otherDevicesKey);
+      await prefs.remove('chat_time_alice');
+      await phone.engine.pushEntities(onProgress: (_) {});
+
+      expect(slots(phone.cloud).keys, {'desktop', 'phone'});
+      expect(await chatTimeTotals(), {'alice': 140});
+    });
+
+    for (final choice in ['local', 'cloud']) {
+      test('resolving a conflict as $choice keeps every counter', () async {
+        SharedPreferences.setMockInitialValues({
+          UsageStatsLedger.deviceIdKey: 'desktop',
+          'chat_time_alice': 100,
+        });
+        final desktop = SyncWorld();
+        await desktop.personas.put(const Persona(id: 'p1', name: 'Cloud'));
+        await desktop.engine.pushEntities(onProgress: (_) {});
+
+        SharedPreferences.setMockInitialValues({
+          UsageStatsLedger.deviceIdKey: 'phone',
+          'chat_time_alice': 40,
+        });
+        final phone = SyncWorld()..cloud.files.addAll(desktop.cloud.files);
+        await phone.personas.put(const Persona(id: 'p1', name: 'Local'));
+        final local = await phone.manifestProvider.buildLocalManifest();
+        await phone.manifestProvider.writeLocalManifest(
+          local.copyWith(
+            lastSync: 5000,
+            entries: {
+              ...local.entries,
+              'persona:p1': local.entries['persona:p1']!.copyWith(
+                updatedAt: DateTime.now().millisecondsSinceEpoch + 100000,
+              ),
+            },
+          ),
+        );
+        final conflicts = <SyncConflict>[];
+        await phone.engine.pullEntities(
+          onProgress: (_) {},
+          onConflict: conflicts.add,
+        );
+        expect(conflicts.map((c) => c.key), ['persona:p1']);
+        expect(await chatTimeTotals(), {'alice': 140});
+
+        // More chatting while the conflict waits for an answer.
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setInt('chat_time_alice', 45);
+
+        await phone.engine.resolveConflict(conflicts.single, choice);
+        await phone.engine.applyPendingPull(
+          onProgress: (_) {},
+          resolvedAsCloud: choice == 'cloud' ? ['persona:p1'] : null,
+          pushLocalChanges: choice == 'local',
+        );
+        await phone.engine.pushEntities(onProgress: (_) {});
+
+        expect(
+          phone.personas.data['p1']!.name,
+          choice == 'cloud' ? 'Cloud' : 'Local',
+        );
+        expect(await chatTimeTotals(), {'alice': 145});
+        expect(slots(phone.cloud)['desktop']['chatTime'], {'alice': 100});
+        expect(slots(phone.cloud)['phone']['chatTime'], {'alice': 45});
+      });
+    }
+  });
 }

@@ -1332,8 +1332,26 @@ Characters, sessions, personas, presets, API configs, lorebooks, MemoryBooks,
 themes, extension presets/settings, InfoBlocks, Studio configs and presets,
 summaries, character folders, tracker snapshots, live tracker values, character
 knowledge, compatible Memory Graph collections, selected global local-storage
-settings, and supported binary assets. **Not synced:** embedding vectors,
-generation state, transient UI state, and debug traces.
+settings, usage statistics, and supported binary assets. **Not synced:**
+embedding vectors, generation state, transient UI state, and debug traces.
+
+Usage statistics (time spent per character, generations per model) travel as
+the merge-only `usage_stats` singleton (`core/services/usage_stats_ledger.dart`).
+Each device counts only its own usage in SharedPreferences and owns one slot in
+the cloud payload; a pull or push first folds the cloud slots into a local cache
+(per-key maximum, never lowering a count), and the stats sheet shows the sum of
+all slots. It never raises a conflict and is never deleted, so a reinstall gets
+its old counts back and two devices add up rather than overwrite each other.
+The file is read even when the manifest does not list it, since an older version
+drops the entry and leaves the file. Only a file that is really absent counts as
+empty: a failed or unreadable download stops the sync before anything is
+uploaded. A `.glz` backup is merged the same way, keeping the slot of the device
+it was made on, so a restore neither lowers counts nor takes over a device id.
+Each slot also carries the device's display name (the OS, plus the computer
+name on desktop). When the data holds more than one device, the General tab
+gets an Overall / per-device picker above its hero; a device narrows time
+spent and Top Models, while message-derived figures stay shared (messages
+carry no device).
 
 Core repositories implement the neutral ports and must not import
 `features/cloud_sync`; `sync_provider.dart` supplies those repositories and the
@@ -1972,7 +1990,16 @@ chat bridge is published and registers a `PluginHookRunner` in
 - `send:before` — `ChatNotifier._sendMessage`, before auto-translation; may
   rewrite or cancel.
 - `generation:prepare` — `StreamGenerationService.run`, on a copy of the
-  session passed to prompt collection only; never persisted.
+  session passed to prompt collection only; never persisted. A handler may
+  also call `event.addContext({ text, role, position })` (Tavo's API): each
+  context becomes a depth-0 runtime prompt block right after the chat
+  history (`pluginContextBlocks`, handed to that request's
+  `collectGenerationContext` as `extraRuntimePromptBlocks` and kept nowhere
+  else, so a preview never sees them). Only `afterChatHistory` is placed; any
+  other position throws, so a plugin's own fallback runs. At most 8 contexts
+  per successful handler of at most 20,000 characters, roles `system` / `user` /
+  `assistant`: the SDK enforces it, and since the frame runs the plugin's own
+  code, the host (`intercept`) and Dart (`pluginContextsFrom`) enforce it again.
 - `generation:success` — `GenerationPipeline.run`, before the reply is
   committed (for Continue, the new block before it is merged); may rewrite but
   not empty the text. `generation:error` (pipeline error paths) and

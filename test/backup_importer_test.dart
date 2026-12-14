@@ -19,6 +19,7 @@ import 'package:glaze_flutter/core/services/backup/js_api_config_importer.dart';
 import 'package:glaze_flutter/core/services/backup/js_lorebook_importer.dart';
 import 'package:glaze_flutter/core/services/backup/st_backup_importer.dart';
 import 'package:glaze_flutter/core/services/image_storage_service.dart';
+import 'package:glaze_flutter/core/services/usage_stats_ledger.dart';
 
 AppDatabase _testDb() => AppDatabase.forTesting(NativeDatabase.memory());
 
@@ -1509,6 +1510,31 @@ void main() {
         tempBefore,
         reason: 'the spill file should be deleted once the table is imported',
       );
+    });
+
+    test('merges usage counters instead of overwriting them', () async {
+      SharedPreferences.setMockInitialValues({
+        UsageStatsLedger.deviceIdKey: 'here',
+        'chat_time_alice': 30,
+      });
+
+      await writeAndImport(
+        buildGlzArchive(
+          preferences: {
+            UsageStatsLedger.deviceIdKey: 'there',
+            'chat_time_alice': 10,
+            'theme_active_preset': 'restored',
+          },
+        ),
+        db,
+        imageStorage,
+      );
+
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('theme_active_preset'), 'restored');
+      expect(prefs.getString(UsageStatsLedger.deviceIdKey), 'here');
+      expect(prefs.getInt('chat_time_alice'), 30);
+      expect(await UsageStatsLedger.chatTimeTotals(prefs), {'alice': 40});
     });
 
     test('overwrites existing prefs with values from backup', () async {

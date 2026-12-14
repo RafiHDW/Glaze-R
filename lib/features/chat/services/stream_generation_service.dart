@@ -11,6 +11,7 @@ import '../../../core/llm/converters/no_assistant.dart';
 import '../../../core/llm/history_assembler.dart';
 import '../../../core/llm/history_trim.dart';
 import '../../../core/llm/prompt_isolate.dart';
+import '../../../core/llm/prompt/runtime_prompt_block.dart';
 import '../../../core/llm/prompt/main_model_context_snapshot.dart';
 import '../../../core/llm/prompt/prompt_build_stale_exception.dart';
 import '../../../core/llm/context_calculator.dart';
@@ -69,30 +70,35 @@ class StreamGenerationService {
     setGenerationPhase(_ref, _charId, phase);
   }
 
-  Future<ChatSession> _applyPluginPrepare(
-    ChatSession session, {
-    required String source,
-  }) async {
+  /// Runs the plugins' `generation:prepare`: the session with the latest user
+  /// text as they rewrote it, and the messages they added after the history
+  /// (`event.addContext`) as prompt blocks for this one request. Both go
+  /// straight into this run's prompt and nowhere else.
+  Future<({ChatSession session, List<RuntimePromptBlock> contexts})>
+  _applyPluginPrepare(ChatSession session, {required String source}) async {
+    final unchanged = (session: session, contexts: const <RuntimePromptBlock>[]);
     final hooks = _ref.read(pluginHookRegistryProvider).forChat(_charId);
-    if (hooks == null) return session;
+    if (hooks == null) return unchanged;
     final index = session.messages.lastIndexWhere((m) => m.role == 'user');
-    if (index < 0) return session;
-    final original = session.messages[index];
-    final String rewritten;
+    final original = index < 0 ? null : session.messages[index];
+    final PluginPrepareResult result;
     try {
-      rewritten = await hooks.prepareGeneration(
-        original.content,
+      result = await hooks.prepareGeneration(
+        original?.content ?? '',
         source: source,
         generationId: '$_charId:$_genId',
       );
     } catch (e) {
       debugPrint('[StreamGen] plugin generation:prepare failed: $e');
-      return session;
+      return unchanged;
     }
-    if (rewritten == original.content) return session;
+    final contexts = pluginContextBlocks(result.contexts);
+    if (original == null || result.text == original.content) {
+      return (session: session, contexts: contexts);
+    }
     final messages = [...session.messages];
-    messages[index] = original.copyWith(content: rewritten);
-    return session.copyWith(messages: messages);
+    messages[index] = original.copyWith(content: result.text);
+    return (session: session.copyWith(messages: messages), contexts: contexts);
   }
 
   Future<ChatState> run({
@@ -139,7 +145,7 @@ class StreamGenerationService {
       // Plugins may rewrite the latest user text for this request only
       // (`generation:prepare`). The copy feeds the prompt; `session` itself —
       // which the error and cancel paths save — keeps the stored text.
-      final promptSession = await _applyPluginPrepare(
+      final prepared = await _applyPluginPrepare(
         session,
         source: continueTargetId != null
             ? 'continuation'
@@ -147,6 +153,7 @@ class StreamGenerationService {
             ? 'regeneration'
             : 'reply',
       );
+      final promptSession = prepared.session;
       if (_isAborted()) {
         return ChatState(
           session: saveSession ?? session,
@@ -168,6 +175,7 @@ class StreamGenerationService {
         cancelToken: cancelToken,
         onPhase: _phase,
         logRetrievalTiming: true,
+        extraRuntimePromptBlocks: prepared.contexts,
       );
       if (_isAborted()) {
         return ChatState(

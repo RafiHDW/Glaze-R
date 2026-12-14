@@ -822,8 +822,10 @@
     var cancellable = type === 'send:before';
     var allowEmpty = type !== 'generation:success';
     var timeout = type === 'generation:prepare' ? 0 : 5000;
+    var contexts = [];
     for (var i = 0; i < list.length; i++) {
-      var draft = text, cancelled = false, reason = null, active = true;
+      let draft = text, cancelled = false, reason = null, active = true;
+      const added = [];
       var event = Object.create(null);
       Object.keys(payload).forEach(function (k) {
         if (k !== 'text') Object.defineProperty(event, k, { value: payload[k], enumerable: true });
@@ -838,10 +840,25 @@
       if (cancellable) {
         event.cancel = function (r) { if (active) { cancelled = true; reason = r == null ? null : String(r); } };
       }
+      if (type === 'generation:prepare') {
+        // Tavo's `addContext`: a message of its own for this one request,
+        // instead of text glued onto the player's message. Kept only when
+        // the handler finishes; a position Glaze cannot place throws, so a
+        // plugin that falls back to editing `text` still does.
+        event.addContext = function (ctx) {
+          if (!active) return;
+          var c = contextIn(ctx);
+          if (added.length >= MAX_CONTEXTS) throw new Error('Too many contexts for one handler');
+          added.push(c);
+        };
+      }
       try {
         await withTimeout(Promise.resolve(list[i](event)), timeout);
         active = false;
         if (typeof draft !== 'string' || (!allowEmpty && !draft.trim())) continue;
+        for (var j = 0; j < added.length; j++) {
+          contexts.push({ ...added[j], handler: i });
+        }
         text = draft;
         if (cancelled) return { text: text, cancelled: true, message: reason };
       } catch (e) {
@@ -849,7 +866,28 @@
         console.error('[plugin] ' + type, e);
       }
     }
-    return { text: text, cancelled: false };
+    return contexts.length
+      ? { text: text, cancelled: false, contexts: contexts }
+      : { text: text, cancelled: false };
+  }
+
+  var MAX_CONTEXTS = 8;
+  var MAX_CONTEXT_CHARS = 20000;
+  var CONTEXT_ROLES = { system: 1, user: 1, assistant: 1 };
+  // `{ text, role?, position? }`. Only "after the chat history" is placed:
+  // that is where Tavo puts a context with no position, and the place a
+  // plugin note reads as an instruction rather than as part of the chat.
+  function contextIn(ctx) {
+    if (!ctx || typeof ctx !== 'object') throw new Error('addContext takes { text, role, position }');
+    var text = typeof ctx.text === 'string' ? ctx.text : '';
+    if (!text.slice(0, MAX_CONTEXT_CHARS).trim()) throw new Error('addContext needs text');
+    var role = ctx.role === undefined ? 'system' : ctx.role;
+    // Own keys only: `constructor` or `toString` must not pass as a role.
+    if (typeof role !== 'string' || !Object.prototype.hasOwnProperty.call(CONTEXT_ROLES, role)) throw new Error('Unsupported context role: ' + role);
+    var pos = ctx.position;
+    var where = pos === undefined ? 'afterChatHistory' : typeof pos === 'string' ? pos : pos && pos.type;
+    if (where !== 'afterChatHistory') throw new Error('Unsupported context position: ' + where);
+    return { text: text.slice(0, MAX_CONTEXT_CHARS), role: role };
   }
 
   async function runFileHandler(handlerId, file) {

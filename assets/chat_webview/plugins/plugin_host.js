@@ -598,7 +598,10 @@
           }
           return;
         }
-        if (isMain(state)) state.plugin.subscriptions.add(ev);
+        if (isMain(state)) {
+          state.plugin.subscriptions.add(ev);
+          if (ev === 'generation:prepare') state.plugin.prepareHandlers++;
+        }
         return;
       }
       case 'emit':
@@ -990,6 +993,7 @@
     (payload.plugins || []).forEach(function (p) {
       var plugin = Object.assign({}, p, {
         subscriptions: new Set(),
+        prepareHandlers: 0,
         // Kinds of hooks and notifications its permissions cover.
         events: new Set(Array.isArray(p.events) ? p.events : []),
         refused: new Set(),
@@ -1052,9 +1056,15 @@
   // through those of [only] (plugin ids) when given: the app runs a hook
   // through both pages when main scripts are in each.
   // Resolves `{ text, cancelled, cancelledBy?, message? }`.
+  // Caps on `event.addContext`, the same as the SDK's.
+  var MAX_CONTEXTS_PER_HANDLER = 8;
+  var MAX_CONTEXT_CHARS = 20000;
+  var CONTEXT_ROLES = { system: true, user: true, assistant: true };
+
   async function intercept(type, payload, only) {
     payload = Object.assign({}, payload || {});
     var text = typeof payload.text === 'string' ? payload.text : '';
+    var contexts = [];
     var order = Array.from(plugins.values());
     for (var i = 0; i < order.length; i++) {
       var plugin = order[i];
@@ -1066,11 +1076,29 @@
       var result = await ask(main, { type: P + 'intercept', event: type, payload: Object.assign({}, payload, { text: text }) }, cap);
       if (!result || typeof result.text !== 'string') continue;
       text = result.text;
+      if (type === 'generation:prepare' && Array.isArray(result.contexts)) {
+        // The frame runs the plugin's own code and may answer without the
+        // SDK, so its caps are applied again here (and once more in Dart).
+        var kept = new Map();
+        result.contexts.forEach(function (c) {
+          if (!c || typeof c.text !== 'string' || !c.text.trim()) return;
+          if (typeof c.role !== 'string' || !Object.prototype.hasOwnProperty.call(CONTEXT_ROLES, c.role)) return;
+          if (c.position !== undefined && c.position !== 'afterChatHistory') return;
+          var handler = c.handler === undefined ? 0 : c.handler;
+          if (!Number.isInteger(handler) || handler < 0 || handler >= plugin.prepareHandlers) return;
+          var count = kept.get(handler) || 0;
+          if (count >= MAX_CONTEXTS_PER_HANDLER) return;
+          kept.set(handler, count + 1);
+          var entry = { pluginId: plugin.pluginId, text: c.text.slice(0, MAX_CONTEXT_CHARS), role: c.role };
+          if (handler) entry.handler = handler;
+          contexts.push(entry);
+        });
+      }
       if (result.cancelled) {
         return { text: text, cancelled: true, cancelledBy: plugin.pluginId, message: result.message || null };
       }
     }
-    return { text: text, cancelled: false };
+    return contexts.length ? { text: text, cancelled: false, contexts: contexts } : { text: text, cancelled: false };
   }
 
   function hasSubscribers(type) {
