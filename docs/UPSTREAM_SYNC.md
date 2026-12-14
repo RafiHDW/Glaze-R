@@ -19,7 +19,7 @@ Port means start from the upstream patch. Adapt means retain selected behavior i
 | [#901](https://github.com/hydall/Glaze/pull/901) | 82db7e1d | Port | U1a | Keep the editor full height after #897 | Merged at `3ab9344f` in [Glaze-R #36](https://github.com/RafiHDW/Glaze-R/pull/36) |
 | [#902](https://github.com/hydall/Glaze/pull/902) | d320c68a | Adapt | K8 | Lorebook search, settings and multi-select without vectors | Deferred |
 | [#903](https://github.com/hydall/Glaze/pull/903) | 60dfa63c | Adapt | K8 | Theme folders, filters, search and multi-select | Deferred |
-| [#904](https://github.com/hydall/Glaze/pull/904) | 6d8c74f6 | Adapt | U4a | Sync usage totals and add a device picker | Pending |
+| [#904](https://github.com/hydall/Glaze/pull/904) | 6d8c74f6 | Adapt | U4a | Sync usage totals and add a device picker | Adapted in draft [Glaze-R #45](https://github.com/RafiHDW/Glaze-R/pull/45), merges after U3b |
 | [#905](https://github.com/hydall/Glaze/pull/905) | 5eae0da6 | Port | U1c | Explain Chub access restrictions | Merged at `13f085ae` in [Glaze-R #38](https://github.com/RafiHDW/Glaze-R/pull/38) |
 | [#906](https://github.com/hydall/Glaze/pull/906) | 45ee928c | Port | U1a | Copy stored text before display transformations | Merged at `3ab9344f` in [Glaze-R #36](https://github.com/RafiHDW/Glaze-R/pull/36) |
 | [#907](https://github.com/hydall/Glaze/pull/907) | 3ae54f73 | Port | U2b | Resolve plugin assets in CSS | Merged at `e50ba2cd` in [Glaze-R #41](https://github.com/RafiHDW/Glaze-R/pull/41) |

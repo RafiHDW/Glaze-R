@@ -134,4 +134,18 @@ U1a merged in [Glaze-R #36](https://github.com/RafiHDW/Glaze-R/pull/36) at `3ab9
 | Device checks | Android device testing, interactive Windows app testing, and live paid model requests untested in this environment. |
 | Next action | Wait for green CI on #42 after merging `origin/main`, mark #42 ready, squash-merge into `origin/main`, and verify the resulting merge commit. |
 
+### U4a handoff · Claude Code
+
+| Field | Current state |
+|---|---|
+| Batch and owner | U4a only · Claude Code |
+| Branch, worktree, base and PR | `feat/u4a-usage-sync` · `Glaze-R-worktrees/u4a-usage-sync` · base `1f5cd5cd` (#42) · [Glaze-R #45](https://github.com/RafiHDW/Glaze-R/pull/45) |
+| Changed files | `lib/core/services/{usage_stats_ledger,model_usage_service}.dart`, `lib/core/services/backup/{backup_exporter,flutter_backup_importer}.dart`, `lib/features/chat/widgets/{chat_stats_sheet,chat_stats_device_picker,session_lifecycle_tracker}.dart`, `lib/features/cloud_sync/sync_models.dart`, `lib/features/cloud_sync/services/{sync_engine,sync_manifest}.dart`, `lib/features/cloud_sync/services/gdrive/{gdrive_files,gdrive_folders}.dart`, `assets/translations/{en,ru}.json`, `docs/ARCHITECTURE.md`, both trackers, `test/{usage_stats_ledger,sync_lifecycle,backup_importer,gdrive_lookup,chat_stats_device_picker}_test.dart` |
+| Completed and adaptations | Cherry-picked #904 (`6d8c74f6`) with `-x -m 1`, without the removed `info_block` case. Manifest 15 → 16. Fork changes: the cloud counters are read unless the local ones match, also when the manifest does not list them; an unreadable file stops the sync; a failed Google Drive lookup is an error, not a missing file; a `.glz` backup is merged into the slot of its device; the picker uses the UI kit and numbers repeated names by device id. |
+| Local verification | flutter analyze with CI flags: 17 nonfatal findings, as on the base. Full flutter test on the Windows host: 5,160 passed, 94 skipped, 2 failed, both the known backup_secrets_test teardown locks (errno 32), reproduced on unmodified `1f5cd5cd`. WebView suite: 381 passed. git diff --check passed. |
+| CI | [Latest checks](https://github.com/RafiHDW/Glaze-R/pull/45/checks) |
+| Device checks | Outstanding: Android phone, interactive Windows app, and a real Dropbox or Google Drive account with two devices. |
+| Blocker | U3b, [Glaze-R #43](https://github.com/RafiHDW/Glaze-R/pull/43) (`codex/u3b-plugin-context`), is not merged. |
+| Next action | When #43 is MERGED and its merge commit is on origin/main, merge origin/main into the branch, reconcile U3b here and in the sync log, rerun the checks, then mark #45 ready and squash-merge on green CI. |
+
 When resuming, replace these values with the agent, branch, checkout location or worktree name, base SHA, PR link, changed files, pending edits, commands and outcomes, failures and one concrete next step. Keep machine-specific secrets out of the public record.
