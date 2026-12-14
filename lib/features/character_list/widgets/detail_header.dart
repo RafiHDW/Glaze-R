@@ -13,6 +13,7 @@ import '../../../shared/theme/ui_scale.dart';
 import '../../../shared/widgets/image_viewer.dart';
 import '../../../shared/widgets/nsfw_blur.dart';
 import 'character_cover.dart';
+import 'hero_name_marquee.dart';
 
 /// The head of a character's profile: the portrait, faded out behind, and its
 /// sharp cover beside the name and what is known about the character.
@@ -154,11 +155,16 @@ class DetailHeader extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        // Never cut off: a long name steps down a size and the header grows.
+        // Short and two-line names stay calm; overflowing or unbroken names
+        // ticker horizontally, while reduced motion and large text wrap cleanly
+        // without clipping.
         Semantics(
           header: true,
-          child: Text(
-            name,
+          child: HeroNameMarquee(
+            name: name,
+            inset: 0,
+            staticMaxLines: 2,
+            reducedMotionMaxLines: null,
             style: TextStyle(
               fontSize: name.characters.length > 40 ? 18 : 22,
               height: 1.27,

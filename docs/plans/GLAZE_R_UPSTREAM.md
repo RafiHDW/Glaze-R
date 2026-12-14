@@ -1,6 +1,6 @@
 # Glaze-R upstream implementation plan
 
-**U1, U2 and U3 are merged.** [Glaze-R #43](https://github.com/RafiHDW/Glaze-R/pull/43) landed at `3600b2f0`. Merge U4a ([Glaze-R #45](https://github.com/RafiHDW/Glaze-R/pull/45)) before U4b. K7 landed in [Glaze-R #33](https://github.com/RafiHDW/Glaze-R/pull/33) and [#34](https://github.com/RafiHDW/Glaze-R/pull/34). Pause K8 until U1–U4 are complete. K9 remains the Android and Windows release review.
+**U1, U2, U3 and U4a are merged.** U3b landed in [Glaze-R #43](https://github.com/RafiHDW/Glaze-R/pull/43) (`3600b2f0`) and U4a landed in [Glaze-R #45](https://github.com/RafiHDW/Glaze-R/pull/45) (`c51ad52e`). U4b is tracked in [Glaze-R #44](https://github.com/RafiHDW/Glaze-R/pull/44). K7 landed in [Glaze-R #33](https://github.com/RafiHDW/Glaze-R/pull/33) and [#34](https://github.com/RafiHDW/Glaze-R/pull/34). Pause K8 until U1–U4 are complete. K9 remains the Android and Windows release review.
 
 The [sync log](../UPSTREAM_SYNC.md) maps every source PR to its merged commit and fork status. Numbers below refer to hydall/Glaze unless labeled Glaze-R. Each checkbox is a proposed Glaze-R PR. Check it after confirming the merge. Keep the active branch and evidence in the handoff below.
 
@@ -37,7 +37,7 @@ The 15 Port rows applied together in a temporary index against `8e8d045d`. This 
 
 ### U4 · Sync and character names
 
-- [ ] **U4a · #904.** Preserve Glaze-R #11 time tracking. Test migration from older manifests, two devices, repeated sync, reinstall, interrupted sync and conflict recovery. Verify totals and device filters without double counting or losing local history. Use disposable data.
+- [x] **U4a · #904.** Preserve Glaze-R #11 time tracking. Test migration from older manifests, two devices, repeated sync, reinstall, interrupted sync and conflict recovery. Verify totals and device filters without double counting or losing local history. Use disposable data.
 - [ ] **U4b · #919.** Keep K3 grid and K4 single-page profile. Test short, long, unbroken and multilingual names at large text sizes on narrow and wide layouts. Check accessible full names, overflow and reduced motion. Keep portrait colors and existing actions.
 
 ## Fork safeguards and verification
@@ -152,7 +152,19 @@ U1a merged in [Glaze-R #36](https://github.com/RafiHDW/Glaze-R/pull/36) at `3ab9
 | Local verification | With U3b merged in, flutter analyze with CI flags: 17 nonfatal findings, as on the base. Full flutter test on the Windows host: 5,168 passed, 94 skipped, 2 failed, both the known backup_secrets_test teardown locks (errno 32), reproduced on unmodified `1f5cd5cd`. WebView suite: 384 passed. git diff --check passed. |
 | CI | [Latest checks](https://github.com/RafiHDW/Glaze-R/pull/45/checks) |
 | Device checks | Outstanding: Android phone, interactive Windows app, and a real Dropbox or Google Drive account with two devices. |
-| Blocker | None. U3b (#43) is MERGED and `3600b2f0` is on origin/main. |
-| Next action | Check #45 on origin/main. If open, require green checks on its last push and a current base before the squash merge. Reconcile the U4a checkbox and sync row in the next batch. |
+| Status | Merged in [Glaze-R #45](https://github.com/RafiHDW/Glaze-R/pull/45) at `c51ad52e` on `origin/main`. |
+
+### U4b handoff (Antigravity · Gemini 4 Neon)
+
+| Field | Current state |
+|---|---|
+| Batch and owner | U4b only · Antigravity (Gemini 4 Neon) |
+| Branch, worktree, base and PR | `feat/u4b-character-names` · `Glaze-R-worktrees/u4b-character-names` · base `1f5cd5cd` (#42), merged `origin/main` through `c51ad52e` (#43 U3b + #45 U4a) · [Glaze-R #44](https://github.com/RafiHDW/Glaze-R/pull/44) |
+| Changed files | `lib/features/character_list/widgets/{fitted_card_name,hero_name_marquee,character_cover,detail_header}.dart`, `test/character_name_fit_test.dart`, `docs/UPSTREAM_SYNC.md`, `docs/plans/GLAZE_R_UPSTREAM.md` |
+| Completed and adaptations | Adapted `hydall/Glaze` #919 (`65652ab9`) to Glaze-R's K3 cover grid (`CoverTitle`) and K4 single-page profile (`DetailHeader`) without restoring the old profile sheet. `FittedCardName` keeps short K3 names stable at 13px (`growFontSize` optional/off by default), shrinks long and unbroken space-delimited words in 0.5 steps down to 11px before ellipsizing, and lets CJK/Kana/Thai wrap naturally across 2 lines. `HeroNameMarquee` keeps 1–2 line names calm in `DetailHeader`, runs overflowing or unbroken words as a single-line horizontal ticker tape respecting LTR/RTL reading order, excludes the duplicate loop copy from semantics so full names are announced once, and disables forced animation without clipping under reduced motion or large text scale (`> 1.35x`). Preserved K7 portrait colors, existing actions, navigation, and typography. Reconciled U3b (#43, `3600b2f0`) and U4a (#45, `c51ad52e`) after merging `origin/main`. |
+| Local verification | Pre-merge full `flutter test` (Windows host): 5,148 passed, 94 skipped, 3 failed (2 known Windows `backup_secrets_test.dart` teardown locks `errno 32` + 1 parallel-load `live_chat_generation_test.dart` that passed 1/1 isolated). Post-merge on combined `c51ad52e`: focused U4b/K3/K4/K7 tests (71/71 passed), `flutter analyze --no-fatal-infos --no-fatal-warnings` (0 errors, 17 pre-existing nonfatal findings), WebView Playwright suite (384/384 passed), and `git diff --check` passed. Rendered visual comparisons inspected on phone layouts. |
+| CI and blockers | U3b (#43, `3600b2f0`) and U4a (#45, `c51ad52e`) verified merged on `origin/main`; waiting for green CI on the post-merge push of [Glaze-R #44](https://github.com/RafiHDW/Glaze-R/pull/44). |
+| Device checks | Physical Android device and interactive Windows app visual/motion checks untested in this environment. |
+| Next action | Wait for green CI on #44 after integrating `origin/main` (`c51ad52e`), mark #44 ready, squash-merge with matching head SHA, and verify the merge SHA on `origin/main`. |
 
 When resuming, replace these values with the agent, branch, checkout location or worktree name, base SHA, PR link, changed files, pending edits, commands and outcomes, failures and one concrete next step. Keep machine-specific secrets out of the public record.
