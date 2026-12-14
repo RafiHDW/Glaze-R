@@ -1,0 +1,123 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/state/character_provider.dart';
+import '../../shared/theme/app_theme.dart';
+import '../../shared/theme/theme_font_provider.dart';
+import '../../shared/theme/theme_preset.dart';
+import '../../shared/theme/theme_provider.dart';
+import '../settings/app_settings_provider.dart';
+import 'character_accent_provider.dart';
+
+/// Marks a theme drawn in a character's accent, and keeps the app's own.
+@immutable
+class CharacterAccent extends ThemeExtension<CharacterAccent> {
+  const CharacterAccent({required this.color, required this.appTheme});
+
+  final Color color;
+
+  /// The theme underneath. A sheet opened from one character's chat carries
+  /// that chat's theme, and may show another character.
+  final ThemeData appTheme;
+
+  /// The accent around [context], or null where the app's own theme applies.
+  static Color? of(BuildContext context) =>
+      Theme.of(context).extension<CharacterAccent>()?.color;
+
+  @override
+  CharacterAccent copyWith({Color? color, ThemeData? appTheme}) =>
+      CharacterAccent(
+        color: color ?? this.color,
+        appTheme: appTheme ?? this.appTheme,
+      );
+
+  @override
+  CharacterAccent lerp(CharacterAccent? other, double t) => other ?? this;
+
+  @override
+  bool operator ==(Object other) =>
+      other is CharacterAccent &&
+      other.color == color &&
+      other.appTheme == appTheme;
+
+  @override
+  int get hashCode => Object.hash(color, appTheme);
+}
+
+/// Draws [child] in the accent of a character's portrait, when the reader
+/// turned "Character colors" on and the portrait has one.
+///
+/// Only the accent moves: surfaces, error colors and colors the reader or a
+/// theme set by hand stay. Imported themes are left alone altogether.
+///
+/// [child] sits under a [Theme] either way. Adding one when the accent arrives
+/// would mount the chat anew, and its web page with it.
+class CharacterColors extends ConsumerStatefulWidget {
+  const CharacterColors({super.key, required this.charId, required this.child});
+
+  final String charId;
+  final Widget child;
+
+  @override
+  ConsumerState<CharacterColors> createState() => _CharacterColorsState();
+}
+
+class _CharacterColorsState extends ConsumerState<CharacterColors> {
+  Object? _key;
+  ThemeData? _theme;
+
+  @override
+  Widget build(BuildContext context) {
+    final around = Theme.of(context);
+    final appTheme = around.extension<CharacterAccent>()?.appTheme ?? around;
+    final accent = _accent();
+    return Theme(
+      data: accent == null ? appTheme : _accented(appTheme, accent),
+      child: widget.child,
+    );
+  }
+
+  Color? _accent() {
+    final enabled = ref.watch(
+      appSettingsProvider.select((s) => s.value?.characterColors ?? false),
+    );
+    if (!enabled) return null;
+    if (!ref.watch(
+      themeProvider.select((t) => t.activePreset.usesSolidSurfaces),
+    )) {
+      return null;
+    }
+    final path = ref.watch(
+      characterByIdProvider(widget.charId).select((c) => c?.avatarPath),
+    );
+    if (path == null || path.isEmpty) return null;
+    return ref.watch(characterAccentProvider(path)).value;
+  }
+
+  /// Building a theme is not cheap, and the one around this changes on every
+  /// frame while the app fades between light and dark.
+  ThemeData _accented(ThemeData appTheme, Color accent) {
+    final (:preset, :isDark) = ref.watch(
+      themeProvider.select((t) => (preset: t.activePreset, isDark: t.isDark)),
+    );
+    final font = ref.watch(uiFontFamilyProvider).value;
+    final system = preset.isMaterialYou ? appTheme.colorScheme : null;
+    final key = (preset, isDark, font, system, accent);
+    if (_theme == null || key != _key) {
+      final build = isDark ? AppTheme.dark : AppTheme.light;
+      _key = key;
+      _theme = build(
+        preset,
+        fontFamily: font,
+        dynamicScheme: system,
+        accent: accent,
+      );
+    }
+    return _theme!.copyWith(
+      extensions: [
+        ..._theme!.extensions.values,
+        CharacterAccent(color: accent, appTheme: appTheme),
+      ],
+    );
+  }
+}

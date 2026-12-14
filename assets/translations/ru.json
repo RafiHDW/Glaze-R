@@ -790,6 +790,8 @@
   "no_assistant_squash_none": "Не объединять",
   "btn_ok": "OK",
   "catalog_open_chat": "Открыть чат",
+  "theme_character_colors": "Цвета персонажа",
+  "theme_character_colors_desc": "Берёт акцентный цвет с портрета персонажа для его профиля и чата",
   "theme_pure_black": "Чистый чёрный в тёмной теме",
   "theme_accent_cherry": "Вишнёвый",
   "theme_accent_blue": "Синий",

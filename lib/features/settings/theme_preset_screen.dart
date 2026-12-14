@@ -14,6 +14,7 @@ import '../../shared/theme/theme_provider.dart';
 import '../../shared/widgets/accent_swatch.dart';
 import '../../shared/widgets/glaze_scaffold.dart';
 import '../../shared/widgets/menu_group.dart';
+import 'app_settings_provider.dart';
 import 'widgets/settings_content.dart';
 import 'widgets/theme_color_picker.dart';
 
@@ -228,6 +229,24 @@ class ThemePresetScreen extends ConsumerWidget {
               }
             },
           ),
+        Consumer(
+          builder: (context, ref, _) => MenuSwitchItem(
+            label: 'theme_character_colors'.tr(),
+            description: 'theme_character_colors_desc'.tr(),
+            value: ref.watch(
+              appSettingsProvider.select(
+                (s) => s.value?.characterColors ?? false,
+              ),
+            ),
+            onChanged: (value) {
+              final settings = ref.read(appSettingsProvider).value;
+              if (settings == null) return;
+              ref
+                  .read(appSettingsProvider.notifier)
+                  .save(settings.copyWith(characterColors: value));
+            },
+          ),
+        ),
       ],
     );
   }

@@ -132,6 +132,10 @@ the whole body above the keyboard, so a body that insets itself by
 - Use `primary` for accent text on neutral surfaces and `onPrimary` for
   labels on a filled accent. The theme adjusts the displayed accent to meet
   4.5:1 on the neutral surfaces without changing the saved swatch.
+- Read the accent from `context.cs`, not from the theme preset: a character's
+  profile and chat may be drawn in the accent of its portrait (`CharacterColors`).
+  Something handed to the title bar or a window's bar is drawn outside that
+  theme and has to bring its color along.
 - Use the radius constants in `lib/shared/theme/ui_scale.dart` for
   controls (12), cards (16), and sheets (20). `GlassSurface` applies the
   preset's corner scale itself. Use `context.glazeBorderRadius` when painting

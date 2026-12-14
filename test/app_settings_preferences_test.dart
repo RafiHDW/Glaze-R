@@ -32,6 +32,7 @@ void main() {
       lorebookBuildPromptJs: 'script prompt',
       useStandardRandomizer: true,
       hideContextCard: true,
+      characterColors: true,
     );
     final prefs = await SharedPreferences.getInstance();
 

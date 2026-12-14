@@ -248,6 +248,10 @@ abstract class AppSettings with _$AppSettings {
     /// memory + lorebook panel). Stored as "hide" like the other chat-surface
     /// switches, so an absent preference keeps the card on.
     @Default(false) bool hideContextCard,
+
+    /// Draws a character's profile and chat in an accent taken from its
+    /// portrait. Off by default: the selected palette is used everywhere.
+    @Default(false) bool characterColors,
   }) = _AppSettings;
 }
 
@@ -289,6 +293,7 @@ abstract final class AppSettingsPreferences {
     'lorebookBuildChunkTokens',
     'useStandardRandomizer',
     'hideContextCard',
+    'characterColors',
   };
 
   static AppSettings read(SharedPreferences prefs) {
@@ -379,6 +384,8 @@ abstract final class AppSettingsPreferences {
           defaults.useStandardRandomizer,
       hideContextCard:
           _coerceBool(prefs.get('hideContextCard')) ?? defaults.hideContextCard,
+      characterColors:
+          _coerceBool(prefs.get('characterColors')) ?? defaults.characterColors,
     );
   }
 
@@ -418,6 +425,7 @@ abstract final class AppSettingsPreferences {
       'lorebookBuildChunkTokens': normalized.lorebookBuildChunkTokens,
       'useStandardRandomizer': normalized.useStandardRandomizer,
       'hideContextCard': normalized.hideContextCard,
+      'characterColors': normalized.characterColors,
     };
   }
 
@@ -541,6 +549,7 @@ abstract final class AppSettingsPreferences {
     lorebookBuildChunkTokens: values['lorebookBuildChunkTokens'] as int,
     useStandardRandomizer: values['useStandardRandomizer'] as bool,
     hideContextCard: values['hideContextCard'] as bool,
+    characterColors: values['characterColors'] as bool,
   );
 }
 

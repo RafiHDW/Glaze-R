@@ -47,6 +47,7 @@ import '../../shared/widgets/glaze_error_dialog.dart';
 import '../../shared/widgets/glaze_toast.dart';
 import '../../shared/widgets/banner_crop_sheet.dart';
 import '../../shared/widgets/image_viewer.dart';
+import '../character_list/character_colors.dart';
 import '../character_list/character_detail_launcher.dart';
 import '../personas/persona_list_provider.dart';
 import '../personas/persona_list_screen.dart';
@@ -155,6 +156,7 @@ String _chatWebViewThemeSyncKey(
   Brightness brightness,
   double avatarRoundness,
   BannerCrop avatarBannerCrop,
+  Color? characterAccent,
 ) {
   return [
     // A "same as device" theme repaints with different colors when only the
@@ -162,6 +164,7 @@ String _chatWebViewThemeSyncKey(
     brightness.name,
     preset.id,
     preset.accentColor,
+    characterAccent?.toARGB32(),
     preset.pureBlack,
     preset.uiColor,
     preset.bgColor,
@@ -640,6 +643,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
       },
     );
 
+    Widget themed(Widget child) => Theme(data: Theme.of(context), child: child);
+
     _publishChromeTheme(preset, batterySaver: batterySaver, desktop: desktop);
 
     // Plugins run inside this chat's WebView; the host starts them once the
@@ -664,8 +669,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
         resizeToAvoidBottomInset: false,
         drawHeader: false,
         title: title,
-        titleWidget: externalHeader ? headerTitle : null,
-        actions: externalHeader ? actions : const [],
+        // Drawn by the title bar, out from under this chat's theme.
+        titleWidget: externalHeader ? themed(headerTitle) : null,
+        actions: externalHeader
+            ? [for (final action in actions) themed(action)]
+            : const [],
         onBack: _handleBack,
         body: body,
       ),
@@ -1740,6 +1748,7 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
                           ref.watch(themeProvider.select((t) => t.brightness)),
                           preset.avatarRoundness,
                           avatarBannerCrop,
+                          CharacterAccent.of(context),
                         ),
                         elementOpacity: preset.surfaceOpacity,
                         elementBlur: preset.surfaceBlur,

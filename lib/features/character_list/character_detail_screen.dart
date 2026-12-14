@@ -10,6 +10,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/models/character.dart';
 import '../../core/state/character_provider.dart';
 import '../../shared/shell/desktop/desktop_layout_provider.dart';
+import '../../shared/theme/app_colors.dart';
 import '../../shared/utils/variant_label.dart';
 import '../../shared/widgets/glaze_fab.dart';
 import '../../shared/widgets/glaze_sheet.dart';
@@ -24,6 +25,7 @@ import '../chat/widgets/session_picker_sheet.dart';
 import '../chat_history/chat_history_provider.dart';
 import 'character_chat_routes.dart';
 import 'character_detail_launcher.dart';
+import 'character_colors.dart';
 import 'character_detail_menus.dart';
 import 'character_editor_screen.dart';
 import 'widgets/detail_action_row.dart';
@@ -289,7 +291,13 @@ class _CharacterDetailScreenState extends ConsumerState<CharacterDetailScreen> {
       actions: [
         if (inWindow && menu != null)
           SheetViewAction(
-            icon: const Icon(Icons.more_vert_rounded),
+            // The window's bar draws it, out from under this profile's theme.
+            icon: Icon(
+              Icons.more_vert_rounded,
+              color: CharacterAccent.of(context) == null
+                  ? null
+                  : context.cs.primary,
+            ),
             tooltip: MaterialLocalizations.of(context).showMenuTooltip,
             onPressed: menu,
           ),

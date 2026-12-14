@@ -273,10 +273,13 @@ ThemeData _withPointerCursors(ThemeData theme) {
 class AppTheme {
   /// Pure [ColorScheme] derived directly from [preset] without waiting on
   /// [MaterialApp]'s animated theme transition.
+  ///
+  /// [accent] stands in for a built-in theme's own. Imported themes ignore it.
   static ColorScheme colorSchemeFor(
     ThemePreset preset, {
     required bool isDark,
     ColorScheme? dynamicScheme,
+    Color? accent,
   }) {
     if (!preset.usesSolidSurfaces) {
       return _buildColorScheme(preset, isDark: isDark);
@@ -286,7 +289,7 @@ class AppTheme {
         : null;
     return messengerColorScheme(
       brightness: isDark ? Brightness.dark : Brightness.light,
-      accent: systemScheme?.primary ?? preset.accent,
+      accent: accent ?? systemScheme?.primary ?? preset.accent,
       systemScheme: systemScheme,
       pureBlack: preset.usesGlazePalette ? preset.pureBlack : null,
     );
@@ -296,16 +299,18 @@ class AppTheme {
     ThemePreset preset, {
     String? fontFamily = kNeueMontrealFontFamily,
     ColorScheme? dynamicScheme,
+    Color? accent,
   }) {
-    return _build(preset, true, fontFamily, dynamicScheme);
+    return _build(preset, true, fontFamily, dynamicScheme, accent);
   }
 
   static ThemeData light(
     ThemePreset preset, {
     String? fontFamily = kNeueMontrealFontFamily,
     ColorScheme? dynamicScheme,
+    Color? accent,
   }) {
-    return _build(preset, false, fontFamily, dynamicScheme);
+    return _build(preset, false, fontFamily, dynamicScheme, accent);
   }
 
   static ThemeData _build(
@@ -313,6 +318,7 @@ class AppTheme {
     bool isDark,
     String? requestedFontFamily,
     ColorScheme? dynamicScheme,
+    Color? accent,
   ) {
     final solid = preset.usesSolidSurfaces;
     final glaze = preset.usesGlazePalette;
@@ -328,6 +334,7 @@ class AppTheme {
       preset,
       isDark: isDark,
       dynamicScheme: dynamicScheme,
+      accent: accent,
     );
     final surfaces = GlazeSurfaceColors.fromScheme(
       colorScheme,
