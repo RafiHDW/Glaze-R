@@ -35,7 +35,7 @@ Port means start from the upstream patch. Adapt means retain selected behavior i
 | [#917](https://github.com/hydall/Glaze/pull/917) | cf62ca29 | Port | U2b | Preserve custom Tavo event payloads | Pending |
 | [#918](https://github.com/hydall/Glaze/pull/918) | — | Covered | U2b | Closed, replaced by #922 | — |
 | [#919](https://github.com/hydall/Glaze/pull/919) | 65652ab9 | Adapt | U4b | Fit names in the redesigned grid and profile | Pending |
-| [#920](https://github.com/hydall/Glaze/pull/920) | 8ab0ff96 | Port | U1d | Show edits immediately and recover failed writes | Pending |
+| [#920](https://github.com/hydall/Glaze/pull/920) | 8ab0ff96 | Port | U1d | Show edits immediately and recover failed writes | Ported in [Glaze-R #39](https://github.com/RafiHDW/Glaze-R/pull/39) (draft) |
 | [#921](https://github.com/hydall/Glaze/pull/921) | — | Watch | — | Closed without merge, revisit selection scrolling if superseded | — |
 | [#922](https://github.com/hydall/Glaze/pull/922) | 74aed38d | Port | U2b | Handle fractional viewport widths after #917 | Pending |
 | [#923](https://github.com/hydall/Glaze/pull/923) | 8de35403 | Port | U1c | Read Janitor lore from the latest user turn | Ported in [Glaze-R #38](https://github.com/RafiHDW/Glaze-R/pull/38) |

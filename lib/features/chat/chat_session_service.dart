@@ -48,6 +48,16 @@ class ChatSessionService {
     _touchCacheKey(session.id);
   }
 
+  /// Restores [fallback] in the static session cache only when [expected] is
+  /// still the cached snapshot for that session. Prevents a failed optimistic
+  /// write from leaving stale data behind after a session switch without
+  /// overwriting a newer optimistic or durable snapshot.
+  static void restoreCacheIfSame(ChatSession expected, ChatSession fallback) {
+    if (identical(_cache[expected.id], expected)) {
+      updateCache(fallback);
+    }
+  }
+
   static void clearCache({String? charId}) {
     _cacheEpoch++;
     if (charId == null) {

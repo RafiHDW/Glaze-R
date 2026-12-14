@@ -72,12 +72,25 @@ Update this block at meaningful checkpoints, especially before switching tools. 
 | Field | Current state |
 |---|---|
 | Batch and owner | U1c only · Claude Code |
-| Branch, worktree, base and PR | `feat/u1c-imports` · `.claude/worktrees/u1c-imports` in the original checkout · base `3ab9344f` (#36), then merged `d9a1473c` (#37, U1b) · [Glaze-R #38](https://github.com/RafiHDW/Glaze-R/pull/38) |
+| Branch, worktree, base and PR | `feat/u1c-imports` · `.claude/worktrees/u1c-imports` in the original checkout · base `3ab9344f` (#36), then merged `d9a1473c` (#37, U1b) and `4950b849` (#39, U1d) · [Glaze-R #38](https://github.com/RafiHDW/Glaze-R/pull/38) |
 | Completed and local changes | Cherry-picked #905 and #923 with `-x`. #905: chub_provider.dart, chub_login_sheet.dart, catalog_detail_launcher.dart, en.json and ru.json. The notice is adapted to the K5 card sheet (`_CardPlaceholder` with `LibraryMessage`, upstream's `_ErrorView` is gone here) and that placeholder now scrolls when text outgrows it. #923: janitor_separate.dart, janitor_extractor.dart, janitor_lore_budget.dart and janitor_webview_proxy.dart, unchanged from upstream. Added chub_access_flow_test.dart, two review images, and cases in chub_access_restricted_test.dart and janitor_separate_test.dart. fake_chat_page.dart can now answer page scripts. No pending app changes. |
-| Local verification | On the tree with U1b merged in: flutter analyze with CI flags reported 17 nonfatal findings, as on the base. 273 focused catalog, Chub, Janitor, Browse and U1b tests, 78 database migration tests and all 355 WebView cases passed. Full flutter test on the Windows host had 4,961 passes, 94 skips and two backup_secrets_test teardown failures (Windows file lock, errno 32), reproduced on unmodified 3ab9344f. git diff --check passed. |
+| Local verification | On the tree with U1b merged in: flutter analyze with CI flags reported 17 nonfatal findings, as on the base. 273 focused catalog, Chub, Janitor, Browse and U1b tests, 78 database migration tests and all 355 WebView cases passed. Full flutter test on the Windows host had 4,961 passes, 94 skips and two backup_secrets_test teardown failures (Windows file lock, errno 32), reproduced on unmodified 3ab9344f. git diff --check passed. See #38 for totals after U1d was merged in. |
 | CI | [Latest checks](https://github.com/RafiHDW/Glaze-R/pull/38/checks) |
 | Device checks | No Android device and no interactive Windows app test. Outstanding: Chub sign-in and age verification on the real site in a restricted region, and a live Janitor closed-lorebook extraction. |
 | Known, not changed | The Chub sign-in sheet's header overflows at 320 px with doubled text. It did so before this batch. |
-| Next action | U1b is on origin/main and merged into this branch. Verify #38 against origin/main. If open, squash-merge once CI is green on the latest push. Once merged, check off U1c and mark #905 and #923 Merged in the next batch. |
+| Next action | U1b and U1d are on origin/main and merged into this branch. Verify #38 against origin/main. If open, squash-merge once CI is green on the latest push. Once merged, check off U1c and mark #905 and #923 Merged in the next batch. |
+
+### U1d handoff (Antigravity)
+
+| Field | Current state |
+|---|---|
+| Batch and owner | U1d only · Antigravity |
+| Branch, worktree, base and PR | `feat/u1d-instant-message-edits` · `Glaze-R-worktrees/u1d-instant-message-edits` · base `3ab9344f` (#36) · [Glaze-R #39](https://github.com/RafiHDW/Glaze-R/pull/39) (draft) |
+| Changed files | `lib/features/chat/controllers/chat_message_ops_controller.dart`, `lib/features/chat/chat_session_service.dart`, `assets/translations/en.json`, `assets/translations/ru.json`, `test/chat_message_edit_outcome_test.dart`, `docs/UPSTREAM_SYNC.md`, `docs/plans/GLAZE_R_UPSTREAM.md` |
+| Completed and adaptations | Ported `hydall/Glaze` #920 (`8ab0ff96`): optimistic edit paint + immediate editor close, queued durable commit on `ChatSessionWriteQueue`, post-regex session/index guard, safe rollback with visible error toast (`error_edit_message_failed`), and Glaze-R cache-safe rollback (`ChatSessionService.restoreCacheIfSame`) across session switches. Added 18 deterministic regression tests. Code committed in `5c0c1b72`. |
+| Local verification | `test/chat_message_edit_outcome_test.dart` 18/18 passed; focused U1a/chat Flutter tests 254/254 passed; `agent_ops_localization_contract_test.dart` 1/1 passed after generating `locale_keys.g.dart`; `flutter analyze --no-fatal-infos --no-fatal-warnings` 0 errors (17 pre-existing nonfatal findings); full `flutter test` 5,018 passed, 93 skipped, with only the 2 known Windows `backup_secrets_test.dart` file-lock teardown failures (`errno 32`); WebView Playwright suite 355/355 passed (`npm ci`, `npx playwright install chromium`, `npm test`); `git diff --check` passed. |
+| CI and blockers | Waiting for CI on [Glaze-R #39](https://github.com/RafiHDW/Glaze-R/pull/39) and merge gate: do not merge until both U1b and U1c are merged into `origin/main`. |
+| Device checks | Android device and interactive Windows app manual checks untested in this environment. |
+| Next action | Monitor CI on #39 and merge status of U1b and U1c; once both merge into `origin/main`, incorporate `origin/main`, re-verify (including U1a regressions), wait for green CI, mark #39 ready and squash-merge. |
 
 When resuming, replace these values with the agent, branch, checkout location or worktree name, base SHA, PR link, changed files, pending edits, commands and outcomes, failures and one concrete next step. Keep machine-specific secrets out of the public record.
