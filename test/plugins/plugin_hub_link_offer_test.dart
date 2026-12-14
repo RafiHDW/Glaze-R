@@ -75,6 +75,10 @@ void main() {
       isNull,
     );
     expect(
+      hubPluginToLink(_installed(), {'pusya.wardrobe': _hub(slug: 'bad/path')}),
+      isNull,
+    );
+    expect(
       hubPluginToLink(_installed(), {'pusya.wardrobe': _hub(slug: '')}),
       isNull,
     );

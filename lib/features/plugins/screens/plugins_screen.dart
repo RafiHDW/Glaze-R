@@ -240,20 +240,22 @@ Future<void> importPluginFromFile(BuildContext context, WidgetRef ref) async {
   );
   final picked = result?.files.singleOrNull;
   if (picked == null) return;
+  final InstalledPlugin? installed;
   try {
     final bytes = picked.bytes ?? await File(picked.path!).readAsBytes();
     if (!context.mounted) return;
-    final installed = await installPluginPackage(
+    installed = await installPluginPackage(
       context,
       ref,
       readPluginPackage(bytes),
     );
-    if (installed == null || !context.mounted) return;
-    await offerHubUpdates(context, ref, installed);
   } catch (e) {
     if (!context.mounted) return;
     _installFailed(context, e);
+    return;
   }
+  if (installed == null || !context.mounted) return;
+  await offerHubUpdates(context, ref, installed);
 }
 
 /// Installs [package] the way every source does: a package that relies on

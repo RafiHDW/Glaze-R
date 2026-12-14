@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../shared/widgets/glaze_bottom_sheet.dart';
+import '../../../shared/widgets/glaze_toast.dart';
 import '../compat/tavo/tavo_hub.dart';
 import '../models/installed_plugin.dart';
 import '../providers/plugin_hub_provider.dart';
@@ -17,9 +18,11 @@ TavoHubPlugin? hubPluginToLink(
   InstalledPlugin installed,
   Map<String, TavoHubPlugin> found,
 ) {
-  if (installed.hubSlug != null) return null;
+  if (!installed.canOfferHubUpdates) return null;
   final hub = found[installed.id];
-  if (hub == null || hub.packageId != installed.id || hub.slug.isEmpty) {
+  if (hub == null ||
+      hub.packageId != installed.id ||
+      tavoHubPluginRef(hub.pageUrl) != hub.slug) {
     return null;
   }
   String norm(String? a) => (a ?? '').trim().toLowerCase();
@@ -28,17 +31,14 @@ TavoHubPlugin? hubPluginToLink(
   return hub;
 }
 
-/// After a plugin is imported from a file, asks whether to follow it on the
-/// hub when the hub has it. Only plugins installed from the hub are checked
-/// for updates, so one first tried out from a file never heard of its new
-/// versions. A yes marks it the way a hub install does. An unreachable hub
-/// asks nothing.
+/// File installation and permission review have finished. An offline or
+/// dismissed offer can be retried on the next confirmed file import.
 Future<void> offerHubUpdates(
   BuildContext context,
   WidgetRef ref,
   InstalledPlugin installed,
 ) async {
-  if (installed.hubSlug != null) return;
+  if (!installed.canOfferHubUpdates) return;
   final Map<String, TavoHubPlugin> found;
   try {
     found = await ref.read(tavoHubClientProvider).lookup([installed.id]);
@@ -47,7 +47,12 @@ Future<void> offerHubUpdates(
     return;
   }
   final hub = hubPluginToLink(installed, found);
-  if (hub == null || !context.mounted) return;
+  if (hub == null ||
+      !context.mounted ||
+      ModalRoute.isCurrentOf(context) == false ||
+      !ref.read(pluginLibraryProvider.notifier).canOfferHubUpdates(installed)) {
+    return;
+  }
   final name = installed
       .localizer(context.locale.toLanguageTag())
       .resolve(installed.manifest.name);
@@ -75,9 +80,19 @@ Future<void> offerHubUpdates(
       ),
     ],
   );
-  if (follow != true || !context.mounted) return;
-  // The update check watches the library, so it looks this plugin up anew.
-  await ref
-      .read(pluginLibraryProvider.notifier)
-      .setHubSlug(installed.id, hub.slug);
+  if (follow == null || !context.mounted) return;
+  try {
+    await ref
+        .read(pluginLibraryProvider.notifier)
+        .recordHubChoice(installed, follow ? hub.slug : null);
+  } catch (e) {
+    if (context.mounted) {
+      ref.invalidate(pluginLibraryProvider);
+      GlazeToast.show(
+        context,
+        "${'error_save_failed_prefix'.tr()}$e",
+        isError: true,
+      );
+    }
+  }
 }
