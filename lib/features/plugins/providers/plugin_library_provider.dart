@@ -100,6 +100,23 @@ class PluginLibraryNotifier extends AsyncNotifier<List<InstalledPlugin>> {
     }
   }
 
+  /// A lookup or sheet can outlive the installation. Settings edits keep
+  /// the same manifest, but a replacement must make its own decision.
+  bool canOfferHubUpdates(InstalledPlugin imported) =>
+      state.value?.any(
+        (x) => identical(x.manifest, imported.manifest) && x.canOfferHubUpdates,
+      ) ??
+      false;
+
+  /// A null slug is an explicit decline, not a dismissal.
+  Future<void> recordHubChoice(InstalledPlugin imported, String? slug) async {
+    if (!canOfferHubUpdates(imported)) return;
+    await _update(
+      imported.id,
+      (x) => x.copyWith(hubSlug: slug, hubDeclined: slug == null),
+    );
+  }
+
   Future<void> setEnabled(String id, bool enabled) =>
       _update(id, (x) => x.copyWith(enabled: enabled));
 
