@@ -34,6 +34,26 @@ void main() {
       expect(map['sourceText'], 'Она вошла.\n\n{TRK | Дача}');
     });
 
+    test('copy and edit keep whitespace around plain and transformed text', () {
+      for (final source in ['  plain text\n\n', '\t{TRK | Дача}\n  ']) {
+        final map = ChatMessageMapper.toMap(
+          makeMsg(source),
+          ctx,
+          displayRegexes: const [_cardRegex],
+        );
+        expect(map['sourceText'] ?? map['text'], source);
+      }
+    });
+
+    test('copy keeps whitespace without exposing hidden reasoning', () {
+      final map = ChatMessageMapper.toMap(
+        makeMsg('  <think>private</think>reply\n'),
+        ctx,
+      );
+      expect(map['text'], 'reply');
+      expect(map['sourceText'], '  reply\n');
+    });
+
     test('omitted when the rendering equals the stored text', () {
       final map = ChatMessageMapper.toMap(
         makeMsg('Просто текст.'),

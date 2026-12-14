@@ -193,7 +193,8 @@ class ChatMessageMapper {
     // The stored content rides along whenever it differs so `startEdit` can
     // open the source instead of the rendering.
     final displayText = stripThinkTags(content);
-    final sourceText = stripThinkTags(m.content);
+    // Copy and edit need the original whitespace, even for plain messages.
+    final sourceText = stripThinkTags(m.content, trim: false);
 
     return {
       'id': m.id,

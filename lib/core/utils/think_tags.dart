@@ -5,15 +5,15 @@ final _thinkingTagAltRegex = RegExp(r'<thinking\b([^>]*?)(?:>|\n)([\s\S]*?)<\/th
 
 final _stripThinkCache = <String, String>{};
 
-String stripThinkTags(String text) {
-  if (_stripThinkCache.containsKey(text)) return _stripThinkCache[text]!;
+String stripThinkTags(String text, {bool trim = true}) {
   if (text.length < 8 && !text.contains('<think')) return text;
+  final cached = _stripThinkCache[text];
+  if (cached != null) return trim ? cached.trim() : cached;
   var result = text.replaceAll(_thinkTagRegex, '');
   result = result.replaceAll(_thinkTagAltRegex, '');
   result = result.replaceAll(_thinkingTagRegex, '');
   result = result.replaceAll(_thinkingTagAltRegex, '');
-  result = result.trim();
   if (_stripThinkCache.length > 500) _stripThinkCache.clear();
   _stripThinkCache[text] = result;
-  return result;
+  return trim ? result.trim() : result;
 }
