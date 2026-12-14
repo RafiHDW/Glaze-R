@@ -146,7 +146,7 @@ class _PresetEditorScreenState extends State<PresetEditorScreen> {
         _onBack();
       },
       child: GlazeScaffold(
-        title: widget.preset != null ? 'Edit Preset' : 'New Preset',
+        title: widget.preset != null ? 'preset_edit'.tr() : 'new_preset'.tr(),
         onBack: _onBack,
         actions: _blockActions == null
             ? null
@@ -359,6 +359,10 @@ class PresetEditorBodyState extends ConsumerState<PresetEditorBody> {
     if (_expandedBlockIndex != null) {
       _closeBlockEditor();
       return true;
+    }
+    if (_saveTimer != null && _saveTimer!.isActive) {
+      _saveTimer!.cancel();
+      unawaited(_performSave());
     }
     return false;
   }

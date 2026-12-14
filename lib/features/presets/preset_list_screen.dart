@@ -265,6 +265,17 @@ class _PresetListScreenState extends ConsumerState<PresetListScreen> {
       title = 'tab_presets'.tr();
     }
 
+    final visibleKeys = selection.active && presets.value != null
+        ? _visibleItems(
+            presets.value!,
+            ref.watch(presetFolderMembershipsProvider).value ??
+                PresetFolderMemberships.empty,
+            ref.watch(presetSortProvider).value ?? const PresetSortState(),
+          ).map((e) => e.memberKey).toList()
+        : const <String>[];
+    final allSelected =
+        visibleKeys.isNotEmpty && visibleKeys.every(selection.keys.contains);
+
     return SheetView(
       startExpanded: widget.startExpanded,
       showRouteBackground: false,
@@ -296,8 +307,15 @@ class _PresetListScreenState extends ConsumerState<PresetListScreen> {
           ? GlazeSelectionBar(
               compact: true,
               count: selection.count,
+              allSelected: allSelected,
               onCancel: () =>
                   ref.read(presetSelectionProvider.notifier).clear(),
+              onSelectAll: visibleKeys.isNotEmpty
+                  ? () => ref
+                        .read(presetSelectionProvider.notifier)
+                        .toggleAll(visibleKeys)
+                  : null,
+              onDelete: () => _confirmDeleteSelected(context, selection),
               onMore: () => _showSelectionActions(context, selection),
             )
           : widget.inSetup
@@ -311,8 +329,15 @@ class _PresetListScreenState extends ConsumerState<PresetListScreen> {
                 padding: EdgeInsets.fromLTRB(16, 0, 16, _floatingBottom()),
                 child: GlazeSelectionBar(
                   count: selection.count,
+                  allSelected: allSelected,
                   onCancel: () =>
                       ref.read(presetSelectionProvider.notifier).clear(),
+                  onSelectAll: visibleKeys.isNotEmpty
+                      ? () => ref
+                            .read(presetSelectionProvider.notifier)
+                            .toggleAll(visibleKeys)
+                      : null,
+                  onDelete: () => _confirmDeleteSelected(context, selection),
                   onMore: () => _showSelectionActions(context, selection),
                 ),
               ),
@@ -361,6 +386,25 @@ class _PresetListScreenState extends ConsumerState<PresetListScreen> {
   /// riding on it) stays with its preset as the rows around it come and go.
   static String _rowKey(PresetItem item) => 'row_${item.memberKey}';
 
+  List<PresetItem> _visibleItems(
+    List<Preset> presets,
+    PresetFolderMemberships memberships,
+    PresetSortState sort,
+  ) {
+    final folderId = _currentFolderId;
+    var items = [for (final p in presets) PresetItem(preset: p)];
+    if (folderId != null) {
+      final keys = memberships.presetsIn(folderId);
+      items = items.where((e) => keys.contains(e.memberKey)).toList();
+    } else {
+      items = items
+          .where((e) => memberships.foldersOf(e.id, e.kind).isEmpty)
+          .toList();
+    }
+    items = items.where(_filters.matches).toList();
+    return sortPresetItems(items, sort);
+  }
+
   Widget _buildBody(
     BuildContext context,
     List<Preset> presets,
@@ -376,19 +420,7 @@ class _PresetListScreenState extends ConsumerState<PresetListScreen> {
         (ref.watch(presetFoldersProvider).value ?? const []).isNotEmpty;
 
     final all = [for (final p in presets) PresetItem(preset: p)];
-    var items = all;
-    if (folderId != null) {
-      final keys = memberships.presetsIn(folderId);
-      items = items.where((e) => keys.contains(e.memberKey)).toList();
-    } else {
-      // A preset filed into a folder lives there, not twice: the top level
-      // lists the folders (above) plus the presets that are in none of them.
-      items = items
-          .where((e) => memberships.foldersOf(e.id, e.kind).isEmpty)
-          .toList();
-    }
-    items = items.where(_filters.matches).toList();
-    items = sortPresetItems(items, sort);
+    final items = _visibleItems(presets, memberships, sort);
     final reordering = sort.mode == PresetSortMode.manual && _reorderArmed;
 
     bool isActive(PresetItem item) => activeId == item.preset.id;

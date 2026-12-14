@@ -250,12 +250,13 @@ InlineSpan _macroBadge(String label, Color color) {
 }
 
 Widget _systemBadge(BuildContext context) {
+  final cs = context.cs;
   return Tooltip(
     message: 'System block — injected automatically',
     child: Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.08),
+        color: cs.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(6),
       ),
       child: Text(
@@ -263,7 +264,7 @@ Widget _systemBadge(BuildContext context) {
         style: TextStyle(
           fontSize: 10,
           fontWeight: FontWeight.w700,
-          color: Colors.white.withValues(alpha: 0.4),
+          color: cs.onSurfaceVariant,
           letterSpacing: 0.2,
         ),
       ),
