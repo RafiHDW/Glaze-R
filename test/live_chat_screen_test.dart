@@ -1,0 +1,346 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:glaze_flutter/core/navigation/router.dart';
+import 'package:glaze_flutter/features/settings/api_list_provider.dart';
+import 'package:glaze_flutter/core/state/active_selection_provider.dart';
+import 'package:glaze_flutter/core/state/db_provider.dart';
+import 'package:glaze_flutter/features/chat/widgets/chat_composer_surface.dart';
+import 'package:glaze_flutter/features/chat/widgets/chat_drawer_panel.dart';
+import 'package:glaze_flutter/features/chat/widgets/chat_input_bar.dart';
+import 'package:glaze_flutter/features/chat/widgets/chat_page_header.dart';
+import 'package:glaze_flutter/features/chat/widgets/composer_attachments.dart';
+import 'package:glaze_flutter/features/chat/widgets/prompt_inspector_sheet.dart';
+import 'package:glaze_flutter/shared/shell/desktop/sidebar_sheet_provider.dart';
+
+import 'helpers/live_chat_fixture.dart';
+import 'helpers/pump_glaze_app.dart';
+
+final _windows = TargetPlatformVariant.only(TargetPlatform.windows);
+
+void main() {
+  setUpAll(initLocalizationOnce);
+
+  /// The list was handed to the page once, into the one view it has.
+  void expectNoReset(LiveChatFixture f) {
+    expect(f.page.views, 1);
+    expect(f.page.count('setMessages'), 1);
+  }
+
+  Finder inComposer(IconData icon) => find.descendant(
+    of: find.byType(ChatInputBar),
+    matching: find.byIcon(icon),
+  );
+
+  String draft(LiveChatFixture f) =>
+      f.tester.widget<TextField>(f.field.last).controller!.text;
+
+  testWidgets('a draft survives leaving the chat and coming back', (t) async {
+    final f = await LiveChatFixture.create(t);
+    await f.open();
+    const text = 'First line\nSecond line';
+    await t.enterText(f.field.last, text);
+    await t.pump(const Duration(seconds: 2));
+    await f.library.settle();
+    await f.library.tap(find.byIcon(Icons.arrow_back_rounded));
+    await t.pump(const Duration(seconds: 2));
+    await f.library.settle();
+    expect(find.byType(ChatInputBar), findsNothing);
+    f.library.container.read(routerProvider).go('/chat/c0?session=0');
+    await f.library.settle();
+    expect(draft(f), text);
+    await f.library.finish();
+  });
+
+  testWidgets('composer, keyboard, drawer, search and background never reload '
+      'the messages', (t) async {
+    final f = await LiveChatFixture.create(t, messages: 60);
+    await f.open();
+    expect(f.page.lastFullListIds, hasLength(20));
+    Rect composer() => t.getRect(find.byType(ChatComposerSurface));
+    final resting = composer();
+    expect(resting.bottom, 780);
+    expect(resting.width, 360);
+
+    await t.enterText(f.field.last, 'One\nTwo\nThree\nFour');
+    await f.library.settle();
+    expect(composer().height, greaterThan(resting.height + 40));
+
+    t.view.viewInsets = const FakeViewPadding(bottom: 300);
+    await f.library.settle();
+    expect(composer().bottom, 480);
+    expect(t.getTopLeft(find.byType(ChatPageHeader)).dy, 0);
+    t.view.viewInsets = FakeViewPadding.zero;
+    await f.library.settle();
+    expect(composer().bottom, 780);
+
+    await f.library.tap(inComposer(Icons.auto_awesome));
+    expect(find.byType(ChatDrawerPanel), findsOneWidget);
+    expect(composer().bottom, lessThan(600));
+    await f.library.back();
+    expect(find.byType(ChatDrawerPanel), findsNothing);
+
+    await f.library.tap(find.byIcon(Icons.search_rounded));
+    await t.enterText(find.byType(TextField).first, 'harbour');
+    await f.library.settle();
+    // The first match the page already holds, then one it does not yet.
+    expect(find.text('41 / 60'), findsOneWidget);
+    expect(f.state.visibleStartIndex, 40);
+    await f.library.tap(inComposer(Icons.keyboard_arrow_up));
+    expect(find.text('40 / 60'), findsOneWidget);
+    expect(f.state.visibleStartIndex, lessThan(40));
+    await f.library.back();
+    expect(draft(f), 'One\nTwo\nThree\nFour');
+
+    for (final state in const [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      t.binding.handleAppLifecycleStateChanged(state);
+    }
+    await f.library.settle();
+    expect(draft(f), 'One\nTwo\nThree\nFour');
+    expectNoReset(f);
+    await f.library.finish();
+  });
+
+  testWidgets('older messages arrive a page at a time', (t) async {
+    final f = await LiveChatFixture.create(t, messages: 60);
+    await f.open();
+    final before = f.page.sources.length;
+    await f.page.emit('onLoadMore', const []);
+    await f.library.settle();
+    expect(f.state.visibleStartIndex, 20);
+    expect(
+      f.page.sources.skip(before).where((s) => s.contains('prepend')),
+      isNotEmpty,
+    );
+    expectNoReset(f);
+    await f.library.finish();
+  });
+
+  testWidgets('edit, swipe, message menu and branch', (t) async {
+    final f = await LiveChatFixture.create(t, messages: 5);
+    await f.open();
+    await f.page.emit('onEditMessage', ['m3']);
+    await f.library.settle();
+    await f.page.emit('onEditSave', ['m3', 'Rewritten by hand.']);
+    await f.library.settle();
+    expect(f.state.messages[3].content, 'Rewritten by hand.');
+
+    final repo = f.library.container.read(chatRepoProvider);
+    await t.runAsync(
+      () => repo.mutateSession(
+        sessionId: 'c0_0',
+        updatedAt: 1,
+        mutate: (session) => session.copyWith(
+          messages: [
+            ...session.messages.take(4),
+            session.messages[4].copyWith(swipes: const ['One', 'Two']),
+          ],
+        ),
+      ),
+    );
+    await f.show(
+      (s) => s.copyWith(
+        session: s.session!.copyWith(
+          messages: [
+            ...s.messages.take(4),
+            s.messages[4].copyWith(
+              content: 'One',
+              swipes: const ['One', 'Two'],
+              swipeId: 0,
+            ),
+          ],
+        ),
+      ),
+    );
+    await f.page.emit('onSwipe', [
+      jsonEncode({'id': 'm4', 'direction': 'right'}),
+    ]);
+    await f.library.settle();
+    expect(f.state.messages[4].content, 'Two');
+
+    await f.page.emit('onMessageContext', [
+      jsonEncode({'id': 'm3', 'isUser': true, 'content': ''}),
+    ]);
+    await f.library.settle();
+    await f.library.tap(find.text('Branch'));
+    expect(f.state.session!.sessionIndex, 1);
+    expect(f.state.messages, hasLength(4));
+    expect(f.page.views, 1);
+    await f.library.finish();
+  });
+
+  testWidgets('attachments are added, shown and removed', (t) async {
+    final f = await LiveChatFixture.create(t);
+    await f.open();
+    final image = (await t.runAsync(paintAttachment))!;
+    await f.attach(image);
+    await f.attach(image);
+    final strip = find.byType(ComposerAttachments);
+    Finder thumbs() => find.descendant(of: strip, matching: find.byType(Image));
+    expect(thumbs(), findsNWidgets(2));
+    final remove = find.descendant(
+      of: strip,
+      matching: find.byIcon(Icons.close_rounded),
+    );
+    await f.library.tap(remove.first);
+    expect(thumbs(), findsOneWidget);
+    expect(inComposer(Icons.send_rounded), findsOneWidget);
+    await f.library.tap(remove.first);
+    expect(strip, findsNothing);
+    expect(inComposer(Icons.send_rounded), findsNothing);
+    expectNoReset(f);
+    await f.library.finish();
+  });
+
+  testWidgets('connection and preset switch from the header', (t) async {
+    final f = await LiveChatFixture.create(t, connections: 2);
+    await f.open();
+    await t.enterText(f.field.last, 'Still here');
+    final read = f.library.container.read;
+    final header = find.byType(ChatPageHeader);
+    await f.library.tap(
+      find.descendant(of: header, matching: find.byIcon(Icons.cloud_outlined)),
+    );
+    final next = read(activeApiConfigProvider)!.name == 'Local model'
+        ? 'Second model'
+        : 'Local model';
+    await f.library.tap(find.text(next));
+    expect(read(activeApiConfigProvider)!.name, next);
+    if (find.text('API Configs').evaluate().isNotEmpty) {
+      await f.library.back();
+    }
+    await f.library.tap(
+      find.descendant(
+        of: header,
+        matching: find.byIcon(Icons.description_outlined),
+      ),
+    );
+    await f.library.tap(find.text('Vivid prose'));
+    expect(read(activePresetIdProvider), 'Vivid prose');
+    expect(find.byType(ChatInputBar), findsOneWidget);
+    expect(draft(f), 'Still here');
+    expectNoReset(f);
+    await f.library.finish();
+  });
+
+  testWidgets('a chat that fails to load offers to try again', (t) async {
+    final f = await LiveChatFixture.create(t);
+    await f.open();
+    // ignore: invalid_use_of_protected_member
+    f.notifier.state = AsyncError(StateError('fixture'), StackTrace.empty);
+    await f.library.settle();
+    expect(find.byType(ChatInputBar), findsNothing);
+    await f.library.tap(find.text('Retry'));
+    expect(find.byType(ChatInputBar), findsOneWidget);
+    await f.library.finish();
+  });
+
+  testWidgets(
+    'the window goes wide, narrow and wide with the sidebars open',
+    (t) async {
+      final f = await LiveChatFixture.create(
+        t,
+        name: 'The Lantern Keeper Who Never Forgot a Traveller',
+        messages: 30,
+      );
+      const wide = Size(1440, 900), narrow = Size(800, 620);
+      await f.open(
+        size: wide,
+        desktop: true,
+        prefs: const {'gz_left_sidebar_width': 240},
+      );
+      final panel = f.library.container.read(
+        rightSidebarPanelProvider.notifier,
+      );
+      for (final open in [false, true, false]) {
+        panel.state = open
+            ? SidebarPanel(
+                id: 'inspector',
+                builder: (_) => const PromptInspectorSheet(charId: 'c0'),
+              )
+            : null;
+        await f.library.settle();
+        for (final size in const [narrow, wide, Size(720, 620), wide]) {
+          t.view.physicalSize = size;
+          // Frame by frame: the sidebars slide, and nothing may overflow on the
+          // way either.
+          for (var i = 0; i < 24; i++) {
+            await t.pump(const Duration(milliseconds: 16));
+            expect(t.takeException(), isNull, reason: '$size, frame $i');
+          }
+          expect(find.byType(ChatComposerSurface), findsOneWidget);
+        }
+      }
+      expect(find.text('Tools'), findsOneWidget);
+      expectNoReset(f);
+      await f.library.finish();
+    },
+    variant: _windows,
+  );
+
+  testWidgets('320px, doubled text, long names, light and no animations', (
+    t,
+  ) async {
+    final f = await LiveChatFixture.create(
+      t,
+      name: 'The Lantern Keeper Who Never Forgot a Traveller',
+      session: 'A very long conversation about a tiny boat',
+    );
+    t.platformDispatcher.textScaleFactorTestValue = 2;
+    t.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(t.platformDispatcher.clearAllTestValues);
+    await f.open(size: const Size(320, 640));
+    await t.enterText(f.field.last, 'A line\nand another\nand a third');
+    await f.library.settle();
+    for (final icon in const [
+      Icons.search_rounded,
+      Icons.description_outlined,
+      Icons.cloud_outlined,
+    ]) {
+      final rect = t.getRect(find.byIcon(icon).first);
+      expect(rect.left, greaterThanOrEqualTo(0));
+      expect(rect.right, lessThanOrEqualTo(320));
+    }
+    await f.library.tap(inComposer(Icons.auto_awesome));
+    expect(find.text('Memory'), findsOneWidget);
+    await f.library.tap(find.byIcon(Icons.edit_outlined));
+    await f.library.back();
+    expect(t.takeException(), isNull);
+    await f.library.finish();
+  });
+
+  testWidgets('Escape leaves the search and keeps the draft', (t) async {
+    final f = await LiveChatFixture.create(t);
+    await f.open(size: const Size(1440, 900), desktop: true);
+    await t.enterText(f.field.last, 'Keep me');
+    await f.library.tap(
+      find.descendant(
+        of: find.byType(ChatPageHeader),
+        matching: find.byIcon(Icons.search_rounded),
+      ),
+    );
+    final search = find.descendant(
+      of: find.byType(ChatPageHeader),
+      matching: find.byType(TextField),
+    );
+    await f.library.tap(search);
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await f.library.settle();
+    expect(search, findsNothing);
+    expect(draft(f), 'Keep me');
+    expectNoReset(f);
+    await f.library.finish();
+  }, variant: _windows);
+}

@@ -1,5 +1,8 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
+import '../../../shared/theme/app_colors.dart';
 import '../../../shared/theme/surface_colors.dart';
 import '../../../shared/widgets/glaze_spinner.dart';
 import '../../../shared/widgets/swipe_tab_switcher.dart' show kSwipeDevices;
@@ -13,6 +16,12 @@ import '../../../shared/widgets/top_edge_blur.dart';
 /// or from the header: 20px top padding + a ~34px tab strip, plus a gap wide
 /// enough that the active tab's underline does not sit on a card's edge.
 const double kDrawerContentTopInset = 66;
+
+/// [kDrawerContentTopInset] at the reader's text size: the tab strip in the
+/// header grows with its label.
+double drawerContentTopInset(BuildContext context) =>
+    kDrawerContentTopInset +
+    math.max(0, (MediaQuery.textScalerOf(context).scale(15) - 15) * 1.2);
 
 /// Where the drag handle's bar starts, and how thick it is — so the header can
 /// state the gap it leaves without guessing at the numbers.
@@ -138,7 +147,7 @@ class _DismissHandleState extends State<_DismissHandle> {
           width: 32,
           height: kDrawerHandleHeight,
           decoration: BoxDecoration(
-            color: Colors.grey[600],
+            color: context.cs.onSurfaceVariant.withValues(alpha: 0.5),
             borderRadius: BorderRadius.circular(2),
           ),
         ),

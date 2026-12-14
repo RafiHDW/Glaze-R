@@ -100,7 +100,7 @@ void showMessageContextMenu({
     if (isTypingTarget || isActivelyGenerating)
       BottomSheetItem(
         icon: Icons.stop_circle,
-        iconColor: Colors.orange,
+        iconColor: Theme.of(context).colorScheme.error,
         label: 'Stop Generating',
         onTap: () {
           Navigator.of(context, rootNavigator: true).pop();

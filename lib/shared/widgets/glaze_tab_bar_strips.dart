@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
@@ -125,31 +127,34 @@ class _PillTabStripState extends State<PillTabStrip> {
 
                     return SizedBox(
                       width: tabWidth,
-                      child: MouseRegion(cursor: SystemMouseCursors.click, child: GestureDetector(
-                        onTap: () => widget.onChanged(index),
-                        behavior: HitTestBehavior.opaque,
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(tab.icon, size: 18, color: color),
-                            const SizedBox(width: 8),
-                            // Flexible + ellipsis so a long localized label
-                            // degrades instead of overflowing its tab.
-                            Flexible(
-                              child: Text(
-                                tab.label,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
-                                  color: color,
+                      child: MouseRegion(
+                        cursor: SystemMouseCursors.click,
+                        child: GestureDetector(
+                          onTap: () => widget.onChanged(index),
+                          behavior: HitTestBehavior.opaque,
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(tab.icon, size: 18, color: color),
+                              const SizedBox(width: 8),
+                              // Flexible + ellipsis so a long localized label
+                              // degrades instead of overflowing its tab.
+                              Flexible(
+                                child: Text(
+                                  tab.label,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                    color: color,
+                                  ),
                                 ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                      )),
+                      ),
                     );
                   }),
                 ),
@@ -213,6 +218,11 @@ class UnderlineTabStrip extends StatelessWidget {
     required this.onChanged,
   });
 
+  static const double _gap = 22;
+
+  /// The icon, its gap and about two letters.
+  static const double _minLabelledTab = 44;
+
   @override
   Widget build(BuildContext context) {
     return SwipeTabSwitcher(
@@ -220,19 +230,31 @@ class UnderlineTabStrip extends StatelessWidget {
       index: activeIndex,
       length: tabs.length,
       onChanged: onChanged,
-      child: Row(
-        children: [
-          for (var index = 0; index < tabs.length; index++) ...[
-            if (index > 0) const SizedBox(width: 22),
-            Flexible(
-              child: _UnderlineTab(
-                tab: tabs[index],
-                active: index == activeIndex,
-                onTap: () => onChanged(index),
-              ),
-            ),
-          ],
-        ],
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final width = constraints.maxWidth;
+          final share = (width - _gap * (tabs.length - 1)) / tabs.length;
+          // Too narrow for a readable label: the icons stand alone, each with
+          // its label as a tooltip.
+          final iconOnly =
+              share < _minLabelledTab && tabs.every((tab) => tab.icon != null);
+          return Row(
+            children: [
+              for (var index = 0; index < tabs.length; index++) ...[
+                if (index > 0)
+                  SizedBox(width: iconOnly ? math.min(_gap, width / 5) : _gap),
+                Flexible(
+                  child: _UnderlineTab(
+                    tab: tabs[index],
+                    active: index == activeIndex,
+                    iconOnly: iconOnly,
+                    onTap: () => onChanged(index),
+                  ),
+                ),
+              ],
+            ],
+          );
+        },
       ),
     );
   }
@@ -241,11 +263,13 @@ class UnderlineTabStrip extends StatelessWidget {
 class _UnderlineTab extends StatelessWidget {
   final GlazeTabItem tab;
   final bool active;
+  final bool iconOnly;
   final VoidCallback onTap;
 
   const _UnderlineTab({
     required this.tab,
     required this.active,
+    required this.iconOnly,
     required this.onTap,
   });
 
@@ -264,55 +288,64 @@ class _UnderlineTab extends StatelessWidget {
       duration: const Duration(milliseconds: 200),
       curve: Curves.easeOut,
       builder: (context, t, _) {
-        return MouseRegion(cursor: SystemMouseCursors.click, child: GestureDetector(
-          onTap: onTap,
-          behavior: HitTestBehavior.opaque,
-          child: Padding(
-            // Vertical padding only — it grows the tap target to a comfortable
-            // height without moving the rule away from its label.
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: Container(
-              padding: const EdgeInsets.only(bottom: 6),
-              decoration: BoxDecoration(
-                // A bottom border rather than a stretched child: the border
-                // takes the container's width, and the container takes the
-                // row's, so the rule matches the label without an
-                // IntrinsicWidth pass.
-                border: Border(
-                  bottom: BorderSide(
-                    color: accent.withValues(alpha: t),
-                    width: 2,
-                  ),
-                ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    tab.icon,
-                    size: 17,
-                    color: Color.lerp(idle, accent, t),
-                  ),
-                  const SizedBox(width: 7),
-                  // Flexible + ellipsis so a long localized label degrades
-                  // instead of overflowing the header.
-                  Flexible(
-                    child: Text(
-                      tab.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: Color.lerp(idle, live, t),
-                      ),
+        final icon = Icon(
+          tab.icon,
+          size: 17,
+          color: Color.lerp(idle, accent, t),
+        );
+        return MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: GestureDetector(
+            onTap: onTap,
+            behavior: HitTestBehavior.opaque,
+            child: Padding(
+              // Vertical padding only — it grows the tap target to a comfortable
+              // height without moving the rule away from its label.
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Container(
+                padding: const EdgeInsets.only(bottom: 6),
+                decoration: BoxDecoration(
+                  // A bottom border rather than a stretched child: the border
+                  // takes the container's width, and the container takes the
+                  // row's, so the rule matches the label without an
+                  // IntrinsicWidth pass.
+                  border: Border(
+                    bottom: BorderSide(
+                      color: accent.withValues(alpha: t),
+                      width: 2,
                     ),
                   ),
-                ],
+                ),
+                child: iconOnly
+                    ? Tooltip(
+                        message: tab.label,
+                        child: FittedBox(fit: BoxFit.scaleDown, child: icon),
+                      )
+                    : Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          icon,
+                          const SizedBox(width: 7),
+                          // Flexible + ellipsis so a long localized label degrades
+                          // instead of overflowing the header.
+                          Flexible(
+                            child: Text(
+                              tab.label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                                color: Color.lerp(idle, live, t),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
               ),
             ),
           ),
-        ));
+        );
       },
     );
   }

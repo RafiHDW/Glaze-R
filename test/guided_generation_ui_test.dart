@@ -34,6 +34,9 @@ void main() {
   final editor = File(
     'lib/features/presets/preset_editor_screen.dart',
   ).readAsStringSync();
+  final guidanceField = File(
+    'lib/features/chat/widgets/composer_guidance_field.dart',
+  ).readAsStringSync();
   final composer = File(
     'lib/features/chat/widgets/chat_input_bar.dart',
   ).readAsStringSync();
@@ -74,31 +77,34 @@ void main() {
     test('an edit survives the save, instead of being read off the preset', () {
       // Both save paths used `widget.preset?.guidedGenerationPrompt`, so
       // whatever the editor did was overwritten by the stored value.
-      expect(editor, contains('guidedGenerationPrompt: _guidedGenerationPrompt'));
+      expect(
+        editor,
+        contains('guidedGenerationPrompt: _guidedGenerationPrompt'),
+      );
       expect(
         editor,
         contains('guidedImpersonationPrompt: _guidedImpersonationPrompt'),
       );
-      expect(
-        editor,
-        isNot(contains('guidedGenerationPrompt: widget.preset?')),
-      );
+      expect(editor, isNot(contains('guidedGenerationPrompt: widget.preset?')));
     });
 
-    test('an empty field falls back to the shipped default, not to nothing', () {
-      // A preset that never set one shows the wording the pipeline actually
-      // uses, so the editor is not lying about what will be sent.
-      expect(
-        editor,
-        contains('_guidedGenerationPrompt ?? kDefaultGuidedGenerationPrompt'),
-      );
-      expect(
-        editor,
-        contains(
-          '_guidedImpersonationPrompt ?? kDefaultGuidedImpersonationPrompt',
-        ),
-      );
-    });
+    test(
+      'an empty field falls back to the shipped default, not to nothing',
+      () {
+        // A preset that never set one shows the wording the pipeline actually
+        // uses, so the editor is not lying about what will be sent.
+        expect(
+          editor,
+          contains('_guidedGenerationPrompt ?? kDefaultGuidedGenerationPrompt'),
+        );
+        expect(
+          editor,
+          contains(
+            '_guidedImpersonationPrompt ?? kDefaultGuidedImpersonationPrompt',
+          ),
+        );
+      },
+    );
   });
 
   // The Vue composer had two guidance modes, each with its own header and
@@ -108,13 +114,16 @@ void main() {
   // so the reader could not tell what pressing it would do.
   group('the guidance panel says what it will do', () {
     test('the mode is named, both ways', () {
-      expect(composer, contains("'guided_impersonation'.tr()"));
-      expect(composer, contains("'guided_generation'.tr()"));
+      expect(guidanceField, contains("'guided_impersonation'.tr()"));
+      expect(guidanceField, contains("'guided_generation'.tr()"));
     });
 
     test('the placeholder follows the mode', () {
-      expect(composer, contains("'impersonate_guidance_placeholder'.tr()"));
-      expect(composer, contains("'guidance_placeholder'.tr()"));
+      expect(
+        guidanceField,
+        contains("'impersonate_guidance_placeholder'.tr()"),
+      );
+      expect(guidanceField, contains("'guidance_placeholder'.tr()"));
     });
 
     test('the mode is the same question the send button asks', () {
@@ -131,9 +140,9 @@ void main() {
     test('guidance can be dismissed from the panel itself', () {
       // It was only dismissable from whichever button opened it — a composer
       // action that may be pinned anywhere, or the drawer.
-      final body = _bodyAfter(composer, 'Widget _buildGuidanceField(');
-      expect(body, contains('Icons.close_rounded'));
-      expect(body, contains('_toggleGuidance'));
+      expect(guidanceField, contains('Icons.close_rounded'));
+      expect(guidanceField, contains('onPressed: onClose'));
+      expect(composer, contains('onClose: _toggleGuidance'));
     });
 
     test('impersonating spends the instruction', () {

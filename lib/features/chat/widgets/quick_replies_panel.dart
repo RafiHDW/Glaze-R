@@ -18,6 +18,7 @@ import '../quick_replies_provider.dart';
 import 'action_glyph.dart';
 import 'drawer_panel_scaffold.dart';
 import 'magic_drawer_models.dart';
+import 'magic_drawer_list_row.dart';
 import 'magic_drawer_widgets.dart';
 import '../../plugins/widgets/plugin_action_cards.dart';
 
@@ -153,28 +154,31 @@ class _QuickRepliesPanelState extends ConsumerState<QuickRepliesPanel> {
 
     final content = RawScrollbar(
       controller: _scrollController,
-      padding: const EdgeInsets.only(top: kDrawerContentTopInset),
+      padding: EdgeInsets.only(top: drawerContentTopInset(context)),
       thickness: 3,
       radius: const Radius.circular(3),
-      thumbColor: Colors.white24,
+      thumbColor: magicDrawerInk(context).withValues(alpha: 0.24),
       child: ScrollConfiguration(
         behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
         child: LayoutBuilder(
           builder: (context, constraints) {
             final itemWidth = list
                 ? constraints.maxWidth
-                : (constraints.maxWidth - 24 - 12) / 3;
+                : magicCardWidth(
+                    constraints.maxWidth,
+                    magicCardColumns(context),
+                  );
             var cellIndex = 0;
             return SingleChildScrollView(
               controller: _scrollController,
               padding: EdgeInsets.fromLTRB(
                 list ? 0 : 12,
-                kDrawerContentTopInset,
+                drawerContentTopInset(context),
                 list ? 0 : 12,
                 16 + MediaQuery.of(context).padding.bottom,
               ),
               child: MagicCardGrid(
-                columns: list ? 1 : 3,
+                columns: list ? 1 : magicCardColumns(context),
                 runSpacing: list ? 0 : 8,
                 cells: [
                   for (final action in actions)
@@ -265,9 +269,7 @@ class _QuickRepliesPanelState extends ConsumerState<QuickRepliesPanel> {
                               final incoming = details.data;
                               if (incoming.kind != ComposerPinKind.reply ||
                                   incoming.refId == reply.id ||
-                                  !replies.any(
-                                    (r) => r.id == incoming.refId,
-                                  )) {
+                                  !replies.any((r) => r.id == incoming.refId)) {
                                 return false;
                               }
                               setState(() => _hoverIndex = index);
@@ -534,7 +536,8 @@ class _QuickReplyEditFormState extends State<_QuickReplyEditForm> {
             // Tapping the selected glyph clears it, so the built-in default is
             // reachable without a "none" swatch that would have to explain
             // itself.
-            onSelect: (id) => setState(() => _iconId = _iconId == id ? null : id),
+            onSelect: (id) =>
+                setState(() => _iconId = _iconId == id ? null : id),
           ),
           const SizedBox(height: 12),
           if (widget.builtIn)

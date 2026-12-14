@@ -166,33 +166,39 @@ class _ChatDrawerHeader extends StatelessWidget {
       // Top inset clears the drag handle (y=8..12, see [kDrawerHandleTop])
       // instead of starting on its edge, which is what made the handle read as
       // a seam across the old full-width track.
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Flexible(
-            child: GlazeTabBar(
-              // Underline, not the app-default pill: this strip heads the
-              // panel rather than sitting inside it, and a filled accent
-              // segment outweighed every card it was introducing.
-              style: GlazeTabBarStyle.underline,
-              tabs: [
-                GlazeTabItem(
-                  label: 'drawer_tab_tools'.tr(),
-                  icon: Icons.auto_awesome,
-                ),
-                GlazeTabItem(
-                  label: 'drawer_tab_actions'.tr(),
-                  icon: Icons.bolt,
-                ),
-              ],
-              activeIndex: activeIndex,
-              onChanged: onTabChanged,
-            ),
-          ),
-          const SizedBox(width: 10),
-          _EditToggle(editing: editing, onTap: onToggleEditing),
-        ],
+      padding: const EdgeInsets.fromLTRB(20, 18, 14, 0),
+      child: LayoutBuilder(
+        // The desktop sidebar slides the list open from its icon strip; until
+        // the edit toggle fits there is nothing here to show.
+        builder: (context, constraints) => constraints.maxWidth < 60
+            ? const SizedBox.shrink()
+            : Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Flexible(
+                    child: GlazeTabBar(
+                      // Underline, not the app-default pill: this strip heads the
+                      // panel rather than sitting inside it, and a filled accent
+                      // segment outweighed every card it was introducing.
+                      style: GlazeTabBarStyle.underline,
+                      tabs: [
+                        GlazeTabItem(
+                          label: 'drawer_tab_tools'.tr(),
+                          icon: Icons.auto_awesome,
+                        ),
+                        GlazeTabItem(
+                          label: 'drawer_tab_actions'.tr(),
+                          icon: Icons.bolt,
+                        ),
+                      ],
+                      activeIndex: activeIndex,
+                      onChanged: onTabChanged,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  _EditToggle(editing: editing, onTap: onToggleEditing),
+                ],
+              ),
       ),
     );
   }
@@ -228,8 +234,8 @@ class _EditToggle extends StatelessWidget {
             onTap: onTap,
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 200),
-              width: 34,
-              height: 34,
+              width: 40,
+              height: 40,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: editing
@@ -243,10 +249,10 @@ class _EditToggle extends StatelessWidget {
               ),
               child: Icon(
                 editing ? Icons.check : Icons.edit_outlined,
-                size: 18,
+                size: 20,
                 color: editing
                     ? context.cs.primary
-                    : context.cs.onSurface.withValues(alpha: 0.55),
+                    : context.cs.onSurfaceVariant,
               ),
             ),
           ),

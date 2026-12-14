@@ -150,6 +150,7 @@ void main() {
                 : ChatHeader(
                     character: _character,
                     sessionName: 'Session #3',
+                    expand: true,
                     trailing: IconButton(
                       icon: const Icon(Icons.search),
                       onPressed: () {},
@@ -161,6 +162,7 @@ void main() {
                 label: 'Default',
                 tooltip: 'Preset',
                 iconOnly: true,
+                flat: true,
                 onTap: () {},
               ),
               ChatHeaderSwitchPill(
@@ -168,6 +170,7 @@ void main() {
                 label: 'Connection',
                 tooltip: 'Connection',
                 iconOnly: true,
+                flat: true,
                 onTap: () {},
               ),
             ],

@@ -1,12 +1,28 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:glaze_flutter/features/chat/bridge/chat_webview_blur_mode.dart';
 import 'package:glaze_flutter/features/chat/widgets/chat_blur_region_tracker.dart';
+import 'package:glaze_flutter/features/chat/widgets/chat_composer_surface.dart';
 import 'package:glaze_flutter/features/chat/widgets/chat_input_bar.dart';
+import 'package:glaze_flutter/shared/theme/theme_preset.dart';
+import 'package:glaze_flutter/shared/theme/theme_preset_storage.dart';
+import 'package:glaze_flutter/shared/theme/theme_provider.dart';
 import 'package:glaze_flutter/shared/widgets/glass_surface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+/// Glass is what imported themes draw the chat with.
+class _ImportedTheme extends ThemeNotifier {
+  _ImportedTheme()
+    : super(storageFactory: () => Completer<ThemePresetStore>().future) {
+    state = state.copyWith(
+      activePreset: const ThemePreset(id: 'imported', name: 'Imported'),
+    );
+  }
+}
 
 void main() {
   group('chatWebViewBlurIsFlutterSide', () {
@@ -106,8 +122,15 @@ void main() {
   group('ChatInputBar blur wiring', () {
     setUp(() => SharedPreferences.setMockInitialValues({}));
 
-    Widget build({required bool blurViaWebView, BackdropKey? backdropKey}) {
+    Widget build({
+      required bool blurViaWebView,
+      BackdropKey? backdropKey,
+      bool imported = true,
+    }) {
       return ProviderScope(
+        overrides: [
+          if (imported) themeProvider.overrideWith((_) => _ImportedTheme()),
+        ],
         child: MaterialApp(
           home: Scaffold(
             body: ChatInputBar(
@@ -145,6 +168,13 @@ void main() {
       // body carries the shared capture.
       expect(surfaces.every((s) => !s.blurViaWebView), isTrue);
       expect(surfaces.where((s) => s.backdropKey == key), isNotEmpty);
+    });
+
+    testWidgets('a built-in theme has no glass to blur behind', (tester) async {
+      await tester.pumpWidget(build(blurViaWebView: true, imported: false));
+      expect(find.byType(ChatComposerSurface), findsOneWidget);
+      expect(find.byType(GlassSurface), findsNothing);
+      expect(find.byType(BlurRegionTracker), findsNothing);
     });
   });
 }

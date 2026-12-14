@@ -1,10 +1,16 @@
 import 'package:flutter/material.dart';
 
+import '../../../shared/theme/app_colors.dart';
 import '../../../shared/theme/surface_colors.dart';
 import '../../../shared/widgets/glass_surface.dart';
 import '../../../shared/widgets/glaze_scaffold.dart';
 import 'chat_blur_region_tracker.dart';
 
+/// The live chat's header: back, the character, and the chat's actions.
+///
+/// A flat bar with the built-in themes and on desktop. On a phone with an
+/// imported theme ([flat] false) it floats over the messages as glass pills,
+/// which is what such a theme's wallpaper was made for.
 class ChatPageHeader extends StatelessWidget {
   const ChatPageHeader({
     super.key,
@@ -14,6 +20,8 @@ class ChatPageHeader extends StatelessWidget {
     required this.onBack,
     required this.title,
     required this.actions,
+    this.compactActions,
+    this.flat = true,
   });
 
   final bool desktop;
@@ -22,6 +30,20 @@ class ChatPageHeader extends StatelessWidget {
   final VoidCallback onBack;
   final Widget title;
   final List<Widget> actions;
+
+  /// Stands in for [actions] while the bar is too narrow for their labels.
+  final List<Widget>? compactActions;
+  final bool flat;
+
+  /// The height of the flat bar, at the default text size.
+  static const double barHeight = 56;
+
+  /// Below this the labels would leave the character no room.
+  static const double _labelledActionsWidth = 560;
+
+  /// Below this the bar is only passing through, while the desktop sidebars on
+  /// either side of it slide to a new width.
+  static const double _actionsWidth = 190;
 
   Widget _pill(String id, {VoidCallback? onTap, required Widget child}) {
     const radius = 20.0;
@@ -36,27 +58,93 @@ class ChatPageHeader extends StatelessWidget {
         : surface;
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final back = Tooltip(
-      message: MaterialLocalizations.of(context).backButtonTooltip,
-      child: desktop
-          ? IconButton(onPressed: onBack, icon: const Icon(Icons.arrow_back))
-          : _pill(
-              'chat-back',
-              onTap: onBack,
-              child: const SizedBox.square(
-                dimension: 40,
-                child: Icon(Icons.arrow_back_ios_new_rounded, size: 16),
+  Widget _bar(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: context.surfaces.canvas,
+        border: Border(
+          bottom: BorderSide(color: context.surfaces.hairlineBorder),
+        ),
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: SafeArea(
+          bottom: false,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: barHeight),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+              child: LayoutBuilder(
+                builder: (context, constraints) => Row(
+                  children: [
+                    IconButton(
+                      onPressed: onBack,
+                      tooltip: MaterialLocalizations.of(
+                        context,
+                      ).backButtonTooltip,
+                      color: context.cs.onSurface,
+                      icon: const Icon(Icons.arrow_back_rounded),
+                    ),
+                    Expanded(child: title),
+                    if (constraints.maxWidth >= _actionsWidth) ...[
+                      if (desktop) const SizedBox(width: 8),
+                      ...constraints.maxWidth < _labelledActionsWidth
+                          ? compactActions ?? actions
+                          : actions,
+                      if (desktop) const SizedBox(width: 4),
+                    ],
+                  ],
+                ),
               ),
             ),
+          ),
+        ),
+      ),
     );
-    final row = Row(
-      children: [
-        Expanded(child: title),
-        ...actions,
-      ],
+  }
+
+  Widget _pills(BuildContext context) {
+    return SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+        child: Row(
+          children: [
+            Tooltip(
+              message: MaterialLocalizations.of(context).backButtonTooltip,
+              child: _pill(
+                'chat-back',
+                onTap: onBack,
+                child: const SizedBox.square(
+                  dimension: 40,
+                  child: Icon(Icons.arrow_back_ios_new_rounded, size: 16),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _pill(
+                'chat-header',
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.only(start: 5),
+                  child: Row(
+                    children: [
+                      Expanded(child: title),
+                    if (desktop) const SizedBox(width: 8),
+                      ...actions,
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : kGlazeHeaderHideDuration;
@@ -75,53 +163,7 @@ class ChatPageHeader extends StatelessWidget {
               opacity: hidden ? 0 : 1,
               duration: duration,
               curve: kGlazeHeaderHideCurve,
-              child: SafeArea(
-                bottom: false,
-                child: desktop
-                    ? DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: context.surfaces.canvas,
-                          border: Border(
-                            bottom: BorderSide(
-                              color: context.surfaces.hairlineBorder,
-                            ),
-                          ),
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          child: Row(
-                            children: [
-                              back,
-                              const SizedBox(width: 8),
-                              Expanded(child: row),
-                            ],
-                          ),
-                        ),
-                      )
-                    : Padding(
-                        padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-                        child: Row(
-                          children: [
-                            back,
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: _pill(
-                                'chat-header',
-                                child: Padding(
-                                  padding: const EdgeInsetsDirectional.only(
-                                    start: 5,
-                                  ),
-                                  child: row,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-              ),
+              child: desktop || flat ? _bar(context) : _pills(context),
             ),
           ),
         ),

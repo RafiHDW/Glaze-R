@@ -13,6 +13,16 @@ const double kMagicDrawerRowHeight = 52;
 /// opening it shrinks the list down to the strip.
 const double _kRowIconInset = 18;
 
+/// Below this a row is only passing through: the desktop sidebar is sliding
+/// open or shut, and there is no room for a label beside the icon yet.
+const double _kRowLabelMinWidth = 88;
+
+/// The ink a drawer card's marks, tints and rules are mixed from.
+Color magicDrawerInk(BuildContext context) =>
+    Theme.of(context).brightness == Brightness.dark
+    ? Colors.white
+    : context.cs.onSurface;
+
 /// Width of the accent along a row's left edge in edit mode.
 const double _kEditAccentWidth = 2;
 
@@ -75,9 +85,10 @@ class _MagicDrawerListRowState extends State<MagicDrawerListRow> {
   @override
   Widget build(BuildContext context) {
     final status = widget.status;
+    final ink = magicDrawerInk(context);
     final tint = widget.hovered
         ? context.cs.primary.withValues(alpha: 0.12)
-        : Colors.white.withValues(
+        : ink.withValues(
             alpha: _pressed
                 ? 0.08
                 : _pointerOver
@@ -119,68 +130,68 @@ class _MagicDrawerListRowState extends State<MagicDrawerListRow> {
                     ? context.cs.primary.withValues(alpha: 0.55)
                     : Colors.transparent,
               ),
-              bottom: BorderSide(color: Colors.white.withValues(alpha: 0.05)),
+              bottom: BorderSide(color: ink.withValues(alpha: 0.05)),
             ),
           ),
-          child: Row(
-            children: [
-              Container(
-                width: 28,
-                height: 28,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(
-                    alpha: widget.muted ? 0.05 : 0.1,
+          child: LayoutBuilder(
+            builder: (context, constraints) => Row(
+              children: [
+                Container(
+                  width: 28,
+                  height: 28,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: ink.withValues(alpha: widget.muted ? 0.05 : 0.1),
+                    borderRadius: BorderRadius.circular(8),
                   ),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: ActionGlyph(
-                  icon: widget.icon,
-                  glyph: widget.glyph,
-                  file: widget.iconFile,
-                  size: 18,
-                  color: Colors.white.withValues(
-                    alpha: widget.muted ? 0.6 : 0.8,
+                  child: ActionGlyph(
+                    icon: widget.icon,
+                    glyph: widget.glyph,
+                    file: widget.iconFile,
+                    size: 18,
+                    color: ink.withValues(alpha: widget.muted ? 0.6 : 0.8),
                   ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      widget.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: context.cs.onSurface,
-                        height: 1.2,
-                      ),
-                    ),
-                    if (status != null) ...[
-                      const SizedBox(height: 2),
-                      MagicStatusLine(
-                        text: status,
-                        icon: widget.statusIcon,
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: context.cs.onSurfaceVariant,
-                          height: 1.2,
+                if (constraints.maxWidth >= _kRowLabelMinWidth) ...[
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          widget.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: context.cs.onSurface,
+                            height: 1.2,
+                          ),
                         ),
-                      ),
-                    ],
+                        if (status != null) ...[
+                          const SizedBox(height: 2),
+                          MagicStatusLine(
+                            text: status,
+                            icon: widget.statusIcon,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: context.cs.onSurfaceVariant,
+                              height: 1.2,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  if (widget.trailing != null) ...[
+                    const SizedBox(width: 8),
+                    widget.trailing!,
                   ],
-                ),
-              ),
-              if (widget.trailing != null) ...[
-                const SizedBox(width: 8),
-                widget.trailing!,
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),
