@@ -144,6 +144,9 @@ into `assets/translations/`. **Until then the app shows raw key names.**
 3. Bug from before K8, in `cloud_sync/sync_provider.dart`:
    `notifySyncMessageGenerated` always uploads after 5 messages and ignores the
    number the user sets. It should read `service.autoSyncMessageCount`.
+4. `GlazeTabBar` (underline) gives every tab the same narrow width. At 320 wide
+   the Statistics tabs read "Char…" and "Gen…" although there is room beside
+   them. Sizing tabs by their label, or using the full width, would fix it.
 
 ## Existing tests that changed
 
@@ -173,7 +176,7 @@ against the row, not the name, because the dates sit under the name.
 ## Remaining work and pending edits
 
 None in C's files. What is left is A's: translations, the shell call, the
-permission settler, the two documents and the upload-count bug.
+permission settler, the two documents, the upload-count bug and the tab widths.
 
 ## Next action
 
