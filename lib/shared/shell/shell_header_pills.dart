@@ -27,6 +27,7 @@ class ShellHeaderPills extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (config.flat) return _FlatHeader(config: config);
     const pill = BorderRadius.all(Radius.circular(999));
     final title =
         config.titleWidget ??
@@ -112,6 +113,52 @@ class ShellHeaderPills extends StatelessWidget {
                 ),
               ),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+/// [ShellHeaderConfig.flat]: a plain app bar of the same height.
+class _FlatHeader extends StatelessWidget {
+  const _FlatHeader({required this.config});
+
+  final ShellHeaderConfig config;
+
+  @override
+  Widget build(BuildContext context) {
+    final title = config.title;
+    return SizedBox(
+      height: 56,
+      child: Row(
+        children: [
+          if (config.showBack)
+            IconButton(
+              tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+              onPressed:
+                  config.onBack ?? () => Navigator.of(context).maybePop(),
+              icon: const Icon(Icons.arrow_back_rounded),
+            ),
+          Expanded(
+            child:
+                config.titleWidget ??
+                (title == null
+                    ? const SizedBox.shrink()
+                    : tappableHeaderTitle(
+                        onTap: config.onTitleTap,
+                        child: Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: context.cs.onSurface,
+                            fontSize: 22,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      )),
+          ),
+          ...?config.actions,
         ],
       ),
     );

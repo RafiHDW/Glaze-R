@@ -36,6 +36,11 @@ class ShellHeaderConfig {
   /// so the shell header does not float on top of them.
   final bool hidden;
 
+  /// Draws a plain app bar: a large title and bare icons on the page colour,
+  /// for a screen whose content starts right under it. The default wraps the
+  /// title and every action in a pill that floats over the content.
+  final bool flat;
+
   /// Called on a tap on the plain-text [title] (not on [titleWidget]).
   final VoidCallback? onTitleTap;
 
@@ -50,6 +55,7 @@ class ShellHeaderConfig {
     this.leading,
     this.below,
     this.hidden = false,
+    this.flat = false,
   });
 }
 

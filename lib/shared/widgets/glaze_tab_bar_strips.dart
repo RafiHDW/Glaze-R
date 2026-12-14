@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
@@ -313,6 +314,181 @@ class _UnderlineTab extends StatelessWidget {
           ),
         ));
       },
+    );
+  }
+}
+
+// ── Scrolling underline ──────────────────────────────────────────────────────
+
+/// Underlined tabs for a list the user can grow, such as folders. Labels keep
+/// their size and the strip scrolls, bringing the active tab into view.
+class ScrollingUnderlineTabStrip extends StatefulWidget {
+  final List<GlazeTabItem> tabs;
+  final int activeIndex;
+  final ValueChanged<int> onChanged;
+  final ValueChanged<int>? onTabMenu;
+
+  const ScrollingUnderlineTabStrip({
+    super.key,
+    required this.tabs,
+    required this.activeIndex,
+    required this.onChanged,
+    this.onTabMenu,
+  });
+
+  static const double height = 48;
+
+  @override
+  State<ScrollingUnderlineTabStrip> createState() =>
+      _ScrollingUnderlineTabStripState();
+}
+
+class _ScrollingUnderlineTabStripState
+    extends State<ScrollingUnderlineTabStrip> {
+  final _scroll = ScrollController();
+
+  /// One per tab, so a tab keeps its focus while the active one changes.
+  final _keys = <GlobalKey>[];
+
+  @override
+  void initState() {
+    super.initState();
+    _revealActiveTab();
+  }
+
+  @override
+  void didUpdateWidget(ScrollingUnderlineTabStrip oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.activeIndex != widget.activeIndex ||
+        oldWidget.tabs.length != widget.tabs.length) {
+      _revealActiveTab();
+    }
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _revealActiveTab() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || widget.activeIndex >= _keys.length) return;
+      final tab = _keys[widget.activeIndex].currentContext;
+      if (tab == null) return;
+      Scrollable.ensureVisible(
+        tab,
+        alignment: 0.5,
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 200),
+        curve: Curves.easeOutCubic,
+      );
+    });
+  }
+
+  /// A mouse wheel only turns vertically, which would leave the tabs past the
+  /// edge out of reach.
+  void _onPointerSignal(PointerSignalEvent event) {
+    if (event is! PointerScrollEvent || event.scrollDelta.dy == 0) return;
+    GestureBinding.instance.pointerSignalResolver.register(event, (_) {
+      final position = _scroll.position;
+      position.jumpTo(
+        (position.pixels + event.scrollDelta.dy).clamp(
+          position.minScrollExtent,
+          position.maxScrollExtent,
+        ),
+      );
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    while (_keys.length < widget.tabs.length) {
+      _keys.add(GlobalKey());
+    }
+    final onTabMenu = widget.onTabMenu;
+    return SizedBox(
+      height: ScrollingUnderlineTabStrip.height,
+      child: Listener(
+        onPointerSignal: _onPointerSignal,
+        child: SingleChildScrollView(
+          controller: _scroll,
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Row(
+            children: [
+              for (final (index, tab) in widget.tabs.indexed)
+                _ScrollingUnderlineTab(
+                  key: _keys[index],
+                  label: tab.label,
+                  active: index == widget.activeIndex,
+                  onTap: () => widget.onChanged(index),
+                  onMenu: onTabMenu == null ? null : () => onTabMenu(index),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ScrollingUnderlineTab extends StatelessWidget {
+  final String label;
+  final bool active;
+  final VoidCallback onTap;
+  final VoidCallback? onMenu;
+
+  const _ScrollingUnderlineTab({
+    super.key,
+    required this.label,
+    required this.active,
+    required this.onTap,
+    required this.onMenu,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = context.cs.primary;
+    return Semantics(
+      selected: active,
+      child: InkWell(
+        mouseCursor: SystemMouseCursors.click,
+        onTap: onTap,
+        onLongPress: onMenu,
+        onSecondaryTap: onMenu,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 64, maxWidth: 220),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                border: Border(
+                  bottom: BorderSide(
+                    color: active ? accent : Colors.transparent,
+                    width: 3,
+                  ),
+                ),
+              ),
+              child: Center(
+                widthFactor: 1,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: active ? accent : context.cs.onSurface,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

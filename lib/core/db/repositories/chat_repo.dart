@@ -90,6 +90,22 @@ class ChatRepo implements SyncChatStore {
     });
   }
 
+  /// When each character was last chatted with, aggregated from the small
+  /// session previews. Characters without a chat are absent.
+  Stream<Map<String, int>> watchLastChatAtByCharacter() {
+    final previews = _db.chatSessionPreviews;
+    final lastChatAt = previews.updatedAt.max();
+    final query = _db.selectOnly(previews)
+      ..addColumns([previews.characterId, lastChatAt])
+      ..groupBy([previews.characterId]);
+    return query.watch().map(
+      (rows) => {
+        for (final row in rows)
+          row.read(previews.characterId)!: row.read(lastChatAt)!,
+      },
+    );
+  }
+
   Future<List<ChatSession>> getAllSessions() async {
     final rows = await (_db.select(
       _db.chatSessions,

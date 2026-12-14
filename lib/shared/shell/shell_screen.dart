@@ -263,7 +263,12 @@ class _PersistentHeader extends ConsumerWidget {
       child: SafeArea(
         bottom: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+          padding: entry?.config.flat ?? false
+              ? EdgeInsetsDirectional.only(
+                  start: entry!.config.showBack ? 4 : 16,
+                  end: 4,
+                )
+              : const EdgeInsets.fromLTRB(16, 10, 16, 0),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -294,7 +299,7 @@ class _PersistentHeader extends ConsumerWidget {
           curve: Curves.easeOutCubic,
           child: Stack(
             children: [
-              if (entry != null && !entry.config.hidden)
+              if (entry != null && !entry.config.hidden && !entry.config.flat)
                 Positioned.fill(
                   child: IgnorePointer(
                     child: DecoratedBox(

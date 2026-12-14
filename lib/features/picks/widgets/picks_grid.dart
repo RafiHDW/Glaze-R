@@ -8,6 +8,8 @@ import '../../../shared/widgets/responsive_grid.dart';
 import '../../../core/state/character_provider.dart';
 import '../../../shared/theme/app_colors.dart';
 import '../../../shared/widgets/glaze_spinner.dart';
+import '../../../shared/theme/ui_scale.dart';
+import '../../character_list/widgets/character_cover.dart';
 import '../picks_models.dart';
 import '../picks_provider.dart';
 import 'picks_detail_launcher.dart';
@@ -121,6 +123,8 @@ class _PicksFolderView extends StatefulWidget {
 class _PicksFolderViewState extends State<_PicksFolderView> {
   List<String> _path = [];
 
+  static const _pathStorageId = 'picks-path';
+
   PicksFolder? get _currentFolder {
     if (_path.isEmpty) return null;
     PicksFolder? folder;
@@ -138,8 +142,30 @@ class _PicksFolderViewState extends State<_PicksFolderView> {
   @override
   void initState() {
     super.initState();
+    _path = _storedPath();
     WidgetsBinding.instance.addPostFrameCallback((_) => _notifyFolderChanged());
   }
+
+  /// The folder that was open when this view was last on screen: the library's
+  /// pager drops tabs that are swiped away.
+  List<String> _storedPath() {
+    final stored = PageStorage.maybeOf(
+      context,
+    )?.readState(context, identifier: _pathStorageId);
+    if (stored is! List<String>) return [];
+    var folders = widget.folders;
+    for (final id in stored) {
+      final folder = folders.where((f) => f.id == id).firstOrNull;
+      // The picks were updated and the folder is gone.
+      if (folder == null) return [];
+      folders = folder.subfolders;
+    }
+    return stored;
+  }
+
+  void _storePath() => PageStorage.maybeOf(
+    context,
+  )?.writeState(context, _path, identifier: _pathStorageId);
 
   void _notifyFolderChanged() {
     if (!mounted || widget.onFolderChanged == null) return;
@@ -160,11 +186,15 @@ class _PicksFolderViewState extends State<_PicksFolderView> {
 
   bool _isBackTransition = false;
 
+  PageStorageKey<String> get _scrollKey =>
+      PageStorageKey('picks/${_path.join('/')}');
+
   void _navigateInto(List<String> targetPath) {
     setState(() {
       _isBackTransition = false;
       _path = targetPath;
     });
+    _storePath();
     WidgetsBinding.instance.addPostFrameCallback((_) => _notifyFolderChanged());
   }
 
@@ -178,6 +208,7 @@ class _PicksFolderViewState extends State<_PicksFolderView> {
         _path = _path.sublist(0, _path.length - 1);
       }
     });
+    _storePath();
     WidgetsBinding.instance.addPostFrameCallback((_) => _notifyFolderChanged());
   }
 
@@ -243,7 +274,7 @@ class _PicksFolderViewState extends State<_PicksFolderView> {
       switchInCurve: Curves.easeOutCubic,
       switchOutCurve: Curves.easeInCubic,
       transitionBuilder: (child, animation) {
-        final isIncoming = child.key == ValueKey(_path.join('/'));
+        final isIncoming = child.key == _scrollKey;
 
         Offset beginOffset;
         if (_isBackTransition) {
@@ -267,7 +298,7 @@ class _PicksFolderViewState extends State<_PicksFolderView> {
         );
       },
       child: CustomScrollView(
-        key: ValueKey(_path.join('/')),
+        key: _scrollKey,
         slivers: [
           if (widget.topPadding > 0)
             SliverToBoxAdapter(child: SizedBox(height: widget.topPadding)),
@@ -287,15 +318,15 @@ class _PicksFolderViewState extends State<_PicksFolderView> {
             ),
           if (foldersToDisplay.isNotEmpty)
             SliverPadding(
-              padding: EdgeInsets.fromLTRB(16, _path.isEmpty ? 12 : 8, 16, 0),
+              padding: EdgeInsets.fromLTRB(12, _path.isEmpty ? 12 : 8, 12, 0),
               sliver: SliverLayoutBuilder(
                 builder: (context, constraints) => SliverGrid(
                   gridDelegate: ResponsiveGridDelegate(
                     availableWidth: constraints.crossAxisExtent,
                     minCellExtent: 180,
-                    mainAxisSpacing: 12,
-                    crossAxisSpacing: 12,
-                    childAspectRatio: 2 / 3.2,
+                    mainAxisSpacing: 10,
+                    crossAxisSpacing: 10,
+                    childAspectRatio: 2 / 3,
                   ),
                   delegate: SliverChildBuilderDelegate((context, index) {
                     final item = foldersToDisplay[index];
@@ -312,9 +343,9 @@ class _PicksFolderViewState extends State<_PicksFolderView> {
           if (charactersToDisplay.isNotEmpty)
             SliverPadding(
               padding: EdgeInsets.fromLTRB(
-                16,
-                foldersToDisplay.isNotEmpty ? 8 : 12,
-                16,
+                12,
+                foldersToDisplay.isNotEmpty ? 10 : 12,
+                12,
                 widget.bottomPadding,
               ),
               sliver: SliverLayoutBuilder(
@@ -322,9 +353,9 @@ class _PicksFolderViewState extends State<_PicksFolderView> {
                   gridDelegate: ResponsiveGridDelegate(
                     availableWidth: constraints.crossAxisExtent,
                     minCellExtent: 180,
-                    mainAxisSpacing: 12,
-                    crossAxisSpacing: 12,
-                    childAspectRatio: 2 / 3.2,
+                    mainAxisSpacing: 10,
+                    crossAxisSpacing: 10,
+                    childAspectRatio: 2 / 3,
                   ),
                   delegate: SliverChildBuilderDelegate((context, index) {
                     final item = charactersToDisplay[index];
@@ -415,7 +446,7 @@ class _FolderCardState extends State<_FolderCard> {
               ..scaleByDouble(scale, scale, 1.0, 1.0),
             transformAlignment: Alignment.center,
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: context.glazeBorderRadius(kCoverRadius),
               boxShadow: [
                 BoxShadow(
                   color: shadowColor,
@@ -425,7 +456,7 @@ class _FolderCardState extends State<_FolderCard> {
               ],
             ),
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: context.glazeBorderRadius(kCoverRadius),
               child: Stack(
                 fit: StackFit.expand,
                 children: [
@@ -455,20 +486,6 @@ class _FolderCardState extends State<_FolderCard> {
                     child: _FolderCardInfo(
                       folder: widget.folder,
                       curatorName: widget.curatorName,
-                    ),
-                  ),
-                  Positioned.fill(
-                    child: IgnorePointer(
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 300),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.05),
-                            width: 2,
-                          ),
-                        ),
-                      ),
                     ),
                   ),
                 ],
@@ -662,7 +679,7 @@ class _PicksCharacterCardState extends ConsumerState<_PicksCharacterCard> {
               ..scaleByDouble(scale, scale, 1.0, 1.0),
             transformAlignment: Alignment.center,
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: context.glazeBorderRadius(kCoverRadius),
               boxShadow: [
                 BoxShadow(
                   color: shadowColor,
@@ -672,7 +689,7 @@ class _PicksCharacterCardState extends ConsumerState<_PicksCharacterCard> {
               ],
             ),
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: context.glazeBorderRadius(kCoverRadius),
               child: Stack(
                 fit: StackFit.expand,
                 children: [
@@ -729,20 +746,6 @@ class _PicksCharacterCardState extends ConsumerState<_PicksCharacterCard> {
                         ),
                       ),
                     ),
-                  Positioned.fill(
-                    child: IgnorePointer(
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 300),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.05),
-                            width: 2,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
                 ],
               ),
             ),

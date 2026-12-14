@@ -4,9 +4,11 @@ import 'glaze_tab_bar_strips.dart';
 
 class GlazeTabItem {
   final String label;
-  final IconData icon;
 
-  const GlazeTabItem({required this.label, required this.icon});
+  /// Null only where the label says it all, as in a strip of folder names.
+  final IconData? icon;
+
+  const GlazeTabItem({required this.label, this.icon});
 }
 
 /// How a [GlazeTabBar] draws itself.
@@ -30,12 +32,22 @@ class GlazeTabBar extends StatelessWidget {
   final ValueChanged<int> onChanged;
   final GlazeTabBarStyle style;
 
+  /// Lets an [GlazeTabBarStyle.underline] strip scroll instead of squeezing
+  /// its labels, for a list of tabs the user can grow. The pill strip scrolls
+  /// on its own.
+  final bool scrollable;
+
+  /// Long press, or right-click, on a tab of a [scrollable] strip.
+  final ValueChanged<int>? onTabMenu;
+
   const GlazeTabBar({
     super.key,
     required this.tabs,
     required this.activeIndex,
     required this.onChanged,
     this.style = GlazeTabBarStyle.pill,
+    this.scrollable = false,
+    this.onTabMenu,
   });
 
   @override
@@ -45,6 +57,12 @@ class GlazeTabBar extends StatelessWidget {
         tabs: tabs,
         activeIndex: activeIndex,
         onChanged: onChanged,
+      ),
+      GlazeTabBarStyle.underline when scrollable => ScrollingUnderlineTabStrip(
+        tabs: tabs,
+        activeIndex: activeIndex,
+        onChanged: onChanged,
+        onTabMenu: onTabMenu,
       ),
       GlazeTabBarStyle.underline => UnderlineTabStrip(
         tabs: tabs,

@@ -48,3 +48,15 @@ abstract class Character with _$Character {
   factory Character.fromJson(Map<String, dynamic> json) =>
       _$CharacterFromJson(json);
 }
+
+String characterDisplayName(Character character) {
+  final displayName = character.displayName?.trim();
+  return displayName != null && displayName.isNotEmpty
+      ? displayName
+      : character.name;
+}
+
+/// Legacy rows have no group id and are a group of their own.
+String characterGroupId(Character character) => character.variantGroupId.isEmpty
+    ? character.id
+    : character.variantGroupId;

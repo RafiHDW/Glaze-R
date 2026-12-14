@@ -51,16 +51,13 @@ class CharacterRepo implements SyncCharacterStore {
     CharacterSortField field,
     CharacterSortDir dir,
   ) {
-    if (field == CharacterSortField.lastChat) {
-      return _lastChatOrder(dir);
-    }
     final mode = dir == CharacterSortDir.asc
         ? OrderingMode.asc
         : OrderingMode.desc;
     final primaryExpr = switch (field) {
       CharacterSortField.name => _db.characters.name,
       CharacterSortField.date => _db.characters.createdAt,
-      CharacterSortField.lastChat => _db.characters.createdAt,
+      CharacterSortField.lastChat => throw StateError('See _lastChatPage'),
     };
     return [
       ($CharactersTable t) => OrderingTerm(expression: primaryExpr, mode: mode),
@@ -69,39 +66,58 @@ class CharacterRepo implements SyncCharacterStore {
     ];
   }
 
-  Expression<int> _lastChatAtColumn() {
-    return _db.chatSessions.updatedAt.max();
+  /// One page ordered by the group's latest chat, whichever variation it was
+  /// with. Reads the small session previews, not the chat blobs, and folds them
+  /// per group first, so the page query joins one row per group. Never-chatted groups go last in both directions.
+  JoinedSelectStatement<HasResultSet, dynamic> _lastChatPage({
+    required int limit,
+    required int offset,
+    required CharacterSortDir dir,
+    required bool includeHidden,
+  }) {
+    final member = _db.alias(_db.characters, 'member');
+    final groupKey = _groupKey(member);
+    final chatAt = _db.chatSessionPreviews.updatedAt.max();
+    final lastChats = Subquery(
+      _db.selectOnly(_db.chatSessionPreviews).join([
+        innerJoin(
+          member,
+          member.charId.equalsExp(_db.chatSessionPreviews.characterId),
+          useColumns: false,
+        ),
+      ])
+        ..addColumns([groupKey, chatAt])
+        ..groupBy([groupKey]),
+      'last_chats',
+    );
+    final lastChatAt = lastChats.ref(chatAt);
+    return _db.select(_db.characters).join([
+      leftOuterJoin(
+        lastChats,
+        lastChats.ref(groupKey).equalsExp(_groupKey(_db.characters)),
+        useColumns: false,
+      ),
+    ])
+      ..where(_listPredicate(includeHidden))
+      ..orderBy([
+        OrderingTerm.asc(lastChatAt.isNull()),
+        OrderingTerm(
+          expression: lastChatAt,
+          mode: dir == CharacterSortDir.asc
+              ? OrderingMode.asc
+              : OrderingMode.desc,
+        ),
+        OrderingTerm.asc(_db.characters.charId),
+      ])
+      ..limit(limit, offset: offset);
   }
 
-  List<OrderClauseGenerator<$CharactersTable>> _lastChatOrder(
-    CharacterSortDir dir,
-  ) {
-    final mode = dir == CharacterSortDir.asc
-        ? OrderingMode.asc
-        : OrderingMode.desc;
-    final nullExpr = _lastChatAtColumn().isNull();
-    final chatExpr = _lastChatAtColumn();
-    return [
-      ($CharactersTable t) =>
-          OrderingTerm(expression: nullExpr, mode: OrderingMode.asc),
-      ($CharactersTable t) => OrderingTerm(expression: chatExpr, mode: mode),
-      ($CharactersTable t) =>
-          OrderingTerm(expression: t.charId, mode: OrderingMode.asc),
-    ];
-  }
-
-  List<OrderingTerm> _lastChatOrderTerms(CharacterSortDir dir) {
-    final mode = dir == CharacterSortDir.asc
-        ? OrderingMode.asc
-        : OrderingMode.desc;
-    final nullExpr = _lastChatAtColumn().isNull();
-    final chatExpr = _lastChatAtColumn();
-    return [
-      OrderingTerm(expression: nullExpr, mode: OrderingMode.asc),
-      OrderingTerm(expression: chatExpr, mode: mode),
-      OrderingTerm(expression: _db.characters.charId, mode: OrderingMode.asc),
-    ];
-  }
+  /// A row's group id. Legacy rows with none are a group of their own.
+  Expression<String> _groupKey($CharactersTable t) =>
+      CaseWhenExpression<String>(
+        cases: [CaseWhen(t.variantGroupId.equals(''), then: t.charId)],
+        orElse: t.variantGroupId,
+      );
 
   @override
   Future<List<Character>> getAll() async {
@@ -135,21 +151,12 @@ class CharacterRepo implements SyncCharacterStore {
     bool includeHidden = false,
   }) async {
     if (sort == CharacterSortField.lastChat) {
-      final rows =
-          await (_db.select(_db.characters).join([
-                  leftOuterJoin(
-                    _db.chatSessions,
-                    _db.chatSessions.characterId.equalsExp(
-                      _db.characters.charId,
-                    ),
-                  ),
-                ])
-                ..where(_listPredicate(includeHidden))
-                ..addColumns([_lastChatAtColumn()])
-                ..groupBy([_db.characters.charId])
-                ..orderBy(_lastChatOrderTerms(dir))
-                ..limit(limit, offset: offset))
-              .get();
+      final rows = await _lastChatPage(
+        limit: limit,
+        offset: offset,
+        dir: dir,
+        includeHidden: includeHidden,
+      ).get();
       return rows.map((r) => _toModel(r.readTable(_db.characters))).toList();
     }
     final rows =
@@ -169,17 +176,12 @@ class CharacterRepo implements SyncCharacterStore {
     bool includeHidden = false,
   }) {
     if (sort == CharacterSortField.lastChat) {
-      return (_db.select(_db.characters).join([
-              leftOuterJoin(
-                _db.chatSessions,
-                _db.chatSessions.characterId.equalsExp(_db.characters.charId),
-              ),
-            ])
-            ..where(_listPredicate(includeHidden))
-            ..addColumns([_lastChatAtColumn()])
-            ..groupBy([_db.characters.charId])
-            ..orderBy(_lastChatOrderTerms(dir))
-            ..limit(limit, offset: offset))
+      return _lastChatPage(
+            limit: limit,
+            offset: offset,
+            dir: dir,
+            includeHidden: includeHidden,
+          )
           .watch()
           .map(
             (rows) =>
