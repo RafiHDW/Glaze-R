@@ -65,6 +65,28 @@ void main() {
       }
     });
 
+    test('the u flag lets \\p{…} classes compile', () {
+      const key = r'/\p{Lu}\p{Ll}+ово/u';
+      expect(parseRegexKey(key)!.unicode, isTrue);
+      expect(
+        glazeCheckMatch(key, 'Приехали в Иваново.', true, WholeWordMode.no),
+        isTrue,
+      );
+      expect(
+        glazeCheckMatch(key, 'никакого города', true, WholeWordMode.no),
+        isFalse,
+      );
+    });
+
+    test('property escapes stay inactive without u', () {
+      const key = r'/\p{Lu}\p{Ll}+ово/';
+      expect(parseRegexKey(key)!.unicode, isFalse);
+      expect(
+        glazeCheckMatch(key, 'Приехали в Иваново.', true, WholeWordMode.no),
+        isFalse,
+      );
+    });
+
     test('the i flag overrides a case-sensitive entry', () {
       expect(
         glazeCheckMatch('/kenta/i', 'Kenta', true, WholeWordMode.no),

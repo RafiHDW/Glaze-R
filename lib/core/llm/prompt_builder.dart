@@ -59,6 +59,11 @@ const _stToInternalBlockId = <String, String>{
   'chatHistory': 'chat_history',
 };
 
+/// How many times the history cutoff and the memory block are fitted to each
+/// other before the prompt settles on the last fit (see `_buildPromptOnce`).
+/// Each step can only narrow the window, so a handful is plenty in practice.
+const _maxMemoryWindowSteps = 6;
+
 String normalizeBlockId(String blockId) {
   return _stToInternalBlockId[blockId] ?? blockId;
 }
@@ -889,24 +894,21 @@ PromptResult _assembleMessages({
   );
   var historyOnly = messages.where((m) => m.isHistory).toList();
 
-  // Pre-account for memory tokens so the initial history cutoff matches
-  // the post-memory-injection cutoff. Without this, the first calculate()
-  // uses memoryTokens=0, producing a wider visible window than the final
-  // breakdown — messages in that "phantom zone" get excluded from memory
-  // (sourceWindowExclusion) yet also dropped from history, so the model
-  // sees neither. Reserve the packed content including expanded temporal
-  // headers; the body-only selection cost undercounts that envelope.
+  // Start with all the turns that fit. Reserving every memory up front
+  // can evict the very turns that would have excluded those memories.
+  // Repack against each narrower window, including temporal headers.
   final requestClock = GameTimeState(
     time: payload.gameTime,
     date: payload.gameDate,
     day: int.tryParse(payload.gameDay ?? ''),
   );
-  final estimatedMemoryTokens = payload.memorySelection == null
+  int memoryTokensFor(Set<String> visibleMessageIds) =>
+      payload.memorySelection == null
       ? 0
       : const MemoryContextResolver()
             .resolve(
               selection: payload.memorySelection!,
-              visibleMessageIds: const {},
+              visibleMessageIds: visibleMessageIds,
               disableSourceWindowExclusion:
                   payload.disableSourceWindowExclusion,
               excerptingEnabled: payload.memoryExcerptingEnabled,
@@ -920,14 +922,32 @@ PromptResult _assembleMessages({
             .excerptSelection
             .totalTokens;
 
-  var breakdown = calculator.calculate(
+  TokenBreakdown calculateWithMemory(int memoryTokens) => calculator.calculate(
     staticBlocks: attributionBlocks,
     historyMessages: historyOnly,
     lorebookReserveTokens: lorebookReserve,
     macroTokens: macroTokens,
     vectorLoreTokens: vectorLoreTokens,
-    memoryTokens: estimatedMemoryTokens,
+    memoryTokens: memoryTokens,
   );
+
+  var estimatedMemoryTokens = 0;
+  var breakdown = calculateWithMemory(0);
+  if (payload.memorySelection != null) {
+    // An explicit source window is independent of the history cutoff.
+    final explicitWindow = payload.sourceWindowVisibleMessageIds;
+    if (explicitWindow.isNotEmpty) {
+      estimatedMemoryTokens = memoryTokensFor(explicitWindow);
+      breakdown = calculateWithMemory(estimatedMemoryTokens);
+    } else {
+      for (var step = 0; step < _maxMemoryWindowSteps; step++) {
+        final tokens = memoryTokensFor(breakdown.visibleMessageIds);
+        if (tokens == estimatedMemoryTokens) break;
+        estimatedMemoryTokens = tokens;
+        breakdown = calculateWithMemory(tokens);
+      }
+    }
+  }
 
   // Inject <recalled_messages> after the first cutoff calculation so raw
   // message recall can exclude chunks whose source messages are already
@@ -951,14 +971,7 @@ PromptResult _assembleMessages({
       recalledMessagesContent,
     );
     historyOnly = messages.where((m) => m.isHistory).toList();
-    breakdown = calculator.calculate(
-      staticBlocks: attributionBlocks,
-      historyMessages: historyOnly,
-      lorebookReserveTokens: lorebookReserve,
-      macroTokens: macroTokens,
-      vectorLoreTokens: vectorLoreTokens,
-      memoryTokens: estimatedMemoryTokens,
-    );
+    breakdown = calculateWithMemory(estimatedMemoryTokens);
   }
   var finalMemorySelection = payload.memorySelection;
   MemoryExcerptSelection? finalExcerptSelection;
@@ -979,11 +992,7 @@ PromptResult _assembleMessages({
       calculator: calculator,
       lorebookReserve: lorebookReserve,
       vectorLoreTokens: vectorLoreTokens,
-      gameTime: GameTimeState(
-        time: payload.gameTime,
-        date: payload.gameDate,
-        day: int.tryParse(payload.gameDay ?? ''),
-      ),
+      gameTime: requestClock,
     );
     breakdown = result.breakdown;
     finalMemorySelection = result.finalMemorySelection;
