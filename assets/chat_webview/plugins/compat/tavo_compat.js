@@ -495,7 +495,9 @@
     if (!APP_EVENT.test(type)) return GP.on(type, handler);
     return GP.on(EVENT_IN[type] || type, wrapEvent(handler, type === 'chat:changed' ? 'chat:updated' : null));
   }
-  var APP_EVENT = /^(input:(beforeSend|afterSend)|send:(before|after)|generation:|chat:|message:)/;
+  // The names the SDK itself delivers as app events, no more: `generation:foo`
+  // is the plugin's own event, and wrapping it would lose its payload again.
+  var APP_EVENT = /^(?:(?:input:(?:beforeSend|afterSend)|send:(?:before|after)|generation:(?:prepare|success|error|cancelled))$|chat:|message:)/;
 
   var pluginNs = {
     pluginId: GP.id,
