@@ -86,6 +86,11 @@ class _RegexSheetState extends ConsumerState<RegexSheet> {
   /// selecting.
   final Set<String> _selected = {};
 
+  final _searchCtrl = TextEditingController();
+  final _searchFocus = FocusNode();
+  bool _searchExpanded = false;
+  String _searchQuery = '';
+
   @override
   void initState() {
     super.initState();
@@ -109,6 +114,8 @@ class _RegexSheetState extends ConsumerState<RegexSheet> {
 
   @override
   void dispose() {
+    _searchCtrl.dispose();
+    _searchFocus.dispose();
     _saveTimer?.cancel();
     super.dispose();
   }
@@ -170,17 +177,62 @@ class _RegexSheetState extends ConsumerState<RegexSheet> {
     }
   }
 
-  /// Header / gesture back: leaves the editor, then the selection, then an open
-  /// folder, and only then closes the sheet.
+  void _openSearch() {
+    setState(() => _searchExpanded = true);
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _searchFocus.requestFocus(),
+    );
+  }
+
+  void _closeSearch() {
+    _searchCtrl.clear();
+    setState(() {
+      _searchExpanded = false;
+      _searchQuery = '';
+    });
+  }
+
+  bool _matchesSearch(PresetRegex script) {
+    final q = _searchQuery.trim().toLowerCase();
+    if (q.isEmpty) return true;
+    return script.name.toLowerCase().contains(q) ||
+        script.regex.toLowerCase().contains(q) ||
+        script.replacement.toLowerCase().contains(q);
+  }
+
+  Widget _buildSearchField() {
+    return TextField(
+      controller: _searchCtrl,
+      focusNode: _searchFocus,
+      autofocus: true,
+      onChanged: (v) => setState(() => _searchQuery = v),
+      textInputAction: TextInputAction.search,
+      cursorColor: context.cs.primary,
+      style: TextStyle(color: context.cs.onSurface, fontSize: 16),
+      decoration: InputDecoration(
+        isDense: true,
+        border: InputBorder.none,
+        hintText: 'action_search'.tr(),
+        hintStyle: TextStyle(color: context.cs.onSurfaceVariant, fontSize: 16),
+      ),
+    );
+  }
+
+  /// Header / gesture back: leaves the editor, then the selection, then search,
+  /// then an open folder, and only then closes the sheet.
   void _handleBack() {
     if (_view == 'edit') {
       _goBack();
       return;
     }
-    // Selection and the folder view are both "inner" states: back leaves them
-    // before it leaves the sheet.
+    // Selection, search and the folder view are all "inner" states: back leaves
+    // them before it leaves the sheet.
     if (_selected.isNotEmpty) {
       _clearSelection();
+      return;
+    }
+    if (_searchExpanded) {
+      _closeSearch();
       return;
     }
     if (_area != null) {
@@ -387,14 +439,45 @@ class _RegexSheetState extends ConsumerState<RegexSheet> {
           },
         ),
         BottomSheetItem(
-          icon: Icons.delete_outline,
-          iconColor: const Color(0xFFFF4444),
+          icon: Icons.delete_outline_rounded,
           label: 'action_delete_msg'.tr(),
           isDestructive: true,
           onTap: () {
             Navigator.of(context, rootNavigator: true).pop();
-            _deleteScript(script, isPreset, isStudio: isStudio);
+            _confirmDeleteSingle(context, script, isPreset, isStudio: isStudio);
           },
+        ),
+      ],
+    );
+  }
+
+  void _confirmDeleteSingle(
+    BuildContext context,
+    PresetRegex script,
+    bool isPreset, {
+    bool isStudio = false,
+  }) {
+    GlazeBottomSheet.show<void>(
+      context,
+      title: 'action_delete'.tr(),
+      bigInfo: BottomSheetBigInfo(
+        icon: Icons.delete_outline,
+        description: 'regex_delete_many_confirm'.plural(1),
+      ),
+      items: [
+        BottomSheetItem(
+          label: 'btn_delete'.tr(),
+          isDestructive: true,
+          centered: true,
+          onTap: () async {
+            Navigator.of(context, rootNavigator: true).pop();
+            await _deleteScript(script, isPreset, isStudio: isStudio);
+          },
+        ),
+        BottomSheetItem(
+          label: 'btn_cancel'.tr(),
+          centered: true,
+          onTap: () => Navigator.of(context, rootNavigator: true).pop(),
         ),
       ],
     );
@@ -830,8 +913,22 @@ class _RegexSheetState extends ConsumerState<RegexSheet> {
 
     return GlazeListScreen(
       startExpanded: widget.startExpanded,
-      title: isEdit ? 'regex_editor'.tr() : _levelTitle(activePreset),
-      showBack: isEdit || widget.startExpanded || _area != null,
+      title: isEdit
+          ? 'regex_editor'.tr()
+          : (_searchExpanded ? null : _levelTitle(activePreset)),
+      titleWidget: !isEdit && _searchExpanded ? _buildSearchField() : null,
+      showBack: isEdit || widget.startExpanded || _area != null || _searchExpanded,
+      actions: [
+        if (!isEdit)
+          SheetViewAction(
+            icon: Icon(
+              _searchExpanded ? Icons.close_rounded : Icons.search,
+              size: 20,
+            ),
+            tooltip: (_searchExpanded ? 'btn_close' : 'action_search').tr(),
+            onPressed: _searchExpanded ? _closeSearch : _openSearch,
+          ),
+      ],
       addLabel: 'action_add_script'.tr(),
       onAdd: () => _showAddMenu(context),
       editing: isEdit,
@@ -849,12 +946,14 @@ class _RegexSheetState extends ConsumerState<RegexSheet> {
             )
           : null,
       // A back gesture unwinds the same chain the header's back button walks —
-      // leave the editor, drop the selection, step out of the folder — and only
-      // closes the sheet once none of those is left.
-      canPop: !isEdit && _area == null && !selecting,
+      // leave the editor, drop the selection, close search, step out of the
+      // folder — and only closes the sheet once none of those is left.
+      canPop: !isEdit && _area == null && !selecting && !_searchExpanded,
       onBack: _handleBack,
       body: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 280),
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 280),
         transitionBuilder: _buildTransition,
         child: isEdit && _activeScript != null
             ? _RegexEditView(
@@ -1083,12 +1182,15 @@ class _RegexSheetState extends ConsumerState<RegexSheet> {
         runOrder = [for (final r in preset.regexes) r.id];
     }
 
-    final visible = scripts.where(_filters.matches).toList();
+    final searching = _searchQuery.trim().isNotEmpty;
+    final visible = scripts
+        .where((r) => _filters.matches(r) && _matchesSearch(r))
+        .toList();
     final visibleIds = [for (final r in visible) r.id];
     final selecting = _selected.isNotEmpty;
     // A handle only means something with something to drag past, and not
-    // while the rows are being picked.
-    final draggable = !selecting && visible.length > 1;
+    // while the rows are being picked or filtered by search.
+    final draggable = !selecting && !searching && visible.length > 1;
 
     return KeyedSubtree(
       key: const ValueKey('regex-list'),
@@ -1445,7 +1547,8 @@ class _RegexSheetState extends ConsumerState<RegexSheet> {
     final scope = _area ?? _RegexScope.global;
     return [
       for (final r in _scriptsForTarget(scope))
-        if (_filters.matches(r)) _selectionKey(scope, r.id),
+        if (_filters.matches(r) && _matchesSearch(r))
+          _selectionKey(scope, r.id),
     ];
   }
 
