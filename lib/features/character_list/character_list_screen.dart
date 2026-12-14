@@ -21,6 +21,7 @@ import '../catalog/third_party_providers_provider.dart';
 import '../picks/widgets/picks_grid.dart';
 import 'character_actions.dart';
 import 'character_add_sheet.dart';
+import 'character_detail_launcher.dart';
 import 'character_file_import_helper.dart';
 import 'character_selection_provider.dart';
 import 'character_sort.dart';

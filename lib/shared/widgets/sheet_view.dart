@@ -89,6 +89,9 @@ class SheetView extends ConsumerStatefulWidget {
   final bool centerContent;
   final bool showRouteBackground;
   final int? shellBranchIndex;
+
+  /// Whether a blurred, tinted strip backs the pinned header. Set it to false
+  /// for a body that draws its own top bar over art running up to the edge.
   final bool enableHeaderBlur;
 
   /// Whether a system/gesture back may dismiss the sheet outright.
@@ -1263,7 +1266,7 @@ class _SheetViewState extends ConsumerState<SheetView>
       enabled: widget.enableHeaderBlur && _hasHeader && !disableHeaderBlur,
       height: _hasHeader ? _headerH + 8 : 0,
       sigma: 24,
-      tintColor: _hasHeader
+      tintColor: widget.enableHeaderBlur && _hasHeader
           ? _headerScrimColor(context).withValues(alpha: 0.88)
           : null,
       child: _buildScrollConfig(context, bottomInset, isKeyboardOpen),

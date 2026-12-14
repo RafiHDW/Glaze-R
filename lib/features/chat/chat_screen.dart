@@ -47,7 +47,7 @@ import '../../shared/widgets/glaze_error_dialog.dart';
 import '../../shared/widgets/glaze_toast.dart';
 import '../../shared/widgets/banner_crop_sheet.dart';
 import '../../shared/widgets/image_viewer.dart';
-import '../character_list/character_detail_screen.dart';
+import '../character_list/character_detail_launcher.dart';
 import '../personas/persona_list_provider.dart';
 import '../personas/persona_list_screen.dart';
 import '../presets/preset_editor_screen.dart';
@@ -736,13 +736,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
   /// user picks an action inside it (edit / gallery / open chat), which we
   /// forward to GoRouter.
   Future<void> _showCharacterCard(String charId) async {
-    final navTarget = await showGlazeSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      useRootNavigator: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => CharacterDetailScreen(charId: charId),
-    );
+    final navTarget = await showCharacterDetailSheet(context, charId);
     if (!mounted || navTarget == null || navTarget.isEmpty) return;
     context.go(navTarget);
   }

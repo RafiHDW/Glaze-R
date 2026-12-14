@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:glaze_flutter/core/db/app_db.dart';
@@ -58,7 +59,10 @@ class LibraryFixture {
 
   LibraryFixture._(this.tester, this.db, this.container);
 
-  static LibraryFixture create(WidgetTester tester) {
+  static LibraryFixture create(
+    WidgetTester tester, {
+    List<Override> overrides = const [],
+  }) {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
     final router = buildRouter(GlobalKey<NavigatorState>());
     final container = ProviderContainer(
@@ -66,6 +70,7 @@ class LibraryFixture {
         appDbProvider.overrideWithValue(db),
         routerProvider.overrideWithValue(router),
         picksIndexProvider.overrideWith((ref) => _picks),
+        ...overrides,
       ],
     );
     addTearDown(() async {
@@ -112,6 +117,35 @@ class LibraryFixture {
           characterId: characterId,
           sessionIndex: 0,
           updatedAt: at,
+        ),
+      );
+
+  /// A chat stored under the id the app would give it. [at] is in milliseconds.
+  Future<void> session(
+    String characterId,
+    int index, {
+    required int at,
+    String? name,
+    String message = 'Hello',
+    int messages = 1,
+  }) => container
+      .read(chatRepoProvider)
+      .put(
+        ChatSession(
+          id: '${characterId}_$index',
+          characterId: characterId,
+          sessionIndex: index,
+          updatedAt: at ~/ 1000,
+          sessionVars: {'sessionName': ?name},
+          messages: [
+            for (var i = 0; i < messages; i++)
+              ChatMessage(
+                id: 'm$i',
+                role: i.isEven ? 'assistant' : 'user',
+                content: message,
+                timestamp: at - (messages - 1 - i) * 60000,
+              ),
+          ],
         ),
       );
 
