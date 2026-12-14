@@ -1,6 +1,6 @@
 # Glaze-R upstream implementation plan
 
-**U1, U2 and U3a are merged.** [Glaze-R #42](https://github.com/RafiHDW/Glaze-R/pull/42) landed at `1f5cd5cd`. Merge U3b before U4a, then U4b. K7 landed in [Glaze-R #33](https://github.com/RafiHDW/Glaze-R/pull/33) and [#34](https://github.com/RafiHDW/Glaze-R/pull/34). Pause K8 until U1–U4 are complete. K9 remains the Android and Windows release review.
+**U1, U2 and U3 are merged.** [Glaze-R #43](https://github.com/RafiHDW/Glaze-R/pull/43) landed at `3600b2f0`. Merge U4a ([Glaze-R #45](https://github.com/RafiHDW/Glaze-R/pull/45)) before U4b. K7 landed in [Glaze-R #33](https://github.com/RafiHDW/Glaze-R/pull/33) and [#34](https://github.com/RafiHDW/Glaze-R/pull/34). Pause K8 until U1–U4 are complete. K9 remains the Android and Windows release review.
 
 The [sync log](../UPSTREAM_SYNC.md) maps every source PR to its merged commit and fork status. Numbers below refer to hydall/Glaze unless labeled Glaze-R. Each checkbox is a proposed Glaze-R PR. Check it after confirming the merge. Keep the active branch and evidence in the handoff below.
 
@@ -33,7 +33,7 @@ The 15 Port rows applied together in a temporary index against `8e8d045d`. This 
 ### U3 · Prompt compatibility
 
 - [x] **U3a · #914 includes #911.** Port macro behavior without Studio dependencies. Test chat and global variable isolation, assignments, fallback operators, nesting, ordinary if and #if whitespace. Verify previews cannot repeat writes and existing presets still render.
-- [ ] **U3b · #912 after U3a.** Reconcile shared generation code. Test context roles, ordering after history, invalid positions, limits, denied capabilities and disabled plugins. Check final payload and inspector against U1b budgets. Replace removed extension test fixtures with focused plugin tests.
+- [x] **U3b · #912 after U3a.** Reconcile shared generation code. Test context roles, ordering after history, invalid positions, limits, denied capabilities and disabled plugins. Check final payload and inspector against U1b budgets. Replace removed extension test fixtures with focused plugin tests.
 
 ### U4 · Sync and character names
 
@@ -62,7 +62,7 @@ Update this block at meaningful checkpoints, especially before switching tools. 
 - Adapted [pusyagirrrl's #912](https://github.com/hydall/Glaze/pull/912) at `839c0f7f`. Each successful handler gets eight contexts. Recheck generation permission, page ownership and chat lifetime. Use request-local depth-zero blocks even for empty history and preset-free requests.
 - Changed `plugin_sdk.js`, `plugin_host.js`, `plugin_hooks.dart`, `plugin_chat_runtime.dart`, `prompt_build_providers.dart`, `stream_generation_service.dart`, `prompt_payload_builder.dart`, `fallback_prompt_builder.dart`, `plugin_chat_runtime_test.dart`, `plugin_prompt_context_test.dart`, `memory_history_window_fit_test.dart`, `plugin_add_context.spec.js`, ARCHITECTURE and both trackers.
 - 175 focused Flutter tests and three focused Chromium tests passed. Analysis passed with 17 existing findings. Windows reproduced the two backup teardown locks on unchanged `1f5cd5cd` and the branch. The memory draft hint missed its translation during the full run and passed separately on base. See [#43](https://github.com/RafiHDW/Glaze-R/pull/43) for final local results and [checks](https://github.com/RafiHDW/Glaze-R/pull/43/checks) for CI. No dependency blockers. Physical Android, interactive Windows and live model calls untested. Hot restart after changing WebView assets.
-- Next action is to verify the final U3b head and checks against fresh main before squash merge. Reconcile the checkbox and sync log in the next batch after confirming the merge SHA on main.
+- Status: Merged in [Glaze-R #43](https://github.com/RafiHDW/Glaze-R/pull/43) at `3600b2f0` on `origin/main`.
 
 ### U2a handoff · Codex
 
@@ -146,13 +146,13 @@ U1a merged in [Glaze-R #36](https://github.com/RafiHDW/Glaze-R/pull/36) at `3ab9
 | Field | Current state |
 |---|---|
 | Batch and owner | U4a only · Claude Code |
-| Branch, worktree, base and PR | `feat/u4a-usage-sync` · `Glaze-R-worktrees/u4a-usage-sync` · base `1f5cd5cd` (#42) · [Glaze-R #45](https://github.com/RafiHDW/Glaze-R/pull/45) |
+| Branch, worktree, base and PR | `feat/u4a-usage-sync` · `Glaze-R-worktrees/u4a-usage-sync` · base `1f5cd5cd` (#42), then merged `3600b2f0` (#43, U3b) · [Glaze-R #45](https://github.com/RafiHDW/Glaze-R/pull/45) |
 | Changed files | `lib/core/services/{usage_stats_ledger,model_usage_service}.dart`, `lib/core/services/backup/{backup_exporter,flutter_backup_importer}.dart`, `lib/features/chat/widgets/{chat_stats_sheet,chat_stats_device_picker,session_lifecycle_tracker}.dart`, `lib/features/cloud_sync/sync_models.dart`, `lib/features/cloud_sync/services/{sync_engine,sync_manifest}.dart`, `lib/features/cloud_sync/services/gdrive/{gdrive_files,gdrive_folders}.dart`, `assets/translations/{en,ru}.json`, `docs/ARCHITECTURE.md`, both trackers, `test/{usage_stats_ledger,sync_lifecycle,backup_importer,gdrive_lookup,chat_stats_device_picker}_test.dart` |
 | Completed and adaptations | Cherry-picked #904 (`6d8c74f6`) with `-x -m 1`, without the removed `info_block` case. Manifest 15 → 16. Fork changes: the cloud counters are read unless the local ones match, also when the manifest does not list them; an unreadable file stops the sync; a failed Google Drive lookup is an error, not a missing file; a `.glz` backup is merged into the slot of its device; the picker uses the UI kit and numbers repeated names by device id. |
-| Local verification | flutter analyze with CI flags: 17 nonfatal findings, as on the base. Full flutter test on the Windows host: 5,160 passed, 94 skipped, 2 failed, both the known backup_secrets_test teardown locks (errno 32), reproduced on unmodified `1f5cd5cd`. WebView suite: 381 passed. git diff --check passed. |
+| Local verification | With U3b merged in, flutter analyze with CI flags: 17 nonfatal findings, as on the base. Full flutter test on the Windows host: 5,168 passed, 94 skipped, 2 failed, both the known backup_secrets_test teardown locks (errno 32), reproduced on unmodified `1f5cd5cd`. WebView suite: 384 passed. git diff --check passed. |
 | CI | [Latest checks](https://github.com/RafiHDW/Glaze-R/pull/45/checks) |
 | Device checks | Outstanding: Android phone, interactive Windows app, and a real Dropbox or Google Drive account with two devices. |
-| Blocker | U3b, [Glaze-R #43](https://github.com/RafiHDW/Glaze-R/pull/43) (`codex/u3b-plugin-context`), is not merged. |
-| Next action | When #43 is MERGED and its merge commit is on origin/main, merge origin/main into the branch, reconcile U3b here and in the sync log, rerun the checks, then mark #45 ready and squash-merge on green CI. |
+| Blocker | None. U3b (#43) is MERGED and `3600b2f0` is on origin/main. |
+| Next action | Check #45 on origin/main. If open, require green checks on its last push and a current base before the squash merge. Reconcile the U4a checkbox and sync row in the next batch. |
 
 When resuming, replace these values with the agent, branch, checkout location or worktree name, base SHA, PR link, changed files, pending edits, commands and outcomes, failures and one concrete next step. Keep machine-specific secrets out of the public record.
