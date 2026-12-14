@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:glaze_flutter/features/catalog/services/janitor_separate.dart';
 
@@ -284,6 +286,42 @@ void main() {
         'keywords',
       );
       expect(r.lorebookText, 'Shared entry text here.');
+    });
+
+    test('lore is read from the system message, the user turn, both or '
+        'neither, and never takes the message itself', () {
+      const system = 'The ferry runs only at low tide.';
+      const user = 'The lighthouse has been dark for a year.';
+      const shared = 'Salt keeps the drowned from knocking.';
+      const prose = 'I wave to the ferryman. "Is the lighthouse open?"';
+      for (final (systemLore, context, expected) in [
+        ([system, shared], <String>[], [system, shared]),
+        (<String>[], [user, shared], [user, shared]),
+        ([system, shared], ['SALT keeps  the drowned from knocking.', user], [
+          system,
+          shared,
+          user,
+        ]),
+        (<String>[], <String>[], <String>[]),
+      ]) {
+        final payload = turn(
+          [
+            if (context.isNotEmpty)
+              '<context>\n${context.join('\n\n')}\n</context>\n{{user}}: .',
+            prose,
+          ].join('\n\n'),
+          system: [
+            "<Alice's Persona>Plain character</Alice's Persona>",
+            ...systemLore,
+          ].join('\n\n'),
+        );
+        final before = jsonEncode(payload);
+        // With the sent text known, and when it cannot be located.
+        for (final sent in [prose, 'text the site rewrote']) {
+          expect(separate(payload, '', const [], sent).entries, expected);
+        }
+        expect(jsonEncode(payload), before, reason: 'the turn is only read');
+      }
     });
 
     test('a sent "." alone adds nothing', () {

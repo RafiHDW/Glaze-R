@@ -22,6 +22,13 @@ class FakeChatPage extends InAppWebViewPlatform {
   static int _loads = 0;
 
   final List<String> sources = [];
+
+  /// What a script run in the page returns, by its exact source. For pages
+  /// that are not the chat, such as a site's login.
+  final Map<String, Object?> answers = {};
+
+  /// The address every view was opened at, oldest first.
+  final List<String?> opened = [];
   final List<_FakeController> _controllers = [];
 
   /// How many native views were created. One per chat visit; a second one while
@@ -130,6 +137,9 @@ class _FakeViewHostState extends State<_FakeViewHost> {
     super.initState();
     final controller = _FakeController(widget.page);
     widget.page._controllers.add(controller);
+    widget.page.opened.add(
+      widget.params.initialUrlRequest?.url?.toString(),
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       widget.params.onWebViewCreated?.call(
@@ -165,6 +175,7 @@ class _FakeController extends PlatformInAppWebViewController {
     ContentWorld? contentWorld,
   }) async {
     page.sources.add(source);
+    if (page.answers.containsKey(source)) return page.answers[source];
     if (source.startsWith('typeof window.bridge')) return true;
     if (source.contains('__glazeChrome.pageId')) return pageId;
     if (source.contains('__glazeChrome.handshake')) return 'in:$keyOut';

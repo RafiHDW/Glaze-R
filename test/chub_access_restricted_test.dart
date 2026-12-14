@@ -55,11 +55,26 @@ void main() {
     );
   });
 
-  test('other failures keep their HTTP status', () async {
-    setCatalogHttpAdapter(_Adapter(404, 'Not Found'));
-    await expectLater(
-      chubGetCharacter('nobody/nothing'),
-      throwsA(predicate((e) => catalogErrorStatus(e!) == 404)),
+  for (final status in [401, 404, 429, 500]) {
+    test('a $status keeps its HTTP status', () async {
+      setCatalogHttpAdapter(_Adapter(status, 'Nope'));
+      await expectLater(
+        chubGetCharacter('nobody/nothing', apiKey: 'key'),
+        throwsA(predicate((e) => catalogErrorStatus(e!) == status)),
+      );
+    });
+  }
+
+  test('a card chub.ai shows is read as before', () async {
+    setCatalogHttpAdapter(
+      _Adapter(
+        200,
+        '{"node":{"definition":{"name":"Ilse",'
+        '"first_message":"You are late."}}}',
+      ),
     );
+    final card = await chubGetCharacter('someone/card');
+    expect(card.charData.name, 'Ilse');
+    expect(card.charData.firstMes, 'You are late.');
   });
 }

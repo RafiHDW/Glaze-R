@@ -18,6 +18,7 @@ import '../chub_account_provider.dart';
 import '../janitor_account_provider.dart';
 import '../services/catalog_card_source.dart';
 import '../services/catalog_creators.dart';
+import '../services/chub_provider.dart' show ChubAccessRestricted;
 import '../services/janitor_extractor.dart';
 import '../services/janitor_provider.dart';
 import '../services/janitor_public_lorebook.dart';
@@ -552,15 +553,24 @@ class _CatalogDetailLauncherState
   Widget build(BuildContext context) {
     final chubRestricted = _chubRestricted;
     if (chubRestricted != null) {
-      return _ErrorView(
-        icon: Icons.lock_outline_rounded,
-        message: chubRestricted.signedIn
-            ? 'catalog_chub_age_required'.tr()
-            : 'catalog_chub_login_required'.tr(),
-        actionLabel: chubRestricted.signedIn
-            ? 'catalog_chub_age_required_btn'.tr()
-            : 'catalog_chub_login_required_btn'.tr(),
-        onRetry: _chubUnlockAndRetry,
+      final signedIn = chubRestricted.signedIn;
+      return _CardPlaceholder(
+        name: widget.item.name,
+        child: LibraryMessage(
+          icon: Icons.lock_outline_rounded,
+          title: 'catalog_card_load_error'.tr(),
+          hint: signedIn
+              ? 'catalog_chub_age_required'.tr()
+              : 'catalog_chub_login_required'.tr(),
+          action: GlazeActionButton(
+            icon: signedIn ? Icons.verified_user_rounded : Icons.login_rounded,
+            label: signedIn
+                ? 'catalog_chub_age_required_btn'.tr()
+                : 'catalog_chub_login_required_btn'.tr(),
+            tone: GlazeActionTone.primary,
+            onTap: _chubUnlockAndRetry,
+          ),
+        ),
       );
     }
     if (_loginRequired) {
@@ -712,8 +722,11 @@ class _CardPlaceholder extends StatelessWidget {
   const _CardPlaceholder({required this.name, required this.child});
 
   @override
-  Widget build(BuildContext context) =>
-      SheetView(title: name.isEmpty ? null : name, body: Center(child: child));
+  Widget build(BuildContext context) => SheetView(
+    title: name.isEmpty ? null : name,
+    // Scrolls only once a long explanation outgrows the sheet.
+    body: Center(child: SingleChildScrollView(child: child)),
+  );
 }
 
 class _LoadingView extends StatelessWidget {
