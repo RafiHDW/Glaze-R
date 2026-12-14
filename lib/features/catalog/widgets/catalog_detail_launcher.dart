@@ -18,6 +18,7 @@ import '../chub_account_provider.dart';
 import '../janitor_account_provider.dart';
 import '../services/catalog_card_source.dart';
 import '../services/catalog_creators.dart';
+import '../services/chub_provider.dart' show ChubAccessRestricted;
 import '../services/janitor_extractor.dart';
 import '../services/janitor_provider.dart';
 import '../services/janitor_public_lorebook.dart';
@@ -25,6 +26,7 @@ import '../services/janitor_waiting_room.dart';
 import '../services/janitor_webview_proxy.dart';
 import '../third_party_providers_provider.dart';
 import 'catalog_creator_screen.dart';
+import 'chub_login_sheet.dart';
 import 'datacat_phase_label.dart';
 import 'janitor_login_sheet.dart';
 import 'janitor_lorebook_capture_sheet.dart';
@@ -85,6 +87,10 @@ class _CatalogDetailLauncherState
   /// notice replaces the card.
   bool _loginRequired = false;
 
+  /// chub.ai refused this character to us in the visitor's region; drives the
+  /// sign-in / verify-age notice. See [ChubAccessRestricted].
+  ChubAccessRestricted? _chubRestricted;
+
   @override
   void initState() {
     super.initState();
@@ -114,6 +120,8 @@ class _CatalogDetailLauncherState
       if (mounted) setState(() => _downloaded = result);
     } on _JanitorLoginRequired {
       if (mounted) setState(() => _loginRequired = true);
+    } on ChubAccessRestricted catch (e) {
+      if (mounted) setState(() => _chubRestricted = e);
     } catch (e) {
       if (mounted) setState(() => _error = formatError(e));
     }
@@ -514,6 +522,20 @@ class _CatalogDetailLauncherState
     await _fetch();
   }
 
+  /// The action on the Chub restriction notice: sign in, or — when the refused
+  /// request was already signed in — verify the account's age on chub.ai, then
+  /// read the card again.
+  Future<void> _chubUnlockAndRetry() async {
+    final signedIn = _chubRestricted?.signedIn ?? false;
+    await showChubLoginSheet(context, verifyAge: signedIn);
+    if (!mounted) return;
+    setState(() {
+      _chubRestricted = null;
+      _error = null;
+    });
+    await _fetch();
+  }
+
   /// Runs on the Import tap, before the mode is chosen: a character JanitorAI
   /// will not assemble a prompt for cannot be recovered at all, so say that
   /// first rather than after the user has picked what to pull. Returns whether
@@ -529,6 +551,28 @@ class _CatalogDetailLauncherState
 
   @override
   Widget build(BuildContext context) {
+    final chubRestricted = _chubRestricted;
+    if (chubRestricted != null) {
+      final signedIn = chubRestricted.signedIn;
+      return _CardPlaceholder(
+        name: widget.item.name,
+        child: LibraryMessage(
+          icon: Icons.lock_outline_rounded,
+          title: 'catalog_card_load_error'.tr(),
+          hint: signedIn
+              ? 'catalog_chub_age_required'.tr()
+              : 'catalog_chub_login_required'.tr(),
+          action: GlazeActionButton(
+            icon: signedIn ? Icons.verified_user_rounded : Icons.login_rounded,
+            label: signedIn
+                ? 'catalog_chub_age_required_btn'.tr()
+                : 'catalog_chub_login_required_btn'.tr(),
+            tone: GlazeActionTone.primary,
+            onTap: _chubUnlockAndRetry,
+          ),
+        ),
+      );
+    }
     if (_loginRequired) {
       // Not a failure to retry but a login to make.
       return _CardPlaceholder(
@@ -678,8 +722,11 @@ class _CardPlaceholder extends StatelessWidget {
   const _CardPlaceholder({required this.name, required this.child});
 
   @override
-  Widget build(BuildContext context) =>
-      SheetView(title: name.isEmpty ? null : name, body: Center(child: child));
+  Widget build(BuildContext context) => SheetView(
+    title: name.isEmpty ? null : name,
+    // Scrolls only once a long explanation outgrows the sheet.
+    body: Center(child: SingleChildScrollView(child: child)),
+  );
 }
 
 class _LoadingView extends StatelessWidget {

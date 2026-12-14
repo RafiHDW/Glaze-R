@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:glaze_flutter/features/catalog/services/janitor_separate.dart';
 
@@ -187,6 +189,143 @@ void main() {
     test('leaves text without a credit untouched', () {
       const text = 'Aria was created by the gods on Mount Olympus.\n\n\nEnd.';
       expect(stripJanitorCredit(text), text);
+    });
+  });
+
+  group('user-turn lore', () {
+    Map<String, dynamic> turn(String user, {String system = ''}) => {
+          'messages': [
+            {
+              'role': 'system',
+              'content': system.isEmpty
+                  ? "<Alice's Persona>Plain character</Alice's Persona>"
+                  : system,
+            },
+            {'role': 'user', 'content': user},
+          ],
+        };
+
+    test('getUserContext reads only the leading <context> wrapper', () {
+      expect(
+        getUserContext(turn('<context>\nAlways active entry.\n</context>\nhi')),
+        'Always active entry.',
+      );
+      expect(getUserContext(turn('typed <context>not injected</context>')), '');
+    });
+
+    test('getUserContext reads the latest user turn only', () {
+      final payload = {
+        'messages': [
+          {'role': 'user', 'content': '<context>old</context>'},
+          {'role': 'user', 'content': 'new message'},
+        ],
+      };
+      expect(getUserContext(payload), '');
+    });
+
+    test('getUserAdditions takes what surrounds the sent text', () {
+      expect(
+        getUserAdditions(
+            turn('injected before\n\nkeywords\n\ninjected after'), 'keywords'),
+        'injected before\n\ninjected after',
+      );
+      expect(getUserAdditions(turn('keywords keywords'), 'keywords'), isNull);
+      expect(getUserAdditions(turn('unrelated'), 'keywords'), isNull);
+    });
+
+    test('getUserAdditions drops the probe history line', () {
+      expect(
+        getUserAdditions(turn('lore\n\n{{user}}: .\n\nkeywords'), 'keywords'),
+        'lore',
+      );
+      expect(getUserAdditions(turn('lore\n\n.\n\nkeywords'), 'keywords'),
+          'lore');
+    });
+
+    test('getUserAdditions drops only the exact banned-words note', () {
+      const note = 'SYSTEM NOTE: Do not include the following words/phrases '
+          'in your output under any circumstances: "foo", "bar"';
+      expect(getUserAdditions(turn('lore\n\nkeywords\n$note'), 'keywords'),
+          'lore');
+      expect(
+        getUserAdditions(turn('lore\n\nkeywords\n$note\nother'), 'keywords'),
+        'lore\n\n$note\nother',
+      );
+    });
+
+    test('separate merges system and user-turn lore', () {
+      final payload = turn(
+        '<context>\nAlways active entry.\n\nTriggered entry.\n\n'
+        'Public entry content to remove.\n</context>\n'
+        '{{user}}: .\n\nkeywords',
+      );
+      final r = separate(
+          payload, '', ['Public entry content to remove.'], 'keywords');
+      expect(r.lorebookText, 'Always active entry.\n\nTriggered entry.');
+      expect(r.entries, hasLength(2));
+    });
+
+    test('separate takes untagged lore around the sent text', () {
+      final r = separate(turn('untagged lore\n\nkeywords'), '', const [],
+          'keywords');
+      expect(r.lorebookText, 'untagged lore');
+    });
+
+    test('separate falls back to <context> when the sent text is missing', () {
+      final r = separate(turn('<context>\nEntry.\n</context>\nother text'),
+          '', const [], 'keywords');
+      expect(r.lorebookText, 'Entry.');
+    });
+
+    test('a block in both places is kept once', () {
+      final r = separate(
+        turn('<context>\nShared entry text here.\n</context>\nkeywords',
+            system: "<A's Persona>x</A's Persona>\nShared entry text here."),
+        '',
+        const [],
+        'keywords',
+      );
+      expect(r.lorebookText, 'Shared entry text here.');
+    });
+
+    test('lore is read from the system message, the user turn, both or '
+        'neither, and never takes the message itself', () {
+      const system = 'The ferry runs only at low tide.';
+      const user = 'The lighthouse has been dark for a year.';
+      const shared = 'Salt keeps the drowned from knocking.';
+      const prose = 'I wave to the ferryman. "Is the lighthouse open?"';
+      for (final (systemLore, context, expected) in [
+        ([system, shared], <String>[], [system, shared]),
+        (<String>[], [user, shared], [user, shared]),
+        ([system, shared], ['SALT keeps  the drowned from knocking.', user], [
+          system,
+          shared,
+          user,
+        ]),
+        (<String>[], <String>[], <String>[]),
+      ]) {
+        final payload = turn(
+          [
+            if (context.isNotEmpty)
+              '<context>\n${context.join('\n\n')}\n</context>\n{{user}}: .',
+            prose,
+          ].join('\n\n'),
+          system: [
+            "<Alice's Persona>Plain character</Alice's Persona>",
+            ...systemLore,
+          ].join('\n\n'),
+        );
+        final before = jsonEncode(payload);
+        // With the sent text known, and when it cannot be located.
+        for (final sent in [prose, 'text the site rewrote']) {
+          expect(separate(payload, '', const [], sent).entries, expected);
+        }
+        expect(jsonEncode(payload), before, reason: 'the turn is only read');
+      }
+    });
+
+    test('a sent "." alone adds nothing', () {
+      expect(separate(turn('.'), '', const [], '.').lorebookText, '');
     });
   });
 }
