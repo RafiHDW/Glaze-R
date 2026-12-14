@@ -26,10 +26,10 @@ Port means start from the upstream patch. Adapt means retain selected behavior i
 | [#908](https://github.com/hydall/Glaze/pull/908) | 31a0c5dc | Port | U1b | Respect Unicode mode in regex scripts and lore keys | Merged at `d9a1473c` in [Glaze-R #37](https://github.com/RafiHDW/Glaze-R/pull/37) |
 | [#909](https://github.com/hydall/Glaze/pull/909) | 8b77b75e | Port | U2b | Deliver plugin events on the shared page | Merged at `e50ba2cd` in [Glaze-R #41](https://github.com/RafiHDW/Glaze-R/pull/41) |
 | [#910](https://github.com/hydall/Glaze/pull/910) | d84ec427 | Port | U2b | Pass measured safe insets to panels | Merged at `e50ba2cd` in [Glaze-R #41](https://github.com/RafiHDW/Glaze-R/pull/41) |
-| [#911](https://github.com/hydall/Glaze/pull/911) | — | Covered | U3a | Closed, conditional macro support included in #914 | — |
-| [#912](https://github.com/hydall/Glaze/pull/912) | 839c0f7f | Adapt | U3b | Allow bounded plugin context after history | Pending |
+| [#911](https://github.com/hydall/Glaze/pull/911) | — | Covered | U3a | Closed, conditional macro support included in #914 | Merged through Glaze-R #42 at `1f5cd5cd` |
+| [#912](https://github.com/hydall/Glaze/pull/912) | 839c0f7f | Adapt | U3b | Allow bounded plugin context after history | Adapted in [Glaze-R #43](https://github.com/RafiHDW/Glaze-R/pull/43) |
 | [#913](https://github.com/hydall/Glaze/pull/913) | f0bca7ef | Adapt | K8 | Show detected network hosts and review permissions | Deferred |
-| [#914](https://github.com/hydall/Glaze/pull/914) | 66705786 | Adapt | U3a | SillyTavern variables, operators and conditional whitespace | Adapted in [Glaze-R #42](https://github.com/RafiHDW/Glaze-R/pull/42) |
+| [#914](https://github.com/hydall/Glaze/pull/914) | 66705786 | Adapt | U3a | SillyTavern variables, operators and conditional whitespace | Merged at `1f5cd5cd` in [Glaze-R #42](https://github.com/RafiHDW/Glaze-R/pull/42) |
 | [#915](https://github.com/hydall/Glaze/pull/915) | 12cb47bd | Adapt | K8 | Update original contributor credits in About | Deferred |
 | [#916](https://github.com/hydall/Glaze/pull/916) | 35a64ffa | Skip | — | Upstream website credits only | — |
 | [#917](https://github.com/hydall/Glaze/pull/917) | cf62ca29 | Port | U2b | Preserve custom Tavo event payloads | Merged at `e50ba2cd` in [Glaze-R #41](https://github.com/RafiHDW/Glaze-R/pull/41) |

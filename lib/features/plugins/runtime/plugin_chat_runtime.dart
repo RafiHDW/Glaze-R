@@ -296,6 +296,14 @@ class PluginChatRuntime implements PluginHookRunner {
     ]);
   }
 
+  bool _canPrepare(String id) {
+    final plugin = service.pluginById(id);
+    return plugin != null &&
+        plugin.enabled &&
+        !plugin.suspended &&
+        plugin.allows(PluginPermission.generate);
+  }
+
   Future<Map<String, dynamic>?> _intercept(
     String type,
     Map<String, Object?> payload,
@@ -307,7 +315,9 @@ class PluginChatRuntime implements PluginHookRunner {
       'at': DateTime.now().toUtc().toIso8601String(),
     };
     try {
-      if (_mainsInLayer.isEmpty) {
+      final preparing = type == 'generation:prepare';
+      final order = _order;
+      if (_mainsInLayer.isEmpty && !preparing) {
         final result = await bridge.callAsyncJs(
           'return await window.glazePlugins.intercept(type, payload);',
           arguments: {'type': type, 'payload': full},
@@ -318,12 +328,15 @@ class PluginChatRuntime implements PluginHookRunner {
       // Main scripts in both pages: each run of plugins that are in the same
       // page in turn, so the plugin order holds.
       var text = full['text'];
-      for (var i = 0; i < _order.length;) {
-        final page = _mainPage(_order[i]);
+      final contexts = <Object?>[];
+      for (var i = 0; i < order.length;) {
+        final page = _mainPage(order[i]);
         final run = <String>[];
-        while (i < _order.length && _mainPage(_order[i]) == page) {
-          run.add(_order[i++]);
+        while (i < order.length && _mainPage(order[i]) == page) {
+          final id = order[i++];
+          if (!preparing || _canPrepare(id)) run.add(id);
         }
+        if (run.isEmpty) continue;
         final result = await page(
           'return await window.glazePlugins.intercept(type, payload, only);',
           arguments: {
@@ -333,13 +346,27 @@ class PluginChatRuntime implements PluginHookRunner {
           },
           timeout: const Duration(seconds: 130),
         );
-        if (result is! Map) continue;
-        if (result['text'] is String) text = result['text'];
+        // Reject stale replies after teardown, a chat change or revocation.
+        if (preparing &&
+            (!isReady ||
+                !identical(order, _order) ||
+                full['chatId'] != chatId() ||
+                !run.every(_canPrepare) ||
+                (result is Map && result['cancelled'] == true))) {
+          return null;
+        }
+        if (result is! Map || result['text'] is! String) continue;
+        text = result['text'];
+        if (preparing && result['contexts'] is List) {
+          for (final c in result['contexts'] as List) {
+            if (c is Map && run.contains(c['pluginId'])) contexts.add(c);
+          }
+        }
         if (result['cancelled'] == true) {
           return Map<String, dynamic>.from(result);
         }
       }
-      return {'text': text, 'cancelled': false};
+      return {'text': text, 'cancelled': false, 'contexts': contexts};
     } catch (e) {
       debugPrint('[PluginRuntime] $type failed: $e');
       return null;
@@ -370,7 +397,7 @@ class PluginChatRuntime implements PluginHookRunner {
   }
 
   @override
-  Future<String> prepareGeneration(
+  Future<PluginPrepareResult> prepareGeneration(
     String text, {
     required String source,
     required String generationId,
@@ -381,7 +408,12 @@ class PluginChatRuntime implements PluginHookRunner {
       'generationId': generationId,
     });
     final next = result?['text'];
-    return next is String ? next : text;
+    return PluginPrepareResult(
+      text: next is String ? next : text,
+      contexts: pluginContextsFrom(
+        result?['contexts'],
+      ).where((c) => _canPrepare(c.pluginId)).toList(growable: false),
+    );
   }
 
   @override
