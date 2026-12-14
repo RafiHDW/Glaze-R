@@ -1,6 +1,6 @@
 # Glaze-R upstream implementation plan
 
-**U1 is merged. U2a · Hub notices** is active on `codex/u2a-plugin-hub`. K7 landed in [Glaze-R #33](https://github.com/RafiHDW/Glaze-R/pull/33) and [#34](https://github.com/RafiHDW/Glaze-R/pull/34). Pause K8 until U1–U4 are complete. K9 remains the Android and Windows release review.
+**U1 is merged. U2a · Hub notices** is tracked in [Glaze-R #40](https://github.com/RafiHDW/Glaze-R/pull/40). K7 landed in [Glaze-R #33](https://github.com/RafiHDW/Glaze-R/pull/33) and [#34](https://github.com/RafiHDW/Glaze-R/pull/34). Pause K8 until U1–U4 are complete. K9 remains the Android and Windows release review.
 
 The [sync log](../UPSTREAM_SYNC.md) maps every source PR to its merged commit and fork status. Numbers below refer to hydall/Glaze unless labeled Glaze-R. Each checkbox is a proposed Glaze-R PR. Check it after confirming the merge. Keep the active branch and evidence in the handoff below.
 
@@ -58,6 +58,11 @@ Update this block at meaningful checkpoints, especially before switching tools. 
 ### U2a handoff · Codex
 
 - Branch `codex/u2a-plugin-hub` in `u2a/Glaze-R` from `13f085aedaac62567d5aa3e949d0ad2ca1de35ae`.
+- [Glaze-R #40](https://github.com/RafiHDW/Glaze-R/pull/40) ports #898 then #899 with attribution. The Hub sheet names the listed publisher. Explicit declines survive same-author file updates. Offline lookups and dismissals leave the next confirmed import eligible. Stale answers cannot follow a replacement.
+- Changed files under `lib/features/plugins/` are `models/installed_plugin.dart`, `providers/plugin_library_provider.dart`, `services/plugin_store.dart`, `screens/plugins_screen.dart` and `screens/plugin_hub_link_offer.dart`. Also changed `assets/translations/{en,ru}.json`, `test/plugins/plugin_hub_{link_offer,choice}_test.dart` and both upstream trackers.
+- Local checks passed for all 139 plugin tests, analysis with CI flags (17 existing findings), all 355 WebView tests after npm ci and Playwright Chromium installation, and git diff --check. Full Windows Flutter run reproduced both backup_secrets_test teardown locks (errno 32), also seen before the port on the unchanged app. See [Glaze-R #40](https://github.com/RafiHDW/Glaze-R/pull/40) for final totals and [CI results](https://github.com/RafiHDW/Glaze-R/pull/40/checks).
+- Device checks pending. No Android device connected. Interactive Windows file picker and live Hub were not tested. Automated checks used temporary packages, a simulated Hub and phone and desktop widget layouts.
+- Next action is to check #40 on origin/main. If open, require green checks on the final push before squash merge. Reconcile the checkbox and sync rows after confirming the merge in the next tracking update.
 - First merge priority. U2b (Claude Code) and U3a (Antigravity with Neon) remain independent.
 
 ## Completed U1 handoffs
