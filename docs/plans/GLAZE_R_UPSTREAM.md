@@ -28,7 +28,7 @@ The 15 Port rows applied together in a temporary index against `8e8d045d`. This 
 ### U2 · Plugins
 
 - [ ] **U2a · #898 → #899.** Import a file, accept or decline Hub notices, retry offline and check duplicate imports. A notice must leave installation and permission changes subject to explicit confirmation.
-- [ ] **U2b · #910, #907, #909, #917 → #922 (replaces #918).** Test CSS files and backgrounds, same-page event delivery exactly once, absent and custom payloads, safe insets and fractional widths. Check ordinary panels and fullscreen panels. Preserve sandbox boundaries and isolation between plugins.
+- [x] **U2b · #910, #907, #909, #917 → #922 (replaces #918).** Test CSS files and backgrounds, same-page event delivery exactly once, absent and custom payloads, safe insets and fractional widths. Check ordinary panels and fullscreen panels. Preserve sandbox boundaries and isolation between plugins.
 
 ### U3 · Prompt compatibility
 
@@ -63,7 +63,7 @@ Update this block at meaningful checkpoints, especially before switching tools. 
 - Local checks passed for all 139 plugin tests, analysis with CI flags (17 existing findings), all 355 WebView tests after npm ci and Playwright Chromium installation, and git diff --check. Full Windows Flutter run (5,064 passed, 94 skipped) reproduced both backup_secrets_test teardown locks (errno 32), also seen before the port on the unchanged app. The first complete Linux run caught a localization race in the new widget test. It now waits for the localized host before using its widget reference. See [Glaze-R #40](https://github.com/RafiHDW/Glaze-R/pull/40) for final totals and [CI results](https://github.com/RafiHDW/Glaze-R/pull/40/checks).
 - Device checks pending. No Android device connected. Interactive Windows file picker and live Hub were not tested. Automated checks used temporary packages, a simulated Hub and phone and desktop widget layouts.
 - Next action is to check #40 on origin/main. If open, require green checks on the final push before squash merge. Reconcile the checkbox and sync rows after confirming the merge in the next tracking update.
-- First merge priority. U2b (Claude Code) and U3a (Antigravity with Neon) remain independent.
+- Integrated origin/main at `e50ba2cd` after #41 landed. Only the sync table conflicted. U3a remains independent.
 
 ## Completed U1 handoffs
 
@@ -106,5 +106,18 @@ U1a merged in [Glaze-R #36](https://github.com/RafiHDW/Glaze-R/pull/36) at `3ab9
 | CI | [All checks passed](https://github.com/RafiHDW/Glaze-R/pull/39/checks). |
 | Device checks | Android device and interactive Windows app manual checks untested in this environment. |
 | Status | Merged in Glaze-R #39 at `4950b849` on origin/main. |
+
+### U2b handoff · Claude Code
+
+| Field | Current state |
+|---|---|
+| Batch and owner | U2b only · Claude Code |
+| Branch, worktree, base and PR | `feat/u2b-plugin-compatibility` · `.claude/worktrees/u2b-plugins` in the original checkout · base `13f085ae` (#38) · [Glaze-R #41](https://github.com/RafiHDW/Glaze-R/pull/41) |
+| Changed files | `assets/chat_webview/plugins/plugin_host.js`, `plugin_sdk.js` and `compat/tavo_compat.js`; `test/webview_js/harness/plugins.html`, `specs/plugins.spec.js`, `specs/plugin_files_in_css.spec.js`, `specs/plugin_compatibility.spec.js`; `docs/ARCHITECTURE.md` and both tracking documents |
+| Completed and adaptations | Cherry-picked #910, #907, #909, #917 and #922 with `-x`, unchanged. #918 is covered by #922. One adaptation: the Tavo layer reshapes only the names the SDK delivers as app events, so a plugin's own `generation:mine` keeps its payload too. Insets come from the `layout` message of the native chat screen. Sandboxes, frame policies and permissions unchanged. |
+| Local verification | On base `13f085ae`: flutter analyze with CI flags reported 17 nonfatal findings, as on the base. Full flutter test on the Windows host had 5053 passes, 94 skips and 2 failures, both the known backup_secrets_test teardown file lock (errno 32), reproduced on the unmodified base. All 378 WebView cases passed (npm ci, npx playwright install chromium, npm test), 23 of them new. The fork cases that cover each port fail on the base assets. git diff --check passed. |
+| CI | [Latest checks](https://github.com/RafiHDW/Glaze-R/pull/41/checks) |
+| Device checks | Chromium fixtures only. Outstanding: Android WebView (status bar, keyboard, a fractional-width phone), Windows WebView2, iOS, and a real Tavo plugin such as PUSYA SOCIAL. |
+| Status | Merged in Glaze-R #41 at `e50ba2cd` on origin/main. |
 
 When resuming, replace these values with the agent, branch, checkout location or worktree name, base SHA, PR link, changed files, pending edits, commands and outcomes, failures and one concrete next step. Keep machine-specific secrets out of the public record.

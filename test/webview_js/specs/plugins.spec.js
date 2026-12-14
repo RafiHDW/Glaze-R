@@ -212,6 +212,76 @@ test('panels are told to avoid the status bar, not the app header', async ({ pag
   await expect.poll(() => toasts(page)).toEqual(['0|0|80']);
 });
 
+// On iOS the page does not opt into `viewport-fit=cover`, so
+// `env(safe-area-inset-top)` is 0 there, while the app knows the status bar
+// and pushes it as `--sat`. Panels must get that, or a floating window sits
+// under the clock with its handle out of reach.
+test('panels get the status bar the app measured, not env()', async ({ page }) => {
+  await setup(page, [
+    plugin('p', {
+      methods: ['ui.toast'],
+      panels: [{
+        id: 'x',
+        placement: 'chat',
+        html: `<script>
+          const say = () => { const i = glaze.ui.insets(); glaze.ui.toast(i.topSafe + '|' + i.topBar + '|' + i.bottomSafe); };
+          setTimeout(say, 100);
+          glaze.ui.onInsetsChanged(say);
+        <\/script>`,
+      }],
+    }),
+  ]);
+  await expect.poll(() => toasts(page)).toEqual(['0|0|0']);
+  // The app lays the page out with a 47 px status bar and a 34 px strip.
+  await page.evaluate(() => {
+    document.documentElement.style.setProperty('--sat', '47px');
+    document.documentElement.style.setProperty('--sab', '34px');
+  });
+  await expect.poll(() => toasts(page)).toContain('47|47|34');
+});
+
+// The chat page's stylesheet sets `--sat` / `--sab` to 0 before the app has
+// laid it out. Those defaults are no measure: `env()` must still answer then.
+// (A nonzero default here, so a computed read would show.)
+test('a stylesheet default of --sat does not hide env()', async ({ page }) => {
+  await setup(page, [
+    plugin('p', {
+      methods: ['ui.toast'],
+      panels: [{
+        id: 'x',
+        placement: 'chat',
+        html: `<script>
+          const say = () => { const i = glaze.ui.insets(); glaze.ui.toast(i.topSafe + '|' + i.bottomSafe); };
+          setTimeout(say, 100);
+          glaze.ui.onInsetsChanged(say);
+        <\/script>`,
+      }],
+    }),
+  ]);
+  await expect.poll(() => toasts(page)).toEqual(['0|0']);
+  await page.evaluate(() => {
+    const s = document.createElement('style');
+    s.textContent = ':root { --sat: 13px; --sab: 7px; }';
+    document.head.appendChild(s);
+    window.dispatchEvent(new Event('resize'));
+  });
+  await page.waitForTimeout(300);
+  // Nothing on the element's own style: the host still reads env() (0 here).
+  expect(await toasts(page)).toEqual(['0|0']);
+});
+
+// The plugin layer measures nothing itself; the chat page sends it the
+// status bar the app measured, through Dart.
+test('the plugin layer is sent the status bar the app measured', async ({ page }) => {
+  await setup(page, [layeredPlugin('p')], { layer: 'chat' });
+  await page.evaluate(() => {
+    document.documentElement.style.setProperty('--sat', '47px');
+    document.documentElement.style.setProperty('--sab', '34px');
+  });
+  await expect.poll(async () => (await handlerCalls(page, 'pluginInsets')).at(-1))
+    .toMatchObject({ topSafe: 47, topBar: 47, bottomSafe: 34 });
+});
+
 test('the storage shim refuses a write past its quota, like a browser', async ({ page }) => {
   await setup(page, [
     plugin('p', {
@@ -1029,4 +1099,78 @@ test('the shared page is where the chat panels are', async ({ page }) => {
     window.glazePlugins.intercept('send:before', { text: 'x' }, ['g']).then((r) => r.text))).toBe('x [g]');
   expect(await page.evaluate(() =>
     window.glazePlugins.intercept('send:before', { text: 'x' }, ['t']).then((r) => r.text))).toBe('x');
+});
+
+// Tavo runs the main script and its panels in one page, and a plugin built
+// for it opens its panel by emitting from an action handler in the main
+// script (PUSYA SOCIAL: "open" from the sidebar). In the shared page those
+// are one frame, which the host's emit skips as the sender, so the panel
+// never opened.
+test('an event emitted in the shared page reaches its own panel', async ({ page }) => {
+  await setup(page, [onePagePlugin({
+    main: `
+      tavo.plugin.onSidebarAction('open-side', () => tavo.plugin.emit('t:open', { from: 'side' }));
+    `,
+    panels: [{
+      id: 'a', placement: 'chat', src: 'ui/a.html',
+      html: `<script>tavo.plugin.on('t:open', (d) => tavo.utils.toast('opened:' + d.from));</script>`,
+    }],
+  })]);
+  await expect.poll(() => page.locator('iframe[data-glaze-plugin="t"]').count()).toBe(1);
+  expect(await page.evaluate(() => window.glazePlugins.runAction('t', 'action:tools:open-side'))).toEqual({ ok: true });
+  await expect.poll(() => toasts(page)).toEqual(['opened:side']);
+  // Delivered once, not once per copy of the event.
+  await page.waitForTimeout(300);
+  expect(await toasts(page)).toEqual(['opened:side']);
+});
+
+test('a Tavo plugin\'s own event reaches its handler as sent', async ({ page }) => {
+  // PUSYA SOCIAL opens its phone with `emit('pusya-social:open')`, no detail.
+  const errors = await setup(page, [onePagePlugin({
+    main: `
+      tavo.plugin.onSidebarAction('open-side', () => {
+        tavo.plugin.emit('t:open');
+        tavo.plugin.emit('t:list', [1, 2]);
+      });
+    `,
+    panels: [{
+      id: 'a', placement: 'chat', src: 'ui/a.html',
+      html: `<script>
+        tavo.plugin.on('t:open', (d) => tavo.utils.toast('open:' + d));
+        tavo.plugin.on('t:list', (d) => tavo.utils.toast('list:' + Array.isArray(d) + ':' + d.length));
+      </script>`,
+    }],
+  })]);
+  await expect.poll(() => page.locator('iframe[data-glaze-plugin="t"]').count()).toBe(1);
+  expect(await page.evaluate(() => window.glazePlugins.runAction('t', 'action:tools:open-side'))).toEqual({ ok: true });
+  await expect.poll(() => toasts(page)).toEqual(['open:null', 'list:true:2']);
+  expect(errors).toEqual([]);
+});
+
+test('a full-screen panel stays put when the screen width is fractional', async ({ page }) => {
+  // A phone 1080 px wide at 2.625 is 411.43 CSS px wide, and innerWidth says
+  // 412. A full-screen box (a modal's veil, a game window) was taken for a
+  // floating window and squeezed from its edges: a sheet jumped to the top,
+  // a window shrank to nothing.
+  await page.setViewportSize({ width: 412, height: 700 });
+  await setup(page, [onePagePlugin({
+    main: '',
+    panels: [{
+      id: 'a', placement: 'chat', src: 'ui/a.html',
+      html: `<script>
+        Object.defineProperty(window, 'innerWidth', { configurable: true,
+          get: () => document.documentElement.clientWidth + 0.57 });
+        addEventListener('DOMContentLoaded', () => {
+          const veil = document.createElement('div');
+          veil.style.cssText = 'position:fixed;inset:0;display:flex;align-items:flex-end';
+          veil.innerHTML = '<div style="height:100px;width:100%;background:#fff">sheet</div>';
+          document.body.appendChild(veil);
+          setTimeout(() => tavo.utils.toast(veil.style.cssText), 1500);
+        });
+      </script>`,
+    }],
+  })]);
+  await page.evaluate(() => window.glazePlugins.setInsets({ topSafe: 40, topBar: 40, bottomInput: 80, bottomSafe: 20 }));
+  await expect.poll(() => toasts(page), { timeout: 10000 })
+    .toEqual(['position: fixed; inset: 0px; display: flex; align-items: flex-end;']);
 });
