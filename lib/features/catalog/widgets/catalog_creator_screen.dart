@@ -4,13 +4,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../shared/shell/desktop/desktop_layout_provider.dart';
+import '../../../core/utils/error_format.dart';
 import '../../../shared/shell/shell_header_provider.dart';
+import '../../../shared/shell/title_bar_header.dart';
 import '../../../shared/theme/app_colors.dart';
-import '../../../shared/widgets/glass_surface.dart';
-import '../../../shared/widgets/glaze_error_block.dart';
+import '../../../shared/widgets/glaze_action_button.dart';
 import '../../../shared/widgets/glaze_scaffold.dart';
 import '../../../shared/widgets/glaze_sheet.dart';
 import '../../../shared/widgets/glaze_spinner.dart';
+import '../../character_list/widgets/library_message.dart';
 import '../catalog_models.dart';
 import '../catalog_provider.dart';
 import '../services/catalog_creators.dart';
@@ -183,21 +185,33 @@ class _CatalogCreatorScreenState extends ConsumerState<CatalogCreatorScreen> {
     // Inside a desktop window the window's title bar is the header, so there
     // is no floating header to keep clear of.
     final inWindow = DetachedShellHost.drawsChrome(context);
-    final topPad = inWindow ? 8.0 : MediaQuery.of(context).padding.top + 74.0;
+    final topPad = inWindow
+        ? 0.0
+        : MediaQuery.of(context).padding.top + kTitleBarHiddenHeaderHeight;
     final bottomPad = MediaQuery.of(context).padding.bottom + 20.0;
     final error = _error;
 
     return GlazeScaffold(
       title: _profile?.name ?? widget.creatorName ?? 'catalog_creator'.tr(),
       showBackground: true,
+      flushHeader: true,
       extendBodyBehindHeader: true,
       // Pushed as a raw route, so pop it directly — GlazeScaffold's PopScope
       // would otherwise recurse back into onBack.
       onBack: () => Navigator.of(context).pop(),
       body: error != null && _items.isEmpty
           ? Padding(
-              padding: EdgeInsets.fromLTRB(16, topPad + 16, 16, bottomPad),
-              child: GlazeErrorBlock.fromError(error),
+              padding: EdgeInsets.only(top: topPad, bottom: bottomPad),
+              child: LibraryMessage(
+                icon: Icons.cloud_off_rounded,
+                title: 'catalog_creator_load_error'.tr(),
+                hint: formatError(error),
+                action: GlazeActionButton(
+                  icon: Icons.refresh_rounded,
+                  label: 'btn_retry'.tr(),
+                  onTap: _loadFirstPage,
+                ),
+              ),
             )
           : LayoutBuilder(
               builder: (context, constraints) {
@@ -223,7 +237,7 @@ class _CatalogCreatorScreenState extends ConsumerState<CatalogCreatorScreen> {
                           : SingleChildScrollView(
                               padding: EdgeInsets.fromLTRB(
                                 16,
-                                topPad + 8,
+                                topPad + 16,
                                 0,
                                 bottomPad,
                               ),
@@ -249,7 +263,7 @@ class _CatalogCreatorScreenState extends ConsumerState<CatalogCreatorScreen> {
     return CustomScrollView(
       controller: _scrollController,
       slivers: [
-        SliverToBoxAdapter(child: SizedBox(height: topPad + 8)),
+        SliverToBoxAdapter(child: SizedBox(height: topPad)),
         if (header != null) SliverToBoxAdapter(child: header),
         CatalogCardGridSliver(items: _items, onTap: _openCharacter),
         if (_loading)
@@ -357,44 +371,38 @@ class _ProfileHeader extends StatelessWidget {
     return Padding(
       padding: vertical
           ? EdgeInsets.zero
-          : const EdgeInsets.fromLTRB(16, 0, 16, 16),
-      child: GlassSurface(
-        borderRadius: BorderRadius.circular(16),
-        child: Padding(
-          padding: EdgeInsets.all(vertical ? 20 : 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              identity,
-              if (profile.about.trim().isNotEmpty) ...[
-                SizedBox(height: vertical ? 16 : 12),
-                SelectableText(
-                  profile.about.trim(),
-                  style: TextStyle(
-                    fontSize: 13,
-                    height: 1.4,
-                    color: context.cs.onSurfaceVariant,
-                  ),
-                ),
-              ],
-              if (stats.isNotEmpty) ...[
-                SizedBox(height: vertical ? 16 : 12),
-                vertical
-                    ? Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          for (final stat in stats)
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 8),
-                              child: stat,
-                            ),
-                        ],
-                      )
-                    : Wrap(spacing: 16, runSpacing: 6, children: stats),
-              ],
-            ],
-          ),
-        ),
+          : const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          identity,
+          if (profile.about.trim().isNotEmpty) ...[
+            const SizedBox(height: 12),
+            SelectableText(
+              profile.about.trim(),
+              style: TextStyle(
+                fontSize: 13,
+                height: 1.4,
+                color: context.cs.onSurfaceVariant,
+              ),
+            ),
+          ],
+          if (stats.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            vertical
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (final stat in stats)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: stat,
+                        ),
+                    ],
+                  )
+                : Wrap(spacing: 16, runSpacing: 6, children: stats),
+          ],
+        ],
       ),
     );
   }
@@ -414,7 +422,8 @@ class _Avatar extends StatelessWidget {
       width: size,
       height: size,
       alignment: Alignment.center,
-      color: context.cs.surfaceContainerHighest,
+      // Lifted off the page: the dark themes' surfaces are close to its black.
+      color: context.cs.onSurface.withValues(alpha: 0.14),
       child: Text(
         initial,
         style: TextStyle(

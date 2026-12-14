@@ -164,6 +164,7 @@ class LibraryFixture {
     bool desktop = false,
     double pixelRatio = 1,
     String location = '/characters',
+    Map<String, Object> prefs = const {},
   }) async {
     tester.view.physicalSize = size * pixelRatio;
     tester.view.devicePixelRatio = pixelRatio;
@@ -171,7 +172,11 @@ class LibraryFixture {
     await pumpGlazeApp(
       tester,
       container: container,
-      prefsSeed: {...libraryPrefs, 'gz_force_mobile_layout': !desktop},
+      prefsSeed: {
+        ...libraryPrefs,
+        'gz_force_mobile_layout': !desktop,
+        ...prefs,
+      },
     );
     container.read(routerProvider).go(location);
     await settle();
