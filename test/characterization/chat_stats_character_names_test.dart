@@ -43,7 +43,7 @@ void main() {
     });
 
     test('character dropdown renders an empty state', () {
-      expect(source.contains('No characters yet'), isTrue);
+      expect(source.contains('stats_no_characters'), isTrue);
     });
   });
 }

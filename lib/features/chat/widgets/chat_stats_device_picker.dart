@@ -3,9 +3,8 @@ import 'package:flutter/material.dart';
 
 import '../../../core/services/usage_stats_ledger.dart';
 import '../../../shared/theme/app_colors.dart';
-import '../../../shared/theme/ui_scale.dart';
-import '../../../shared/widgets/glass_surface.dart';
 import '../../../shared/widgets/list_controls.dart';
+import 'memory/memory_books_controls.dart';
 
 /// "Overall / per device" switch above the General tab's hero.
 ///
@@ -55,7 +54,7 @@ class ChatStatsDevicePicker extends StatelessWidget {
   void _open(BuildContext context, Map<String, String> names) {
     showGlazePickerSheet(
       context,
-      title: 'stats_title'.tr(),
+      title: 'stats_pick_device'.tr(),
       items: [
         GlazePickerItem(
           label: 'stats_devices_overall'.tr(),
@@ -82,55 +81,38 @@ class ChatStatsDevicePicker extends StatelessWidget {
   Widget build(BuildContext context) {
     final names = displayNames(devices);
     final selected = devices.where((d) => d.id == selectedId).firstOrNull;
+    final notes = [
+      if (selected?.isThisDevice ?? false) 'stats_this_device'.tr(),
+      // Messages carry no device, so only time and models narrow down.
+      if (selected != null) 'stats_device_shared_note'.tr(),
+    ];
     return Semantics(
       button: true,
-      child: GlassSurface(
-        borderRadius: BorderRadius.circular(kGlazeCardRadius),
+      child: MemoryRow(
         onTap: () => _open(context, names),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 52),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Row(
-              children: [
-                Icon(_icon(selected), size: 20, color: context.cs.primary),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        selected == null
-                            ? 'stats_devices_overall'.tr()
-                            : names[selected.id]!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          color: context.cs.onSurface,
-                        ),
-                      ),
-                      if (selected?.isThisDevice ?? false)
-                        Text(
-                          'stats_this_device'.tr(),
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: context.cs.onSurfaceVariant,
-                          ),
-                        ),
-                    ],
+        child: Row(
+          children: [
+            Icon(_icon(selected), size: 22, color: context.cs.onSurfaceVariant),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  MemoryRowTitle(
+                    selected == null
+                        ? 'stats_devices_overall'.tr()
+                        : names[selected.id]!,
                   ),
-                ),
-                const SizedBox(width: 8),
-                Icon(
-                  Icons.keyboard_arrow_down_rounded,
-                  color: context.cs.onSurfaceVariant,
-                ),
-              ],
+                  for (final note in notes) MemoryRowMeta(note),
+                ],
+              ),
             ),
-          ),
+            Icon(
+              Icons.unfold_more_rounded,
+              size: 20,
+              color: context.cs.onSurfaceVariant,
+            ),
+          ],
         ),
       ),
     );
