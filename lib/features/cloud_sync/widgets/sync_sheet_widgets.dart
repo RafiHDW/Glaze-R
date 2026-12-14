@@ -1,196 +1,220 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../../shared/theme/app_colors.dart';
 import '../../../shared/widgets/glaze_action_button.dart';
+import '../../../shared/widgets/glaze_spinner.dart';
 import '../services/sync_engine.dart';
+import '../sync_models.dart';
+import 'sync_icons.dart';
 
-Widget buildSyncSectionHeader(BuildContext context, String title) {
-  return Padding(
-    padding: const EdgeInsets.only(left: 4, bottom: 8, top: 12),
-    child: Text(
-      title.toUpperCase(),
-      style: TextStyle(
-        fontSize: 13,
-        fontWeight: FontWeight.w600,
-        color: Theme.of(
-          context,
-        ).colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
-        letterSpacing: 0.5,
-      ),
+/// Text drawn small under what it explains.
+TextStyle syncNoteStyle(BuildContext context) =>
+    TextStyle(fontSize: 13.5, height: 1.4, color: context.cs.onSurfaceVariant);
+
+String syncProviderName(SyncProvider provider) =>
+    provider == SyncProvider.dropbox ? 'Dropbox' : 'Google Drive';
+
+class SyncHeading extends StatelessWidget {
+  final String title;
+  final String? hint;
+
+  const SyncHeading({super.key, required this.title, this.hint});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Semantics(
+          header: true,
+          child: Text(
+            title,
+            style: TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w600,
+              color: context.cs.onSurface,
+            ),
+          ),
+        ),
+        if (hint != null) ...[
+          const SizedBox(height: 4),
+          Text(hint!, style: syncNoteStyle(context)),
+        ],
+      ],
     ),
   );
 }
 
-Widget buildSyncProviderButton({
-  required Widget icon,
-  required String label,
-  required Color color,
-  required VoidCallback? onPressed,
-}) {
-  final disabled = onPressed == null;
-  return Material(
-    color: color,
-    borderRadius: BorderRadius.circular(14),
-    child: InkWell(
-      mouseCursor: SystemMouseCursors.click,
-      borderRadius: BorderRadius.circular(14),
-      onTap: onPressed,
-      child: Opacity(
-        opacity: disabled ? 0.7 : 1.0,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              icon,
-              const SizedBox(width: 10),
-              Text(
-                label,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
-                ),
-              ),
-            ],
+class SyncProviderMark extends StatelessWidget {
+  final SyncProvider provider;
+
+  const SyncProviderMark(this.provider, {super.key});
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: provider == SyncProvider.dropbox
+        ? DropboxIcon(size: 26, color: context.cs.onSurface)
+        : GDriveIcon(size: 26, color: context.cs.onSurface),
+  );
+}
+
+/// The page before an account is connected: what sync does with the data,
+/// then the places it can go.
+class SyncConnectView extends StatelessWidget {
+  /// The account being signed in to, while that runs in the browser.
+  final SyncProvider? connecting;
+
+  /// Whether this build carries the sign-in keys of a provider.
+  final bool Function(SyncProvider provider) available;
+  final ValueChanged<SyncProvider> onConnect;
+
+  const SyncConnectView({
+    super.key,
+    required this.connecting,
+    required this.available,
+    required this.onConnect,
+  });
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+        child: Text(
+          'sync_intro'.tr(),
+          style: TextStyle(
+            fontSize: 15,
+            height: 1.45,
+            color: context.cs.onSurface,
           ),
         ),
       ),
-    ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+        child: Text('sync_intro_private'.tr(), style: syncNoteStyle(context)),
+      ),
+      SyncHeading(title: 'sync_connect_provider'.tr()),
+      for (final provider in SyncProvider.values) _row(context, provider),
+    ],
   );
-}
 
-Widget buildSyncManualButton({
-  required BuildContext context,
-  required VoidCallback? onPressed,
-  required IconData icon,
-  required String label,
-  required bool primary,
-}) {
-  final accent = context.colors.accent;
-  final bg = primary ? accent : accent.withValues(alpha: 0.1);
-  final fg = primary ? Colors.white : accent;
-  final disabled = onPressed == null;
-
-  return Material(
-    color: bg,
-    borderRadius: BorderRadius.circular(14),
-    child: InkWell(
-      mouseCursor: SystemMouseCursors.click,
-      borderRadius: BorderRadius.circular(14),
-      onTap: onPressed,
-      child: Opacity(
-        opacity: disabled ? 0.7 : 1.0,
+  Widget _row(BuildContext context, SyncProvider provider) {
+    final offered = available(provider);
+    final waiting = connecting == provider;
+    final enabled = offered && connecting == null;
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      child: InkWell(
+        onTap: enabled ? () => onConnect(provider) : null,
         child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 14),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, size: 22, color: fg),
-              const SizedBox(width: 8),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: fg,
+          constraints: const BoxConstraints(minHeight: 60),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          decoration: BoxDecoration(
+            border: Border(
+              bottom: BorderSide(color: context.cs.outlineVariant),
+            ),
+          ),
+          child: Opacity(
+            opacity: enabled || waiting ? 1 : 0.55,
+            child: Row(
+              children: [
+                SyncProviderMark(provider),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        syncProviderName(provider),
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          color: context.cs.onSurface,
+                        ),
+                      ),
+                      if (waiting || !offered)
+                        Text(
+                          waiting
+                              ? 'sync_connecting_hint'.tr()
+                              : 'sync_provider_missing'.tr(),
+                          style: syncNoteStyle(context),
+                        ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+                const SizedBox(width: 12),
+                if (waiting)
+                  const SizedBox.square(dimension: 20, child: GlazeSpinner())
+                else if (offered)
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    color: context.cs.onSurfaceVariant,
+                  ),
+              ],
+            ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
-Widget buildSyncDangerButton({
-  required IconData icon,
-  required String label,
-  required VoidCallback? onPressed,
-  bool light = false,
-}) {
-  final disabled = onPressed == null;
-  final bg = light
-      ? const Color(0xFFFF3B30).withValues(alpha: 0.05)
-      : const Color(0xFFFF3B30).withValues(alpha: 0.1);
-  return Material(
-    color: bg,
-    borderRadius: BorderRadius.circular(14),
-    child: InkWell(
-      mouseCursor: SystemMouseCursors.click,
-      borderRadius: BorderRadius.circular(14),
-      onTap: onPressed,
-      child: Opacity(
-        opacity: disabled ? 0.7 : 1.0,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, size: 22, color: const Color(0xFFFF3B30)),
-              const SizedBox(width: 10),
-              Text(
-                label,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFFFF3B30),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    ),
-  );
-}
+/// Whose account it is and how the sync stands, in one line of words.
+class SyncAccountHeader extends StatelessWidget {
+  final SyncProvider provider;
+  final String? email;
+  final String status;
+  final bool problem;
 
-Widget buildSyncCountButton({required IconData icon, VoidCallback? onPressed}) {
-  return Material(
-    color: Colors.white.withValues(alpha: 0.05),
-    borderRadius: BorderRadius.circular(8),
-    child: InkWell(
-      mouseCursor: SystemMouseCursors.click,
-      borderRadius: BorderRadius.circular(8),
-      onTap: onPressed,
-      child: Container(
-        width: 32,
-        height: 32,
-        decoration: BoxDecoration(
-          border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Icon(
-          icon,
-          size: 16,
-          color: onPressed == null ? Colors.white24 : Colors.white70,
-        ),
-      ),
-    ),
-  );
-}
+  const SyncAccountHeader({
+    super.key,
+    required this.provider,
+    required this.status,
+    this.email,
+    this.problem = false,
+  });
 
-Widget buildSyncErrorCard(String error) {
-  return Container(
-    padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(
-      color: const Color(0xFFFF3B30).withValues(alpha: 0.08),
-      borderRadius: BorderRadius.circular(8),
-    ),
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Icon(Icons.error_outline, color: Color(0xFFFF3B30), size: 20),
-        const SizedBox(width: 10),
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: SyncProviderMark(provider),
+        ),
+        const SizedBox(width: 14),
         Expanded(
-          child: Text(
-            error,
-            style: const TextStyle(
-              color: Color(0xFFFF3B30),
-              fontSize: 13,
-              height: 1.4,
-            ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                syncProviderName(provider),
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w600,
+                  color: context.cs.onSurface,
+                ),
+              ),
+              if (email != null) Text(email!, style: syncNoteStyle(context)),
+              const SizedBox(height: 4),
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  status,
+                  style: TextStyle(
+                    fontSize: 14,
+                    height: 1.4,
+                    color: problem ? context.cs.error : context.cs.onSurface,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ],
@@ -198,103 +222,130 @@ Widget buildSyncErrorCard(String error) {
   );
 }
 
-Widget buildSyncResultCard(BuildContext context, Map<String, dynamic> result) {
-  final type = result['type'] as String;
-  final pushed = result['pushed'] as int? ?? 0;
-  final pulled = result['pulled'] as int? ?? 0;
-  final deleted = result['deleted'] as int? ?? 0;
-  final total = result['total'] as String?;
-  final conflictsCount = result['conflictsCount'] as int? ?? 0;
+/// How far a transfer is. The bar runs without an end until there is a count.
+class SyncProgressBar extends StatelessWidget {
+  final SyncProgress? progress;
 
-  String message = '';
-  Color cardColor = const Color(0xFF4CAF50).withValues(alpha: 0.1);
-  Color textColor = const Color(0xFF4CAF50);
+  const SyncProgressBar({super.key, required this.progress});
 
-  if (type == 'push') {
-    message = 'Pushed: $pushed items';
-  } else if (type == 'pull') {
-    message = 'Pulled: $pulled items';
-    if (conflictsCount > 0) {
-      message += ', $conflictsCount conflicts';
-    }
-    cardColor = context.colors.accent.withValues(alpha: 0.1);
-    textColor = context.colors.accent;
-  } else if (type == 'wipe') {
-    message = (total == 'all')
-        ? 'Cloud data wiped'
-        : 'Deleted: $deleted/${total ?? "?"} items';
-  } else {
-    message = 'Full sync complete';
+  @override
+  Widget build(BuildContext context) {
+    final p = progress;
+    final counted = p != null && p.total > 0;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(3),
+            child: LinearProgressIndicator(
+              value: counted ? (p.current / p.total).clamp(0.0, 1.0) : null,
+              minHeight: 6,
+              color: context.cs.primary,
+              backgroundColor: context.cs.onSurface.withValues(alpha: 0.1),
+            ),
+          ),
+          if (counted) ...[
+            const SizedBox(height: 6),
+            Text('${p.current} / ${p.total}', style: syncNoteStyle(context)),
+          ],
+        ],
+      ),
+    );
   }
+}
 
-  return Container(
-    margin: const EdgeInsets.only(top: 12),
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+/// The engine describes its steps in English, by entry key. This keeps the
+/// step and leaves the key out.
+String syncPhaseText(String? message) {
+  if (message == null) return 'sync_status_syncing'.tr();
+  final phase = switch (message) {
+    _ when message.startsWith('Pushing') => 'sync_phase_uploading',
+    _ when message.startsWith('Pulling') => 'sync_phase_downloading',
+    _ when message.startsWith('Building') => 'sync_phase_reading',
+    _ when message.startsWith('Checking') => 'sync_phase_checking',
+    _ when message.startsWith('Deleting') => 'sync_wiping',
+    _ when message.startsWith('Recreating') => 'sync_wiping',
+    _ when message.startsWith('Waiting') => 'sync_phase_waiting',
+    _ => 'sync_status_syncing',
+  };
+  return phase.tr();
+}
+
+/// One of the two directions by hand, with what it does to which side.
+class SyncTransferRow extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String hint;
+  final VoidCallback? onTap;
+
+  const SyncTransferRow({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.hint,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
     decoration: BoxDecoration(
-      color: cardColor,
-      borderRadius: BorderRadius.circular(8),
+      border: Border(bottom: BorderSide(color: context.cs.outlineVariant)),
     ),
     child: Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Expanded(
-          child: Text(
-            message,
-            style: TextStyle(
-              fontSize: 13,
-              color: textColor,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ),
-        if (type == 'pull' && conflictsCount > 0)
-          GlazeActionButton(
-            icon: Icons.rule_rounded,
-            label: 'Resolve',
-            onTap: () {},
-          ),
+        Expanded(child: Text(hint, style: syncNoteStyle(context))),
+        const SizedBox(width: 12),
+        GlazeActionButton(icon: icon, label: label, onTap: onTap),
       ],
     ),
   );
 }
 
-Widget buildSyncProgressBar(BuildContext context, SyncProgress p) {
-  final indeterminate = p.total <= 0;
-  final pct = indeterminate ? null : (p.current / p.total).clamp(0.0, 1.0);
-  return Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      const SizedBox(height: 12),
-      if (p.message != null)
-        Text(
-          p.message!,
-          style: TextStyle(
-            fontSize: 12,
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
+/// How many messages pass between two automatic uploads.
+class SyncThresholdRow extends StatelessWidget {
+  final int count;
+  final ValueChanged<int> onChanged;
+
+  const SyncThresholdRow({
+    super.key,
+    required this.count,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final label = 'sync_every_n'.plural(count);
+    Widget step(IconData icon, String tooltip, int? next) => IconButton(
+      icon: Icon(icon, size: 20),
+      tooltip: tooltip,
+      color: context.cs.primary,
+      onPressed: next == null ? null : () => onChanged(next),
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 4, 4),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: TextStyle(fontSize: 15, color: context.cs.onSurface),
+            ),
           ),
-        ),
-      const SizedBox(height: 6),
-      ClipRRect(
-        borderRadius: BorderRadius.circular(2),
-        child: LinearProgressIndicator(
-          value: pct,
-          backgroundColor: Colors.white.withValues(alpha: 0.1),
-          valueColor: AlwaysStoppedAnimation<Color>(context.colors.accent),
-          minHeight: 4,
-        ),
+          step(
+            Icons.remove_rounded,
+            'sync_every_less'.tr(),
+            count > 1 ? count - 1 : null,
+          ),
+          step(
+            Icons.add_rounded,
+            'sync_every_more'.tr(),
+            count < 50 ? count + 1 : null,
+          ),
+        ],
       ),
-      if (!indeterminate) ...[
-        const SizedBox(height: 4),
-        Text(
-          '${p.current}/${p.total}',
-          style: TextStyle(
-            fontSize: 11,
-            color: Theme.of(
-              context,
-            ).colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
-          ),
-        ),
-      ],
-    ],
-  );
+    );
+  }
 }

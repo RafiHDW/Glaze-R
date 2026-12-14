@@ -1,24 +1,27 @@
+import 'dart:async';
+
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../shared/theme/app_colors.dart';
-import '../../../shared/utils/time_formatter.dart';
-import '../../../shared/widgets/glaze_error_dialog.dart';
-import '../../../shared/widgets/glaze_toast.dart';
-import '../../../shared/widgets/sheet_view.dart';
+import '../../../shared/shell/desktop/desktop_floating_provider.dart';
 import '../../../shared/widgets/glaze_bottom_sheet.dart';
-import '../../../shared/widgets/glaze_action_button.dart';
-import '../../../shared/widgets/glaze_switch.dart';
-import '../sync_provider.dart';
-import '../sync_models.dart';
+import '../../../shared/widgets/glaze_error_block.dart';
+import '../../../shared/widgets/glaze_error_dialog.dart';
+import '../../../shared/widgets/glaze_spinner.dart';
+import '../../../shared/widgets/glaze_toast.dart';
+import '../../../shared/widgets/menu_group.dart';
+import '../../../shared/widgets/sheet_view.dart';
 import '../services/sync_conflict.dart';
-import '../services/sync_service.dart';
 import '../services/sync_controller.dart';
-import 'sync_icons.dart';
+import '../services/sync_service.dart';
+import '../sync_config.dart';
+import '../sync_models.dart';
+import '../sync_provider.dart';
+import 'sync_conflicts_section.dart';
 import 'sync_sheet_widgets.dart';
-import 'package:easy_localization/easy_localization.dart';
 
 class SyncSheet extends ConsumerStatefulWidget {
   const SyncSheet({super.key});
@@ -34,152 +37,64 @@ class _SyncSheetState extends ConsumerState<SyncSheet> {
   void initState() {
     super.initState();
     _ctrl = SyncController(ref, isMounted: () => mounted);
-    _ctrl.initStateFromService();
     _ctrl.loadIncludeApiKeys().then((_) {
       if (mounted) setState(() {});
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      // Writes to providers, which a widget may not do while it is built.
+      _ctrl.initStateFromService();
       _ctrl.resolveFolderIdIfNeeded().then((_) {
         if (mounted) setState(() {});
       });
     });
   }
 
+  bool get _busy =>
+      ref.read(syncStatusProvider) == SyncStatus.syncing ||
+      _ctrl.isWiping ||
+      _ctrl.isDisconnecting;
+
   @override
   Widget build(BuildContext context) {
-    ref.watch(syncServiceProvider);
-    final status = ref.watch(syncStatusProvider);
-    final provider = ref.watch(syncProviderProvider);
+    final serviceState = ref.watch(syncServiceProvider);
     final connected = ref.watch(syncConnectedProvider);
-    final progress = ref.watch(syncProgressProvider);
-    final conflicts = ref.watch(syncConflictsProvider);
-    final lastError = ref.watch(syncLastErrorProvider);
-    final autoEnabled = ref.watch(syncAutoEnabledProvider);
-    final service = ref.watch(syncServiceProvider).value;
-
-    final isSyncing = status == SyncStatus.syncing || _ctrl.isWiping;
+    ref.watch(syncStatusProvider);
 
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
-        _goBack();
+        unawaited(_goBack());
       },
       child: SheetView(
         title: 'menu_cloud_sync'.tr(),
         showBack: true,
         fitContent: true,
-        onBack: _goBack,
+        onBack: () => unawaited(_goBack()),
+        confirmDismiss: _mayLeave,
         body: Builder(
           builder: (innerContext) => SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(
-              16,
-              12 + MediaQuery.paddingOf(innerContext).top,
-              16,
-              16,
+            padding: EdgeInsets.only(
+              top: 8 + MediaQuery.paddingOf(innerContext).top,
+              bottom: 24 + MediaQuery.paddingOf(innerContext).bottom,
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (!connected) ...[
-                  buildSyncSectionHeader(context, 'sync_connect_provider'.tr()),
-                  const SizedBox(height: 4),
-                  buildSyncProviderButton(
-                    icon: const DropboxIcon(size: 22, color: Colors.white),
-                    label: _ctrl.isConnecting
-                        ? 'sync_connecting'.tr()
-                        : 'Dropbox',
-                    color: context.colors.accent,
-                    onPressed: _ctrl.isConnecting || _ctrl.isConnectingGdrive
-                        ? null
-                        : _connectDropbox,
-                  ),
-                  const SizedBox(height: 8),
-                  buildSyncProviderButton(
-                    icon: const GDriveIcon(size: 22, color: Colors.white),
-                    label: _ctrl.isConnectingGdrive
-                        ? 'sync_connecting'.tr()
-                        : 'Google Drive',
-                    color: const Color(0xFF4285F4),
-                    onPressed: _ctrl.isConnecting || _ctrl.isConnectingGdrive
-                        ? null
-                        : _connectGDrive,
-                  ),
-                  if (lastError != null) ...[
-                    const SizedBox(height: 12),
-                    buildSyncErrorCard(lastError),
-                  ],
-                ] else ...[
-                  _buildConnectedCard(context, status, provider, service),
-                  if (provider == SyncProvider.gdrive &&
-                      _ctrl.gdriveFolderId != null)
-                    _buildFolderIdRow(context),
-                  if (conflicts.isNotEmpty)
-                    _buildConflictBanner(context, conflicts, isSyncing),
-                  if (_ctrl.syncResult != null)
-                    buildSyncResultCard(context, _ctrl.syncResult!),
-                  if ((status == SyncStatus.syncing || _ctrl.isWiping) &&
-                      progress != null)
-                    buildSyncProgressBar(context, progress),
-                  if (lastError != null) ...[
-                    const SizedBox(height: 12),
-                    buildSyncErrorCard(lastError),
-                  ],
-                  const SizedBox(height: 16),
-                  buildSyncSectionHeader(context, 'sync_manual'.tr()),
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: buildSyncManualButton(
-                          context: context,
-                          onPressed: isSyncing ? null : () => _doSync('push'),
-                          icon: Icons.cloud_upload_outlined,
-                          label: 'sync_push'.tr(),
-                          primary: false,
+            child: QuietMenuGroups(
+              child: connected
+                  ? _buildConnected(serviceState.value)
+                  // Whether there is an account is not known yet: do not
+                  // offer to connect one.
+                  : serviceState.isLoading && !serviceState.hasValue
+                  ? const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 56),
+                      child: Center(
+                        child: SizedBox.square(
+                          dimension: 28,
+                          child: GlazeSpinner(),
                         ),
                       ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: buildSyncManualButton(
-                          context: context,
-                          onPressed: isSyncing ? null : () => _doSync('pull'),
-                          icon: Icons.cloud_download_outlined,
-                          label: 'sync_pull'.tr(),
-                          primary: true,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  buildSyncSectionHeader(context, 'section_sync_settings'.tr()),
-                  const SizedBox(height: 4),
-                  _buildAutoSyncToggle(context, autoEnabled, service),
-                  if (autoEnabled && service != null)
-                    _buildAutoSyncThresholdRow(context, service),
-                  _buildIncludeApiKeysToggle(context),
-                  const SizedBox(height: 16),
-                  Divider(
-                    color: Colors.white.withValues(alpha: 0.1),
-                    height: 1,
-                  ),
-                  const SizedBox(height: 16),
-                  buildSyncDangerButton(
-                    icon: Icons.logout_rounded,
-                    label: 'sync_disconnect'.tr(),
-                    onPressed: _ctrl.isDisconnecting ? null : _disconnect,
-                  ),
-                  const SizedBox(height: 8),
-                  buildSyncDangerButton(
-                    icon: Icons.delete_outline_rounded,
-                    label: _ctrl.isWiping
-                        ? 'sync_wiping'.tr()
-                        : 'sync_wipe_cloud'.tr(),
-                    onPressed: _ctrl.isWiping ? null : _wipeCloudData,
-                    light: true,
-                  ),
-                ],
-              ],
+                    )
+                  : _buildConnect(configKnown: serviceState.hasValue),
             ),
           ),
         ),
@@ -187,331 +102,186 @@ class _SyncSheetState extends ConsumerState<SyncSheet> {
     );
   }
 
-  Widget _buildConnectedCard(
-    BuildContext context,
-    SyncStatus status,
-    SyncProvider provider,
-    SyncService? service,
-  ) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: context.colors.accent.withValues(alpha: 0.05),
-        border: Border.all(
-          color: context.colors.accent.withValues(alpha: 0.15),
+  Widget _buildConnect({required bool configKnown}) {
+    final error = ref.watch(syncLastErrorProvider);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SyncConnectView(
+          connecting: _ctrl.isConnecting
+              ? SyncProvider.dropbox
+              : _ctrl.isConnectingGdrive
+              ? SyncProvider.gdrive
+              : null,
+          // Without the config the row stays usable, so that a tap says what
+          // is wrong.
+          available: (provider) =>
+              !configKnown || SyncConfig.canStartSyncAuth(provider.name),
+          onConnect: _connect,
         ),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              if (provider == SyncProvider.dropbox)
-                DropboxIcon(size: 24, color: context.colors.accent)
-              else
-                const GDriveIcon(size: 24, color: Color(0xFF4285F4)),
-              const SizedBox(width: 8),
-              Text(
-                provider == SyncProvider.dropbox ? 'Dropbox' : 'Google Drive',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: context.cs.onSurface,
-                ),
-              ),
-              const Spacer(),
-              if (status == SyncStatus.syncing)
-                const PulsingDot(color: Color(0xFFFF9800))
-              else if (status == SyncStatus.error)
-                Container(
-                  width: 10,
-                  height: 10,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFFFF3B30),
-                    shape: BoxShape.circle,
-                  ),
-                )
-              else
-                Container(
-                  width: 10,
-                  height: 10,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFF4CAF50),
-                    shape: BoxShape.circle,
-                  ),
-                ),
-            ],
-          ),
-          if (service?.accountInfo != null &&
-              service!.accountInfo!['email'] != null) ...[
-            const SizedBox(height: 6),
-            Text(
-              service.accountInfo!['email'] as String,
-              style: TextStyle(
-                fontSize: 13,
-                color: context.cs.onSurfaceVariant,
-              ),
-            ),
-          ],
-          const SizedBox(height: 4),
-          Text(
-            _getStatusLabel(status, service),
-            style: TextStyle(fontSize: 13, color: context.cs.onSurfaceVariant),
-          ),
-        ],
-      ),
+        if (error != null) _errorBlock(error),
+      ],
     );
   }
 
-  Widget _buildFolderIdRow(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(top: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.04),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Row(
-        children: [
-          Text(
-            'sync_gdrive_folder_id'.tr(),
-            style: TextStyle(fontSize: 12, color: context.cs.onSurfaceVariant),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              _ctrl.gdriveFolderId!,
-              style: const TextStyle(
-                fontFamily: 'monospace',
-                fontSize: 11,
-                color: Colors.white70,
-              ),
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-          IconButton(
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(),
-            icon: const Icon(Icons.copy, size: 16, color: Colors.white54),
-            onPressed: () {
-              Clipboard.setData(ClipboardData(text: _ctrl.gdriveFolderId!));
-              GlazeToast.show(
-                context,
-                "${'sync_gdrive_folder_id'.tr()} ${'action_copy'.tr().toLowerCase()}",
-              );
-            },
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _errorBlock(String error) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+    child: GlazeErrorBlock(message: error),
+  );
 
-  Widget _buildConflictBanner(
-    BuildContext context,
-    List<SyncConflict> conflicts,
-    bool isSyncing,
-  ) {
-    return Container(
-      margin: const EdgeInsets.only(top: 12),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.orange.withValues(alpha: 0.05),
-        border: Border.all(color: Colors.orange.withValues(alpha: 0.15)),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              const Icon(
-                Icons.warning_amber_rounded,
-                color: Colors.orangeAccent,
-                size: 20,
-              ),
-              const SizedBox(width: 8),
-              Text(
-                "${'sync_conflicts_title'.tr()} (${conflicts.length})",
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.orangeAccent,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: GlazeActionButton(
-                  icon: Icons.smartphone_rounded,
-                  label: 'sync_keep_all_local'.tr(),
-                  expand: true,
-                  onTap: isSyncing ? null : () => _resolveAllConflicts('local'),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: GlazeActionButton(
-                  icon: Icons.cloud_rounded,
-                  label: 'sync_keep_all_cloud'.tr(),
-                  tone: GlazeActionTone.primary,
-                  expand: true,
-                  onTap: isSyncing ? null : () => _resolveAllConflicts('cloud'),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          ...conflicts.map(
-            (c) => SyncConflictRow(
-              conflict: c,
-              enabled: !isSyncing,
-              onLocal: () => _resolveConflict(c, 'local'),
-              onCloud: () => _resolveConflict(c, 'cloud'),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _buildConnected(SyncService? service) {
+    final status = ref.watch(syncStatusProvider);
+    final provider = ref.watch(syncProviderProvider);
+    final progress = ref.watch(syncProgressProvider);
+    final conflicts = ref.watch(syncConflictsProvider);
+    final lastError = ref.watch(syncLastErrorProvider);
+    final autoEnabled = ref.watch(syncAutoEnabledProvider);
+    final email = service?.accountInfo?['email'];
+    final busy = _busy;
 
-  Widget _buildAutoSyncToggle(
-    BuildContext context,
-    bool autoEnabled,
-    SyncService? service,
-  ) {
-    return MouseRegion(cursor: SystemMouseCursors.click, child: GestureDetector(
-      onTap: () {
-        _setAutoSync(!autoEnabled);
-      },
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        color: Colors.transparent,
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'sync_enable_auto'.tr(),
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w500,
-                      color: context.cs.onSurface,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'sync_auto_desc'.tr(),
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: context.cs.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SyncAccountHeader(
+          provider: provider,
+          email: email is String ? email : null,
+          status: _statusText(status, service, conflicts.length),
+          problem: !busy && (status == SyncStatus.error || lastError != null),
+        ),
+        if (busy) SyncProgressBar(progress: progress),
+        if (lastError != null && !busy) _errorBlock(lastError),
+        if (conflicts.isNotEmpty)
+          SyncConflictsSection(
+            conflicts: conflicts,
+            enabled: !busy,
+            onResolve: _resolveConflict,
+            onResolveAll: _resolveAllConflicts,
+          ),
+        SyncHeading(title: 'sync_manual_title'.tr()),
+        SyncTransferRow(
+          icon: Icons.cloud_upload_outlined,
+          label: 'sync_push'.tr(),
+          hint: 'sync_push_hint'.tr(),
+          onTap: busy ? null : () => _doSync('push'),
+        ),
+        SyncTransferRow(
+          icon: Icons.cloud_download_outlined,
+          label: 'sync_pull'.tr(),
+          hint: 'sync_pull_hint'.tr(),
+          onTap: busy ? null : () => _doSync('pull'),
+        ),
+        SyncHeading(title: 'sync_auto_title'.tr()),
+        MenuGroup(
+          items: [
+            MenuSwitchItem(
+              label: 'sync_auto_label'.tr(),
+              description: 'sync_auto_hint'.tr(),
+              value: autoEnabled,
+              onChanged: _setAutoSync,
             ),
-            GlazeSwitch(value: autoEnabled, onChanged: _setAutoSync),
+            if (autoEnabled && service != null)
+              SyncThresholdRow(
+                count: service.autoSyncMessageCount,
+                onChanged: _updateAutoSyncThreshold,
+              ),
           ],
         ),
-      ),
-    ));
-  }
-
-  Widget _buildAutoSyncThresholdRow(BuildContext context, SyncService service) {
-    return Container(
-      margin: const EdgeInsets.only(top: 4, bottom: 8),
-      child: Row(
-        children: [
-          Text(
-            '${'sync_every'.tr()} ',
-            style: TextStyle(fontSize: 14, color: context.cs.onSurfaceVariant),
-          ),
-          const SizedBox(width: 8),
-          buildSyncCountButton(
-            icon: Icons.remove,
-            onPressed: service.autoSyncMessageCount > 1
-                ? () =>
-                      _updateAutoSyncThreshold(service.autoSyncMessageCount - 1)
-                : null,
-          ),
-          Container(
-            width: 50,
-            alignment: Alignment.center,
-            child: Text(
-              '${service.autoSyncMessageCount}',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-                color: context.cs.onSurface,
-              ),
-            ),
-          ),
-          buildSyncCountButton(
-            icon: Icons.add,
-            onPressed: service.autoSyncMessageCount < 50
-                ? () =>
-                      _updateAutoSyncThreshold(service.autoSyncMessageCount + 1)
-                : null,
-          ),
-          const SizedBox(width: 8),
-          Text(
-            ' ${'sync_messages'.tr()}',
-            style: TextStyle(fontSize: 14, color: context.cs.onSurfaceVariant),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildIncludeApiKeysToggle(BuildContext context) {
-    return MouseRegion(cursor: SystemMouseCursors.click, child: GestureDetector(
-      onTap: () {
-        _setIncludeApiKeys(!_ctrl.syncIncludeApiKeys);
-      },
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        color: Colors.transparent,
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'label_sync_include_keys'.tr(),
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w500,
-                      color: context.cs.onSurface,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'desc_sync_include_keys'.tr(),
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: context.cs.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            GlazeSwitch(
+        SyncHeading(title: 'sync_what_title'.tr(), hint: 'sync_what_hint'.tr()),
+        MenuGroup(
+          items: [
+            MenuSwitchItem(
+              label: 'label_sync_include_keys'.tr(),
+              description: _ctrl.syncIncludeApiKeys
+                  ? 'sync_keys_on_hint'.tr(args: [syncProviderName(provider)])
+                  : 'sync_keys_off_hint'.tr(),
               value: _ctrl.syncIncludeApiKeys,
               onChanged: _setIncludeApiKeys,
             ),
           ],
         ),
-      ),
-    ));
+        SyncHeading(title: 'sync_account_title'.tr()),
+        MenuGroup(
+          items: [
+            if (provider == SyncProvider.gdrive && _ctrl.gdriveFolderId != null)
+              MenuItem(
+                icon: Icons.folder_outlined,
+                label: 'sync_gdrive_folder_id'.tr(),
+                subtitle: _ctrl.gdriveFolderId,
+                trailing: const Icon(Icons.copy_rounded, size: 18),
+                onTap: _copyFolderId,
+              ),
+            MenuItem(
+              icon: Icons.link_off_rounded,
+              label: 'sync_disconnect'.tr(),
+              subtitle: 'sync_disconnect_hint'.tr(),
+              onTap: () => _whenIdle(_disconnect),
+            ),
+            MenuItem(
+              iconWidget: Icon(
+                Icons.delete_forever_outlined,
+                color: Theme.of(context).colorScheme.error,
+              ),
+              label: 'sync_wipe_cloud'.tr(),
+              subtitle: 'sync_wipe_hint'.tr(),
+              onTap: () => _whenIdle(_wipeCloudData),
+            ),
+          ],
+        ),
+      ],
+    );
   }
 
-  void _goBack() {
+  String _statusText(SyncStatus status, SyncService? service, int conflicts) {
+    if (_ctrl.isWiping) return 'sync_wiping'.tr();
+    if (status == SyncStatus.syncing) {
+      return syncPhaseText(ref.read(syncProgressProvider)?.message);
+    }
+    if (conflicts > 0) return 'sync_status_waiting'.tr();
+    if (status == SyncStatus.error) return 'sync_status_failed'.tr();
+    final result = _resultText();
+    if (result != null) return result;
+    final last = service?.lastSyncTime;
+    if (last == null) return 'sync_status_never'.tr();
+    final at = DateTime.fromMillisecondsSinceEpoch(last);
+    final l10n = MaterialLocalizations.of(context);
+    return 'sync_status_last'.tr(
+      args: [
+        '${l10n.formatShortDate(at)}, '
+            '${l10n.formatTimeOfDay(TimeOfDay.fromDateTime(at))}',
+      ],
+    );
+  }
+
+  /// What the last action here came to.
+  String? _resultText() {
+    final result = _ctrl.syncResult;
+    int count(String key) => result?[key] as int? ?? 0;
+    return switch (result?['type']) {
+      'push' => 'sync_result_uploaded'.plural(count('pushed')),
+      'pull' => 'sync_result_downloaded'.plural(count('pulled')),
+      'wipe' => 'sync_wipe_done'.tr(),
+      'full' => 'sync_full_done'.tr(),
+      _ => null,
+    };
+  }
+
+  /// A transfer goes on without the sheet, but nothing then tells the app to
+  /// show what it brought, so leaving takes a yes.
+  Future<bool> _mayLeave() async {
+    if (!_busy) return true;
+    return _confirm(
+      title: 'sync_leave_title'.tr(),
+      description: 'sync_leave_desc'.tr(),
+      icon: Icons.sync_rounded,
+      action: 'sync_leave'.tr(),
+      cancel: 'sync_stay'.tr(),
+      destructive: false,
+    );
+  }
+
+  Future<void> _goBack() async {
+    if (!await _mayLeave() || !mounted) return;
+    if (popDesktopWindow(context)) return;
     if (Navigator.of(context).canPop()) {
       Navigator.of(context).pop();
     } else {
@@ -519,265 +289,182 @@ class _SyncSheetState extends ConsumerState<SyncSheet> {
     }
   }
 
-  String _getStatusLabel(SyncStatus status, SyncService? service) {
-    if (_ctrl.isWiping) return 'sync_wiping'.tr();
-    if (status == SyncStatus.syncing) return 'sync_status_syncing'.tr();
-    if (status == SyncStatus.error) return 'sync_status_error'.tr();
-    if (status == SyncStatus.conflict) return 'sync_status_conflict'.tr();
-    if (service?.lastSyncTime != null) {
-      return "${'sync_last_sync'.tr()}: ${_formatTimeAgo(service!.lastSyncTime!)}";
+  void _whenIdle(Future<void> Function() action) {
+    if (_busy) {
+      GlazeToast.show(context, 'sync_wait'.tr());
+    } else {
+      unawaited(action());
     }
-    return 'sync_status_idle'.tr();
   }
 
-  String _formatTimeAgo(int ts) {
-    return formatTimeAgoFromMs(ts);
+  Future<bool> _confirm({
+    required String title,
+    required String description,
+    required IconData icon,
+    required String action,
+    String? cancel,
+    bool destructive = true,
+  }) async {
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final confirmed = await GlazeBottomSheet.show<bool>(
+      context,
+      title: title,
+      bigInfo: BottomSheetBigInfo(icon: icon, description: description),
+      items: [
+        BottomSheetItem(
+          label: action,
+          isDestructive: destructive,
+          centered: true,
+          onTap: () => navigator.pop(true),
+        ),
+        BottomSheetItem(
+          label: cancel ?? 'btn_cancel'.tr(),
+          centered: true,
+          onTap: () => navigator.pop(false),
+        ),
+      ],
+    );
+    return confirmed == true;
   }
 
-  Future<void> _connectDropbox() async {
+  Future<void> _connect(SyncProvider provider) async {
+    final connecting = provider == SyncProvider.dropbox
+        ? _ctrl.connectDropbox()
+        : _ctrl.connectGDrive();
     setState(() {});
-    final error = await _ctrl.connectDropbox();
-    if (mounted) {
-      setState(() {});
-      if (error != null) GlazeErrorDialog.show(context, error);
-    }
+    final error = await connecting;
+    if (!mounted) return;
+    setState(() {});
+    if (error != null) GlazeErrorDialog.show(context, error);
   }
 
-  Future<void> _connectGDrive() async {
-    setState(() {});
-    final error = await _ctrl.connectGDrive();
-    if (mounted) {
-      setState(() {});
-      if (error != null) GlazeErrorDialog.show(context, error);
-    }
+  void _copyFolderId() {
+    Clipboard.setData(ClipboardData(text: _ctrl.gdriveFolderId!));
+    GlazeToast.show(context, 'sync_folder_copied'.tr());
   }
 
   Future<void> _disconnect() async {
-    final confirmed = await GlazeBottomSheet.show<bool>(
-      context,
-      title: 'sync_disconnect'.tr(),
-      bigInfo: BottomSheetBigInfo(
-        icon: Icons.link_off_rounded,
-        description: 'sync_confirm_disconnect'.tr(),
+    if (!await _confirm(
+      title: 'sync_disconnect_title'.tr(
+        args: [syncProviderName(ref.read(syncProviderProvider))],
       ),
-      items: [
-        BottomSheetItem(
-          label: 'sync_disconnect'.tr(),
-          isDestructive: true,
-          centered: true,
-          onTap: () => Navigator.of(context, rootNavigator: true).pop(true),
-        ),
-        BottomSheetItem(
-          label: 'btn_cancel'.tr(),
-          centered: true,
-          onTap: () => Navigator.of(context, rootNavigator: true).pop(false),
-        ),
-      ],
-    );
-
-    if (confirmed != true) return;
-
-    setState(() {});
-    final error = await _ctrl.disconnect();
-    if (mounted) {
-      setState(() {});
-      if (error != null) GlazeErrorDialog.show(context, error);
+      description: 'sync_confirm_disconnect'.tr(),
+      icon: Icons.link_off_rounded,
+      action: 'sync_disconnect'.tr(),
+    )) {
+      return;
     }
+    if (!mounted || _busy) return;
+    final disconnecting = _ctrl.disconnect();
+    setState(() {});
+    final error = await disconnecting;
+    if (!mounted) return;
+    setState(() {});
+    if (error != null) GlazeErrorDialog.show(context, error);
   }
 
+  /// Two steps on purpose: a yes, then the provider's name typed out.
   Future<void> _wipeCloudData() async {
     final service = ref.read(syncServiceProvider).value;
     if (service == null) return;
+    final phrase = syncProviderName(service.provider);
 
-    final providerLabel = service.provider == SyncProvider.dropbox
-        ? 'Dropbox'
-        : 'Google Drive';
-
-    final confirmed = await GlazeBottomSheet.show<bool>(
-      context,
-      title: 'sync_wipe_cloud'.tr(),
-      bigInfo: BottomSheetBigInfo(
-        icon: Icons.warning_amber_rounded,
-        description: 'sync_confirm_wipe'.tr(),
-      ),
-      items: [
-        BottomSheetItem(
-          label: 'sync_wipe_cloud'.tr(),
-          isDestructive: true,
-          centered: true,
-          onTap: () => Navigator.of(context, rootNavigator: true).pop(true),
-        ),
-        BottomSheetItem(
-          label: 'btn_cancel'.tr(),
-          centered: true,
-          onTap: () => Navigator.of(context, rootNavigator: true).pop(false),
-        ),
-      ],
-    );
-
-    if (confirmed != true) return;
-
+    if (!await _confirm(
+      title: 'sync_wipe_title'.tr(),
+      description: 'sync_confirm_wipe'.tr(),
+      icon: Icons.warning_amber_rounded,
+      action: 'sync_wipe_cloud'.tr(),
+    )) {
+      return;
+    }
     if (!mounted) return;
-    await GlazeBottomSheet.show<void>(
+
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final typed = await GlazeBottomSheet.show<String>(
       context,
-      title: 'sync_wipe_cloud'.tr(),
+      title: 'sync_wipe_last_title'.tr(),
       bigInfo: BottomSheetBigInfo(
         icon: Icons.delete_forever_rounded,
-        description: 'sync_confirm_wipe_final'.tr(),
+        description: 'sync_wipe_type_name'.tr(args: [phrase]),
       ),
       input: BottomSheetInput(
-        placeholder: providerLabel,
-        confirmLabel: 'btn_ok'.tr(),
-        onConfirm: (typed) async {
-          if (typed.trim().toLowerCase() != providerLabel.toLowerCase()) {
-            if (context.mounted) {
-              GlazeErrorDialog.show(
-                context,
-                "${'title_error'.tr()}: ${'sync_invalid_phrase'.tr()}",
-              );
-            }
-            return;
-          }
-
-          setState(() {});
-          try {
-            await _ctrl.wipeCloudData(
-              onProgress: (p) {
-                if (mounted) ref.read(syncProgressProvider.notifier).state = p;
-              },
-              providerLabel: providerLabel,
-            );
-            if (mounted) {
-              setState(() {});
-              GlazeToast.show(context, 'sync_wipe_done'.tr());
-            }
-          } catch (e) {
-            if (mounted) {
-              setState(() {});
-              GlazeErrorDialog.show(
-                context,
-                e,
-                prefix: "${'title_error'.tr()}: ",
-              );
-            }
-          }
-        },
+        placeholder: phrase,
+        confirmLabel: 'sync_wipe_cloud'.tr(),
+        onConfirm: navigator.pop,
       ),
     );
+    if (typed == null || !mounted) return;
+    if (typed.trim().toLowerCase() != phrase.toLowerCase()) {
+      GlazeErrorDialog.show(context, 'sync_wipe_mismatch'.tr(args: [phrase]));
+      return;
+    }
+    // An automatic upload may have started while the name was typed.
+    if (_busy) {
+      GlazeToast.show(context, 'sync_wait'.tr());
+      return;
+    }
+
+    final progress = ref.read(syncProgressProvider.notifier);
+    try {
+      final wiping = _ctrl.wipeCloudData(
+        onProgress: (p) {
+          if (mounted) progress.state = p;
+        },
+        providerLabel: phrase,
+      );
+      setState(() {});
+      await wiping;
+      if (mounted) setState(() {});
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {});
+      GlazeErrorDialog.show(context, e, prefix: "${'title_error'.tr()}: ");
+    }
   }
 
+  /// The outcome is written on the sheet itself: the status line, or the
+  /// error the controller leaves in its provider.
   Future<void> _doSync(String mode) async {
+    final syncing = _ctrl.doSync(mode);
     setState(() {});
-    final result = await _ctrl.doSync(mode);
-    if (mounted) {
-      setState(() {});
-      if (result != null) {
-        if (result.startsWith('Sync failed')) {
-          GlazeErrorDialog.show(context, result);
-        } else {
-          GlazeToast.show(context, result);
-        }
-      }
-    }
+    await syncing;
+    if (mounted) setState(() {});
   }
 
   Future<void> _resolveConflict(SyncConflict conflict, String choice) async {
-    final result = await _ctrl.resolveConflict(conflict, choice);
-    if (mounted && result != null) {
-      if (result.startsWith('Could not')) {
-        GlazeErrorDialog.show(context, result);
-      } else {
-        GlazeToast.show(context, result);
-      }
-    }
+    await _ctrl.resolveConflict(conflict, choice);
+    if (mounted) setState(() {});
   }
 
   Future<void> _resolveAllConflicts(String choice) async {
-    final result = await _ctrl.resolveAllConflicts(choice);
-    if (mounted && result != null) {
-      if (result.startsWith('Could not')) {
-        GlazeErrorDialog.show(context, result);
-      } else {
-        GlazeToast.show(context, result);
-      }
+    final here = choice == 'local';
+    final count = ref.read(syncConflictsProvider).length;
+    if (!await _confirm(
+      title: here
+          ? 'sync_keep_all_here'.tr()
+          : 'sync_keep_all_cloud_version'.tr(),
+      description: here
+          ? 'sync_keep_all_here_desc'.plural(count)
+          : 'sync_keep_all_cloud_desc'.plural(count),
+      icon: here ? Icons.devices_rounded : Icons.cloud_outlined,
+      action: 'sync_replace'.tr(),
+    )) {
+      return;
     }
+    if (!mounted || _busy) return;
+    await _ctrl.resolveAllConflicts(choice);
+    if (mounted) setState(() {});
   }
 
-  void _setAutoSync(bool val) async {
-    await _ctrl.setAutoSync(val);
-  }
+  Future<void> _setAutoSync(bool val) => _ctrl.setAutoSync(val);
 
-  void _updateAutoSyncThreshold(int count) async {
+  Future<void> _updateAutoSyncThreshold(int count) async {
     await _ctrl.updateAutoSyncThreshold(count);
     if (mounted) setState(() {});
   }
 
-  void _setIncludeApiKeys(bool val) async {
+  Future<void> _setIncludeApiKeys(bool val) async {
     await _ctrl.setIncludeApiKeys(val);
     if (mounted) setState(() {});
-  }
-}
-
-@visibleForTesting
-class SyncConflictRow extends StatelessWidget {
-  const SyncConflictRow({
-    super.key,
-    required this.conflict,
-    required this.enabled,
-    required this.onLocal,
-    required this.onCloud,
-  });
-
-  final SyncConflict conflict;
-  final bool enabled;
-  final VoidCallback onLocal;
-  final VoidCallback onCloud;
-
-  @override
-  Widget build(BuildContext context) {
-    final name = Text(
-      conflict.name,
-      key: const Key('sync-conflict-name'),
-      style: const TextStyle(fontSize: 13, color: Colors.white70),
-    );
-    final actions = Wrap(
-      alignment: WrapAlignment.end,
-      children: [
-        TextButton(
-          onPressed: enabled ? onLocal : null,
-          child: Text(
-            'sync_keep_local'.tr(),
-            style: const TextStyle(color: Colors.blueAccent),
-          ),
-        ),
-        TextButton(
-          onPressed: enabled ? onCloud : null,
-          child: Text(
-            'sync_keep_cloud'.tr(),
-            style: const TextStyle(color: Colors.greenAccent),
-          ),
-        ),
-      ],
-    );
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          if (constraints.maxWidth < 420) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [name, const SizedBox(height: 2), actions],
-            );
-          }
-          return Row(
-            children: [
-              Expanded(child: name),
-              actions,
-            ],
-          );
-        },
-      ),
-    );
   }
 }
