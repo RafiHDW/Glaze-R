@@ -1,6 +1,6 @@
 # Glaze-R upstream implementation plan
 
-**U1a · Chat editing and copy** is tracked in [Glaze-R #36](https://github.com/RafiHDW/Glaze-R/pull/36). Confirm the squash commit on origin/main before checking it off in the next tracking update. U1b needs separate authorization. K7 landed in [Glaze-R #33](https://github.com/RafiHDW/Glaze-R/pull/33) and [#34](https://github.com/RafiHDW/Glaze-R/pull/34). Pause K8 until U1–U4 are complete. K9 remains the Android and Windows release review.
+**U1b · Memory and Unicode** is tracked in [Glaze-R #37](https://github.com/RafiHDW/Glaze-R/pull/37). U1a merged in [Glaze-R #36](https://github.com/RafiHDW/Glaze-R/pull/36) at `3ab9344f`. K7 landed in [Glaze-R #33](https://github.com/RafiHDW/Glaze-R/pull/33) and [#34](https://github.com/RafiHDW/Glaze-R/pull/34). Pause K8 until U1–U4 are complete. K9 remains the Android and Windows release review.
 
 The [sync log](../UPSTREAM_SYNC.md) maps every source PR to its merged commit and fork status. Numbers below refer to hydall/Glaze unless labeled Glaze-R. Each checkbox is a proposed Glaze-R PR. Check it after confirming the merge. Keep the active branch and evidence in the handoff below.
 
@@ -20,7 +20,7 @@ The 15 Port rows applied together in a temporary index against `8e8d045d`. This 
 
 ### U1 · Chat, prompts and imports
 
-- [ ] **U1a · #897 → #901, #906.** Test long multiline edits with the Android keyboard open, moving the caret in both directions, cancel and save. Check stable scroll, full editor height and native K7 controls. Copy a regex-rendered message and a plain message. Compare clipboard text with stored source including whitespace.
+- [x] **U1a · #897 → #901, #906.** Test long multiline edits with the Android keyboard open, moving the caret in both directions, cancel and save. Check stable scroll, full editor height and native K7 controls. Copy a regex-rendered message and a plain message. Compare clipboard text with stored source including whitespace.
 - [ ] **U1b · #900, #908.** Test tight and generous context budgets with overlapping memory and visible history. Preserve recent turns, avoid duplicate memory and check inspector totals. Exercise Unicode property escapes with and without the u flag in both scripts and lore keys.
 - [ ] **U1c · #905, #923.** Test Chub success, restricted access, cancelled sign-in and unrelated failures. Use sanitized Janitor fixtures for legacy system lore, leading user context, both and neither. Preserve actual user prose and prevent duplicate entries. Keep K5 Browse navigation.
 - [ ] **U1d · #920 after U1a.** Test immediate edit display on long chats, delayed and failed writes, a second edit, immediate generation and switching chats. Confirm rollback and visible errors without overwriting newer edits. Reopen to check persistence.
@@ -55,14 +55,16 @@ Carry forward #902 for lorebook settings, search and selection without vectors, 
 
 Update this block at meaningful checkpoints, especially before switching tools. Keep it in the active branch. Uncommitted work stays in its original worktree. For another machine, push a checkpoint when authorized and record its branch and PR. Reconcile merged work in the next batch.
 
+### U1b · Memory and Unicode
+
 | Field | Current state |
 |---|---|
-| Batch and owner | U1a only · Codex |
-| Branch, worktree, base and PR | `codex/u1a-chat` · `u1a/Glaze-R` · base `2b280577` (#35) · [Glaze-R #36](https://github.com/RafiHDW/Glaze-R/pull/36) |
-| Completed and local changes | Ported #897 then #901 in chat_bridge_controller.js, textarea_caret.js and chrome/index.js. chat_screen.dart sends keyboard visibility with native controls. #906 uses the editor source. chat_message_mapper.dart and think_tags.dart preserve outer whitespace while filtering reasoning. Added edit_keyboard_height and message_copy_source specs and updated webview_assets and display_regex_edit_source tests. Code committed in `096ea715`. No pending app changes. |
-| Local verification | Four upstream cases failed before porting. All 12 focused Chromium cases and all 355 WebView cases passed (npm ci, npx playwright install chromium, npm test). 228 focused Flutter tests passed. flutter analyze with CI flags reported 17 nonfatal findings. git diff --check passed. |
-| Windows host and CI | Full flutter test hit two backup_secrets_test teardown failures (Windows file lock, errno 32), reproduced on unmodified 2b280577. See [Glaze-R #36](https://github.com/RafiHDW/Glaze-R/pull/36) for final suite totals and [latest CI](https://github.com/RafiHDW/Glaze-R/pull/36/checks). |
-| Device checks | No Android device connected. Interactive Windows app and OS clipboard untested. Hot restart before checking multiline edits, caret movement both ways, save, cancel and exact copied whitespace on device. |
-| Next action | Verify #36 against origin/main. If open, resume the branch and check CI before squash merge. If merged, reconcile U1a in both documents on the next authorized batch. |
+| Batch and owner | U1b only · Codex |
+| Branch, worktree, base and PR | `codex/u1b-prompts` · `u1b/Glaze-R` · base `3ab9344f` (#36) · [Glaze-R #37](https://github.com/RafiHDW/Glaze-R/pull/37) |
+| Completed and local changes | `7c9f5247` ports #900 in prompt_builder and #908 in regex_service and glaze_matcher. Added memory_history_window_fit and expanded regex_service and lorebook_regex_key tests. Kept inspector Copy by omitting unrelated JSON sharing and translations. No pending code edits. |
+| Local verification | 142 focused Flutter tests passed, including tight and generous budgets, fully visible and partially visible sources, exact recent turns, inspector counts against provider messages and Unicode with and without u. All 355 WebView cases passed (npm ci, npx playwright install chromium, npm test). flutter analyze with CI flags matched the 17 nonfatal baseline findings. git diff --check passed. |
+| Windows host and CI | Full flutter test reproduced both backup_secrets_test cleanup failures (file lock, errno 32) seen on unmodified `3ab9344f`. See [Glaze-R #37](https://github.com/RafiHDW/Glaze-R/pull/37) for final totals and [latest checks](https://github.com/RafiHDW/Glaze-R/pull/37/checks). |
+| Device checks | No Android device connected. Interactive Windows app and live provider requests untested. U1a keyboard and clipboard checks still pending. |
+| Next action | Verify #37 against origin/main. If open, check the latest CI run before squash merge. Once merged, reconcile U1b in both trackers in the next authorized tracking update. Leave concurrent batches to their owners. |
 
 When resuming, replace these values with the agent, branch, checkout location or worktree name, base SHA, PR link, changed files, pending edits, commands and outcomes, failures and one concrete next step. Keep machine-specific secrets out of the public record.
