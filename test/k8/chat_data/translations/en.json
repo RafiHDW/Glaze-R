@@ -98,5 +98,61 @@
   "memory_show_all_n": {
     "one": "Show {}",
     "other": "Show all {}"
-  }
+  },
+  "requests_view_readable": "Show as text",
+  "requests_view_raw": "Show the JSON",
+  "requests_failed": "Failed",
+  "requests_sent": "Sent",
+  "requests_none_hint": "Nothing sent yet. Every request this chat makes will be listed here.",
+  "requests_before_restart": "Before the last restart",
+  "requests_attempts_n": {
+    "one": "{} attempt",
+    "other": "{} attempts"
+  },
+  "requests_tokens_n": {
+    "one": "{} token",
+    "other": "{} tokens"
+  },
+  "requests_budget_of": "of {size} tokens, {share}% used",
+  "requests_at_depth": "depth {}",
+  "requests_cache_starts": "The cached history starts here",
+  "context_free_n": "{} free",
+  "context_reserved_n": "{} held for lorebooks",
+  "context_trim_at": "history is cut at {}%",
+  "context_trim_to": "down to {}%",
+  "context_what_fills": "What fills it",
+  "context_how_counted": "History and counting",
+  "context_history_whole": "No messages were cut",
+  "coverage_matched_keys": "Keys found: {}",
+  "coverage_nothing_recorded": "Nothing recorded",
+  "coverage_memory_counts": "{} of {} entries, {} tokens",
+  "action_branch_here": "Branch from here",
+  "action_branch_hint": "Opens a copy of the chat up to this message",
+  "action_delete_version": "Delete this version",
+  "action_delete_pass": "Delete this rewrite",
+  "delete_version_title": "Delete this version?",
+  "delete_version_desc": "The other versions of the reply stay. This cannot be undone.",
+  "session_name_hint": "Chat name",
+  "session_no_messages": "No messages yet",
+  "preset_blocks_n": {
+    "one": "{} block",
+    "other": "{} blocks"
+  },
+  "triggered_trim": "Trims the text",
+  "triggered_by_keyword": "found by keyword",
+  "triggered_by_meaning": "found by meaning",
+  "authors_note_send": "Send the note",
+  "authors_note_send_hint": "Off keeps the text and leaves the note out of the prompt, in every preset",
+  "authors_note_no_chat": "The note's text belongs to a chat. Open a chat to write it. Where the note goes in the prompt is set here.",
+  "quick_reply_new": "New button",
+  "quick_reply_new_hint": "Sends a text you write with one tap",
+  "quick_reply_edit": "Edit button",
+  "quick_reply_text": "Text to send",
+  "quick_reply_name_required": "Give the button a name",
+  "quick_reply_delete_title": "Delete this button?",
+  "quick_reply_delete_desc": "“{}” and its text will be deleted. This cannot be undone.",
+  "drawer_group_chat": "This chat",
+  "drawer_group_library": "Library",
+  "drawer_group_setup": "Setup",
+  "drawer_group_tools": "Inspect"
 }

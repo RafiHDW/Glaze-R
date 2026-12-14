@@ -6,6 +6,7 @@ import '../../../shared/widgets/hover_glow.dart';
 import 'action_glyph.dart';
 import 'magic_drawer_list_row.dart';
 import 'magic_drawer_models.dart';
+import 'memory/memory_books_controls.dart';
 
 class MagicCard extends StatefulWidget {
   final MagicDrawerCardItem item;
@@ -56,7 +57,7 @@ class _MagicCardState extends State<MagicCard> {
     if (widget.onHide != null) {
       return MagicCardBadge(
         icon: Icons.visibility_off,
-        color: Colors.blueGrey,
+        color: context.cs.onSurfaceVariant,
         tooltip: 'composer_action_hide'.tr(),
         onTap: widget.onHide!,
         size: size,
@@ -65,7 +66,7 @@ class _MagicCardState extends State<MagicCard> {
     if (!widget.deletable) return null;
     return MagicCardBadge(
       icon: Icons.close,
-      color: const Color(0xFFFF3B30),
+      color: context.cs.error,
       tooltip: 'btn_delete'.tr(),
       onTap: widget.onDelete,
       size: size,
@@ -98,8 +99,9 @@ class _MagicCardState extends State<MagicCard> {
     }
 
     final badge = _editBadge(size: 24);
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
+    return DrawerCardFocus(
+      onActivate: widget.onTap,
+      radius: 14,
       child: GestureDetector(
         onTap: widget.onTap,
         onLongPress: widget.onLongPress,
@@ -242,18 +244,8 @@ class MagicCardBadge extends StatelessWidget {
             child: Container(
               width: size,
               height: size,
-              decoration: BoxDecoration(
-                color: color,
-                shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: color.withValues(alpha: 0.3),
-                    blurRadius: 8,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: Icon(icon, size: size * 0.58, color: Colors.white),
+              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+              child: Icon(icon, size: size * 0.58, color: context.cs.surface),
             ),
           ),
         ),
@@ -275,74 +267,41 @@ class MagicDrawerAddList extends StatelessWidget {
     required this.onSelect,
   });
 
-  // TODO(l10n): localize these section labels alongside 'Coverage'.
   static String _categoryLabel(MagicDrawerCategory category) =>
       switch (category) {
-        MagicDrawerCategory.session => 'Session',
-        MagicDrawerCategory.library => 'Library',
-        MagicDrawerCategory.config => 'Configuration',
-        MagicDrawerCategory.tools => 'Diagnostics & Tools',
+        MagicDrawerCategory.session => 'drawer_group_chat'.tr(),
+        MagicDrawerCategory.library => 'drawer_group_library'.tr(),
+        MagicDrawerCategory.config => 'drawer_group_setup'.tr(),
+        MagicDrawerCategory.tools => 'drawer_group_tools'.tr(),
       };
 
   @override
-  Widget build(BuildContext context) {
-    final children = <Widget>[];
-    for (final category in MagicDrawerCategory.values) {
-      final sectionItems = items
-          .where((item) => item.category == category)
-          .toList();
-      if (sectionItems.isEmpty) continue;
-      children.add(
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 6),
-          child: Text(
-            _categoryLabel(category).toUpperCase(),
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.6,
-              color: context.cs.onSurfaceVariant.withValues(alpha: 0.8),
-            ),
-          ),
-        ),
-      );
-      children.addAll(
-        sectionItems.map(
-          (item) => InkWell(
-            mouseCursor: SystemMouseCursors.click,
-            onTap: () => onSelect(item),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-              child: Row(
-                children: [
-                  Icon(
-                    item.icon,
-                    size: 20,
-                    color: context.cs.onSurface.withValues(alpha: 0.85),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Text(
-                      item.label,
-                      style: TextStyle(
-                        fontSize: 15,
-                        color: context.cs.onSurface,
-                      ),
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      for (final category in MagicDrawerCategory.values)
+        if (items.any((item) => item.category == category)) ...[
+          MemoryListHeading(_categoryLabel(category)),
+          for (final item in items)
+            if (item.category == category)
+              MemoryRow(
+                onTap: () => onSelect(item),
+                child: Row(
+                  children: [
+                    Icon(
+                      item.icon,
+                      size: 22,
+                      color: context.cs.onSurfaceVariant,
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 14),
+                    Expanded(child: MemoryRowTitle(item.label)),
+                  ],
+                ),
               ),
-            ),
-          ),
-        ),
-      );
-    }
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: children,
-    );
-  }
+        ],
+    ],
+  );
 }
 
 /// How many cards fit across the drawer. Three until the reader's text size

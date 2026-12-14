@@ -4,18 +4,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/app_runtime.dart';
 import '../../../../core/models/chat_message.dart';
-import '../../../../shared/theme/app_colors.dart';
+import '../../../../shared/widgets/glaze_action_button.dart';
+import '../../../../shared/widgets/glaze_error_block.dart';
 import '../../../../shared/widgets/glaze_filter_chip_bar.dart';
 import '../../../../shared/widgets/glaze_spinner.dart';
 import '../../chat_provider.dart';
 import '../../services/prompt_capture_view_service.dart';
 import '../../state/request_timeline.dart';
 import '../../state/session_requests_provider.dart';
+import '../memory/memory_books_controls.dart';
 import '../prompt_preview_screen.dart';
 import 'inspector_insets.dart';
-import 'inspector_surface.dart';
 import 'request_detail_view.dart';
-import 'request_group_card.dart';
 import 'request_rows.dart';
 import 'request_stage_label.dart';
 
@@ -62,7 +62,6 @@ class RequestTimelineView extends ConsumerStatefulWidget {
 class RequestTimelineViewState extends ConsumerState<RequestTimelineView> {
   PromptCaptureView? _openCapture;
   late bool _openPreview = widget.initialCoverage;
-  final Set<String> _expandedGroups = {};
 
   /// Request type the timeline is narrowed to; null shows everything.
   RequestStageFamily? _familyFilter;
@@ -132,19 +131,11 @@ class RequestTimelineViewState extends ConsumerState<RequestTimelineView> {
 
     final capture = _openCapture;
     if (capture != null) {
-      return _inset(
-        RequestDetailView(
-          charId: widget.charId,
-          capture: capture,
-          onBack: _close,
-        ),
-      );
+      return _inset(RequestDetailView(charId: widget.charId, capture: capture));
     }
     if (_openPreview) {
       return PromptPreviewScreen(
         charId: widget.charId,
-        embedded: true,
-        onBack: _close,
         coverageExpanded: widget.initialCoverage,
       );
     }
@@ -153,14 +144,9 @@ class RequestTimelineViewState extends ConsumerState<RequestTimelineView> {
     return _inset(
       timeline.when(
         loading: () => const Center(child: GlazeSpinner()),
-        error: (error, _) => Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Text(
-              '${'title_error'.tr()}: $error',
-              style: TextStyle(color: context.cs.onSurfaceVariant),
-            ),
-          ),
+        error: (error, _) => ListView(
+          padding: const EdgeInsets.all(16),
+          children: [GlazeErrorBlock.fromError(error)],
         ),
         data: (groups) => _timeline(context, sessionId, groups),
       ),
@@ -208,18 +194,16 @@ class RequestTimelineViewState extends ConsumerState<RequestTimelineView> {
     return ListView(
       padding: withInspectorBottomInset(
         context,
-        const EdgeInsets.fromLTRB(12, 12, 12, 24),
+        const EdgeInsets.only(bottom: 24),
       ),
       children: [
         RequestPreviewRow(onTap: () => _open(preview: true)),
-        InspectorSectionTitle(
-          'requests_history'.tr(),
-          trailing: IconButton(
-            visualDensity: VisualDensity.compact,
-            icon: const Icon(Icons.refresh_rounded, size: 18),
-            tooltip: 'action_refresh'.tr(),
-            onPressed: () =>
-                ref.invalidate(promptCaptureViewsProvider(sessionId)),
+        MemoryListHeading(
+          'requests_sent'.tr(),
+          trailing: GlazeActionButton.iconOnly(
+            icon: Icons.refresh_rounded,
+            label: 'action_refresh'.tr(),
+            onTap: () => ref.invalidate(promptCaptureViewsProvider(sessionId)),
           ),
         ),
         if (families.length > 1)
@@ -235,29 +219,18 @@ class RequestTimelineViewState extends ConsumerState<RequestTimelineView> {
           ),
         if (shown.isEmpty)
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 18),
-            child: Text(
-              'requests_none'.tr(),
-              style: TextStyle(
-                fontSize: 13,
-                color: context.cs.onSurfaceVariant,
-              ),
-            ),
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 18),
+            child: MemoryRowPreview('requests_none_hint'.tr(), maxLines: 4),
           )
         else
           for (final (index, group) in shown.indexed) ...[
-            if (index == restartAt) const _AppRestartSeparator(),
-            RequestGroupCard(
+            if (index == restartAt)
+              MemoryListHeading('requests_before_restart'.tr()),
+            SentRequestRow(
               group: group,
-              expanded: _expandedGroups.contains(group.key),
               turnNumber: _turnNumber(messages, group),
               replyPreview: _replyPreview(messages, group),
-              onToggle: () => setState(() {
-                if (!_expandedGroups.remove(group.key)) {
-                  _expandedGroups.add(group.key);
-                }
-              }),
-              onOpenEntry: (entry) => _open(capture: entry.capture),
+              onOpen: (entry) => _open(capture: entry.capture),
             ),
           ],
       ],
@@ -300,47 +273,6 @@ class RequestTimelineViewState extends ConsumerState<RequestTimelineView> {
     if (index < 0) return null;
     final text = messages[index].content.trim().replaceAll(RegExp(r'\s+'), ' ');
     if (text.isEmpty) return null;
-    return text.length <= 48 ? text : '${text.substring(0, 48)}…';
-  }
-}
-
-/// A thin rule with a label, between this run's requests (above) and the ones
-/// from before the app last started (below).
-class _AppRestartSeparator extends StatelessWidget {
-  const _AppRestartSeparator();
-
-  @override
-  Widget build(BuildContext context) {
-    final color = context.cs.onSurfaceVariant;
-    final line = Expanded(
-      child: Container(height: 1, color: color.withValues(alpha: 0.3)),
-    );
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 8, 4, 16),
-      child: Row(
-        children: [
-          line,
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.restart_alt_rounded, size: 13, color: color),
-                const SizedBox(width: 4),
-                Text(
-                  'requests_app_restart'.tr(),
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: color,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          line,
-        ],
-      ),
-    );
+    return text.length <= 120 ? text : '${text.substring(0, 120)}…';
   }
 }

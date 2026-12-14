@@ -11,7 +11,6 @@ import '../../../core/state/db_provider.dart';
 import '../../../core/utils/time_helpers.dart';
 import '../../../shared/theme/app_colors.dart';
 import '../../../shared/widgets/generic_editor.dart';
-import '../../../shared/widgets/glaze_switch.dart';
 import '../../../shared/widgets/list_controls.dart';
 import '../../../shared/widgets/menu_group.dart';
 import '../../../shared/widgets/sheet_view.dart';
@@ -295,49 +294,49 @@ class _AuthorsNoteSheetState extends ConsumerState<AuthorsNoteSheet> {
         .where((b) => b.id == 'authors_note')
         .firstOrNull;
 
-    return SheetView(
-      title: 'magic_authors_notes'.tr(),
-      showBack: true,
-      actions: _hasSession
-          ? [
-              SheetViewAction(
-                icon: GlazeSwitch(
-                  value: _enabled,
-                  onChanged: (v) {
-                    setState(() => _enabled = v);
-                    _setEnabled(v);
-                  },
+    return QuietMenuGroups(
+      child: SheetView(
+        title: 'magic_authors_notes'.tr(),
+        showBack: true,
+        // Builder, not this build's `context`: SheetView reports its measured
+        // header height as MediaQuery padding to its body subtree only.
+        body: Builder(
+          builder: (innerContext) => ListView(
+            padding: EdgeInsets.only(
+              top: MediaQuery.paddingOf(innerContext).top + 4,
+              bottom: MediaQuery.paddingOf(innerContext).bottom + 24,
+            ),
+            children: [
+              if (_hasSession) ...[
+                // A row that names what it switches. It was a bare switch in
+                // the header, which said neither what nor for which chat.
+                MenuGroup(
+                  items: [
+                    MenuSwitchItem(
+                      label: 'authors_note_send'.tr(),
+                      description: 'authors_note_send_hint'.tr(),
+                      value: _enabled,
+                      onChanged: (v) {
+                        setState(() => _enabled = v);
+                        _setEnabled(v);
+                      },
+                    ),
+                  ],
                 ),
-                onPressed: () {
-                  setState(() => _enabled = !_enabled);
-                  _setEnabled(_enabled);
-                },
-              ),
-            ]
-          : const [],
-      // Builder, not this build's `context`: SheetView reports its measured
-      // header height as MediaQuery padding to its body subtree only.
-      body: Builder(
-        builder: (innerContext) => ListView(
-          padding: EdgeInsets.only(
-            top: MediaQuery.paddingOf(innerContext).top + 4,
-            bottom: MediaQuery.paddingOf(innerContext).bottom + 24,
+                GenericEditor(
+                  item: _localItem,
+                  config: _config,
+                  onChanged: (val) => setState(() => _localItem = val),
+                  onSave: _performSave,
+                  useWindows: false,
+                  scrollable: false,
+                ),
+              ] else
+                const _NoSessionHint(),
+              if (preset != null && block != null)
+                _buildInjectionGroup(preset, block),
+            ],
           ),
-          children: [
-            if (_hasSession)
-              GenericEditor(
-                item: _localItem,
-                config: _config,
-                onChanged: (val) => setState(() => _localItem = val),
-                onSave: _performSave,
-                useWindows: false,
-                scrollable: false,
-              )
-            else
-              _buildNoSessionHint(),
-            if (preset != null && block != null)
-              _buildInjectionGroup(preset, block),
-          ],
         ),
       ),
     );
@@ -382,9 +381,9 @@ class _AuthorsNoteSheetState extends ConsumerState<AuthorsNoteSheet> {
   }
 
   static String _roleLabel(String role) => switch (role) {
-    'user' => 'User',
-    'assistant' => 'Assistant',
-    _ => 'System',
+    'user' => 'role_user'.tr(),
+    'assistant' => 'role_assistant'.tr(),
+    _ => 'role_system'.tr(),
   };
 
   static String _insertionLabel(String mode) =>
@@ -427,13 +426,6 @@ class _AuthorsNoteSheetState extends ConsumerState<AuthorsNoteSheet> {
       ),
     );
   }
-
-  Widget _buildNoSessionHint() {
-    return const Padding(
-      padding: EdgeInsets.fromLTRB(32, 40, 32, 24),
-      child: _NoSessionHint(),
-    );
-  }
 }
 
 /// Shown in place of the content editor outside a chat: the note's text lives
@@ -444,26 +436,16 @@ class _NoSessionHint extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(
-          Icons.chat_bubble_outline,
-          size: 40,
-          color: context.cs.onSurfaceVariant.withValues(alpha: 0.6),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+      child: Text(
+        'authors_note_no_chat'.tr(),
+        style: TextStyle(
+          fontSize: 14,
+          height: 1.45,
+          color: context.cs.onSurfaceVariant,
         ),
-        const SizedBox(height: 16),
-        Text(
-          "Author's note content is tied to a chat.\n"
-          'Open a chat to edit it.',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 14,
-            height: 1.4,
-            color: context.cs.onSurfaceVariant,
-          ),
-        ),
-      ],
+      ),
     );
   }
 }

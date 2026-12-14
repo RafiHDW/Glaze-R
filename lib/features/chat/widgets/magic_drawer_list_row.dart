@@ -96,10 +96,9 @@ class _MagicDrawerListRowState extends State<MagicDrawerListRow> {
                 : 0,
           );
 
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _pointerOver = true),
-      onExit: (_) => setState(() => _pointerOver = false),
+    return DrawerCardFocus(
+      onActivate: widget.onTap,
+      onHover: (over) => setState(() => _pointerOver = over),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: widget.onTap,
@@ -197,6 +196,58 @@ class _MagicDrawerListRowState extends State<MagicDrawerListRow> {
       ),
     );
   }
+}
+
+/// Makes a drawer card reachable from the keyboard: it takes focus, shows it
+/// with a ring, and Enter or Space does what a tap does.
+class DrawerCardFocus extends StatefulWidget {
+  final VoidCallback onActivate;
+  final ValueChanged<bool>? onHover;
+  final double radius;
+  final Widget child;
+
+  const DrawerCardFocus({
+    super.key,
+    required this.onActivate,
+    required this.child,
+    this.onHover,
+    this.radius = 0,
+  });
+
+  @override
+  State<DrawerCardFocus> createState() => _DrawerCardFocusState();
+}
+
+class _DrawerCardFocusState extends State<DrawerCardFocus> {
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    child: FocusableActionDetector(
+      mouseCursor: SystemMouseCursors.click,
+      onShowHoverHighlight: widget.onHover,
+      onShowFocusHighlight: (focused) => setState(() => _focused = focused),
+      actions: {
+        ActivateIntent: CallbackAction<ActivateIntent>(
+          onInvoke: (_) {
+            widget.onActivate();
+            return null;
+          },
+        ),
+      },
+      child: DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(widget.radius),
+          border: _focused
+              ? Border.all(color: context.cs.primary, width: 2)
+              : null,
+        ),
+        child: widget.child,
+      ),
+    ),
+  );
 }
 
 /// A card's status line, led by [icon] when it has one.

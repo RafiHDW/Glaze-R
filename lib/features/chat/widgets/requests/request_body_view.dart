@@ -3,18 +3,12 @@ import 'package:flutter/material.dart';
 
 import '../../../../shared/theme/app_colors.dart';
 import '../../../../shared/widgets/glaze_filter_chip_bar.dart';
+import '../memory/memory_books_controls.dart';
+import 'inspector_fold.dart';
 import 'inspector_message.dart';
 import 'inspector_insets.dart';
-import 'inspector_surface.dart';
 
-/// Budget accents. No token covers "how full is the context window", so the
-/// three states are explicit constants rather than Material's palette
-/// (`docs/UI_KIT.md` § Colours).
-const Color _budgetOk = Color(0xFF4CAF7D);
-const Color _budgetWarn = Color(0xFFE0A030);
-const Color _budgetDanger = Color(0xFFE05A5A);
-
-/// One parameter of a request, as a labelled tile in the parameter grid.
+/// One parameter of a request, as a line of the parameter list.
 class InspectorParam {
   const InspectorParam({required this.label, required this.value});
 
@@ -27,11 +21,9 @@ enum InspectorMessageFilter { all, system, lorebook, history, depth }
 
 /// The body of one request, whichever request it is.
 ///
-/// This is the shape the Request Preview has always had — budget bar,
-/// parameters, then the messages behind a filter bar — extracted so a *captured*
-/// request wears it too. Before, a past request was a different screen from the
-/// next one, which made two answers to the same question look like two
-/// features.
+/// The budget, the settings and the coverage folded, then the messages. The
+/// next request and a captured one wear the same shape, because they answer
+/// the same question.
 ///
 /// [coverage] rides between the parameters and the messages: coverage is a
 /// property of a request (which lorebook entries and memories it carried), so
@@ -91,41 +83,31 @@ class _RequestBodyViewState extends State<RequestBodyView> {
       slivers: [
         SliverToBoxAdapter(child: SizedBox(height: widget.topInset)),
         if (widget.contextSize > 0 || widget.tokens > 0)
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-            sliver: SliverToBoxAdapter(
-              child: _BudgetPlaque(
-                tokens: widget.tokens,
-                contextSize: widget.contextSize,
-                messageCount: widget.messages.length,
-              ),
+          SliverToBoxAdapter(
+            child: InspectorBudget(
+              tokens: widget.tokens,
+              contextSize: widget.contextSize,
             ),
           ),
-        if (widget.params.isNotEmpty) ...[
-          SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            sliver: SliverToBoxAdapter(
-              child: InspectorSectionTitle(widget.paramsTitle),
+        if (widget.params.isNotEmpty)
+          SliverToBoxAdapter(
+            child: InspectorFold(
+              title: 'label_generation_params'.tr(),
+              // Which model over which protocol is what most people open this
+              // for; the rest of the settings wait behind the tap.
+              subtitle: [
+                widget.params.first.value,
+                if (widget.paramsTitle != 'label_generation_params'.tr())
+                  widget.paramsTitle,
+              ].join(' · '),
+              body: (_) => _ParamList(params: widget.params),
             ),
           ),
-          SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            sliver: SliverToBoxAdapter(
-              child: _ParamsGrid(params: widget.params),
-            ),
-          ),
-        ],
         if (widget.coverage != null)
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(12, 16, 12, 0),
-            sliver: SliverToBoxAdapter(child: widget.coverage!),
-          ),
-        SliverPadding(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          sliver: SliverToBoxAdapter(
-            child: InspectorSectionTitle(
-              'label_messages_count'.tr(args: ['${widget.messages.length}']),
-            ),
+          SliverToBoxAdapter(child: widget.coverage!),
+        SliverToBoxAdapter(
+          child: MemoryListHeading(
+            'label_messages_count'.tr(args: ['${widget.messages.length}']),
           ),
         ),
         if (filters.length > 1)
@@ -140,22 +122,20 @@ class _RequestBodyViewState extends State<RequestBodyView> {
               ),
             ),
           ),
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-          sliver: SliverList(
-            delegate: SliverChildBuilderDelegate(
-              (context, i) => InspectorMessageCard(
-                index: i,
-                message: rows[i],
-                renderMarkdown: widget.renderMarkdown,
-              ),
-              childCount: rows.length,
+        SliverList(
+          delegate: SliverChildBuilderDelegate(
+            (context, i) => InspectorMessageRow(
+              key: ValueKey((active, i)),
+              index: i,
+              message: rows[i],
+              renderMarkdown: widget.renderMarkdown,
             ),
+            childCount: rows.length,
           ),
         ),
         if (widget.footer != null)
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
             sliver: SliverToBoxAdapter(child: widget.footer!),
           ),
         SliverToBoxAdapter(
@@ -215,98 +195,91 @@ class _RequestBodyViewState extends State<RequestBodyView> {
 }
 
 /// How much of the context window this request spends.
-class _BudgetPlaque extends StatelessWidget {
-  const _BudgetPlaque({
+class InspectorBudget extends StatelessWidget {
+  const InspectorBudget({
+    super.key,
     required this.tokens,
     required this.contextSize,
-    required this.messageCount,
+    this.bar,
   });
 
   final int tokens;
+
+  /// 0 when the window is not known; the meter is dropped rather than drawn
+  /// against a guess.
   final int contextSize;
-  final int messageCount;
+
+  /// Stands in for the plain meter where more is known about the window.
+  final Widget? bar;
+
+  static final _number = NumberFormat.decimalPattern('en');
+
+  static String format(int value) => _number.format(value);
 
   @override
   Widget build(BuildContext context) {
     final cs = context.cs;
-    final pct = contextSize > 0
-        ? (tokens / contextSize * 100).clamp(0.0, 100.0)
-        : 0.0;
-    final accent = pct > 90
-        ? _budgetDanger
-        : pct > 75
-        ? _budgetWarn
-        : _budgetOk;
+    final share = contextSize > 0 ? tokens / contextSize : 0.0;
+    final tight = share > 0.9;
+    final accent = tight ? cs.error : cs.primary;
 
-    return InspectorPlaque(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
-      accent: accent,
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
+          Wrap(
+            spacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.end,
             children: [
               Text(
-                '$tokens',
+                format(tokens),
                 style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800,
-                  color: accent,
+                  fontSize: 30,
+                  height: 1.1,
+                  fontWeight: FontWeight.w600,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                  color: cs.onSurface,
                 ),
               ),
-              if (contextSize > 0)
-                Text(
-                  ' / $contextSize ${'label_tokens'.tr()}',
-                  style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant),
-                )
-              else
-                Text(
-                  ' ${'label_tokens'.tr()}',
-                  style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant),
-                ),
-              const Spacer(),
-              if (contextSize > 0) ...[
-                Text(
-                  '${pct.toStringAsFixed(1)}%',
+              Padding(
+                padding: const EdgeInsets.only(bottom: 3),
+                child: Text(
+                  contextSize > 0
+                      ? 'requests_budget_of'.tr(
+                          namedArgs: {
+                            'size': format(contextSize),
+                            'share': '${(share * 100).round()}',
+                          },
+                        )
+                      : 'label_tokens'.tr(),
                   style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: accent,
+                    fontSize: 14,
+                    color: tight ? cs.error : cs.onSurfaceVariant,
                   ),
                 ),
-                const SizedBox(width: 8),
-              ],
-              Text(
-                '$messageCount ${'requests_messages_short'.tr()}',
-                style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
               ),
             ],
           ),
           if (contextSize > 0) ...[
-            const SizedBox(height: 8),
-            // Two boxes rather than a LinearProgressIndicator: the meter is
-            // static, and the Material one drags in its own theming.
-            Container(
-              height: 6,
-              decoration: BoxDecoration(
-                color: cs.onSurface.withValues(alpha: 0.10),
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: FractionallySizedBox(
-                  widthFactor: (pct / 100).clamp(0.0, 1.0),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: accent,
-                      borderRadius: BorderRadius.circular(4),
+            const SizedBox(height: 12),
+            bar ??
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(3),
+                  child: ColoredBox(
+                    color: cs.onSurface.withValues(alpha: 0.12),
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: FractionallySizedBox(
+                        widthFactor: share.clamp(0.0, 1.0),
+                        child: ColoredBox(
+                          color: accent,
+                          child: const SizedBox(height: 6),
+                        ),
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ),
           ],
         ],
       ),
@@ -314,100 +287,60 @@ class _BudgetPlaque extends StatelessWidget {
   }
 }
 
-/// The request's parameters, two tiles per row.
-///
-/// Rows, not a `Wrap`: a `Wrap` sizes each tile to its own content, so a
-/// two-line value (an endpoint URL) left its neighbour a stub half its height.
-/// An `IntrinsicHeight` row stretches both tiles to the taller one.
-class _ParamsGrid extends StatelessWidget {
-  const _ParamsGrid({required this.params});
+/// The request's settings, one per line.
+class _ParamList extends StatelessWidget {
+  const _ParamList({required this.params});
 
   final List<InspectorParam> params;
 
+  /// The setting's own name as words. The keys arrive in whatever shape their
+  /// source writes them: `protocolEndpoint` from a capture, `max_tokens` from
+  /// a body, a translated phrase from the preview.
+  static String formatLabel(String label) {
+    final words = label
+        .replaceAllMapped(
+          RegExp(r'([a-z0-9])([A-Z])'),
+          (m) => '${m[1]} ${m[2]!.toLowerCase()}',
+        )
+        .replaceAll('_', ' ');
+    return words.isEmpty ? words : words[0].toUpperCase() + words.substring(1);
+  }
+
   @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (var i = 0; i < params.length; i += 2)
-          Padding(
-            padding: EdgeInsets.only(bottom: i + 2 < params.length ? 8 : 0),
-            child: IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(child: _ParamTile(param: params[i])),
-                  const SizedBox(width: 8),
-                  // An odd count leaves the last tile at half width rather
-                  // than stretching it across the row.
-                  Expanded(
-                    child: i + 1 < params.length
-                        ? _ParamTile(param: params[i + 1])
-                        : const SizedBox.shrink(),
+  Widget build(BuildContext context) => Column(
+    children: [
+      for (final param in params)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 5),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                flex: 2,
+                child: Text(
+                  formatLabel(param.label),
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    height: 1.35,
+                    color: context.cs.onSurfaceVariant,
                   ),
-                ],
+                ),
               ),
-            ),
+              const SizedBox(width: 12),
+              Expanded(
+                flex: 3,
+                child: SelectableText(
+                  param.value,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    height: 1.35,
+                    color: context.cs.onSurface,
+                  ),
+                ),
+              ),
+            ],
           ),
-      ],
-    );
-  }
-}
-
-class _ParamTile extends StatelessWidget {
-  const _ParamTile({required this.param});
-
-  final InspectorParam param;
-
-  /// The parameter's own name, never words run together.
-  ///
-  /// The keys arrive in whatever shape their source writes them — camelCase
-  /// from a capture (`protocolEndpoint`), snake_case from an OpenAI body
-  /// (`max_tokens`), a translated phrase from the preview's own tiles.
-  /// Upper-casing a camelCase key on its own produced `PROTOCOLENDPOINT`, so
-  /// the word boundaries are turned into underscores first.
-  static String formatLabel(String label) => label
-      .replaceAllMapped(
-        RegExp(r'([a-z0-9])([A-Z])'),
-        (m) => '${m[1]}_${m[2]}',
-      )
-      .replaceAllMapped(
-        RegExp(r'([A-Z]+)([A-Z][a-z])'),
-        (m) => '${m[1]}_${m[2]}',
-      )
-      .toUpperCase();
-
-  @override
-  Widget build(BuildContext context) {
-    return InspectorPlaque(
-      padding: const EdgeInsets.all(10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            formatLabel(param.label),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 10,
-              letterSpacing: 0.5,
-              color: context.cs.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            param.value,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: context.cs.onSurface,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+        ),
+    ],
+  );
 }

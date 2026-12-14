@@ -4,12 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/llm/prompt/exact_lorebook_manifest.dart';
 import '../../../../core/models/chat_message.dart';
-import '../../../../shared/theme/app_colors.dart';
+import '../../../../shared/widgets/glaze_error_block.dart';
 import '../../../../shared/widgets/glaze_spinner.dart';
 import '../../chat_provider.dart';
 import '../../state/memory_activity_provider.dart';
 import '../../state/turn_coverage_provider.dart';
-import 'coverage_block_shell.dart';
+import 'inspector_fold.dart';
 import 'coverage_memory_block.dart';
 import 'manifest_entry_row.dart';
 
@@ -42,7 +42,7 @@ class RequestCoverageBlock extends ConsumerWidget {
     final message = _message(state?.messages ?? const <ChatMessage>[]);
     final expandable = message != null && sessionId.isNotEmpty;
 
-    return CoverageBlockShell(
+    return InspectorFold(
       title: 'requests_coverage_title'.tr(),
       subtitle: message == null
           ? 'requests_coverage_none'.tr()
@@ -94,16 +94,12 @@ class _CoverageBody extends ConsumerWidget {
           caption: 'coverage_memory_this_turn'.tr(),
           sessionId: sessionId,
         ),
-        const SizedBox(height: 10),
         coverage.when(
           loading: () => const Padding(
             padding: EdgeInsets.symmetric(vertical: 20),
             child: Center(child: GlazeSpinner()),
           ),
-          error: (error, _) => Text(
-            '${'title_error'.tr()}: $error',
-            style: TextStyle(fontSize: 11, color: context.cs.error),
-          ),
+          error: (error, _) => GlazeErrorBlock.fromError(error),
           data: (manifest) => _manifestSection(context, manifest),
         ),
       ],
@@ -127,25 +123,23 @@ class _CoverageBody extends ConsumerWidget {
     ExactLorebookManifest? manifest,
   ) {
     if (manifest == null || manifest.entries.isEmpty) {
-      return Text(
-        manifest == null
-            ? 'coverage_no_manifest'.tr()
-            : 'coverage_manifest_empty'.tr(),
-        style: TextStyle(fontSize: 12, color: context.cs.onSurfaceVariant),
+      return Padding(
+        padding: const EdgeInsets.only(top: 12),
+        child: InspectorNote(
+          manifest == null
+              ? 'coverage_no_manifest'.tr()
+              : 'coverage_manifest_empty'.tr(),
+        ),
       );
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.only(left: 2, bottom: 6),
-          child: Text(
+          padding: const EdgeInsets.only(top: 12),
+          child: InspectorNote(
             'coverage_injected_count'.tr(args: ['${manifest.entries.length}']),
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: context.cs.onSurfaceVariant,
-            ),
+            strong: true,
           ),
         ),
         for (final entry in manifest.entries) ManifestEntryRow(entry: entry),

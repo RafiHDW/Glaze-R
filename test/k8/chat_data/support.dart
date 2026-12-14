@@ -34,7 +34,9 @@ Future<void> setUpK8() async {
   SharedPreferences.setMockInitialValues({});
   EasyLocalization.logger.enableBuildModes = [];
   await EasyLocalization.ensureInitialized();
-  if (previewsOn) await loadGoldenFonts();
+  // Always, not only for previews: the test font is twice as wide, and a row
+  // the phone shows would sit off screen here.
+  await loadGoldenFonts();
 }
 
 /// The pages the previews and layout checks run at: a small phone, a common
@@ -100,6 +102,13 @@ Future<void> settleK8(WidgetTester tester) async {
 
 Future<void> settle(WidgetTester tester) =>
     tester.runAsync(() => settleK8(tester));
+
+/// Takes the page down in real time, so work it still had in flight ends
+/// before the database under it closes.
+Future<void> closeK8(WidgetTester tester) => tester.runAsync(() async {
+  await tester.pumpWidget(const SizedBox());
+  await settleK8(tester);
+});
 
 Future<void> tapText(WidgetTester tester, String text) async {
   await tester.ensureVisible(find.text(text).last);
