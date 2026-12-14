@@ -6,6 +6,7 @@ import { refreshImgGenPlaceholderState } from '../renderer/imggen_placeholder.js
 import { MessageUpdateBatcher } from './message_update_batcher.js';
 import { SelectionManager } from './selection_manager.js';
 import { EditController } from './edit_controller.js';
+import { textareaCaretRect } from './textarea_caret.js';
 import { SwipeGestureHandler } from './swipe_gesture_handler.js';
 import { ScrollRelay } from './scroll_relay.js';
 import { InteractionDispatch } from './interaction_dispatch.js';
@@ -798,12 +799,18 @@ export class Bridge {
     document.addEventListener('click', (e) => this._interaction.handleClick(e));
 
     document.addEventListener('selectionchange', () => this._selectionManager.handleSelectionChange());
+    this._setupEditCaretKeeper();
 
     document.addEventListener('contextmenu', (e) => this._selectionManager.handleContextMenu(e));
   }
 
+  // What the message menu's Copy puts on the clipboard: the stored text, the
+  // same source the editor opens. `rawText` is the display form — macros
+  // expanded and display regexes applied — and copying it handed over the
+  // HTML a regex renders a tracker or a phone widget into instead of the
+  // message. `sourceText` is only set when the two differ.
   _extractText(section) {
-    return section.dataset.rawText || '';
+    return section.dataset.sourceText ?? section.dataset.rawText ?? '';
   }
 
   /* ---------- Loading screen ---------- */
@@ -1576,6 +1583,18 @@ export class Bridge {
     const paddingChanged = Math.abs(target - prevPadding) >= 0.1;
     if (!paddingChanged && Math.abs(insetDiff) < 0.1) return;
 
+    // The browser is already scrolling to reveal the inline caret. Running
+    // the composer-follow animation at the same time fights that scroll.
+    if (this._bottomInsetApplied && document.activeElement?.classList.contains('edit-textarea')) {
+      if (this._repinAnimating) {
+        cancelAnimationFrame(this._repinRaf);
+        this._repinAnimating = false;
+        this._finishRepin(container);
+      }
+      this._repadWithoutScroll();
+      return;
+    }
+
     // Ported from Vue ChatView.updateContentPadding(). We shift scrollTop by the
     // inset delta so the content the user is reading stays anchored to the
     // rising/falling input bar when the keyboard / magic drawer / input height
@@ -1712,6 +1731,53 @@ export class Bridge {
   _applyBottomPadding(container, target) {
     container.style.paddingBottom = target + 'px';
     container.style.scrollPaddingBottom = target + CARET_REVEAL_GUTTER_PX + 'px';
+  }
+
+  /* While the soft keyboard is up, the caret of an edited message is kept in
+   * the part of the chat the header, the composer and the keyboard leave
+   * visible, by scrolling the chat after every caret move. The textarea itself
+   * keeps the full height of its message.
+   *
+   * Left alone, a caret moved line by line (keyboard arrows, the space-bar
+   * swipe, a dragged handle) could walk down past the composer and behind the
+   * keyboard. Android answered every caret move there by panning the whole
+   * window up to reveal it and dropping it back: the screen jumped with each
+   * move. Revealed after each move, the caret never gets further than one
+   * line past the visible part, which is still above the keyboard: the
+   * composer sits between the two. */
+  setEditKeyboardVisible(visible) {
+    this._editKeyboardVisible = visible;
+  }
+
+  _setupEditCaretKeeper() {
+    let scheduled = false;
+    document.addEventListener('selectionchange', () => {
+      if (!this._editKeyboardVisible || scheduled) return;
+      if (!document.activeElement?.classList.contains('edit-textarea')) return;
+      scheduled = true;
+      requestAnimationFrame(() => {
+        scheduled = false;
+        this._keepEditCaretVisible();
+      });
+    });
+  }
+
+  _keepEditCaretVisible() {
+    if (!this._editKeyboardVisible) return;
+    const textarea = document.activeElement;
+    if (!textarea?.classList.contains('edit-textarea')) return;
+    const caret = textareaCaretRect(textarea);
+    if (!caret) return;
+    const container = this.virtualList.container;
+    const box = container.getBoundingClientRect();
+    const top = box.top + (parseFloat(container.style.scrollPaddingTop) || 0);
+    const bottom = box.top + container.clientHeight
+      - (parseFloat(container.style.scrollPaddingBottom) || 0);
+    if (bottom - top < caret.bottom - caret.top) return;
+    let delta = 0;
+    if (caret.bottom > bottom) delta = caret.bottom - bottom;
+    else if (caret.top < top) delta = caret.top - top;
+    if (Math.abs(delta) >= 1) container.scrollTop += delta;
   }
 
   // The offset that parks the newest message on the input bar, once everything

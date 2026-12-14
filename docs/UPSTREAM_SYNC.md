@@ -12,16 +12,16 @@ Port means start from the upstream patch. Adapt means retain selected behavior i
 |---|---|---|---|---|---|
 | [#895](https://github.com/hydall/Glaze/pull/895) | fe3480e9 | Adapt | Baseline | Chat time while open, excluding the removed extension scheduler | Merged [#11](https://github.com/RafiHDW/Glaze-R/pull/11) |
 | [#896](https://github.com/hydall/Glaze/pull/896) | ff4571ad | Skip | — | Image generation was removed | — |
-| [#897](https://github.com/hydall/Glaze/pull/897) | 3d769bb4 | Port | U1a | Keep the caret visible without Android window jumps | Pending |
+| [#897](https://github.com/hydall/Glaze/pull/897) | 3d769bb4 | Port | U1a | Keep the caret visible without Android window jumps | Ported in [Glaze-R #36](https://github.com/RafiHDW/Glaze-R/pull/36) |
 | [#898](https://github.com/hydall/Glaze/pull/898) | 83c35164 | Port | U2a | Offer Hub notifications for file imports | Pending |
 | [#899](https://github.com/hydall/Glaze/pull/899) | f9411c25 | Port | U2a | Clarify update consent after #898 | Pending |
 | [#900](https://github.com/hydall/Glaze/pull/900) | d43f3c3b | Port | U1b | Fit memory to the visible history window | Pending |
-| [#901](https://github.com/hydall/Glaze/pull/901) | 82db7e1d | Port | U1a | Keep the editor full height after #897 | Pending |
+| [#901](https://github.com/hydall/Glaze/pull/901) | 82db7e1d | Port | U1a | Keep the editor full height after #897 | Ported in [Glaze-R #36](https://github.com/RafiHDW/Glaze-R/pull/36) |
 | [#902](https://github.com/hydall/Glaze/pull/902) | d320c68a | Adapt | K8 | Lorebook search, settings and multi-select without vectors | Deferred |
 | [#903](https://github.com/hydall/Glaze/pull/903) | 60dfa63c | Adapt | K8 | Theme folders, filters, search and multi-select | Deferred |
 | [#904](https://github.com/hydall/Glaze/pull/904) | 6d8c74f6 | Adapt | U4a | Sync usage totals and add a device picker | Pending |
 | [#905](https://github.com/hydall/Glaze/pull/905) | 5eae0da6 | Port | U1c | Explain Chub access restrictions | Pending |
-| [#906](https://github.com/hydall/Glaze/pull/906) | 45ee928c | Port | U1a | Copy stored text before display transformations | Pending |
+| [#906](https://github.com/hydall/Glaze/pull/906) | 45ee928c | Port | U1a | Copy stored text before display transformations | Ported in [Glaze-R #36](https://github.com/RafiHDW/Glaze-R/pull/36) |
 | [#907](https://github.com/hydall/Glaze/pull/907) | 3ae54f73 | Port | U2b | Resolve plugin assets in CSS | Pending |
 | [#908](https://github.com/hydall/Glaze/pull/908) | 31a0c5dc | Port | U1b | Respect Unicode mode in regex scripts and lore keys | Pending |
 | [#909](https://github.com/hydall/Glaze/pull/909) | 8b77b75e | Port | U2b | Deliver plugin events on the shared page | Pending |

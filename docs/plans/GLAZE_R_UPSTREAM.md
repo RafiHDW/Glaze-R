@@ -1,6 +1,6 @@
 # Glaze-R upstream implementation plan
 
-**Next when implementation is authorized — U1a, chat editing and copy.** K7 landed in [Glaze-R #33](https://github.com/RafiHDW/Glaze-R/pull/33) and [#34](https://github.com/RafiHDW/Glaze-R/pull/34). Pause K8 until U1–U4 are complete. K9 remains the Android and Windows release review.
+**U1a · Chat editing and copy** is tracked in [Glaze-R #36](https://github.com/RafiHDW/Glaze-R/pull/36). Confirm the squash commit on origin/main before checking it off in the next tracking update. U1b needs separate authorization. K7 landed in [Glaze-R #33](https://github.com/RafiHDW/Glaze-R/pull/33) and [#34](https://github.com/RafiHDW/Glaze-R/pull/34). Pause K8 until U1–U4 are complete. K9 remains the Android and Windows release review.
 
 The [sync log](../UPSTREAM_SYNC.md) maps every source PR to its merged commit and fork status. Numbers below refer to hydall/Glaze unless labeled Glaze-R. Each checkbox is a proposed Glaze-R PR. Check it after confirming the merge. Keep the active branch and evidence in the handoff below.
 
@@ -57,10 +57,12 @@ Update this block at meaningful checkpoints, especially before switching tools. 
 
 | Field | Current state |
 |---|---|
-| Batch and owner | U1a pending, unassigned |
-| Branch, worktree, base and PR | No implementation branch yet. Refresh origin/main after the planning PR merges. |
-| Completed and local changes | Upstream review and planning only. No app patches applied. |
-| Verification and blockers | Combined patch simulation only. No implementation tests run. |
-| Next action | Inspect #897, #901 and #906 against current K7 chat behavior. |
+| Batch and owner | U1a only · Codex |
+| Branch, worktree, base and PR | `codex/u1a-chat` · `u1a/Glaze-R` · base `2b280577` (#35) · [Glaze-R #36](https://github.com/RafiHDW/Glaze-R/pull/36) |
+| Completed and local changes | Ported #897 then #901 in chat_bridge_controller.js, textarea_caret.js and chrome/index.js. chat_screen.dart sends keyboard visibility with native controls. #906 uses the editor source. chat_message_mapper.dart and think_tags.dart preserve outer whitespace while filtering reasoning. Added edit_keyboard_height and message_copy_source specs and updated webview_assets and display_regex_edit_source tests. Code committed in `096ea715`. No pending app changes. |
+| Local verification | Four upstream cases failed before porting. All 12 focused Chromium cases and all 355 WebView cases passed (npm ci, npx playwright install chromium, npm test). 228 focused Flutter tests passed. flutter analyze with CI flags reported 17 nonfatal findings. git diff --check passed. |
+| Windows host and CI | Full flutter test hit two backup_secrets_test teardown failures (Windows file lock, errno 32), reproduced on unmodified 2b280577. See [Glaze-R #36](https://github.com/RafiHDW/Glaze-R/pull/36) for final suite totals and [latest CI](https://github.com/RafiHDW/Glaze-R/pull/36/checks). |
+| Device checks | No Android device connected. Interactive Windows app and OS clipboard untested. Hot restart before checking multiline edits, caret movement both ways, save, cancel and exact copied whitespace on device. |
+| Next action | Verify #36 against origin/main. If open, resume the branch and check CI before squash merge. If merged, reconcile U1a in both documents on the next authorized batch. |
 
 When resuming, replace these values with the agent, branch, checkout location or worktree name, base SHA, PR link, changed files, pending edits, commands and outcomes, failures and one concrete next step. Keep machine-specific secrets out of the public record.

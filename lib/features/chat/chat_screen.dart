@@ -1695,6 +1695,7 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
             'safeTop': safeTop,
             'safeBottom': safeBottom,
             'inset': insets.overlayBottom,
+            'softKeyboard': widget.keyboardHeight > 0,
             'viewportH': _webViewBoxHeight,
             'gutter': gutter,
             'headerInset': messageListTop,
