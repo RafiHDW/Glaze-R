@@ -237,6 +237,7 @@ class ChatMessageMapper {
       'isError': m.isError,
       if (!m.isError && !m.isTyping && _hitOutputLimit(m))
         'outputLimitHit': true,
+      if (!m.isError && !m.isTyping && _hitMacroLimit(m)) 'macroLimitHit': true,
       if (m.isTyping) 'isTyping': true,
       if (m.reasoning != null && m.reasoning!.isNotEmpty)
         'reasoning': m.reasoning,
@@ -276,6 +277,13 @@ class ChatMessageMapper {
   static bool _hitOutputLimit(ChatMessage m) {
     if (m.swipeId < 0 || m.swipeId >= m.swipesMeta.length) return false;
     return m.swipesMeta[m.swipeId]['outputLimitHit'] == true;
+  }
+
+  /// A macro in the prompt of the visible variation hit a `MacroLimits` cap.
+  static bool _hitMacroLimit(ChatMessage m) {
+    if (m.swipeId < 0 || m.swipeId >= m.swipesMeta.length) return false;
+    final hits = m.swipesMeta[m.swipeId]['macroLimitHits'];
+    return hits is List && hits.isNotEmpty;
   }
 
   static List<Map<String, String>> _triggeredToJson(
