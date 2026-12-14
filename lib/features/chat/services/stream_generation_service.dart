@@ -524,6 +524,7 @@ class StreamGenerationService {
                 regenTargetId: regenTargetId,
                 visibleStartIndex: vsi,
                 outputLimitHit: outputLimitHit,
+                macroLimitHits: promptResult.macroLimitHits,
               )
               .copyWith(
                 promptPayload: payload,

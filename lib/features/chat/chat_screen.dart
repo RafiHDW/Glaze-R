@@ -33,6 +33,7 @@ import 'widgets/chat_column_width.dart';
 import 'widgets/chat_header_search.dart';
 import 'widgets/message_actions.dart';
 import 'widgets/message_delete_confirmation.dart';
+import 'widgets/macro_limit_sheet.dart';
 import 'widgets/output_limit_sheet.dart';
 import 'widgets/variant_picker_sheet.dart';
 import '../../shared/theme/banner_crop.dart';
@@ -1973,6 +1974,16 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
                           },
                           onOutputLimitClick: (_) =>
                               showOutputLimitSheet(context),
+                          onMacroLimitClick: (id) {
+                            final idx = widget.state.messages.indexWhere(
+                              (m) => m.id == id,
+                            );
+                            if (idx < 0) return;
+                            showMacroLimitSheet(
+                              context,
+                              macroLimitHitsOf(widget.state.messages[idx]),
+                            );
+                          },
                         ),
                         editActions: EditActionsCallbacks(
                           onEditSave: (id, text) async {
