@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:glaze_flutter/core/models/character.dart';
+import 'package:glaze_flutter/core/services/image_storage_service.dart';
 import 'package:glaze_flutter/core/state/db_provider.dart';
 import 'package:glaze_flutter/features/catalog/catalog_models.dart';
 import 'package:glaze_flutter/features/catalog/catalog_provider.dart';
@@ -132,23 +134,29 @@ class FakeCatalog extends CatalogCardSource {
   }) async => ExtractionResult();
 }
 
-/// The app with [catalog] in place of every catalog site.
-LibraryFixture browseApp(WidgetTester tester, FakeCatalog catalog) =>
-    LibraryFixture.create(
-      tester,
-      overrides: [
-        catalogProvider.overrideWith(
-          (ref) => CatalogNotifier(ref, fetchOverride: catalog.fetch),
-        ),
-        catalogCardSourceProvider.overrideWithValue(catalog),
-      ],
-    );
+/// The app with [catalog] in place of every catalog site. Imports keep their
+/// images in a folder of the test's own, never in the app's real data folder.
+LibraryFixture browseApp(WidgetTester tester, FakeCatalog catalog) {
+  final images = Directory.systemTemp.createTempSync('glaze_browse');
+  addTearDown(() => images.deleteSync(recursive: true));
+  return LibraryFixture.create(
+    tester,
+    overrides: [
+      catalogProvider.overrideWith(
+        (ref) => CatalogNotifier(ref, fetchOverride: catalog.fetch),
+      ),
+      catalogCardSourceProvider.overrideWithValue(catalog),
+      imageStorageProvider.overrideWith(
+        (ref) async => ImageStorageService(images.path),
+      ),
+    ],
+  );
+}
 
 extension BrowseData on LibraryFixture {
-  Future<List<Character>> library() async =>
-      (await tester.runAsync(
-        () => container.read(characterRepoProvider).getAll(),
-      ))!;
+  Future<List<Character>> library() async => (await tester.runAsync(
+    () => container.read(characterRepoProvider).getAll(),
+  ))!;
 }
 
 /// Puts [art] where the image widgets look first, so nothing is downloaded.
