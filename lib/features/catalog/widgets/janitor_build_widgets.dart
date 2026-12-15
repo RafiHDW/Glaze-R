@@ -6,6 +6,7 @@ import '../../../core/platform/haptics.dart';
 import '../../../shared/theme/app_colors.dart';
 import '../../../shared/widgets/glass_surface.dart';
 import '../../../shared/widgets/glaze_spinner.dart';
+import '../../../shared/widgets/glaze_switch.dart';
 
 /// One context source in the "context sent for key inference" group.
 ///
@@ -110,21 +111,9 @@ class _ContextSourceTileState extends State<ContextSourceTile> {
                     color: cs.onSurfaceVariant,
                   ),
                 const SizedBox(width: 8),
-                Switch(
+                GlazeSwitch(
                   value: widget.value && !locked,
-                  onChanged: locked
-                      ? null
-                      : (v) {
-                          Haptics.selectionClick();
-                          widget.onChanged(v);
-                        },
-                  activeThumbColor: cs.primary,
-                  activeTrackColor: cs.primary.withValues(alpha: 0.5),
-                  trackOutlineColor: WidgetStateProperty.resolveWith(
-                    (states) => states.contains(WidgetState.selected)
-                        ? Colors.transparent
-                        : cs.outlineVariant,
-                  ),
+                  onChanged: locked ? null : widget.onChanged,
                 ),
               ],
             ),

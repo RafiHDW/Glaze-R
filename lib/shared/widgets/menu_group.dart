@@ -1281,19 +1281,9 @@ class _MenuScriptItemState extends State<MenuScriptItem> {
               ),
             ),
             const SizedBox(width: 8),
-            Switch(
+            GlazeSwitch(
               value: widget.enabled,
-              onChanged: (v) {
-                Haptics.selectionClick();
-                widget.onToggle(v);
-              },
-              activeThumbColor: context.cs.primary,
-              activeTrackColor: context.cs.primary.withValues(alpha: 0.5),
-              trackOutlineColor: WidgetStateProperty.resolveWith(
-                (states) => states.contains(WidgetState.selected)
-                    ? Colors.transparent
-                    : context.cs.outlineVariant,
-              ),
+              onChanged: widget.onToggle,
               materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
             MouseRegion(cursor: SystemMouseCursors.click, child: GestureDetector(
@@ -1514,19 +1504,9 @@ class _ParameterIncludeSwitch extends StatelessWidget {
       width: 40,
       child: FittedBox(
         fit: BoxFit.contain,
-        child: Switch(
+        child: GlazeSwitch(
           value: value,
-          onChanged: (next) {
-            Haptics.selectionClick();
-            onChanged(next);
-          },
-          activeThumbColor: context.cs.primary,
-          activeTrackColor: context.cs.primary.withValues(alpha: 0.5),
-          trackOutlineColor: WidgetStateProperty.resolveWith(
-            (states) => states.contains(WidgetState.selected)
-                ? Colors.transparent
-                : context.cs.outlineVariant,
-          ),
+          onChanged: onChanged,
           materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
         ),
       ),

@@ -14,6 +14,7 @@ class GlazeSwitch extends StatelessWidget {
     required this.value,
     required this.onChanged,
     this.activeColor,
+    this.materialTapTargetSize,
     super.key,
   });
 
@@ -23,6 +24,9 @@ class GlazeSwitch extends StatelessWidget {
   /// Overrides the accent for a switch whose "on" carries a meaning of its
   /// own — red for a toggle that lets destructive content through.
   final Color? activeColor;
+
+  /// Optional tap-target override for compact headers or inline toolbars.
+  final MaterialTapTargetSize? materialTapTargetSize;
 
   @override
   Widget build(BuildContext context) {
@@ -50,6 +54,7 @@ class GlazeSwitch extends StatelessWidget {
             ? context.cs.outline
             : context.cs.outlineVariant,
       ),
+      materialTapTargetSize: materialTapTargetSize,
     );
   }
 }
