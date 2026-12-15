@@ -95,47 +95,71 @@ class GlazeDropdownChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MouseRegion(cursor: SystemMouseCursors.click, child: GestureDetector(
-      onTap: onTap,
-      child: SizedBox(
-        height: 32,
-        child: GlassSurface(
-          borderRadius: BorderRadius.circular(16),
-          tint: context.cs.surface,
-          border: Border.all(color: context.cs.primary.withValues(alpha: 0.18)),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (leading != null) ...[
-                  SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: Center(child: leading),
+    final radius = BorderRadius.circular(16);
+    return Semantics(
+      button: true,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          mouseCursor: SystemMouseCursors.click,
+          borderRadius: radius,
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
+            child: Center(
+              widthFactor: 1,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 32),
+                child: GlassSurface(
+                  borderRadius: radius,
+                  tint: context.cs.surface,
+                  border: Border.all(
+                    color: context.cs.primary.withValues(alpha: 0.18),
                   ),
-                  const SizedBox(width: 6),
-                ],
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: context.cs.primary,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 5,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (leading != null) ...[
+                          SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: Center(child: leading),
+                          ),
+                          const SizedBox(width: 6),
+                        ],
+                        Flexible(
+                          child: Text(
+                            label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: context.cs.primary,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Icon(
+                          Icons.keyboard_arrow_down_rounded,
+                          size: 18,
+                          color: context.cs.primary,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-                const SizedBox(width: 4),
-                Icon(
-                  Icons.keyboard_arrow_down_rounded,
-                  size: 18,
-                  color: context.cs.primary,
-                ),
-              ],
+              ),
             ),
           ),
         ),
       ),
-    ));
+    );
   }
 }
 
@@ -155,36 +179,56 @@ class GlazeSortIconChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Tooltip(
-      message: tooltip,
-      child: MouseRegion(cursor: SystemMouseCursors.click, child: GestureDetector(
-        onTap: onTap,
-        child: SizedBox(
-          height: 32,
-          child: GlassSurface(
-            borderRadius: BorderRadius.circular(16),
-            tint: context.cs.surface,
-            border: Border.all(
-              color: context.cs.primary.withValues(alpha: 0.18),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(icon, size: 18, color: context.cs.primary),
-                  const SizedBox(width: 2),
-                  Icon(
-                    Icons.keyboard_arrow_down_rounded,
-                    size: 18,
-                    color: context.cs.primary,
+    final radius = BorderRadius.circular(16);
+    return Semantics(
+      button: true,
+      label: tooltip,
+      child: Tooltip(
+        message: tooltip,
+        excludeFromSemantics: true,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            mouseCursor: SystemMouseCursors.click,
+            borderRadius: radius,
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+              child: Center(
+                widthFactor: 1,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 32),
+                  child: GlassSurface(
+                    borderRadius: radius,
+                    tint: context.cs.surface,
+                    border: Border.all(
+                      color: context.cs.primary.withValues(alpha: 0.18),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(icon, size: 18, color: context.cs.primary),
+                          const SizedBox(width: 2),
+                          Icon(
+                            Icons.keyboard_arrow_down_rounded,
+                            size: 18,
+                            color: context.cs.primary,
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
-                ],
+                ),
               ),
             ),
           ),
         ),
-      )),
+      ),
     );
   }
 }
@@ -211,47 +255,67 @@ class GlazeActionChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Tooltip(
-      message: tooltip,
-      child: MouseRegion(cursor: SystemMouseCursors.click, child: GestureDetector(
-        onTap: onTap,
-        child: SizedBox(
-          height: 32,
-          child: GlassSurface(
-            borderRadius: BorderRadius.circular(16),
-            tint: context.cs.surface,
-            border: Border.all(
-              color: context.cs.primary.withValues(alpha: 0.18),
-            ),
-            child: Padding(
-              // A bare icon keeps the circle; a labelled one gets room for the
-              // text without crowding the glyph.
-              padding: EdgeInsets.symmetric(horizontal: label == null ? 7 : 12),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(icon, size: 18, color: context.cs.primary),
-                  if (label != null) ...[
-                    const SizedBox(width: 6),
-                    Flexible(
-                      child: Text(
-                        label!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: context.cs.primary,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 13,
-                        ),
+    final radius = BorderRadius.circular(16);
+    return Semantics(
+      button: true,
+      label: tooltip,
+      child: Tooltip(
+        message: tooltip,
+        excludeFromSemantics: true,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            mouseCursor: SystemMouseCursors.click,
+            borderRadius: radius,
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+              child: Center(
+                widthFactor: 1,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 32),
+                  child: GlassSurface(
+                    borderRadius: radius,
+                    tint: context.cs.surface,
+                    border: Border.all(
+                      color: context.cs.primary.withValues(alpha: 0.18),
+                    ),
+                    child: Padding(
+                      // A bare icon keeps the circle; a labelled one gets room for the
+                      // text without crowding the glyph.
+                      padding: EdgeInsets.symmetric(
+                        horizontal: label == null ? 7 : 12,
+                        vertical: 5,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(icon, size: 18, color: context.cs.primary),
+                          if (label != null) ...[
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                label!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: context.cs.primary,
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                     ),
-                  ],
-                ],
+                  ),
+                ),
               ),
             ),
           ),
         ),
-      )),
+      ),
     );
   }
 }
@@ -276,29 +340,48 @@ class GlazeReorderToggleButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Tooltip(
-      message: tooltip,
-      child: MouseRegion(cursor: SystemMouseCursors.click, child: GestureDetector(
-        onTap: onTap,
-        child: SizedBox(
-          width: 32,
-          height: 32,
-          child: GlassSurface(
-            borderRadius: BorderRadius.circular(16),
-            tint: armed ? context.cs.primary : context.cs.surface,
-            border: Border.all(
-              color: context.cs.primary.withValues(alpha: armed ? 0.9 : 0.18),
-            ),
-            child: Center(
-              child: Icon(
-                Icons.swap_vert_rounded,
-                size: 18,
-                color: armed ? context.cs.onPrimary : context.cs.primary,
+    final radius = BorderRadius.circular(16);
+    return Semantics(
+      button: true,
+      toggled: armed,
+      label: tooltip,
+      child: Tooltip(
+        message: tooltip,
+        excludeFromSemantics: true,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            mouseCursor: SystemMouseCursors.click,
+            borderRadius: radius,
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+              child: Center(
+                child: SizedBox(
+                  width: 32,
+                  height: 32,
+                  child: GlassSurface(
+                    borderRadius: radius,
+                    tint: armed ? context.cs.primary : context.cs.surface,
+                    border: Border.all(
+                      color: context.cs.primary.withValues(
+                        alpha: armed ? 0.9 : 0.18,
+                      ),
+                    ),
+                    child: Center(
+                      child: Icon(
+                        Icons.swap_vert_rounded,
+                        size: 18,
+                        color: armed ? context.cs.onPrimary : context.cs.primary,
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
         ),
-      )),
+      ),
     );
   }
 }
@@ -411,59 +494,81 @@ class GlazeFilterIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MouseRegion(cursor: SystemMouseCursors.click, child: GestureDetector(
-      onTap: onTap,
-      child: SizedBox(
-        width: 32,
-        height: 32,
-        child: Stack(
-          clipBehavior: Clip.none,
-          alignment: Alignment.center,
-          children: [
-            GlassSurface(
-              borderRadius: BorderRadius.circular(16),
-              tint: context.cs.surface,
-              border: Border.all(
-                color: context.cs.primary.withValues(alpha: 0.18),
-              ),
+    final filterLabel = 'catalog_filters'.tr();
+    final radius = BorderRadius.circular(16);
+    return Semantics(
+      button: true,
+      label: count > 0 ? '$filterLabel ($count)' : filterLabel,
+      child: Tooltip(
+        message: filterLabel,
+        excludeFromSemantics: true,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            mouseCursor: SystemMouseCursors.click,
+            borderRadius: radius,
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
               child: Center(
-                child: Icon(
-                  Icons.filter_list_rounded,
-                  size: 18,
-                  color: context.cs.primary,
+                child: SizedBox(
+                  width: 32,
+                  height: 32,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    alignment: Alignment.center,
+                    children: [
+                      GlassSurface(
+                        borderRadius: radius,
+                        tint: context.cs.surface,
+                        border: Border.all(
+                          color: context.cs.primary.withValues(alpha: 0.18),
+                        ),
+                        child: Center(
+                          child: Icon(
+                            Icons.filter_list_rounded,
+                            size: 18,
+                            color: context.cs.primary,
+                          ),
+                        ),
+                      ),
+                      if (count > 0)
+                        Positioned(
+                          top: -2,
+                          right: -2,
+                          child: ExcludeSemantics(
+                            child: Container(
+                              constraints: const BoxConstraints(
+                                minWidth: 16,
+                                minHeight: 16,
+                              ),
+                              padding: const EdgeInsets.symmetric(horizontal: 4),
+                              decoration: BoxDecoration(
+                                color: context.cs.primary,
+                                shape: BoxShape.circle,
+                              ),
+                              child: Center(
+                                child: Text(
+                                  '$count',
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w700,
+                                    color: context.cs.onPrimary,
+                                    height: 1.0,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),
-            if (count > 0)
-              Positioned(
-                top: -2,
-                right: -2,
-                child: Container(
-                  constraints: const BoxConstraints(
-                    minWidth: 16,
-                    minHeight: 16,
-                  ),
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  decoration: BoxDecoration(
-                    color: context.cs.primary,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Center(
-                    child: Text(
-                      '$count',
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                        color: context.cs.onPrimary,
-                        height: 1.0,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-          ],
+          ),
         ),
       ),
-    ));
+    );
   }
 }

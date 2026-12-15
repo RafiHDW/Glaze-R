@@ -126,7 +126,9 @@ class DesktopWindowTitleBar extends StatelessWidget {
             child:
                 titleWidget ??
                 AnimatedDefaultTextStyle(
-                  duration: _kActiveFade,
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : _kActiveFade,
                   // Merged onto the ambient style, which carries the theme's
                   // font: a bare style here replaces it with the platform's.
                   style: DefaultTextStyle.of(context).style.merge(

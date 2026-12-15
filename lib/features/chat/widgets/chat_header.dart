@@ -1,3 +1,4 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/models/character.dart';
@@ -96,50 +97,80 @@ class ChatHeader extends ConsumerWidget {
             ),
     );
 
+    Widget wrapAvatar(Widget child) {
+      if (onTapAvatar == null) return child;
+      return Semantics(
+        button: true,
+        label: '${character.name}, ${'avatar'.tr()}',
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            mouseCursor: SystemMouseCursors.click,
+            borderRadius: avatarCorners,
+            onTap: onTapAvatar,
+            child: child,
+          ),
+        ),
+      );
+    }
+
+    Widget wrapInfo(Widget child, {required bool stretch}) {
+      if (onTapInfo == null) return child;
+      return Semantics(
+        button: true,
+        label: '${character.name}, $sessionName',
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            mouseCursor: SystemMouseCursors.click,
+            borderRadius: BorderRadius.circular(8),
+            onTap: onTapInfo,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: compact ? 28 : 44),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                widthFactor: stretch ? null : 1.0,
+                child: child,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
     if (compact) {
       return Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          MouseRegion(
-            cursor: SystemMouseCursors.click,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: onTapAvatar,
-              child: avatar,
-            ),
-          ),
+          wrapAvatar(avatar),
           const SizedBox(width: 8),
           Flexible(
-            child: MouseRegion(
-              cursor: SystemMouseCursors.click,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: onTapInfo,
-                child: Text.rich(
-                  TextSpan(
-                    children: [
-                      TextSpan(
-                        text: character.name,
-                        style: TextStyle(
-                          color: textColor,
-                          fontSize: 14 * scale,
-                          fontWeight: FontWeight.w600,
-                        ),
+            child: wrapInfo(
+              Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: character.name,
+                      style: TextStyle(
+                        color: textColor,
+                        fontSize: 14 * scale,
+                        fontWeight: FontWeight.w600,
                       ),
-                      TextSpan(
-                        text: '   $sessionName',
-                        style: TextStyle(
-                          color: secondaryColor,
-                          fontSize: 12 * scale,
-                        ),
+                    ),
+                    TextSpan(
+                      text: '   $sessionName',
+                      style: TextStyle(
+                        color: secondaryColor,
+                        fontSize: 12 * scale,
                       ),
-                    ],
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(letterSpacing: letterSpacing),
+                    ),
+                  ],
                 ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(letterSpacing: letterSpacing),
               ),
+              stretch: false,
             ),
           ),
           ?trailing,
@@ -160,57 +191,54 @@ class ChatHeader extends ConsumerWidget {
           mainAxisSize: fill ? MainAxisSize.max : MainAxisSize.min,
           children: [
             if (room >= 110) ...[
-              MouseRegion(
-                cursor: SystemMouseCursors.click,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: onTapAvatar,
-                  child: avatar,
+              wrapAvatar(
+                ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minWidth: 44,
+                    minHeight: 44,
+                  ),
+                  child: Center(child: avatar),
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 6),
             ],
             // With a trailing widget the text block only takes its own width, so
             // the trailing one lands right after the session line.
             Flexible(
               fit: fill ? FlexFit.tight : FlexFit.loose,
-              child: MouseRegion(
-                cursor: SystemMouseCursors.click,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: onTapInfo,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        character.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: textColor,
-                          fontSize: 16 * scale,
-                          fontWeight: FontWeight.w600,
-                          height: 1.1,
-                          letterSpacing: letterSpacing,
-                        ),
+              child: wrapInfo(
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      character.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: textColor,
+                        fontSize: 16 * scale,
+                        fontWeight: FontWeight.w600,
+                        height: 1.1,
+                        letterSpacing: letterSpacing,
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        sessionName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: secondaryColor,
-                          fontSize: 12 * scale,
-                          fontWeight: FontWeight.w400,
-                          height: 1.1,
-                          letterSpacing: letterSpacing,
-                        ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      sessionName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: secondaryColor,
+                        fontSize: 12 * scale,
+                        fontWeight: FontWeight.w400,
+                        height: 1.1,
+                        letterSpacing: letterSpacing,
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
+                stretch: fill,
               ),
             ),
             ?trailing,

@@ -27,14 +27,38 @@ class DetailActionRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (actions.isEmpty) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          for (final action in actions)
-            Expanded(child: _buildAction(context, action)),
-        ],
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final textScale = MediaQuery.textScalerOf(context).scale(12) / 12;
+          final perItemWidth = constraints.maxWidth / actions.length;
+          // At 320dp or large text scales, four equal columns squeeze long
+          // localized labels (e.g. Russian "Редактировать") into mid-word
+          // breaks. Fall back to a 2-column grid so every label stays legible.
+          final useWrapGrid =
+              actions.length > 2 && perItemWidth < 80 * textScale;
+          if (!useWrapGrid) {
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final action in actions)
+                  Expanded(child: _buildAction(context, action)),
+              ],
+            );
+          }
+          final cellWidth = constraints.maxWidth / 2;
+          return Wrap(
+            children: [
+              for (final action in actions)
+                SizedBox(
+                  width: cellWidth,
+                  child: _buildAction(context, action),
+                ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -52,23 +76,29 @@ class DetailActionRow extends StatelessWidget {
           mouseCursor: SystemMouseCursors.click,
           borderRadius: context.glazeBorderRadius(kGlazeControlRadius),
           onTap: action.onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
-            child: Column(
-              children: [
-                Icon(action.icon, size: 22, color: color),
-                const SizedBox(height: 6),
-                Text(
-                  action.label,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 12,
-                    height: 1.3,
-                    fontWeight: FontWeight.w500,
-                    color: color,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(action.icon, size: 22, color: color),
+                  const SizedBox(height: 6),
+                  Text(
+                    action.label,
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      height: 1.3,
+                      fontWeight: FontWeight.w500,
+                      color: color,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

@@ -131,6 +131,22 @@ class _FirstMessagesCard extends StatelessWidget {
     // A character with a single opening line has nothing to choose between, so
     // opening the card shows it rather than asking for a second tap.
     final single = messages.length == 1;
+    final firstChild = const SizedBox(width: double.infinity);
+    final secondChild = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final m in messages)
+          _FirstMessageRow(
+            key: ValueKey(m.number),
+            number: m.number,
+            text: m.text,
+            expanded: single || isMessageExpanded(m.number),
+            onToggle: single ? null : () => onToggleMessage(m.number),
+          ),
+        const SizedBox(height: 4),
+      ],
+    );
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     return _AccordionShell(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -141,28 +157,18 @@ class _FirstMessagesCard extends StatelessWidget {
             onToggle: onToggle,
             badge: messages.length > 1 ? '${messages.length}' : null,
           ),
-          AnimatedCrossFade(
-            crossFadeState: expanded
-                ? CrossFadeState.showSecond
-                : CrossFadeState.showFirst,
-            duration: const Duration(milliseconds: 280),
-            sizeCurve: Curves.easeOutCubic,
-            firstChild: const SizedBox(width: double.infinity),
-            secondChild: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                for (final m in messages)
-                  _FirstMessageRow(
-                    key: ValueKey(m.number),
-                    number: m.number,
-                    text: m.text,
-                    expanded: single || isMessageExpanded(m.number),
-                    onToggle: single ? null : () => onToggleMessage(m.number),
-                  ),
-                const SizedBox(height: 4),
-              ],
+          if (reduceMotion)
+            expanded ? secondChild : firstChild
+          else
+            AnimatedCrossFade(
+              crossFadeState: expanded
+                  ? CrossFadeState.showSecond
+                  : CrossFadeState.showFirst,
+              duration: const Duration(milliseconds: 280),
+              sizeCurve: Curves.easeOutCubic,
+              firstChild: firstChild,
+              secondChild: secondChild,
             ),
-          ),
         ],
       ),
     );
@@ -188,43 +194,63 @@ class _FirstMessageRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final title = 'label_first_message_n'.tr(args: ['$number']);
+    final rowContent = Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 12, 10),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              title,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.5,
+                color: context.cs.onSurfaceVariant,
+              ),
+            ),
+          ),
+          if (onToggle != null)
+            AnimatedRotation(
+              turns: expanded ? 0.0 : 0.5,
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 280),
+              curve: Curves.easeOutCubic,
+              child: Icon(
+                Icons.keyboard_arrow_up_rounded,
+                color: context.cs.onSurfaceVariant,
+                size: 20,
+              ),
+            ),
+        ],
+      ),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Divider(height: 1, thickness: 1, color: context.cs.outlineVariant),
-        GestureDetector(
-          onTap: onToggle,
-          behavior: HitTestBehavior.opaque,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 12, 10),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'label_first_message_n'.tr(args: ['$number']),
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 0.5,
-                      color: context.cs.onSurfaceVariant,
-                    ),
+        if (onToggle != null)
+          Semantics(
+            button: true,
+            expanded: expanded,
+            child: Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+                mouseCursor: SystemMouseCursors.click,
+                onTap: onToggle,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: rowContent,
                   ),
                 ),
-                if (onToggle != null)
-                  AnimatedRotation(
-                    turns: expanded ? 0.0 : 0.5,
-                    duration: const Duration(milliseconds: 280),
-                    curve: Curves.easeOutCubic,
-                    child: Icon(
-                      Icons.keyboard_arrow_up_rounded,
-                      color: context.cs.onSurfaceVariant,
-                      size: 20,
-                    ),
-                  ),
-              ],
+              ),
             ),
-          ),
-        ),
+          )
+        else
+          rowContent,
         _CollapsibleText(text: text, expanded: expanded),
       ],
     );
@@ -300,61 +326,72 @@ class _AccordionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: GestureDetector(
-        onTap: onToggle,
-        behavior: HitTestBehavior.opaque,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  label.toUpperCase(),
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 0.65,
-                    color: context.cs.primary,
-                  ),
-                ),
-              ),
-              if (badge != null) ...[
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 7,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: context.cs.primary.withValues(alpha: 0.12),
-                    borderRadius: context.glazeBorderRadius(8),
-                    border: Border.all(
-                      color: context.cs.primary.withValues(alpha: 0.2),
+    final radius = context.glazeBorderRadius(12);
+    return Semantics(
+      button: true,
+      expanded: expanded,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          mouseCursor: SystemMouseCursors.click,
+          borderRadius: radius,
+          onTap: onToggle,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      label.toUpperCase(),
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 0.65,
+                        color: context.cs.primary,
+                      ),
                     ),
                   ),
-                  child: Text(
-                    badge!,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: context.cs.primary,
+                  if (badge != null) ...[
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: context.cs.primary.withValues(alpha: 0.12),
+                        borderRadius: context.glazeBorderRadius(8),
+                        border: Border.all(
+                          color: context.cs.primary.withValues(alpha: 0.2),
+                        ),
+                      ),
+                      child: Text(
+                        badge!,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: context.cs.primary,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                  AnimatedRotation(
+                    turns: expanded ? 0.0 : 0.5,
+                    duration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 280),
+                    curve: Curves.easeOutCubic,
+                    child: Icon(
+                      Icons.keyboard_arrow_up_rounded,
+                      color: context.cs.onSurfaceVariant,
+                      size: 24,
                     ),
                   ),
-                ),
-                const SizedBox(width: 8),
-              ],
-              AnimatedRotation(
-                turns: expanded ? 0.0 : 0.5,
-                duration: const Duration(milliseconds: 280),
-                curve: Curves.easeOutCubic,
-                child: Icon(
-                  Icons.keyboard_arrow_up_rounded,
-                  color: context.cs.onSurfaceVariant,
-                  size: 24,
-                ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),
@@ -372,38 +409,20 @@ class _CollapsibleText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedCrossFade(
-      crossFadeState: expanded
-          ? CrossFadeState.showSecond
-          : CrossFadeState.showFirst,
-      duration: const Duration(milliseconds: 280),
-      sizeCurve: Curves.easeOutCubic,
-      firstChild: ShaderMask(
-        shaderCallback: (bounds) => const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          stops: [0.45, 1.0],
-          colors: [Colors.white, Colors.transparent],
-        ).createShader(bounds),
-        blendMode: BlendMode.dstIn,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
-          child: Text(
-            text,
-            maxLines: 3,
-            overflow: TextOverflow.clip,
-            style: TextStyle(
-              fontSize: 13.5,
-              height: 1.55,
-              color: context.cs.onSurfaceVariant,
-            ),
-          ),
-        ),
-      ),
-      secondChild: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        child: SelectableText(
+    final firstChild = ShaderMask(
+      shaderCallback: (bounds) => const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        stops: [0.45, 1.0],
+        colors: [Colors.white, Colors.transparent],
+      ).createShader(bounds),
+      blendMode: BlendMode.dstIn,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+        child: Text(
           text,
+          maxLines: 3,
+          overflow: TextOverflow.clip,
           style: TextStyle(
             fontSize: 13.5,
             height: 1.55,
@@ -411,6 +430,29 @@ class _CollapsibleText extends StatelessWidget {
           ),
         ),
       ),
+    );
+    final secondChild = Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      child: SelectableText(
+        text,
+        style: TextStyle(
+          fontSize: 13.5,
+          height: 1.55,
+          color: context.cs.onSurfaceVariant,
+        ),
+      ),
+    );
+    if (MediaQuery.disableAnimationsOf(context)) {
+      return expanded ? secondChild : firstChild;
+    }
+    return AnimatedCrossFade(
+      crossFadeState: expanded
+          ? CrossFadeState.showSecond
+          : CrossFadeState.showFirst,
+      duration: const Duration(milliseconds: 280),
+      sizeCurve: Curves.easeOutCubic,
+      firstChild: firstChild,
+      secondChild: secondChild,
     );
   }
 }

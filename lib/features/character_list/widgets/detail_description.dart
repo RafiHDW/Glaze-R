@@ -106,7 +106,7 @@ class _DetailDescriptionState extends State<DetailDescription> {
           mouseCursor: SystemMouseCursors.click,
           onTap: _toggle,
           child: SizedBox(
-            height: 40,
+            height: 48,
             child: Icon(
               _expanded
                   ? Icons.keyboard_arrow_up_rounded

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:ui';
 
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -276,6 +277,8 @@ class _ToastAnimatorState extends State<_ToastAnimator>
 
   Timer? _visibility;
   bool _leaving = false;
+  bool _started = false;
+  bool _reduceMotion = false;
 
   @override
   void initState() {
@@ -299,14 +302,26 @@ class _ToastAnimatorState extends State<_ToastAnimator>
       end: 0.0,
     ).animate(CurvedAnimation(parent: _ctrl, curve: _enterCurve));
 
-    _ctrl.forward();
-
     // The countdown starts when the chip is on screen, not when the entry was
     // inserted. An entry inserted while the app is in the background is not
     // built until the app is resumed, and a toast whose lifetime had already
     // run out unseen would either be dropped before the user could read it or
     // — before this was tied to the widget — never be dismissed at all.
     _visibility = Timer(widget.visibleDuration, widget.onDismissRequest);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _reduceMotion = MediaQuery.disableAnimationsOf(context);
+    if (!_started) {
+      _started = true;
+      if (_reduceMotion) {
+        _ctrl.value = 1.0;
+      } else {
+        _ctrl.forward();
+      }
+    }
   }
 
   @override
@@ -320,6 +335,11 @@ class _ToastAnimatorState extends State<_ToastAnimator>
     if (!mounted || _leaving) return;
     _leaving = true;
     _visibility?.cancel();
+    if (_reduceMotion || MediaQuery.disableAnimationsOf(context)) {
+      _ctrl.value = 0.0;
+      widget.onRemove();
+      return;
+    }
     _ctrl.duration = _leaveDuration;
     // A `TickerFuture`'s primary future never resolves when its ticker is
     // cancelled, so awaiting the leave animation silently drops the removal
@@ -340,9 +360,19 @@ class _ToastAnimatorState extends State<_ToastAnimator>
         ? mq.padding.bottom + 80 + 24
         : mq.padding.top + 56 + 16;
 
+    final chip = _ToastChip(
+      text: widget.text,
+      onTap: widget.onDismissRequest,
+      isError: widget.isError,
+      isWarning: widget.isWarning,
+      showCopyButton: widget.showCopyButton,
+      source: widget.source,
+    );
+
     return AnimatedBuilder(
       animation: _ctrl,
-      builder: (_, _) {
+      child: chip,
+      builder: (_, child) {
         return Positioned(
           left: 0,
           right: 0,
@@ -355,17 +385,7 @@ class _ToastAnimatorState extends State<_ToastAnimator>
                 offset: Offset(0, _translateY.value),
                 child: Transform.scale(
                   scale: _scale.value,
-                  child: Opacity(
-                    opacity: _opacity.value,
-                    child: _ToastChip(
-                      text: widget.text,
-                      onTap: widget.onDismissRequest,
-                      isError: widget.isError,
-                      isWarning: widget.isWarning,
-                      showCopyButton: widget.showCopyButton,
-                      source: widget.source,
-                    ),
-                  ),
+                  child: Opacity(opacity: _opacity.value, child: child),
                 ),
               ),
             ),
@@ -478,33 +498,50 @@ class _ToastChipState extends ConsumerState<_ToastChip> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Flexible(child: _text(textColor)),
+          Flexible(
+            child: Semantics(
+              liveRegion: true,
+              container: true,
+              child: _text(textColor),
+            ),
+          ),
           if (widget.showCopyButton) ...[
             const SizedBox(width: 8),
-            MouseRegion(cursor: SystemMouseCursors.click, child: GestureDetector(
-              onTap: _copy,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: widget.isWarning
-                      ? const Color(0x332A1E00)
-                      : const Color(0x33FFFFFF),
+            Semantics(
+              button: true,
+              label: _copied ? 'action_copied'.tr() : 'action_copy'.tr(),
+              child: Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  mouseCursor: SystemMouseCursors.click,
                   borderRadius: context.glazeBorderRadius(12),
-                ),
-                child: Text(
-                  _copied ? 'Copied' : 'Copy',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: textColor,
-                    decoration: TextDecoration.none,
+                  onTap: _copy,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: widget.isWarning
+                          ? const Color(0x332A1E00)
+                          : const Color(0x33FFFFFF),
+                      borderRadius: context.glazeBorderRadius(12),
+                    ),
+                    child: ExcludeSemantics(
+                      child: Text(
+                        _copied ? 'action_copied'.tr() : 'action_copy'.tr(),
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: textColor,
+                          decoration: TextDecoration.none,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),
-            )),
+            ),
           ],
         ],
       ),

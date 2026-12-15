@@ -18,15 +18,19 @@ class GlazeErrorDialog {
     Object error, {
     String prefix = '',
   }) async {
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     await showGeneralDialog<void>(
       context: context,
       barrierDismissible: true,
       barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
       barrierColor: Colors.black.withValues(alpha: 0.55),
-      transitionDuration: const Duration(milliseconds: 240),
+      transitionDuration: reduceMotion
+          ? Duration.zero
+          : const Duration(milliseconds: 240),
       pageBuilder: (_, _, _) =>
           _ErrorDialogContent(message: '$prefix${formatError(error)}'),
       transitionBuilder: (context, animation, secondaryAnimation, child) {
+        if (MediaQuery.disableAnimationsOf(context)) return child;
         final curved = CurvedAnimation(
           parent: animation,
           curve: Curves.easeOutCubic,

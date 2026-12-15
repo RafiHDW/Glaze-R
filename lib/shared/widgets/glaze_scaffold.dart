@@ -198,15 +198,18 @@ class _GlazeScaffoldState extends State<GlazeScaffold> {
       ),
     );
 
+    final headerHideDuration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : kGlazeHeaderHideDuration;
     final animatedHeader = AnimatedSlide(
       offset: widget.hideHeader
           ? const Offset(0, -kGlazeHeaderHideSlideFactor)
           : Offset.zero,
-      duration: kGlazeHeaderHideDuration,
+      duration: headerHideDuration,
       curve: kGlazeHeaderHideCurve,
       child: AnimatedOpacity(
         opacity: widget.hideHeader ? 0.0 : 1.0,
-        duration: kGlazeHeaderHideDuration,
+        duration: headerHideDuration,
         curve: kGlazeHeaderHideCurve,
         child: header,
       ),
@@ -472,6 +475,9 @@ class GlazeAppBar extends ConsumerWidget {
                   ? null
                   : showBack
                   ? IconButton(
+                      tooltip: MaterialLocalizations.of(
+                        context,
+                      ).backButtonTooltip,
                       icon: const Icon(
                         Icons.arrow_back_ios_new_rounded,
                         size: 20,

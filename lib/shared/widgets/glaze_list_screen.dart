@@ -401,7 +401,9 @@ class GlazeListBody extends StatelessWidget {
       ],
     );
     return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 220),
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 220),
       switchInCurve: Curves.easeOut,
       switchOutCurve: Curves.easeIn,
       // Both lists are laid out at full size while they overlap, and a tap

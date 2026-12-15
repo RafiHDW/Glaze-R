@@ -67,8 +67,8 @@ class LibrarySearchStrip extends StatelessWidget {
           color:
               Theme.of(context).inputDecorationTheme.fillColor ??
               context.cs.surfaceContainerHighest,
-          child: SizedBox(
-            height: 40,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 40),
             child: ValueListenableBuilder<TextEditingValue>(
               valueListenable: controller,
               // Sized by its own even padding, like the sidebar's dialog
@@ -103,13 +103,14 @@ class LibrarySearchStrip extends StatelessWidget {
                         ? null
                         : IconButton(
                             icon: const Icon(Icons.close_rounded, size: 16),
+                            tooltip: 'chat_clear_btn'.tr(),
                             padding: EdgeInsets.zero,
                             onPressed: onClear,
                           ),
                     // Kept within the strip, so clearing never resizes it.
-                    suffixIconConstraints: const BoxConstraints.tightFor(
-                      width: 40,
-                      height: 32,
+                    suffixIconConstraints: const BoxConstraints(
+                      minWidth: 44,
+                      minHeight: 40,
                     ),
                     border: InputBorder.none,
                     enabledBorder: InputBorder.none,

@@ -60,7 +60,9 @@ class _BranchHeader extends ConsumerWidget {
     // Cross-fades on a screen switch only, like the shell header: a screen
     // updating its own title keeps the same key.
     return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 180),
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 180),
       layoutBuilder: (current, previous) => Stack(
         alignment: Alignment.centerLeft,
         children: [...previous, ?current],

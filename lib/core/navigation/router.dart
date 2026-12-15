@@ -48,10 +48,16 @@ CustomTransitionPage<void> _overlayPage({
     // the child's push transition, so it wasn't covered until the child's
     // animation fully completed — it then popped out of view in the last
     // frame instead of cross-fading out in step with the child fading in.
-    transitionsBuilder: (_, _, secondaryAnimation, child) => FadeTransition(
-      opacity: Tween<double>(begin: 1.0, end: 0.0).animate(secondaryAnimation),
-      child: child,
-    ),
+    transitionsBuilder: (context, _, secondaryAnimation, child) =>
+        MediaQuery.disableAnimationsOf(context)
+        ? child
+        : FadeTransition(
+            opacity: Tween<double>(
+              begin: 1.0,
+              end: 0.0,
+            ).animate(secondaryAnimation),
+            child: child,
+          ),
   );
 }
 
@@ -80,8 +86,10 @@ CustomTransitionPage<void> _fadePage({
     // Drive the incoming page's own fade off `animation`; the parent overlay's
     // fade-out is driven off its `secondaryAnimation` (see `_overlayPage`), and
     // both run over this same duration, producing a symmetric cross-fade.
-    transitionsBuilder: (_, animation, _, child) =>
-        FadeTransition(opacity: animation, child: child),
+    transitionsBuilder: (context, animation, _, child) =>
+        MediaQuery.disableAnimationsOf(context)
+        ? child
+        : FadeTransition(opacity: animation, child: child),
   );
 }
 

@@ -124,8 +124,8 @@ class CharacterGalleryView extends ConsumerWidget {
     // Horizontal insets match the sheet's 16px tab bar so the edges line up.
     final header = Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-      child: SizedBox(
-        height: 32,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 32),
         child: Row(
           children: [
             Icon(
@@ -278,6 +278,7 @@ class GalleryTile extends ConsumerWidget {
             mouseCursor: SystemMouseCursors.click,
             onTap: onTap,
             onLongPress: () => _showActions(context, ref),
+            onSecondaryTap: () => _showActions(context, ref),
             child: Stack(
               fit: StackFit.expand,
               children: [
