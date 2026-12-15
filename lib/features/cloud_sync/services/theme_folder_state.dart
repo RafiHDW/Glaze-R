@@ -59,8 +59,8 @@ class ThemeFolderRecord {
     }
     return ThemeFolderRecord(
       id: id,
-      name: json['name'] as String? ?? '',
-      color: json['color'] as String?,
+      name: _str(json['name']) ?? '',
+      color: _str(json['color']),
       sortOrder: _int(json['sortOrder']),
       createdAt: _int(json['createdAt']),
       version: version,
@@ -161,6 +161,54 @@ class ThemeFolderState {
     };
   }
 
+  /// Format marker of the payload ([toJson]).
+  static const formatVersion = 1;
+
+  /// The state in [json], or null when [json] is not a well-formed payload:
+  /// no format marker, `folders` or `members` not a list, or any record with
+  /// a missing ID or a field of the wrong type. Unlike [fromJson], nothing is
+  /// skipped: a damaged history must not be read as one with fewer
+  /// deletions. Unknown extra fields are allowed.
+  static ThemeFolderState? tryParse(Object? json) {
+    if (json is! Map<String, dynamic>) return null;
+    if (json['__themeFolders'] != formatVersion) return null;
+    final rawFolders = json['folders'];
+    final rawMembers = json['members'];
+    if (rawFolders is! List || rawMembers is! List) return null;
+    if (!rawFolders.every(_validFolder)) return null;
+    if (!rawMembers.every(_validMember)) return null;
+    return fromJson(json);
+  }
+
+  static bool _validFolder(Object? raw) {
+    if (raw is! Map<String, dynamic>) return false;
+    final id = raw['folderId'];
+    if (id is! String || id.isEmpty) return false;
+    if (raw['version'] is! int) return false;
+    final deleted = raw['deleted'];
+    if (deleted != null && deleted is! bool) return false;
+    if (deleted == true) return true;
+    return raw['name'] is String &&
+        (raw['color'] == null || raw['color'] is String) &&
+        raw['sortOrder'] is int &&
+        raw['createdAt'] is int;
+  }
+
+  static bool _validMember(Object? raw) {
+    if (raw is! Map<String, dynamic>) return false;
+    final folderId = raw['folderId'];
+    final memberId = raw['memberId'];
+    final deleted = raw['deleted'];
+    return folderId is String &&
+        folderId.isNotEmpty &&
+        memberId is String &&
+        memberId.isNotEmpty &&
+        raw['version'] is int &&
+        (deleted == null || deleted is bool);
+  }
+
+  /// Lenient reader: skips records it cannot use. For trusted input only;
+  /// history from storage or the cloud goes through [tryParse].
   static ThemeFolderState fromJson(Map<String, dynamic>? json) {
     if (json == null) return empty;
     final folders = <String, ThemeFolderRecord>{};
@@ -196,8 +244,8 @@ class ThemeFolderState {
       if (id is! String || id.isEmpty) continue;
       final record = ThemeFolderRecord(
         id: id,
-        name: raw['name'] as String? ?? '',
-        color: raw['color'] as String?,
+        name: _str(raw['name']) ?? '',
+        color: _str(raw['color']),
         sortOrder: _int(raw['sortOrder']),
         createdAt: _int(raw['createdAt']),
         version: _int(raw['updatedAt']),
@@ -262,3 +310,5 @@ int _int(Object? value) =>
 
 Iterable<Map<String, dynamic>> _maps(Object? value) =>
     value is List ? value.whereType<Map<String, dynamic>>() : const [];
+
+String? _str(Object? value) => value is String ? value : null;

@@ -14,6 +14,7 @@ import 'package:glaze_flutter/core/models/lorebook.dart';
 import 'package:glaze_flutter/core/db/repositories/preset_folder_repo.dart';
 import 'package:glaze_flutter/core/models/folder.dart';
 import 'package:glaze_flutter/features/cloud_sync/adapters/folder_sync_store.dart';
+import 'package:glaze_flutter/features/cloud_sync/adapters/theme_folder_sync_journal.dart';
 import 'package:glaze_flutter/features/cloud_sync/adapters/theme_folder_sync_store.dart';
 import 'package:glaze_flutter/features/cloud_sync/services/sync_engine.dart';
 import 'package:glaze_flutter/features/cloud_sync/services/sync_manifest.dart';
@@ -70,7 +71,7 @@ class EditDuringPush implements SyncThemeFolderStore {
   }) => inner.merge(cloud: cloud, foldersMirror: foldersMirror);
 
   @override
-  Future<Set<String>> knownFolderIds() => inner.knownFolderIds();
+  Future<ThemeFolderOwnership> ownership() => inner.ownership();
 
   void reset() => _calls = 0;
 }
@@ -249,7 +250,13 @@ class Device {
     themeStore = build != Build.fixed
         ? null
         : makeThemeStore?.call(db, this.state) ??
-              ThemeFolderSyncStore(db, storage: this.state, now: clock.call);
+              ThemeFolderSyncStore(
+                db,
+                storage: this.state,
+                now: clock.call,
+                // The app always passes the lookups; no lorebooks here.
+                lorebookIds: () async => <String>{},
+              );
     final store = themeStore;
     syncThemeStore = store == null
         ? null
@@ -950,5 +957,109 @@ void main() {
       expect(await b.lorebookFolderIds(), {'mixed', 'real', 'empty'});
       expect(await b.members('bounced'), {'theme-a', 'theme-b'});
     });
+  });
+
+  // Codex re-review of 1c52e81d: five follow-up findings.
+  group('second review follow-up', () {
+    final file = cloudPath(themeFoldersType, themeFoldersType);
+
+    test('a blocked push holds the K8 mirror as well', () async {
+      final a = device(Build.fixed);
+      final b = device(Build.fixed);
+      await a.putFolder('x', 'Dark');
+      await a.sync();
+      await b.sync();
+      await a.folders.delete('x');
+      await a.sync();
+      expect(cloudDomainOf('x'), isNull);
+      cloud.files.remove(file);
+      // A lorebook folder change on B waits with the mirror.
+      await b.putFolder('l', 'Worlds', domain: 'lorebook');
+
+      await expectLater(
+        b.sync(pushFirst: true),
+        throwsA(isA<ThemeFolderSyncStateException>()),
+      );
+      expect(cloudDomainOf('x'), isNull);
+      expect(cloudDomainOf('l'), isNull);
+      final k = device(Build.unfixedK8);
+      await k.engine.pullEntities(onProgress: (_) {}, onConflict: (_) {});
+      expect(await k.themeFolders(), isEmpty);
+
+      // A restores the file; B's next push goes out normally, without x.
+      // (A pull first would apply the cloud folders over B's held change:
+      // the existing wholesale `folders` rule, stale-sync PR-1.)
+      await a.sync();
+      await b.sync(pushFirst: true);
+      expect(await b.themeFolders(), isEmpty);
+      expect(cloudDomainOf('x'), isNull);
+      expect(cloudDomainOf('l'), 'lorebook');
+      await k.engine.pullEntities(onProgress: (_) {}, onConflict: (_) {});
+      expect(await k.themeFolders(), isEmpty);
+    });
+
+    for (final (label, bad) in [
+      ('an empty object', '{}'),
+      ('no members list', '{"__themeFolders":1,"folders":[]}'),
+      ('another format', '{"__themeFolders":2,"folders":[],"members":[]}'),
+      (
+        'a mistyped record',
+        '{"__themeFolders":1,"folders":[{"folderId":"x","version":"300",'
+            '"deleted":true}],"members":[]}',
+      ),
+    ]) {
+      test('a listed file holding $label is not trusted', () async {
+        final a = device(Build.fixed);
+        final b = device(Build.fixed);
+        await a.putFolder('x', 'Dark');
+        await a.sync();
+        await b.sync();
+        await a.folders.delete('x');
+        await a.sync();
+        cloud.files[file] = bad;
+
+        await expectLater(
+          b.sync(pushFirst: true),
+          throwsA(isA<ThemeFolderSyncStateException>()),
+        );
+        expect(cloud.files[file], bad);
+        expect(cloudDomainOf('x'), isNull);
+        final c = device(Build.fixed);
+        await expectLater(
+          c.sync(),
+          throwsA(isA<ThemeFolderSyncStateException>()),
+        );
+        expect(await c.themeFolders(), isEmpty);
+
+        // A wrote the listed version, so A repairs it; everyone converges.
+        await a.sync();
+        await b.sync();
+        await c.sync();
+        for (final d in [a, b, c]) {
+          expect(await d.themeFolders(), isEmpty);
+        }
+      });
+    }
+
+    test(
+      'a bad record in the primary history slot recovers from the mirror',
+      () async {
+        final a = device(Build.fixed);
+        await a.putFolder('x', 'Dark');
+        await a.putFolder('y', 'Light');
+        await a.sync();
+        await a.folders.delete('x');
+        final saved = jsonDecode(a.state.value!) as Map<String, dynamic>;
+        ((saved['state'] as Map)['folders'] as List)[0]['name'] = 123;
+        a.state.value = jsonEncode(saved);
+
+        await a.sync(pushFirst: true);
+        expect(await a.themeFolders(), {'y': 'Light'});
+        expect(a.state.slots[ThemeFolderJournal.quarantine], isNull);
+        final c = device(Build.fixed);
+        await c.sync();
+        expect(await c.themeFolders(), {'y': 'Light'});
+      },
+    );
   });
 }

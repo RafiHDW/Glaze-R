@@ -10,6 +10,7 @@ import 'sync_conflict.dart';
 import 'sync_queue.dart';
 import 'sync_image_stripper.dart';
 import 'sync_serialization.dart';
+import 'theme_folder_state.dart';
 import '../../../core/models/character.dart';
 import '../../../core/models/memory_book.dart';
 import '../../../core/models/persona.dart';
@@ -206,6 +207,11 @@ class SyncEngine {
     var apiPresetsPushed = false;
 
     for (final entry in entries) {
+      // While the theme folders file is blocked, the generic folders payload
+      // (the K8 mirror of theme rows) is held too: this device has not seen
+      // the deletions in that file, so its theme rows must not reach builds
+      // that read only the mirror.
+      if (_themeCloud?.blockedBy != null && entry.type == 'folders') continue;
       final cloudEntry = cloudManifest?.entries[entry.key];
       // The cloud copy was written without keys, but keys are wanted now.
       // The hashes can still agree (a pull accepted the stripped copy as
@@ -346,22 +352,26 @@ class SyncEngine {
           ? _includeApiKeys
           : cloudManifest.apiKeysIncluded,
     );
-    // A theme folders file left alone keeps its cloud entry, so other devices
-    // still see that it holds history; this device keeps its own previous
-    // entry, so it does not claim to know that file.
-    final uploadedManifest = themeBlockedBy == null
-        ? updatedManifest
-        : updatedManifest.copyWith(
-            entries: {...cleanedEntries, themeKey: themeBlockedBy},
-          );
+    // Entries left alone (the blocked theme folders file and the held
+    // generic folders payload) keep their cloud entries, so other devices
+    // still see what those files hold; this device keeps its own previous
+    // entries, so it does not claim to know those files.
+    final heldKeys = themeBlockedBy == null
+        ? const <String>[]
+        : [themeKey, entryKey('folders', 'folders')];
+    final uploadedEntries = {...cleanedEntries};
     final keptEntries = {...cleanedEntries};
-    final previousThemeEntry = previousManifest.entries[themeKey];
-    if (themeBlockedBy != null) {
-      keptEntries.remove(themeKey);
-      if (previousThemeEntry != null) {
-        keptEntries[themeKey] = previousThemeEntry;
-      }
+    for (final key in heldKeys) {
+      final cloudEntry = key == themeKey
+          ? themeBlockedBy
+          : cloudManifest?.entries[key];
+      final previousEntry = previousManifest.entries[key];
+      uploadedEntries.remove(key);
+      keptEntries.remove(key);
+      if (cloudEntry != null) uploadedEntries[key] = cloudEntry;
+      if (previousEntry != null) keptEntries[key] = previousEntry;
     }
+    final uploadedManifest = updatedManifest.copyWith(entries: uploadedEntries);
     final keptManifest = updatedManifest.copyWith(entries: keptEntries);
     final manifestJson = jsonEncode(
       uploadedManifest.toJson(includeLocalState: false),
@@ -372,7 +382,8 @@ class SyncEngine {
     if (themeBlockedBy != null) {
       throw ThemeFolderSyncStateException(
         'The cloud copy of theme folders is missing or damaged, and this '
-        'device has not seen its latest version, so it was left alone. '
+        'device has not seen its latest version, so it was left alone, and '
+        'folder changes from this device wait until it is restored. '
         'Everything else was pushed. Sync the device that last changed theme '
         'folders to restore it.',
       );
@@ -1635,7 +1646,14 @@ class SyncEngine {
     final key = entryKey(themeFoldersType, themeFoldersType);
     final listed = cloudManifest?.entries[key];
     final path = cloudPath(themeFoldersType, themeFoldersType);
-    final (data: cloud, readable: readable) = await _readCloudMap(path);
+    var (data: cloud, readable: readable) = await _readCloudMap(path);
+    // A JSON object that is not a theme folders payload (`{}`, wrong types)
+    // is as damaged as invalid JSON: read as empty, it would erase deletions.
+    if (cloud != null && ThemeFolderState.tryParse(cloud) == null) {
+      debugPrint('[sync] theme folders file is malformed');
+      cloud = null;
+      readable = false;
+    }
 
     if (cloud == null && listed != null && !listed.deleted) {
       final localHash = SyncSerialization.computeSyncHash(

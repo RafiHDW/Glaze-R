@@ -117,26 +117,28 @@ class ThemeFolderJournal {
 
   static bool _isPresent(String? raw) => raw != null && raw.isNotEmpty;
 
-  /// Null when the slot is empty or cannot be read.
+  /// Null when the slot is empty or is not a well-formed record: invalid
+  /// JSON, a missing or mistyped field, or a state that
+  /// [ThemeFolderState.tryParse] rejects. Each slot is checked on its own, so
+  /// one bad record never hides a good one in the other slot.
   static ThemeFolderJournalEntry? _decode(String? raw) {
     if (!_isPresent(raw)) return null;
+    final Object? json;
     try {
-      final json = jsonDecode(raw!);
-      if (json is! Map<String, dynamic>) return null;
-      final state = json['state'];
-      final pending = json['pending'];
-      final seq = json['seq'] ?? 0; // 887e5bfa records had no sequence.
-      if (state is! Map<String, dynamic> || seq is! int) return null;
-      if (pending != null && pending is! Map<String, dynamic>) return null;
-      return ThemeFolderJournalEntry(
-        seq,
-        ThemeFolderState.fromJson(state),
-        pending: pending == null
-            ? null
-            : ThemeFolderState.fromJson(pending as Map<String, dynamic>),
-      );
+      json = jsonDecode(raw!);
     } on FormatException {
       return null;
     }
+    if (json is! Map<String, dynamic>) return null;
+    final seq = json['seq'] ?? 0; // 887e5bfa records had no sequence.
+    if (seq is! int) return null;
+    final state = ThemeFolderState.tryParse(json['state']);
+    if (state == null) return null;
+    final rawPending = json['pending'];
+    final pending = rawPending == null
+        ? null
+        : ThemeFolderState.tryParse(rawPending);
+    if (rawPending != null && pending == null) return null;
+    return ThemeFolderJournalEntry(seq, state, pending: pending);
   }
 }

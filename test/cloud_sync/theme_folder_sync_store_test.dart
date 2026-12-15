@@ -83,7 +83,13 @@ void main() {
     repo = FolderRepo(db);
     storage = MemoryStateStorage();
     clock = Clock();
-    store = ThemeFolderSyncStore(db, storage: storage, now: clock.call);
+    // The app always passes the lookups; no lorebooks exist here.
+    store = ThemeFolderSyncStore(
+      db,
+      storage: storage,
+      now: clock.call,
+      lorebookIds: () async => <String>{},
+    );
   });
 
   tearDown(() => db.close());
@@ -635,5 +641,202 @@ void main() {
       expect(await repo.getFolders(FolderDomain.theme), isEmpty);
       expect(await repo.getAllMembers(), isEmpty);
     });
+  });
+
+  // Codex re-review of 1c52e81d: five follow-up findings.
+  group('second review follow-up', () {
+    test('a cloud payload that is not well formed is refused, not read as '
+        'empty', () async {
+      await insertFolder('x', 'theme', 'Dark');
+      await store.payload();
+      for (final bad in <Map<String, dynamic>>[
+        {},
+        {'__themeFolders': 1, 'folders': <Object>[]},
+        {
+          '__themeFolders': 1,
+          'folders': [
+            {'folderId': 'x', 'version': '9', 'deleted': true},
+          ],
+          'members': <Object>[],
+        },
+      ]) {
+        await expectLater(
+          store.merge(cloud: bad),
+          throwsA(isA<ThemeFolderSyncStateException>()),
+        );
+      }
+      expect(await themeNames(), {'x': 'Dark'});
+    });
+
+    test('a failed theme lookup keeps a real lorebook folder', () async {
+      final store = ThemeFolderSyncStore(
+        db,
+        storage: storage,
+        now: clock.call,
+        themeIds: () async => throw StateError('temporarily unavailable'),
+        lorebookIds: () async => {'book'},
+      );
+      await insertFolder('x', 'lorebook', 'Worlds');
+      await insertMember('x', 'book');
+      await store.merge(
+        cloud: cloudWith([const ThemeFolderRecord.tombstone('x', 200)]),
+      );
+      expect((await repo.getFolders(FolderDomain.lorebook)).single.id, 'x');
+      expect((await repo.getAllMembers()).single.memberId, 'book');
+    });
+
+    test('a failed or missing lorebook lookup keeps every lorebook row until '
+        'it works', () async {
+      await insertFolder('x', 'lorebook', 'Dark');
+      await insertMember('x', 't1');
+      final tombstone = cloudWith([
+        const ThemeFolderRecord.tombstone('x', 200),
+      ]);
+      for (final blind in [
+        ThemeFolderSyncStore(db, storage: storage, now: clock.call),
+        ThemeFolderSyncStore(
+          db,
+          storage: storage,
+          now: clock.call,
+          themeIds: () async => {'t1'},
+          lorebookIds: () async => throw StateError('not loaded'),
+        ),
+      ]) {
+        await blind.merge(cloud: tombstone);
+        expect((await repo.getFolders(FolderDomain.lorebook)).single.id, 'x');
+        // Kept in the history, not taken for a local edit.
+        expect((await blind.ownership()).owns('x', 'lorebook', ['t1']), false);
+      }
+      // The lookup works again: the bounced copy of the deleted theme folder
+      // goes.
+      await store.merge(cloud: tombstone);
+      expect(await repo.getFolders(FolderDomain.lorebook), isEmpty);
+      expect((await payload()).folders['x']!.deleted, isTrue);
+    });
+
+    test(
+      'generic apply keeps a persona folder that the merge protected',
+      () async {
+        final generic = FolderSyncStore(db, repo, PresetFolderRepo(db), store);
+        await insertFolder('x', 'persona', 'People');
+        await insertMember('x', 'person');
+        await store.merge(
+          cloud: cloudWith([const ThemeFolderRecord.tombstone('x', 200)]),
+        );
+        await generic.applyAll(await generic.getAll());
+        expect((await repo.getFolders(FolderDomain.persona)).single.id, 'x');
+        expect((await repo.getAllMembers()).single.memberId, 'person');
+        // The theme history still has its tombstone.
+        expect((await payload()).folders['x']!.deleted, isTrue);
+      },
+    );
+
+    test('generic apply follows the same rule for every domain', () async {
+      final generic = FolderSyncStore(db, repo, PresetFolderRepo(db), store);
+      await store.merge(
+        cloud: cloudWith([
+          for (final id in ['bounced', 'real', 'img', 'rx', 'future'])
+            ThemeFolderRecord.tombstone(id, 200),
+        ]),
+      );
+      await generic.applyAll({
+        'genericFolders': [
+          {'folderId': 'bounced', 'domain': 'lorebook', 'name': 'Dark'},
+          {'folderId': 'real', 'domain': 'lorebook', 'name': 'Worlds'},
+          {'folderId': 'img', 'domain': 'imageStyle', 'name': 'Styles'},
+          {'folderId': 'rx', 'domain': 'regex', 'name': 'Rules'},
+          {'folderId': 'future', 'domain': 'someFutureDomain', 'name': 'F'},
+        ],
+        'genericMembers': [
+          {'folderId': 'bounced', 'memberId': 't1', 'addedAt': 1},
+          {'folderId': 'real', 'memberId': 'book-1', 'addedAt': 1},
+          {'folderId': 'real', 'memberId': 't1', 'addedAt': 1},
+          {'folderId': 'img', 'memberId': 's1', 'addedAt': 1},
+        ],
+      });
+      // The lorebook lookup here knows no lorebooks, so book-1 is unknown:
+      // a store that knows it keeps "real".
+      final known = ThemeFolderSyncStore(
+        db,
+        storage: storage,
+        now: clock.call,
+        lorebookIds: () async => {'book-1'},
+      );
+      final rows = {
+        for (final r in await repo.getAllFolderRows()) r.folderId: r.domain,
+      };
+      expect(rows, {
+        'img': 'imageStyle',
+        'rx': 'regex',
+        'future': 'someFutureDomain',
+      });
+      await FolderSyncStore(db, repo, PresetFolderRepo(db), known).applyAll({
+        'genericFolders': [
+          {'folderId': 'bounced', 'domain': 'lorebook', 'name': 'Dark'},
+          {'folderId': 'real', 'domain': 'lorebook', 'name': 'Worlds'},
+        ],
+        'genericMembers': [
+          {'folderId': 'bounced', 'memberId': 't1', 'addedAt': 1},
+          {'folderId': 'real', 'memberId': 'book-1', 'addedAt': 1},
+        ],
+      });
+      expect((await repo.getFolders(FolderDomain.lorebook)).single.id, 'real');
+      expect((await repo.getAllMembers()).single.memberId, 'book-1');
+      // A failed lookup keeps both: either could be a real lorebook folder.
+      final blind = ThemeFolderSyncStore(
+        db,
+        storage: storage,
+        now: clock.call,
+        lorebookIds: () async => throw StateError('not loaded'),
+      );
+      await FolderSyncStore(db, repo, PresetFolderRepo(db), blind).applyAll({
+        'genericFolders': [
+          {'folderId': 'bounced', 'domain': 'lorebook', 'name': 'Dark'},
+          {'folderId': 'real', 'domain': 'lorebook', 'name': 'Worlds'},
+        ],
+        'genericMembers': <Object>[],
+      });
+      expect(
+        (await repo.getFolders(FolderDomain.lorebook)).map((f) => f.id).toSet(),
+        {'bounced', 'real'},
+      );
+    });
+
+    test('a bad record in the primary slot falls back to the mirror', () async {
+      await insertFolder('x', 'theme', 'Dark');
+      final synced = await store.payload();
+      await repo.delete('x'); // not yet seen by sync
+      final saved = jsonDecode(storage.value!) as Map<String, dynamic>;
+      ((saved['state'] as Map)['folders'] as List)[0]['name'] = 123;
+      storage.value = jsonEncode(saved);
+      await store.merge(cloud: synced);
+      expect(await themeNames(), isEmpty);
+      expect((await payload()).folders['x']!.deleted, isTrue);
+      expect(storage.slots[ThemeFolderJournal.quarantine], isNull);
+    });
+
+    test(
+      'a newer slot that is not well formed loses to an older good one',
+      () async {
+        await insertFolder('x', 'theme', 'Dark');
+        await store.payload();
+        final good = storage.slots[ThemeFolderJournal.mirror]!;
+        final seq = (jsonDecode(good) as Map)['seq'] as int;
+        for (final bad in [
+          {'seq': seq + 5, 'state': <String, dynamic>{}},
+          {'seq': seq + 5, 'state': jsonDecode(good)['state'], 'pending': 3},
+          {'seq': '${seq + 5}', 'state': jsonDecode(good)['state']},
+        ]) {
+          storage.value = jsonEncode(bad);
+          storage.slots[ThemeFolderJournal.mirror] = good;
+          await repo.delete('x');
+          await store.merge();
+          expect((await payload()).folders['x']!.deleted, isTrue);
+          await insertFolder('x', 'theme', 'Dark', updatedAt: 1000 + seq);
+          await store.payload();
+        }
+        expect(storage.slots[ThemeFolderJournal.quarantine], isNull);
+      },
+    );
   });
 }

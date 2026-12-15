@@ -13,7 +13,8 @@ import '../../../core/models/folder.dart';
 /// them read a `theme` row here as a lorebook folder and push it back that
 /// way. This payload still carries the theme rows, raw, so builds that only
 /// know this payload keep seeing them; applying it never writes a theme row,
-/// nor any folder whose ID belongs to a theme folder.
+/// nor a row that [ThemeFolderOwnership] gives to theme folder sync. Rows of
+/// other domains are always applied, even with a theme folder's ID.
 class FolderSyncStore implements SyncFolderStore {
   static final _theme = FolderDomain.theme.wireName;
 
@@ -84,23 +85,40 @@ class FolderSyncStore implements SyncFolderStore {
   @override
   Future<void> applyAll(Map<String, dynamic> data) async {
     await _db.transaction(() async {
-      final themeIds = {
-        ...?await _themeFolders?.knownFolderIds(),
+      // Theme rows here, and whatever [ThemeFolderOwnership] gives to theme
+      // folder sync, stay as they are; every other folder is replaced.
+      final localTheme = {
         for (final row in await _genericRepo.getAllFolderRows())
           if (row.domain == _theme) row.folderId,
-        for (final json in _maps(data['genericFolders']))
-          if (json['domain'] == _theme) json['folderId'] as String? ?? '',
       };
+      final ownership =
+          await _themeFolders?.ownership() ??
+          ThemeFolderOwnership(localTheme, null);
+      final folders = _maps(data['genericFolders']).toList();
+      final members = _maps(data['genericMembers']).toList();
+      final memberIdsOf = <String, List<String>>{};
+      for (final json in members) {
+        final folderId = json['folderId'];
+        final memberId = json['memberId'];
+        if (folderId is String && memberId is String) {
+          (memberIdsOf[folderId] ??= []).add(memberId);
+        }
+      }
       await _genericRepo.deleteFoldersOutsideDomain(FolderDomain.theme);
       await _presetRepo.deleteAllFoldersAndMembers();
 
-      for (final json in _maps(data['genericFolders'])) {
+      final written = <String>{};
+      for (final json in folders) {
         final folderId = json['folderId'] as String? ?? '';
-        if (themeIds.contains(folderId)) continue;
+        final domain = json['domain'] as String? ?? '';
+        if (localTheme.contains(folderId) ||
+            ownership.owns(folderId, domain, memberIdsOf[folderId] ?? [])) {
+          continue;
+        }
         await _genericRepo.upsertFolderRaw(
           FolderRow(
             folderId: folderId,
-            domain: json['domain'] as String? ?? '',
+            domain: domain,
             name: json['name'] as String? ?? '',
             color: json['color'] as String?,
             sortOrder: json['sortOrder'] as int? ?? 0,
@@ -108,10 +126,17 @@ class FolderSyncStore implements SyncFolderStore {
             updatedAt: json['updatedAt'] as int? ?? 0,
           ),
         );
+        written.add(folderId);
       }
-      for (final json in _maps(data['genericMembers'])) {
+      for (final json in members) {
         final folderId = json['folderId'] as String? ?? '';
-        if (themeIds.contains(folderId)) continue;
+        final themeOwned =
+            localTheme.contains(folderId) ||
+            ownership.themeFolderIds.contains(folderId) ||
+            folders.any(
+              (f) => f['folderId'] == folderId && f['domain'] == _theme,
+            );
+        if (themeOwned && !written.contains(folderId)) continue;
         await _genericRepo.upsertMemberRaw(
           FolderMemberRow(
             folderId: folderId,

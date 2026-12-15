@@ -141,9 +141,40 @@ abstract class SyncThemeFolderStore {
     Map<String, dynamic>? foldersMirror,
   });
 
-  /// Every theme folder ID this device knows, deleted ones included. The
-  /// generic folder sync must never write a folder with one of these IDs.
-  Future<Set<String>> knownFolderIds();
+  /// Which folder rows belong to theme folder sync, so the generic folder
+  /// sync leaves exactly those alone.
+  Future<ThemeFolderOwnership> ownership();
+}
+
+/// The one ownership rule both folder adapters follow.
+///
+/// Theme rows belong to theme folder sync. So does a lorebook row with the ID
+/// of a known theme folder ([themeFolderIds]): that is what a build without
+/// theme folders makes of one. But only when the lorebook inventory is known
+/// ([lorebookIds]) and none of the row's members is a lorebook: otherwise it
+/// may be a real lorebook folder, and it is left as it is. Rows of every
+/// other domain (persona, image style, regex, unknown) never belong to theme
+/// folder sync, whatever their ID.
+class ThemeFolderOwnership {
+  static const themeDomain = 'theme';
+  static const lorebookDomain = 'lorebook';
+
+  /// Every theme folder ID this device knows, deleted ones included.
+  final Set<String> themeFolderIds;
+
+  /// Lorebook IDs, or null when they could not be looked up.
+  final Set<String>? lorebookIds;
+
+  const ThemeFolderOwnership(this.themeFolderIds, this.lorebookIds);
+
+  bool owns(String folderId, String domain, Iterable<String> memberIds) {
+    if (domain == themeDomain) return true;
+    if (domain != lorebookDomain) return false;
+    if (!themeFolderIds.contains(folderId)) return false;
+    final lorebooks = lorebookIds;
+    if (lorebooks == null) return false;
+    return !memberIds.any(lorebooks.contains);
+  }
 }
 
 /// Theme folder sync stopped instead of guessing. The message says why and

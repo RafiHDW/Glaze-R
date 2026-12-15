@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:drift/drift.dart';
 
+import '../../../core/application/sync_repo_interfaces.dart';
 import '../../../core/db/app_db.dart';
 import '../../../core/models/folder.dart';
 import '../services/theme_folder_state.dart';
@@ -34,18 +35,19 @@ class ThemeFolderSnapshot {
   List<FolderMemberRow> membersOf(String folderId) =>
       members[folderId] ?? const [];
 
-  /// Whether theme folder sync may write the folder [id].
+  /// Whether theme folder sync may write the folder [id], a known theme
+  /// folder ID.
   ///
-  /// Free IDs and theme rows, yes. A lorebook row with a theme folder's ID is
-  /// what an older build makes of a theme folder, so it may be moved back or
-  /// removed, unless it holds a known lorebook ([lorebookIds]): then it is a
-  /// real lorebook folder. Rows of any other domain are never touched.
+  /// Free IDs and theme rows, yes. Other rows by [ThemeFolderOwnership]: a
+  /// lorebook row only while the lorebook inventory ([lorebookIds]) is known
+  /// and the row holds none of them; any other domain, never.
   bool claimable(String id, Set<String>? lorebookIds) {
     final other = others[id];
     if (other == null) return true;
-    if (other.domain != _lorebook) return false;
-    if (lorebookIds == null) return true;
-    return !membersOf(id).any((m) => lorebookIds.contains(m.memberId));
+    return ThemeFolderOwnership(
+      {id},
+      lorebookIds,
+    ).owns(id, other.domain, membersOf(id).map((m) => m.memberId));
   }
 
   /// Whether the rows already show [state] for every folder it may write.

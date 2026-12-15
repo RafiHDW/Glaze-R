@@ -3,9 +3,10 @@
 15 December 2026. Worktree
 `C:\Users\rathore\.codex\worktrees\k9b-theme-folders\Glaze-R`, branch
 `codex/k9b-theme-folder-sync` (draft PR #47), based on `origin/main`
-`7f02712e`. Two local commits: `887e5bfa` (first version) and the review
-fixes on top (HEAD: see `git log --oneline -3`; the exact SHA is in the
-re-review note that goes with this handoff). Not pushed. P1-2 (`pureBlack`),
+`7f02712e`. Three local commits: `887e5bfa` (first version), `1c52e81d`
+(first review fixes) and the second review fixes on top (HEAD: see
+`git log --oneline -4`; the exact SHA is in the re-review note that goes with
+this handoff). Not pushed; draft PR #47 still shows `887e5bfa`. P1-2 (`pureBlack`),
 `minReaderFormat` and the general stale-push fix (K9B stale-sync PR-1) are not
 part of this change.
 
@@ -23,7 +24,8 @@ Background: K9A audit (P1-1) and proposal, both in
     folders and memberships with per-item versions and tombstones. Merge
     keeps the higher version per item; a tie goes to the tombstone, then
     to the larger encoded record. Order independent, so every device
-    converges. Unchanged by the review fixes.
+    converges. Merge rules unchanged by both reviews; the second review added
+    a strict reader (`tryParse`) for history from storage or the cloud.
   - `ThemeFolderSyncStore` (`lib/features/cloud_sync/adapters/theme_folder_sync_store.dart`):
     compares the database with the last merged state (the journal) to find
     local changes:
@@ -32,7 +34,8 @@ Background: K9A audit (P1-1) and proposal, both in
     - a missing folder or membership becomes a tombstone stamped when
       first seen;
     - an edit without a newer clock gets `max(now, previous + 1)`;
-    - an ID held by a row of another domain is never read as a deletion.
+    - an ID held by a row of another domain, or by a lorebook row it may
+      not claim, is never read as a deletion.
 
     Tombstones expire after 365 days.
   - `ThemeFolderJournal` (`theme_folder_sync_journal.dart`): the history,
@@ -50,9 +53,10 @@ Background: K9A audit (P1-1) and proposal, both in
     domains are no longer rewritten to `lorebook`. Theme rows stay in the
     payload as a mirror for builds without the singleton.
   - `applyAll` replaces only non-theme folders
-    (`FolderRepo.deleteFoldersOutsideDomain`). It never writes a theme row
-    or any folder or membership whose ID is a known theme folder (live,
-    tombstoned, pending, local, or theme-domain in the payload).
+    (`FolderRepo.deleteFoldersOutsideDomain`). It never writes a theme row,
+    a row with the ID of a local theme row, or a row that
+    `ThemeFolderOwnership` gives to theme folder sync (see "Second review",
+    finding 3). Rows of other domains are always applied.
 - **Wiring**: `ThemeFolderSyncStore.forLibraries` (used by
   `sync_provider.dart`) looks up theme presets (`ThemePresetStorage`) and
   lorebooks (`LorebookRepo`) for the repair. Optional `themeFolderStore` on
@@ -152,7 +156,9 @@ Decision: **only lorebook rows are legacy candidates.** A theme record
 unknown-domain folder never deletes or rewrites it; the record is kept in
 the history, not written and not taken for a local deletion. A lorebook
 row with a theme ID is moved back or removed (original repair), unless it
-holds a known lorebook, in which case it is left alone too.
+holds a known lorebook, in which case it is left alone too. (Tightened by
+the second review, findings 3 and 4: one rule for both adapters, and an
+unknown lorebook inventory now keeps lorebook rows.)
 
 ### Disagreements with the probe file
 
@@ -169,6 +175,114 @@ holds a known lorebook, in which case it is left alone too.
 - *unrelated cloud merge preserves interleaved local rename*: ported with
   the hook on the journal's slot writes; same assertion.
 - The other five probes are ported with their assertions unchanged.
+
+## Second review fixes (Codex re-review of `1c52e81d`, verdict "fix before merging")
+
+Codex's follow-up file (`review_followup_test.dart`, 5 new tests from line
+375) was copied in and run against `1c52e81d`: **5 failed**, the same 5 and
+the same messages as Codex's `followup.log`. After the fixes: **5 passed**.
+The file was then removed; it is not committed. I agree with all five
+findings; each is ported as permanent tests (below), several widened.
+
+### 1 · P1 — a blocked push republished deleted folders through the K8 mirror
+
+Cause: when the theme folders file was blocked (listed, missing or
+damaged, version unknown here), the push held only `theme_folders.json`.
+The generic `folders` payload still went out with this device's theme
+rows, so an unfixed K8 device got back a folder another device had
+deleted.
+
+Decision: **while blocked, hold the generic `folders` payload too.** It
+uses the same mechanism as the theme entry: not pushed, the cloud keeps
+its manifest entry, this device keeps its own previous entry (so it does
+not claim to know the cloud file). Both representations stay as they
+were until the block clears. The exception message now says folder
+changes from this device wait.
+
+Considered and rejected: publishing this device's generic rows with the
+cloud's theme rows spliced in. It keeps lorebook and persona folder edits
+flowing, but needs a manifest hash that matches neither the local payload
+nor a payload any device built, and it still needs a fallback when the
+cloud `folders` file is unreadable. Holding is simpler and never wrong
+about theme rows.
+
+Recovery: once a device that knows the file restores it, the next push
+from the blocked device merges the history first (so its theme rows show
+the deletions) and then pushes `folders` normally, held changes included.
+
+### 2 · P1 — a structurally invalid cloud file (`{}`) was read as empty
+
+Cause: any JSON object counted as readable. `{}` parsed to an empty
+state, so the listed-but-damaged path never ran and the device uploaded
+its own folders over the deletions.
+
+Decision: **validate structure before trusting cloud history.**
+`ThemeFolderState.tryParse` accepts only the payload format: marker
+`__themeFolders: 1`, `folders` and `members` lists, every record with a
+non-empty ID and correctly typed fields (`version`, `sortOrder`,
+`createdAt` ints; `name` string; `color` string or null; `deleted` bool
+if present). Unknown extra fields are allowed. Nothing is skipped: a
+history missing one bad record could be missing a deletion.
+
+- Engine: a file that fails `tryParse` is treated exactly like invalid
+  JSON: listed with an unknown hash → blocked (finding 1 applies);
+  listed with a hash this device wrote or merged → repaired; unlisted →
+  replaced (logged).
+- Store: `merge(cloud: …)` refuses a malformed payload with
+  `ThemeFolderSyncStateException` and writes nothing, so no other path
+  (pull apply) can read it as empty either.
+- A future format (marker ≠ 1) is treated as damaged by this build: it
+  blocks rather than guesses.
+
+### 3 · P1 — generic apply deleted a persona folder the merge had protected
+
+Cause: the theme store never claimed a persona row with a theme folder's
+ID, but `FolderSyncStore.applyAll` skipped every row whose ID was a known
+theme folder ID. It deleted the persona folder (wholesale replace) and
+then refused to write it back.
+
+Decision: **one ownership rule for both adapters,
+`ThemeFolderOwnership`** (`core/application/sync_repo_interfaces.dart`).
+Theme rows belong to theme sync. A lorebook row with a known theme
+folder ID belongs to theme sync only when the lorebook inventory is
+known and none of its members is a lorebook. Every other domain
+(persona, image style, regex, unknown) never does. The theme store's
+`claimable` and the generic `applyAll` both call it;
+`SyncThemeFolderStore.knownFolderIds()` is replaced by `ownership()`.
+`applyAll` still never writes over a local theme row. Memberships follow
+their folder.
+
+### 4 · P2 — a failed lookup let a real lorebook folder be deleted
+
+Cause: the theme and lorebook lookups were fetched together; if either
+failed, the lorebook IDs were null, and null meant "every lorebook row
+with a theme ID is claimable". A cloud tombstone then deleted a real
+lorebook folder.
+
+Decision: **an unknown inventory keeps ambiguous data.** Lookups are now
+independent. The repair needs both. Claiming a lorebook row needs the
+lorebook IDs; without them no lorebook row is claimed (by the theme
+store, and by `applyAll`, which then writes it like any lorebook row).
+The theme record stays in the history and is not read as a local
+deletion. The next sync with working lookups resolves it.
+
+Test change: the default test stores now pass `lorebookIds: {}` (no
+lorebooks), as the app always passes the lookups (`forLibraries`).
+Without that, three existing tests that rely on reclaiming a bounced copy
+fail, which is the intended new behaviour for a store without lookups; a
+new test covers that case explicitly.
+
+### 5 · P2 — a malformed primary journal slot blocked recovery
+
+Cause: the slot decoder caught only `FormatException`; a mistyped field
+threw a `TypeError` out of `load`, so a healthy mirror was never tried.
+
+Decision: **validate each slot on its own** with `tryParse` (state and
+pending) plus a typed `seq`. A slot that fails is ignored; the newest
+valid slot wins, even if an invalid one claims a higher `seq`. Only when
+no slot is valid does the existing quarantine-and-report path run. The
+lenient readers (`fromJson`, `fromFoldersMirror`) no longer throw on
+mistyped fields either.
 
 ## Compatibility
 
@@ -203,6 +317,16 @@ hash, blocked file). The overlap is in `pushEntities` only.
   come back (reported once).
 - Generic `folders.json` and other wholesale singletons still have the
   stale-push problem (K9B stale-sync investigation); not changed here.
+- While blocked, this device's generic folder edits (lorebook, persona,
+  …) wait. Its first push after the block clears sends them. A **pull**
+  before that push applies the cloud `folders` payload under the
+  existing wholesale rule and can drop them (stale-sync PR-1 territory;
+  the same happens today whenever two devices edit generic folders).
+- Without the lorebook lookup (failed or absent), a bounced lorebook
+  copy of a deleted theme folder stays visible as a lorebook folder until
+  a sync with working lookups removes it.
+- A future `theme_folders.json` format (marker other than 1) blocks this
+  build's pushes until it is updated.
 
 ## Tests
 
@@ -210,11 +334,22 @@ All synthetic, mocked cloud (`FakeCloudAdapter`), in-memory SQLite.
 
 | File | Tests | Covers |
 | --- | --- | --- |
-| `test/cloud_sync/theme_folder_state_test.dart` | 8 | unchanged |
-| `test/cloud_sync/theme_folder_sync_store_test.dart` | 28 (was 14) | + other domains (2), concurrent edits (4), interrupted persistence and corruption (5), memberships and pruning (2), repair every merge and failing lookup (2, replaces "only once") |
-| `test/cloud_sync/theme_folder_mixed_sync_test.dart` | 20 (was 10) | + lost manifest with K8 mirror, interrupted publication, listed-missing file (block, repair, converge), damaged file repair, damaged history slot, manifest hash = upload, concurrent writer, stale file under current hash, bounced-only upgrade, repair with the app's lookups (`forLibraries`, real `ThemePresetStorage` and `LorebookRepo`) |
+| `test/cloud_sync/theme_folder_state_test.dart` | 10 (was 8) | + `tryParse` accepts its payload and extra fields; rejects 15 malformed shapes |
+| `test/cloud_sync/theme_folder_sync_store_test.dart` | 35 (was 28; 14 at `887e5bfa`) | second review (7): malformed cloud refused (3 shapes), failed theme lookup keeps real lorebook folder, failed or missing lorebook lookup keeps rows until it works, persona round trip through generic apply, one ownership rule across all domains and lookup states, bad record in primary slot, newer malformed slot loses to older good one (3 shapes). Earlier: + other domains (2), concurrent edits (4), interrupted persistence and corruption (5), memberships and pruning (2), repair every merge and failing lookup (2, replaces "only once") |
+| `test/cloud_sync/theme_folder_mixed_sync_test.dart` | 26 (was 20; 10 at `887e5bfa`) | second review (6): blocked push holds the K8 mirror (K8 device sees no resurrection; held lorebook edit goes out after the block), listed file not trusted when it is `{}`, lacks `members`, has another format marker, or has a mistyped record (block, untouched file, repair, converge), bad primary history slot recovers from the mirror without quarantine. Earlier: lost manifest with K8 mirror, interrupted publication, listed-missing file (block, repair, converge), damaged file repair, damaged history slot, manifest hash = upload, concurrent writer, stale file under current hash, bounced-only upgrade, repair with the app's lookups (`forLibraries`, real `ThemePresetStorage` and `LorebookRepo`) |
 
-Before/after evidence:
+Before/after evidence, second review:
+
+- Codex's follow-up file against `1c52e81d`: 5 failed (matches
+  `followup.log`). Against the fix: 5 passed.
+- Mutation checks (each fix disabled in turn, the three theme suites
+  re-run): no `folders` hold → mirror test + 4 listed-file tests fail; no
+  engine validation → 4 listed-file tests fail; lenient store read → the
+  malformed-cloud store test fails; other domains owned → 2 new + 1
+  earlier domain test fail; unknown lorebooks claimable → 2 fail; lenient
+  journal read → newer-malformed-slot test fails.
+
+Before/after evidence, first review:
 
 - Codex's probe file (`review_probe_test.dart`, 8 tests) run against
   unchanged `887e5bfa`: **8 failed** (same 8 as Codex's log). The file was
@@ -234,9 +369,10 @@ Commands, one at a time, Windows, Flutter 3.44.9:
 | Command | Result |
 | --- | --- |
 | `flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings` | exit 0, 16 findings = K8 baseline, none in changed files |
-| `flutter test --no-pub test/characterization/shared_prefs_keys_test.dart test/cloud_sync test/folder_repo_test.dart test/folder_sync_store_test.dart test/k8/chat_data/sync_test.dart test/k8/foundation/theme_organization_test.dart test/sync_lifecycle_test.dart test/usage_stats_ledger_test.dart test/backup_importer_test.dart` | 226 passed (202 before + 24 new) |
-| `flutter test --no-pub test/cloud_sync/theme_folder_state_test.dart test/cloud_sync/theme_folder_sync_store_test.dart test/cloud_sync/theme_folder_mixed_sync_test.dart` | 56 passed (32 original + 24 new) |
-| `flutter test --no-pub --exclude-tags db-migration` | 5,272 passed, 94 skipped, 0 failed (4 m 11 s) |
+| `flutter test --no-pub test/cloud_sync/review_followup_test.dart` (Codex's file, copied in, then removed) | 5 passed |
+| `flutter test --no-pub test/characterization/shared_prefs_keys_test.dart test/cloud_sync test/folder_repo_test.dart test/folder_sync_store_test.dart test/k8/chat_data/sync_test.dart test/k8/foundation/theme_organization_test.dart test/sync_lifecycle_test.dart test/usage_stats_ledger_test.dart test/backup_importer_test.dart` | 241 passed (226 after the first review + 15 new) |
+| `flutter test --no-pub test/cloud_sync/theme_folder_state_test.dart test/cloud_sync/theme_folder_sync_store_test.dart test/cloud_sync/theme_folder_mixed_sync_test.dart` | 71 passed (56 + 15 new) |
+| `flutter test --no-pub --exclude-tags db-migration` | 5,287 passed, 94 skipped, 0 failed (4 m 19 s; 5,272 + 15 new) |
 | `git diff --check` | clean |
 
 A first full run had one failure (`agent_ops_localization_contract_test`)
@@ -266,9 +402,10 @@ change), real devices, real cloud accounts, CI.
 
 ## Restart
 
-1. `git -C C:\Users\rathore\.codex\worktrees\k9b-theme-folders\Glaze-R log --oneline -3`
+1. `git -C C:\Users\rathore\.codex\worktrees\k9b-theme-folders\Glaze-R log --oneline -4`
 2. Generated code and `.env` were copied from the K9A worktree (same
    commit). `pubspec.lock` has the local pub-get drift; it is **not**
    committed.
-3. Next: Codex re-review of the fix commit. Then decide on publishing
-   (needs your OK). Stale-sync PR-1 starts only after that review.
+3. Next: Codex re-review of the second fix commit. Draft PR #47 has not
+   received `1c52e81d` or this commit; publishing needs your OK.
+   Stale-sync PR-1 starts only after that review.

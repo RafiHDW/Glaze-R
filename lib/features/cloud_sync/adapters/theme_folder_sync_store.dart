@@ -72,14 +72,14 @@ class ThemeFolderSyncStore implements SyncThemeFolderStore {
       _serial(() async => (await _observe(null)).state.toJson());
 
   @override
-  Future<Set<String>> knownFolderIds() async {
+  Future<ThemeFolderOwnership> ownership() async {
     final entry = await _journal.load();
     final snapshot = await _rows.read();
-    return {
+    return ThemeFolderOwnership({
       ...entry.state.folders.keys,
       ...?entry.pending?.folders.keys,
       ...snapshot.theme.keys,
-    };
+    }, (await _inventory()).lorebookIds);
   }
 
   @override
@@ -87,15 +87,25 @@ class ThemeFolderSyncStore implements SyncThemeFolderStore {
     Map<String, dynamic>? cloud,
     Map<String, dynamic>? foldersMirror,
   }) => _serial(() async {
-    final incoming = ThemeFolderState.fromJson(
-      cloud,
-    ).merge(ThemeFolderState.fromFoldersMirror(foldersMirror));
+    // A damaged file must not pass for one with fewer deletions.
+    final fromCloud = cloud == null
+        ? ThemeFolderState.empty
+        : ThemeFolderState.tryParse(cloud);
+    if (fromCloud == null) {
+      throw ThemeFolderSyncStateException(
+        'The cloud copy of theme folders is damaged, so it was not used.',
+      );
+    }
+    final incoming = fromCloud.merge(
+      ThemeFolderState.fromFoldersMirror(foldersMirror),
+    );
     for (var attempt = 0; attempt < maxMergeAttempts; attempt++) {
       final inventory = await _inventory();
-      if (inventory != null) {
-        await _rows.repairBounced(inventory.themeIds, inventory.lorebookIds);
+      final themeIds = inventory.themeIds;
+      final lorebookIds = inventory.lorebookIds;
+      if (themeIds != null && lorebookIds != null) {
+        await _rows.repairBounced(themeIds, lorebookIds);
       }
-      final lorebookIds = inventory?.lorebookIds;
       final local = await _observe(lorebookIds);
       final merged = local.state
           .merge(incoming)
@@ -266,17 +276,24 @@ class ThemeFolderSyncStore implements SyncThemeFolderStore {
 
   static String _encode(ThemeFolderState state) => jsonEncode(state.toJson());
 
-  /// Theme and lorebook IDs for the repair, or null when either lookup is
-  /// missing or fails: then nothing is repaired by guesswork this time.
-  Future<({Set<String> themeIds, Set<String> lorebookIds})?>
-  _inventory() async {
-    final themeIdsOf = _themeIds;
-    final lorebookIdsOf = _lorebookIds;
-    if (themeIdsOf == null || lorebookIdsOf == null) return null;
+  /// Theme and lorebook IDs, each null when its lookup is missing or fails.
+  /// The repair needs both. Without the lorebook IDs no lorebook row is
+  /// claimed ([ThemeFolderOwnership]): it may be a real lorebook folder, so
+  /// it is kept until a sync can tell.
+  Future<({Set<String>? themeIds, Set<String>? lorebookIds})>
+  _inventory() async => (
+    themeIds: await _lookup(_themeIds),
+    lorebookIds: await _lookup(_lorebookIds),
+  );
+
+  static Future<Set<String>?> _lookup(
+    Future<Set<String>> Function()? lookup,
+  ) async {
+    if (lookup == null) return null;
     try {
-      return (themeIds: await themeIdsOf(), lorebookIds: await lorebookIdsOf());
+      return await lookup();
     } catch (e) {
-      debugPrint('[sync] theme folder repair skipped: $e');
+      debugPrint('[sync] theme folder lookup failed, folders kept: $e');
       return null;
     }
   }

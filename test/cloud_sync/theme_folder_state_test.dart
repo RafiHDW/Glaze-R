@@ -154,4 +154,82 @@ void main() {
     expect(s.folders['ok']!.version, 1);
     expect(s.members, isEmpty);
   });
+
+  group('tryParse', () {
+    test('accepts its own payload and unknown extra fields', () {
+      final s = ThemeFolderState(
+        folders: {
+          'a': const ThemeFolderRecord(id: 'a', name: 'A', version: 2),
+          'b': const ThemeFolderRecord.tombstone('b', 3),
+        },
+        members: {
+          ThemeFolderMemberRecord.memberKey(
+            'a',
+            't',
+          ): const ThemeFolderMemberRecord(
+            folderId: 'a',
+            memberId: 't',
+            version: 2,
+          ),
+        },
+      );
+      final json = s.toJson();
+      expect(_encode(ThemeFolderState.tryParse(json)!), _encode(s));
+      expect(ThemeFolderState.tryParse({...json, 'later': true}), isNotNull);
+    });
+
+    test('rejects anything that is not a well-formed payload', () {
+      Map<String, dynamic> with_(
+        List<Object?> folders, [
+        List<Object?> members = const [],
+      ]) => {'__themeFolders': 1, 'folders': folders, 'members': members};
+      const live = {
+        'folderId': 'a',
+        'name': 'A',
+        'color': null,
+        'sortOrder': 0,
+        'createdAt': 0,
+        'version': 1,
+      };
+      for (final bad in <Object?>[
+        null,
+        <Object>[],
+        <String, dynamic>{},
+        {'__themeFolders': 2, 'folders': <Object>[], 'members': <Object>[]},
+        {'__themeFolders': 1, 'folders': <Object>[]},
+        {
+          '__themeFolders': 1,
+          'folders': <String, dynamic>{},
+          'members': <Object>[],
+        },
+        with_([1]),
+        with_([
+          {...live, 'folderId': ''},
+        ]),
+        with_([
+          {...live, 'version': '1'},
+        ]),
+        with_([
+          {...live, 'name': 123},
+        ]),
+        with_([
+          {...live, 'color': 7},
+        ]),
+        with_([
+          {...live, 'deleted': 'yes'},
+        ]),
+        with_([
+          {'folderId': 'a', 'version': 1.5, 'deleted': true},
+        ]),
+        with_([], [
+          {'folderId': 'a', 'memberId': 7, 'version': 1},
+        ]),
+        with_([], [
+          {'folderId': 'a', 'memberId': 't'},
+        ]),
+      ]) {
+        expect(ThemeFolderState.tryParse(bad), isNull, reason: '$bad');
+      }
+    });
+  });
 }
