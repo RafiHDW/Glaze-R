@@ -293,7 +293,7 @@ class GlazeReorderToggleButton extends StatelessWidget {
               child: Icon(
                 Icons.swap_vert_rounded,
                 size: 18,
-                color: armed ? Colors.white : context.cs.primary,
+                color: armed ? context.cs.onPrimary : context.cs.primary,
               ),
             ),
           ),
@@ -451,10 +451,10 @@ class GlazeFilterIconButton extends StatelessWidget {
                   child: Center(
                     child: Text(
                       '$count',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.w700,
-                        color: Colors.white,
+                        color: context.cs.onPrimary,
                         height: 1.0,
                       ),
                     ),

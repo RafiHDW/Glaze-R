@@ -680,7 +680,9 @@ class _GlazeBottomSheetContentState
                   padding: EdgeInsets.only(top: _headerH),
                   child: RawScrollbar(
                     controller: _scrollController,
-                    thumbColor: Colors.white.withValues(alpha: 0.15),
+                    thumbColor: context.cs.onSurfaceVariant.withValues(
+                      alpha: 0.28,
+                    ),
                     radius: const Radius.circular(3),
                     thickness: 4,
                     padding: const EdgeInsets.only(right: 3),
@@ -980,14 +982,14 @@ class _SheetSearchField extends StatelessWidget {
             minHeight: 0,
           ),
           filled: true,
-          fillColor: Colors.white.withValues(alpha: 0.06),
+          fillColor: context.cs.surfaceContainerHighest,
           border: OutlineInputBorder(
             borderRadius: context.glazeBorderRadius(12),
             borderSide: BorderSide.none,
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: context.glazeBorderRadius(12),
-            borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.1)),
+            borderSide: BorderSide(color: context.cs.outlineVariant),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: context.glazeBorderRadius(12),
@@ -1040,7 +1042,7 @@ class _HandleBar extends StatelessWidget {
           width: 32,
           height: 4,
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.35),
+            color: context.cs.onSurfaceVariant.withValues(alpha: 0.4),
             borderRadius: BorderRadius.circular(2),
           ),
         ),
@@ -1183,7 +1185,7 @@ class _ItemsList extends StatelessWidget {
                   Divider(
                     height: 1,
                     thickness: 1,
-                    color: Colors.white.withValues(alpha: 0.06),
+                    color: context.cs.outlineVariant.withValues(alpha: 0.55),
                   ),
                 KeyedSubtree(
                   key: i == scrollToIndex ? scrollTargetKey : null,
@@ -1207,9 +1209,9 @@ class _ItemsList extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                 child: Container(
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.06),
+                    color: context.cs.surfaceContainerHighest,
                     border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.1),
+                      color: context.cs.outlineVariant,
                     ),
                     borderRadius: context.glazeBorderRadius(16),
                   ),
@@ -1260,7 +1262,7 @@ class _ItemRowState extends State<_ItemRow> {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 100),
         color: _pressed
-            ? Colors.white.withValues(alpha: 0.08)
+            ? context.cs.onSurface.withValues(alpha: 0.08)
             : Colors.transparent,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         child: Row(
@@ -1279,7 +1281,7 @@ class _ItemRowState extends State<_ItemRow> {
                 color:
                     item.iconColor ??
                     (item.isDestructive
-                        ? const Color(0xFFFF4444)
+                        ? context.cs.error
                         : context.cs.onSurfaceVariant),
               ),
               const SizedBox(width: 16),
@@ -1335,15 +1337,17 @@ class _LazyItemRow extends StatelessWidget {
       ),
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.06),
+          color: context.cs.surfaceContainerHighest,
           border: Border(
             top: BorderSide(
-              color: Colors.white.withValues(alpha: isFirst ? 0.1 : 0.06),
+              color: isFirst
+                  ? context.cs.outlineVariant
+                  : context.cs.outlineVariant.withValues(alpha: 0.55),
             ),
-            left: BorderSide(color: Colors.white.withValues(alpha: 0.1)),
-            right: BorderSide(color: Colors.white.withValues(alpha: 0.1)),
+            left: BorderSide(color: context.cs.outlineVariant),
+            right: BorderSide(color: context.cs.outlineVariant),
             bottom: isLast
-                ? BorderSide(color: Colors.white.withValues(alpha: 0.1))
+                ? BorderSide(color: context.cs.outlineVariant)
                 : BorderSide.none,
           ),
         ),
@@ -1403,7 +1407,7 @@ class _ItemCardRowState extends State<_ItemCardRow> {
   Widget build(BuildContext context) {
     final item = widget.item;
     return Material(
-      color: Colors.white.withValues(alpha: 0.06),
+      color: context.cs.surfaceContainerHighest,
       borderRadius: context.glazeBorderRadius(16),
       child: InkWell(
         mouseCursor: SystemMouseCursors.click,
@@ -1414,7 +1418,7 @@ class _ItemCardRowState extends State<_ItemCardRow> {
         borderRadius: context.glazeBorderRadius(16),
         child: Container(
           decoration: BoxDecoration(
-            border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
+            border: Border.all(color: context.cs.outlineVariant),
             borderRadius: context.glazeBorderRadius(16),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -1479,7 +1483,7 @@ class _ItemLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = item.isDestructive
-        ? const Color(0xFFFF4444)
+        ? context.cs.error
         : context.cs.onSurface;
     if (item.hint != null) {
       return Column(
@@ -1589,7 +1593,7 @@ class GlazeSessionRow extends StatelessWidget {
       );
     }
     return Material(
-      color: Colors.white.withValues(alpha: 0.06),
+      color: context.cs.surfaceContainerHighest,
       borderRadius: context.glazeBorderRadius(16),
       child: InkWell(
         mouseCursor: SystemMouseCursors.click,
@@ -1597,7 +1601,7 @@ class GlazeSessionRow extends StatelessWidget {
         borderRadius: context.glazeBorderRadius(16),
         child: DecoratedBox(
           decoration: BoxDecoration(
-            border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
+            border: Border.all(color: context.cs.outlineVariant),
             borderRadius: context.glazeBorderRadius(16),
           ),
           child: content,
@@ -1857,11 +1861,11 @@ class _CardRowState extends State<_CardRow> {
               ? context.cs.primary.withValues(alpha: 0.1)
               : item.isActive
               ? context.cs.primary.withValues(alpha: 0.2)
-              : Colors.white.withValues(alpha: 0.04),
+              : context.cs.surfaceContainerHighest,
           border: Border.all(
             color: item.isActive
                 ? context.cs.primary.withValues(alpha: 0.4)
-                : const Color(0xFF555555),
+                : context.cs.outlineVariant,
           ),
           borderRadius: context.glazeBorderRadius(12),
           image: hasImage
@@ -1899,7 +1903,9 @@ class _CardRowState extends State<_CardRow> {
                     fontSize: 9,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 0.08 * 9,
-                    color: Colors.white.withValues(alpha: 0.5),
+                    color: hasImage
+                        ? Colors.white.withValues(alpha: 0.7)
+                        : context.cs.onSurfaceVariant,
                   ),
                 ),
               ),

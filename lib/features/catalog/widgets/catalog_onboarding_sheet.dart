@@ -341,9 +341,9 @@ class _ProviderToggleRow extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.05),
+        color: context.cs.surfaceContainer,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+        border: Border.all(color: context.cs.outlineVariant),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -416,10 +416,10 @@ class _SourceOption extends StatelessWidget {
         decoration: BoxDecoration(
           color: selected
               ? accent.withValues(alpha: 0.12)
-              : Colors.white.withValues(alpha: 0.05),
+              : context.cs.surfaceContainer,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: selected ? accent : Colors.white.withValues(alpha: 0.1),
+            color: selected ? accent : context.cs.outlineVariant,
             width: selected ? 1.5 : 1,
           ),
         ),

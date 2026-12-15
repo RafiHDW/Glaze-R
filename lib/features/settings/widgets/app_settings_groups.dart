@@ -140,10 +140,10 @@ class _GeneralGroup extends SettingsGroup {
             MenuItem(
               icon: Icons.notifications_none_outlined,
               label: 'menu_notifications'.tr(),
-              trailing: const Icon(
+              trailing: Icon(
                 Icons.open_in_new_rounded,
                 size: 18,
-                color: Color(0xFF99A2AD),
+                color: context.cs.onSurfaceVariant,
               ),
               onTap: SystemSettings.openNotificationSettings,
             ),

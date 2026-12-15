@@ -1425,8 +1425,8 @@ class _SheetViewHeader extends StatelessWidget {
                     width: expanded ? 24.0 : 36.0,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(
-                        alpha: expanded ? 0.6 : 0.35,
+                      color: context.cs.onSurfaceVariant.withValues(
+                        alpha: expanded ? 0.65 : 0.4,
                       ),
                       borderRadius: BorderRadius.circular(2),
                     ),
@@ -1614,7 +1614,7 @@ class _SheetTabButton extends StatelessWidget {
     return Material(
       color: active
           ? context.cs.primary.withValues(alpha: 0.12)
-          : Colors.white.withValues(alpha: 0.04),
+          : context.cs.surfaceContainerHighest,
       borderRadius: context.glazeBorderRadius(12),
       child: InkWell(
         mouseCursor: SystemMouseCursors.click,

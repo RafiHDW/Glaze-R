@@ -438,8 +438,8 @@ class MenuGroup extends StatelessWidget {
               padding: const EdgeInsets.only(right: 8),
               child: Text(
                 description!,
-                style: const TextStyle(
-                  color: Color(0xFF99A2AD),
+                style: TextStyle(
+                  color: context.cs.onSurfaceVariant,
                   fontSize: 12,
                   fontWeight: FontWeight.normal,
                 ),
@@ -686,9 +686,7 @@ class MenuSwitchItem extends StatelessWidget {
                     Text(
                       description!,
                       style: TextStyle(
-                        color: quiet
-                            ? context.cs.onSurfaceVariant
-                            : const Color(0xFF99A2AD),
+                        color: context.cs.onSurfaceVariant,
                         fontSize: 12,
                         fontWeight: FontWeight.normal,
                       ),
@@ -886,8 +884,8 @@ class MenuFieldItem extends StatelessWidget {
             const SizedBox(height: 1),
             Text(
               description!,
-              style: const TextStyle(
-                color: Color(0xFF99A2AD),
+              style: TextStyle(
+                color: context.cs.onSurfaceVariant,
                 fontSize: 12,
                 fontWeight: FontWeight.normal,
               ),
@@ -1095,8 +1093,8 @@ class _MenuRangeItemState extends State<MenuRangeItem> {
               padding: const EdgeInsets.only(top: 1),
               child: Text(
                 widget.description!,
-                style: const TextStyle(
-                  color: Color(0xFF99A2AD),
+                style: TextStyle(
+                  color: context.cs.onSurfaceVariant,
                   fontSize: 12,
                   fontWeight: FontWeight.normal,
                 ),
@@ -1388,8 +1386,8 @@ class MenuSelectorItem extends StatelessWidget {
               const SizedBox(height: 1),
               Text(
                 description!,
-                style: const TextStyle(
-                  color: Color(0xFF99A2AD),
+                style: TextStyle(
+                  color: context.cs.onSurfaceVariant,
                   fontSize: 12,
                   fontWeight: FontWeight.normal,
                 ),

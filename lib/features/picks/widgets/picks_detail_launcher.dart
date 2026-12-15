@@ -11,6 +11,7 @@ import '../../../core/state/character_provider.dart';
 import '../../../core/state/db_provider.dart';
 import '../../../core/state/lorebook_provider.dart';
 import '../../../shared/theme/app_colors.dart';
+import '../../../shared/widgets/glaze_action_button.dart';
 import '../../../shared/widgets/glaze_error_dialog.dart';
 import '../../../shared/widgets/glaze_spinner.dart';
 import '../../../shared/widgets/glaze_toast.dart';
@@ -292,23 +293,12 @@ class _ErrorView extends StatelessWidget {
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 16),
-          MouseRegion(cursor: SystemMouseCursors.click, child: GestureDetector(
+          GlazeActionButton(
+            icon: Icons.refresh_rounded,
+            tone: GlazeActionTone.primary,
+            label: 'action_retry'.tr(),
             onTap: onRetry,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-              decoration: BoxDecoration(
-                color: context.cs.primary,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Text(
-                'Retry',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          )),
+          ),
         ],
       ),
     );

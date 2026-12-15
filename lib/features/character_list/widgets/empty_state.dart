@@ -147,8 +147,8 @@ class _MutedCard extends StatelessWidget {
       width: _cardWidth * 0.9,
       height: _cardHeight * 0.9,
       decoration: BoxDecoration(
-        color: Color.lerp(context.cs.surface, Colors.white, 0.06),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
+        color: context.cs.surfaceContainer,
+        border: Border.all(color: context.cs.outlineVariant),
         borderRadius: BorderRadius.circular(14),
       ),
       child: Column(

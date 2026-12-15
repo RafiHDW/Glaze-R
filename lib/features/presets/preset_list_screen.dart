@@ -720,18 +720,18 @@ class _PresetListScreenState extends ConsumerState<PresetListScreen> {
         mouseCursor: SystemMouseCursors.click,
         onTap: () => _showAddSheet(context),
         borderRadius: BorderRadius.circular(14),
-        splashColor: Colors.white.withValues(alpha: 0.1),
+        splashColor: context.cs.onPrimary.withValues(alpha: 0.1),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 14),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.add, color: Colors.white, size: 20),
+              Icon(Icons.add, color: context.cs.onPrimary, size: 20),
               const SizedBox(width: 8),
               Text(
                 'preset_add_import'.tr(),
                 style: TextStyle(
-                  color: Colors.white,
+                  color: context.cs.onPrimary,
                   fontSize: 15,
                   fontWeight: FontWeight.w600,
                 ),
@@ -1671,7 +1671,7 @@ class _ConnBadge extends StatelessWidget {
         decoration: BoxDecoration(
           color: (hasChatBinding || hasCharBinding || isActive)
               ? color.withValues(alpha: 0.12)
-              : Colors.white.withValues(alpha: 0.04),
+              : context.cs.surfaceContainerHighest,
           borderRadius: BorderRadius.circular(8),
         ),
         child: Icon(Icons.link, size: 16, color: color),
