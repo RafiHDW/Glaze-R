@@ -56,7 +56,7 @@ InstallerAsset? _pick(Map<String, dynamic> release) =>
 
 void main() {
   group('releaseResult (stable channel)', () {
-    test('a newer tag is an update and carries the installer', () {
+    test('upstream assets cannot update Glaze-R', () {
       final result = UpdateCheckService.releaseResult(
         _release(),
         installedVersion: '0.9.0',
@@ -65,9 +65,12 @@ void main() {
       final info = result.info!;
       expect(info.label, 'v0.9.1');
       expect(info.notes, ['Windows installer']);
-      expect(info.installer?.name, 'v0.9.1-windows-setup.exe');
-      expect(info.installer?.size, 31000000);
-      expect(info.installer?.sha256, 'a' * 64);
+      expect(info.installer, isNull);
+      expect(info.apks, isEmpty);
+      expect(
+        info.url,
+        'https://github.com/RafiHDW/Glaze-R/releases/tag/v0.9.1',
+      );
     });
 
     test('0.10.0 is newer than 0.9.0', () {
@@ -341,6 +344,7 @@ void main() {
   });
 
   group('nightly: the rolling pre-release', () {
+    const fork = 'RafiHDW/Glaze-R';
     const installed = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
     const head = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
 
@@ -360,14 +364,14 @@ void main() {
       'target_commitish': head,
       'prerelease': true,
       'created_at': '2026-10-29T12:00:00Z',
-      'html_url': 'https://github.com/$_owner/$_repo/releases/tag/nightly-build',
+      'html_url': 'https://github.com/$fork/releases/tag/nightly-build',
       'assets': [
         {
           'name': 'Glaze-nightly-windows-setup.exe',
           'size': 41000000,
           'digest': 'sha256:${'c' * 64}',
           'browser_download_url':
-              'https://github.com/$_owner/$_repo/releases/download/nightly-build/'
+              'https://github.com/$fork/releases/download/nightly-build/'
               'Glaze-nightly-windows-setup.exe',
         },
       ],
@@ -386,10 +390,10 @@ void main() {
       ],
     };
 
-    test('a newer build is offered with its setup and commits', () async {
+    test('a newer nightly links to the fork without running setup', () async {
       final result = await service({
-        '/repos/$_owner/$_repo/releases/tags/nightly-build': nightly,
-        '/repos/$_owner/$_repo/compare/$installed...$head': ahead,
+        '/repos/$fork/releases/tags/nightly-build': nightly,
+        '/repos/$fork/compare/$installed...$head': ahead,
       }).checkNightlyRelease();
       expect(result.status, UpdateStatus.available);
       final info = result.info!;
@@ -397,20 +401,21 @@ void main() {
       expect(info.dismissId, head);
       expect(info.label, 'nightly · bbbbbbb');
       expect(info.notes, ['fix: two', 'feat: one']);
-      expect(info.installer?.name, 'Glaze-nightly-windows-setup.exe');
+      expect(info.installer, isNull);
+      expect(info.url, 'https://github.com/$fork/releases/tag/nightly-build');
     });
 
     test('the same commit, or an older release, is up to date', () async {
       final same = await service({
-        '/repos/$_owner/$_repo/releases/tags/nightly-build': {
+        '/repos/$fork/releases/tags/nightly-build': {
           ...nightly,
           'target_commitish': installed,
         },
       }).checkNightlyRelease();
       expect(same.status, UpdateStatus.upToDate);
       final behind = await service({
-        '/repos/$_owner/$_repo/releases/tags/nightly-build': nightly,
-        '/repos/$_owner/$_repo/compare/$installed...$head': {
+        '/repos/$fork/releases/tags/nightly-build': nightly,
+        '/repos/$fork/compare/$installed...$head': {
           'status': 'behind',
           'commits': <Object>[],
         },
@@ -418,17 +423,24 @@ void main() {
       expect(behind.status, UpdateStatus.upToDate);
     });
 
+    test('missing fork release and workflow produce no update', () async {
+      final result = await service({}).checkNightlyRelease();
+      expect(result.status, UpdateStatus.unknown);
+      expect(result.info, isNull);
+    });
+
     test('no release yet falls back to the Actions run', () async {
       final result = await service({
-        '/repos/$_owner/$_repo/actions/workflows/build-branch.yml/runs': {
+        '/repos/$fork/actions/workflows/build-branch.yml/runs': {
           'workflow_runs': [
-            {'head_sha': head, 'run_number': 42},
+            {'head_sha': head, 'run_number': 42, 'id': 55},
           ],
         },
-        '/repos/$_owner/$_repo/compare/$installed...$head': ahead,
+        '/repos/$fork/compare/$installed...$head': ahead,
       }).checkNightlyRelease();
       expect(result.info?.source, UpdateSource.ciBuild);
       expect(result.info?.label, '#42');
+      expect(result.info?.url, 'https://github.com/$fork/actions/runs/55');
       expect(result.info?.installer, isNull);
     });
   });

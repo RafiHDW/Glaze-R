@@ -3,9 +3,9 @@ import 'package:glaze_flutter/core/services/installer_update/android_apk_install
 import 'package:glaze_flutter/core/services/installer_update/installer_asset.dart';
 import 'package:glaze_flutter/core/services/update_check_service.dart';
 
-const _owner = 'hydall';
-const _repo = 'Glaze';
-const _base = 'https://github.com/hydall/Glaze/releases/download/v26.12.1';
+const _owner = 'RafiHDW';
+const _repo = 'Glaze-R';
+const _base = 'https://github.com/RafiHDW/Glaze-R/releases/download/v26.12.1';
 
 Map<String, dynamic> _asset(String name, {String? digest, String? url}) => {
   'name': name,
@@ -16,7 +16,7 @@ Map<String, dynamic> _asset(String name, {String? digest, String? url}) => {
 
 Map<String, dynamic> _release(List<Map<String, dynamic>> assets) => {
   'tag_name': 'v26.12.1',
-  'html_url': 'https://github.com/hydall/Glaze/releases/tag/v26.12.1',
+  'html_url': 'https://github.com/RafiHDW/Glaze-R/releases/tag/v26.12.1',
   'published_at': '2026-12-01T12:00:00Z',
   'body': '* Something',
   'assets': assets,
@@ -77,7 +77,7 @@ void main() {
         installedVersion: '26.11.0',
       );
       expect(result.info!.apks, hasLength(3));
-      expect(result.info!.installer?.name, 'v26.12.1-windows-setup.exe');
+      expect(result.info!.installer, isNull);
     });
   });
 

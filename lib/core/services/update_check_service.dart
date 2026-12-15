@@ -46,8 +46,8 @@ class UpdateInfo {
   /// Total notes available; may exceed [notes].length when the list was capped.
   final int totalNotes;
 
-  /// The release's Windows installer, when it carries one. Lets the dialog
-  /// install the update itself instead of only opening the release page.
+  /// Glaze-R ships portable Windows builds. Leave this unset until setup
+  /// targets the fork's executable and data directories.
   final InstallerAsset? installer;
 
   /// The release's Android APKs (universal and per-ABI). The phone picks the
@@ -144,8 +144,9 @@ class UpdateCheckResult {
 /// The repo is public, so the REST API is reachable unauthenticated (60 req/h
 /// per IP — ample for an occasional check). No token is sent.
 class UpdateCheckService {
-  static const owner = 'hydall';
-  static const repo = 'Glaze';
+  static const owner = 'RafiHDW';
+  static const repo = 'Glaze-R';
+  static const repositoryUrl = 'https://github.com/$owner/$repo';
   static const _workflowFile = 'build-branch.yml';
 
   /// Cap on notes shown in the dialog — matches the release bot's `head -10`.
@@ -182,7 +183,7 @@ class UpdateCheckService {
                 'Accept': 'application/vnd.github+json',
                 'X-GitHub-Api-Version': '2022-11-28',
                 // GitHub rejects requests without a User-Agent.
-                'User-Agent': 'Glaze-UpdateCheck',
+                'User-Agent': 'Glaze-R-UpdateCheck',
               },
               // We branch on status codes ourselves; never throw on 4xx/5xx.
               validateStatus: (_) => true,
@@ -247,12 +248,9 @@ class UpdateCheckService {
         createdAt:
             DateTime.tryParse(data['published_at'] as String? ?? '')?.toUtc() ??
             DateTime.now().toUtc(),
-        url:
-            data['html_url'] as String? ??
-            'https://github.com/$owner/$repo/releases',
+        url: '$repositoryUrl/releases/tag/${Uri.encodeComponent(tag)}',
         notes: notes.take(_noteCap).toList(),
         totalNotes: notes.length,
-        installer: InstallerAsset.fromRelease(data, owner: owner, repo: repo),
         apks: InstallerAsset.apksFromRelease(data, owner: owner, repo: repo),
         article: article,
       ),
@@ -290,12 +288,9 @@ class UpdateCheckService {
         createdAt:
             DateTime.tryParse(data['created_at'] as String? ?? '')?.toUtc() ??
             DateTime.now().toUtc(),
-        url:
-            data['html_url'] as String? ??
-            'https://github.com/$owner/$repo/releases/tag/$nightlyReleaseTag',
+        url: '$repositoryUrl/releases/tag/$nightlyReleaseTag',
         notes: commits.take(_noteCap).toList(),
         totalNotes: commits.length,
-        installer: InstallerAsset.fromRelease(data, owner: owner, repo: repo),
         apks: InstallerAsset.apksFromRelease(data, owner: owner, repo: repo),
       ),
     );
@@ -339,6 +334,7 @@ class UpdateCheckService {
       return const UpdateCheckResult(UpdateStatus.unknown);
     }
 
+    final runId = run['id'];
     final runNumber = (run['run_number'] as num?)?.toInt() ?? 0;
     return _commitUpdate(
       headSha: headSha,
@@ -349,9 +345,9 @@ class UpdateCheckService {
         createdAt:
             DateTime.tryParse(run['created_at'] as String? ?? '')?.toUtc() ??
             DateTime.now().toUtc(),
-        url:
-            run['html_url'] as String? ??
-            'https://github.com/$owner/$repo/actions',
+        url: runId is int
+            ? '$repositoryUrl/actions/runs/$runId'
+            : '$repositoryUrl/actions',
         notes: commits.take(_noteCap).toList(),
         totalNotes: commits.length,
       ),

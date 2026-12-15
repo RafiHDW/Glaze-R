@@ -435,7 +435,7 @@ class _DevelopmentSettings extends ConsumerWidget {
             dismissId: 'deadbeefdeadbeefdeadbeefdeadbeefdeadbeef',
             label: '#123',
             createdAt: DateTime.now().toUtc(),
-            url: 'https://github.com/hydall/Glaze/actions',
+            url: '${UpdateCheckService.repositoryUrl}/actions',
             notes: const [
               'folders ux/ui',
               'fix random character button',
@@ -457,7 +457,7 @@ class _DevelopmentSettings extends ConsumerWidget {
             dismissId: 'v0.8.0',
             label: 'v0.8.0',
             createdAt: DateTime.now().toUtc(),
-            url: 'https://github.com/hydall/Glaze/releases/latest',
+            url: '${UpdateCheckService.repositoryUrl}/releases/latest',
             notes: const [
               'Memory book rework',
               'Cloud sync conflict resolution',
