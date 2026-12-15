@@ -16,6 +16,33 @@ The six foundation cases passed both in normal testing and with fixture renderin
 
 To regenerate local references in PowerShell with FLUTTER_ROOT pointing to the Flutter SDK, set `$env:K8_PREVIEWS='1'` and run `flutter test --update-goldens test/k8/foundation/foundation_test.dart`. Clear K8_PREVIEWS afterward. The generated PNGs under test/k8/foundation/previews are local review artifacts. A's initial copies are in build/k8-foundation inside the k8-a checkout. Do not commit reference PNGs.
 
-## Integration gates still required
+## Original integration gates
 
 B and C run focused tests per domain. Coordinate full Windows suites with A. A runs full analysis, full Flutter tests, dedicated tagged DB migration tests, complete Chromium suite and git diff --check on the integrated candidate. Only publish with authorization. Require all five GitHub checks on that head. Record real Android and interactive Windows results separately. Both are untested at this checkpoint. No K9 work.
+
+
+## Combined candidate 8dddeb9d
+
+The integration checkout is `C:\Users\rathore\.codex\worktrees\k8-a\Glaze-R`. The original fork base is `fd735b52`. All testing used local fixtures. The existing generated Drift and Freezed code was reused. Regenerated English localization keys with the CI generator. The seven local transitive dependency differences described above still apply. The tracked lockfile matches the base.
+
+| Check | Local result |
+| --- | --- |
+| `flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings` | Exit 0, 16 nonfatal findings. All are outside the changed files. |
+| `flutter test --no-pub --exclude-tags db-migration --reporter expanded` | 5,209 passed, 94 skipped. The process returned failure because the last two inspector cases and their teardown did not complete. No assertion failed in this run. |
+| `flutter test --no-pub --concurrency=1 --reporter expanded test/k8` | All 98 tests passed in 2m16s, including both inspector cases and teardown. No cases skipped. The cause of the incomplete run under parallel execution remains unconfirmed. |
+| `flutter test --no-pub test/db_migration_test.dart --tags db-migration --reporter expanded` | 78 passed. |
+| `npm test` under `test/webview_js` | 384 Chromium tests passed. |
+| Windows setup | Analyzed and tested an isolated copy in `build/k8-setup` with the CI font. No analyzer findings, 29 tests passed. The CMake Debug build compiled both setup launcher and packer under MSVC. GitHub uses MinGW. |
+| Bug triage | 47 Python unit tests passed in an isolated Python 3.12 environment. |
+| Localization | All 226 C values per language checked against shipped JSON, eight B labels adopted. No missing literal translation calls found in changed Dart files. |
+| Git | `git diff --check fd735b52...HEAD` clean. No tracked lockfile changes, generated screenshots or secrets. |
+
+The first combined run caught a stale trimmed-memory expectation and a phone provider test that tapped beyond the horizontal viewport. That run also marked five editor tests incomplete. The corrected three-file run passed all 30 tests, including the new immediate-disposal regression on both platforms. Two additional theme tests cover imported order, combined filters and membership isolation. The two baseline keyless backup tests now pass. Their ZIP readers use in-memory bytes to avoid retaining a Windows file handle through teardown.
+
+The full command remains red. All cases it flagged completed successfully in the serial K8 suite on the same candidate. Keep both results visible until CI runs. Logs in the local build directory include `k8-candidate.log`, `k8-candidate-analysis.log`, `k8-serialized.log`, `integration-migrations.log` and `integration-web.log`.
+
+### Review evidence
+
+The foundation and integrated phone and Windows previews are local Flutter renders, with synthetic accounts and an in-memory database. See `build/k8-foundation` and `build/k8-integrated`. The latter captures More, Appearance, themes, providers, selection, editor and discard states at 320, 412 and 1280 logical pixels. Other tested layouts include Russian, light mode, large text and narrow windows. Rendering with a simulated platform does not establish native font, pointer, screen reader or real permission dialog behavior.
+
+The Android SDK listed no attached device. No interactive Windows app session, real provider login, cloud-account sync, live update installation or restore of personal data was performed. GitHub checks require an authorized publication of the single combined branch. No push, PR, merge to main or release has been made.

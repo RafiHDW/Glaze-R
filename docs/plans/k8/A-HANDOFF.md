@@ -1,4 +1,31 @@
-# K8 Agent A · foundation ready
+# K8 Agent A · combined local candidate
+
+Resume at `C:\Users\rathore\.codex\worktrees\k8-a\Glaze-R` on `codex/k8-integration`. Code checkpoint `8dddeb9d`. Read [verification](VERIFICATION.md) for the final results. Earlier checkpoint notes below are historical.
+
+| Input | Tip | Integrated by |
+| --- | --- | --- |
+| Foundation and A surfaces | 6aa70dcb | Local integration branch base |
+| B editors | 45ec4189 | 3fcb1d9e |
+| C chat and data | c747bbe8 | e51bb55d |
+| Shared review and fixes | 779f0526, 8dddeb9d | Integration owner |
+
+The original roadmap remains untracked in the F drive checkout. All 21 worktrees were inventoried. The other dirty files were unrelated lockfiles in U1d, U3a and U4b. Neither B nor C had pending changes. Glaze-R PRs 1–45 were merged and origin/main was fd735b52 at review. Both B and C share the exact foundation. No merge from main was necessary.
+
+Keep one combined K8 PR. No push, PR, merge to main, release, worktree cleanup or K9 without a new instruction. The integrated app uses the existing settings and storage paths. Generated previews stay in `build/k8-integrated`, outside Git. Review B and C's historical notes alongside these resolutions.
+
+## Final verification status
+
+All 98 K8 tests passed serially on 8dddeb9d. The full Flutter command exited red with 5,209 passed, 94 skipped and two incomplete inspector tests. Both completed in the serial run. The analyzer found no issues in the changed files. All 78 migrations and 384 Chromium tests passed. The integration head after this code checkpoint contains documentation only. Keep the parallel test gap visible in any future PR.
+
+## Integration review
+
+- Grouped More and search share actions for personas, presets, lorebooks, regex, plugins, Appearance, App settings, API, providers, statistics, backups, sync, glossary, onboarding, About, logs and community. API opens the existing Setup form. My Themes opens the saved library directly. Session tools stay inside chat.
+- The active custom theme survives palette navigation. The library imports separately, supports folder membership, search, filters, manual order, export and confirmed deletion. Built-ins remain protected. The upstream theme editor and empty author catalog were omitted.
+- B's character form distinguishes explicit creation from existing character autosave. The final debounced snapshot can outlive its widget. C's memory entries, summaries and quick replies use the same discard path on desktop sheet close. The review checked filtered selection, sync conflicts, backup keys and API masking.
+- C's plugin review runs through the actual startup owner in `lib/app.dart`. The root navigator waits for onboarding and crash handling. Pending host decisions stay local across backup and sync. The auto-upload threshold reads the user's saved value. Review records and permission grants stay out of snapshots.
+- The integrated patch leaves the chat bridge, WebView assets, generation, database schema, plugin sandbox and sync engine untouched. No account credentials were used. Live platform, cloud and publication checks are separate from the local suites.
+
+## Historical foundation handoff
 
 **B and C branch from 0da759a7faa4d4323c2ab04c14e57ecb2fcc833b.** This file is recorded in a following documentation commit. Use the pinned foundation even if A advances. No push required on the same machine.
 
