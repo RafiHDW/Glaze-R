@@ -100,3 +100,24 @@ and the two inspector cases that did not complete before.
 
 Physical Android, an interactive Windows session, real provider or
 cloud-account logins, live update installation, GitHub CI.
+
+## Combined candidate with visual fixes
+
+Antigravity's `codex/k8-visual-fixes` (`97dbd22a`, five commits on
+`c9b73507`) was reviewed and merged with `--no-ff` as `c04a2ba2`. No file
+overlaps with the review fixes in `ec5eb0c8`; the merge was clean and needed
+no follow-up change. Same host, one command at a time.
+
+| Check | Local result |
+| --- | --- |
+| `flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings` | Exit 0, the same 16 nonfatal findings in the same files, none changed by K8. |
+| `flutter test --no-pub test/k8/visual_fixes_test.dart test/glaze_sheet_window_test.dart` | 11 passed. |
+| `flutter test --no-pub --exclude-tags db-migration --reporter expanded` | Exit 0. 5,216 passed, 94 skipped, no incomplete tests. |
+| `flutter test --no-pub test/db_migration_test.dart --tags db-migration` | 78 passed. |
+| `npm test` under `test/webview_js` | 384 Chromium tests passed. |
+| `git diff --check origin/main...HEAD` | Clean. |
+
+Review notes: switch haptics are kept, because `GlazeSwitch` fires them
+itself. The light/dark green and amber values match the existing
+`CoverageTone` pair but are repeated in four files rather than shared; a
+design-token cleanup is left for later.

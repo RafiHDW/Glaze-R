@@ -13,7 +13,8 @@ K8 brings the editors, the chat tools and the data screens onto the warm
 amber AMOLED design, groups More, and adds theme organization, plugin access
 review and safer draft handling. Three workstreams (A foundation and app
 surfaces, B editors, C chat and data) were built on one shared foundation and
-integrated locally into this single branch.
+integrated locally into this single branch, together with
+Antigravity's visual fixes from an independent visual audit.
 
 ## Shell, settings and More (A)
 
@@ -56,6 +57,21 @@ integrated locally into this single branch.
   cannot undo each other; review records and grants stay out of backups and
   sync.
 
+## Visual fixes (Antigravity)
+
+- Standardize switches on `GlazeSwitch` (third-party providers, script rows,
+  parameter toggles, Janitor context sources); `GlazeSwitch` gains an optional
+  `materialTapTargetSize`.
+- Theme library on desktop: an add button in the header instead of the
+  floating button, and a compact selection bar in place of the controls row;
+  the custom font toggle uses `MenuSwitchItem` on a glass surface.
+- Chat layout picker, lorebook connection badges, log warnings, coverage
+  verdicts and login errors use theme tokens or light/dark-aware colors
+  instead of raw Material colors, for light-mode contrast.
+- Lorebook connections sheet: long lorebook names wrap instead of
+  overflowing, and the scope chips wrap on narrow screens.
+- Regression tests in `test/k8/visual_fixes_test.dart`.
+
 ## Integration fixes
 
 - Desktop sheet windows: the close button leaves the window from any inner
@@ -80,8 +96,8 @@ Run locally on Windows with Flutter 3.44.9, one command at a time:
 
 - `flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings`: exit 0,
   16 nonfatal findings, none in a changed file.
-- `flutter test --no-pub --exclude-tags db-migration`: 5,212 passed,
-  94 skipped.
+- `flutter test --no-pub --exclude-tags db-migration`: 5,216 passed,
+  94 skipped, including the four new visual regression tests.
 - `flutter test test/db_migration_test.dart --tags db-migration`: 78 passed.
 - `npm test` in `test/webview_js`: 384 Chromium tests passed.
 - `git diff --check`: clean.
