@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'desktop_active_surface_provider.dart';
 import 'desktop_layout_provider.dart';
 import '../shell_header_provider.dart';
 import 'desktop_window_geometry.dart';
@@ -109,8 +110,10 @@ class DesktopWindowsNotifier extends Notifier<List<DesktopWindow>> {
 
   bool get isOpen => state.isNotEmpty;
 
-  /// The window keyboard shortcuts act on: the topmost one not minimized.
+  /// The topmost visible window, even when the main workspace is active.
   DesktopWindow? get focused => topmostVisibleWindow(state);
+
+  static const _transferViews = {'backup', 'sync'};
 
   DesktopWindow? byId(int id) {
     for (final window in state) {
@@ -120,11 +123,12 @@ class DesktopWindowsNotifier extends Notifier<List<DesktopWindow>> {
   }
 
   /// Brings [viewId] up: focuses a window already showing it (or rooted at
-  /// it), or opens a new one. [newWindow] always opens a new one.
+  /// it), or opens a new one. Transfer windows ignore [newWindow].
   ///
   /// Returns the id of the window that ends up showing the view.
   int open(String viewId, {bool newWindow = false}) {
-    if (!newWindow) {
+    // A second controller would lose the running operation's busy state.
+    if (!newWindow || _transferViews.contains(viewId)) {
       final existing =
           _firstWhere((w) => w.activeView == viewId) ??
           _firstWhere((w) => w.rootView == viewId);
@@ -174,13 +178,20 @@ class DesktopWindowsNotifier extends Notifier<List<DesktopWindow>> {
     final window = byId(id);
     if (window == null) return;
     final view = Uri.parse(window.activeView);
-    if (view.path == 'character-editor' &&
-        view.queryParameters.containsKey('new')) {
+    final newCharacter =
+        view.path == 'character-editor' &&
+        view.queryParameters.containsKey('new');
+    if (newCharacter || _transferViews.contains(view.path)) {
       final entry = resolveShellHeader(
         ref.read(shellHeaderProvider),
         desktopWindowHeaderBranch(id),
       );
-      entry?.config.innerBack?.call();
+      // These sheets own their discard/busy checks. Wait for the sheet
+      // to publish its handler rather than closing during its first frame.
+      final handler = newCharacter
+          ? entry?.config.innerBack
+          : entry?.config.onBack;
+      handler?.call();
       return;
     }
     if (back) {
@@ -222,7 +233,12 @@ class DesktopWindowsNotifier extends Notifier<List<DesktopWindow>> {
   void focus(int id) {
     final window = byId(id);
     if (window == null) return;
-    if (identical(focused, window)) return;
+    if (identical(focused, window)) {
+      ref
+          .read(desktopActiveSurfaceProvider.notifier)
+          .activate(desktopWindowSurface(id));
+      return;
+    }
     _replace(window.copyWith(minimized: false), toFront: true);
   }
 
@@ -320,6 +336,13 @@ final desktopWindowsProvider =
       DesktopWindowsNotifier.new,
     );
 
+/// Keyboard shortcuts and the dock follow the active surface, not just z-order.
+final activeDesktopWindowProvider = Provider<DesktopWindow?>((ref) {
+  final top = topmostVisibleWindow(ref.watch(desktopWindowsProvider));
+  final active = ref.watch(desktopActiveSurfaceProvider.select((s) => s.first));
+  return top != null && active == desktopWindowSurface(top.id) ? top : null;
+});
+
 /// Marks the subtree of floating window [windowId], so a screen inside can
 /// navigate within its own window (see [goOrFloat]).
 class DesktopWindowScope extends InheritedWidget {
@@ -365,7 +388,7 @@ bool isDesktopFloatingView(String viewId) =>
 ///
 /// [push] stacks the view onto the window [context] sits in (a menu item
 /// drilling in); otherwise the view is brought up in a window of its own.
-/// Holding Ctrl (Cmd on macOS) always opens a new window.
+/// Holding Ctrl (Cmd on macOS) requests a new window.
 bool floatOnDesktop(BuildContext context, String viewId, {bool push = false}) {
   if (!isDesktopLayout(context) || !isDesktopFloatingView(viewId)) {
     return false;

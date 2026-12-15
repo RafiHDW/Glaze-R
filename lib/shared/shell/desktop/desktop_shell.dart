@@ -161,11 +161,16 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
     final key = event.logicalKey;
     final keyboard = HardwareKeyboard.instance;
     final windows = ref.read(desktopWindowsProvider.notifier);
-    final focusedWindow = windows.focused;
+    final top = windows.focused;
+    final focusedWindow = ref.read(activeDesktopWindowProvider);
 
     if (keyboard.isControlPressed && windows.isOpen) {
       if (key == LogicalKeyboardKey.tab) {
-        windows.cycle(backwards: keyboard.isShiftPressed);
+        if (focusedWindow == null && top != null) {
+          windows.focus(top.id);
+        } else {
+          windows.cycle(backwards: keyboard.isShiftPressed);
+        }
         return KeyEventResult.handled;
       }
       if (key == LogicalKeyboardKey.keyW && focusedWindow != null) {
@@ -237,7 +242,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
     // would otherwise cover the header row. [GlazeBackground] stays full-bleed
     // behind the inset.
     final topInset = MediaQuery.paddingOf(context).top;
-    return Focus(
+    return FocusScope(
       autofocus: true,
       skipTraversal: true,
       onKeyEvent: (node, event) {
