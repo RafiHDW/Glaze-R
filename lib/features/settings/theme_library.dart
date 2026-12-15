@@ -10,16 +10,20 @@ import '../../core/models/folder.dart';
 import '../../core/state/folder_provider.dart';
 import '../../shared/state/preset_sort.dart';
 import '../../shared/shell/desktop/desktop_floating_provider.dart';
+import '../../shared/shell/desktop/desktop_layout_provider.dart';
 import '../../shared/shell/shell_header_provider.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../shared/theme/theme_preset.dart';
 import '../../shared/theme/theme_provider.dart';
+import '../../shared/theme/ui_scale.dart';
 import '../../shared/widgets/folder_section.dart';
+import '../../shared/widgets/glass_surface.dart';
 import '../../shared/widgets/glaze_bottom_sheet.dart';
 import '../../shared/widgets/glaze_fab.dart';
 import '../../shared/widgets/glaze_list_screen.dart';
 import '../../shared/widgets/glaze_scaffold.dart';
 import '../../shared/widgets/glaze_sheet.dart';
+import '../../shared/widgets/menu_group.dart';
 import '../../shared/widgets/selection_bar.dart';
 import 'theme_list_controls.dart';
 import 'theme_preset_actions.dart';
@@ -234,6 +238,7 @@ class _ThemeLibraryState extends ConsumerState<ThemeLibrary>
   @override
   Widget build(BuildContext context) {
     final theme = ref.watch(themeProvider);
+    final desktop = isDesktopLayout(context);
     final navHeight = MediaQuery.paddingOf(context).bottom;
     final bottomPad = navHeight + 16;
     final listTop = DetachedShellHost.drawsChrome(context)
@@ -270,6 +275,17 @@ class _ThemeLibraryState extends ConsumerState<ThemeLibrary>
               onPressed: _searchExpanded ? _closeSearch : _openSearch,
             ),
           ),
+          if (desktop && !selecting)
+            SizedBox(
+              width: 44,
+              height: 44,
+              child: IconButton(
+                icon: const Icon(Icons.add_rounded, size: 22),
+                tooltip: 'action_add'.tr(),
+                color: context.cs.primary,
+                onPressed: () => showAddThemeSheet(context),
+              ),
+            ),
         ],
         body: Stack(
           children: [
@@ -278,10 +294,10 @@ class _ThemeLibraryState extends ConsumerState<ThemeLibrary>
                 data: MediaQuery.of(context).copyWith(
                   padding: EdgeInsets.only(top: listTop, bottom: navHeight),
                 ),
-                child: _buildMyThemesList(context, theme),
+                child: _buildMyThemesList(context, theme, desktop: desktop),
               ),
             ),
-            if (!selecting)
+            if (!selecting && !desktop)
               Positioned(
                 right: 16,
                 bottom: bottomPad,
@@ -291,7 +307,7 @@ class _ThemeLibraryState extends ConsumerState<ThemeLibrary>
                   onTap: () => showAddThemeSheet(context),
                 ),
               ),
-            if (selecting)
+            if (selecting && !desktop)
               Positioned(
                 left: 16,
                 right: 16,
@@ -304,7 +320,11 @@ class _ThemeLibraryState extends ConsumerState<ThemeLibrary>
     );
   }
 
-  Widget _buildSelectionBar(BuildContext context, ThemeSettings theme) {
+  Widget _buildSelectionBar(
+    BuildContext context,
+    ThemeSettings theme, {
+    bool compact = false,
+  }) {
     final memberships =
         ref.watch(folderMembershipsProvider(FolderDomain.theme)).value ??
         FolderMemberships.empty;
@@ -326,6 +346,7 @@ class _ThemeLibraryState extends ConsumerState<ThemeLibrary>
         }
       }),
       onDelete: _canDelete ? _deleteSelected : null,
+      compact: compact,
     );
   }
 
@@ -357,7 +378,11 @@ class _ThemeLibraryState extends ConsumerState<ThemeLibrary>
     ),
   );
 
-  Widget _buildMyThemesList(BuildContext context, ThemeSettings theme) {
+  Widget _buildMyThemesList(
+    BuildContext context,
+    ThemeSettings theme, {
+    required bool desktop,
+  }) {
     final activeId = theme.activePreset.id;
     final sort =
         ref.watch(themePresetSortProvider).value ?? const PresetSortState();
@@ -378,7 +403,9 @@ class _ThemeLibraryState extends ConsumerState<ThemeLibrary>
       if (root) _buildFontToggle(context),
       Padding(
         padding: const EdgeInsets.only(bottom: 6),
-        child: _buildControls(sort),
+        child: desktop && selecting
+            ? _buildSelectionBar(context, theme, compact: true)
+            : _buildControls(sort),
       ),
       if (root) ...[
         for (final folder in folders)
@@ -442,19 +469,18 @@ class _ThemeLibraryState extends ConsumerState<ThemeLibrary>
         ref.watch(themeProvider).activePreset.hasChatFont ||
         ref.watch(themeProvider).activePreset.hasCustomFont;
     if (!hasFont) return const SizedBox.shrink();
-    return SwitchListTile(
-      value: !ignoreCustomFont,
-      onChanged: (v) =>
-          ref.read(themeProvider.notifier).setIgnoreCustomFont(!v),
-      title: Text(
-        'theme_custom_font'.tr(),
-        style: TextStyle(color: context.cs.onSurface),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: GlassSurface(
+        borderRadius: context.glazeBorderRadius(16),
+        child: MenuSwitchItem(
+          label: 'theme_custom_font'.tr(),
+          description: 'theme_custom_font_subtitle'.tr(),
+          value: !ignoreCustomFont,
+          onChanged: (v) =>
+              ref.read(themeProvider.notifier).setIgnoreCustomFont(!v),
+        ),
       ),
-      subtitle: Text(
-        'theme_custom_font_subtitle'.tr(),
-        style: TextStyle(fontSize: 12, color: context.cs.onSurfaceVariant),
-      ),
-      contentPadding: EdgeInsets.zero,
     );
   }
 

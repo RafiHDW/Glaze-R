@@ -194,7 +194,10 @@ class _LogLine extends StatelessWidget {
     final cs = context.cs;
     final color = switch (level) {
       'E' => cs.error,
-      'W' => Colors.orange,
+      'W' =>
+        Theme.of(context).brightness == Brightness.dark
+            ? const Color(0xFFFBBF24)
+            : const Color(0xFFB45309),
       _ => null,
     };
     return Text(

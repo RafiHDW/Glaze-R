@@ -34,22 +34,25 @@ class ConnectionSection extends StatelessWidget {
             children: [
               Icon(icon, size: 16, color: context.cs.onSurfaceVariant),
               const SizedBox(width: 6),
-              Text(
-                title,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: context.cs.onSurfaceVariant,
+              Expanded(
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: context.cs.onSurfaceVariant,
+                  ),
                 ),
               ),
-              const Spacer(),
-              if (onAdd != null)
+              if (onAdd != null) ...[
+                const SizedBox(width: 6),
                 IconButton(
                   icon: const Icon(Icons.add, size: 18),
                   onPressed: onAdd,
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(),
                 ),
+              ],
             ],
           ),
           const SizedBox(height: 6),

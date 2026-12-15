@@ -5,9 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../shared/shell/desktop/desktop_floating_provider.dart';
 import '../../../shared/shell/shell_header_provider.dart';
 import '../../../shared/widgets/glaze_scaffold.dart';
+import '../../../shared/widgets/glaze_switch.dart';
 import '../../../shared/widgets/menu_group.dart';
-import '../../../core/platform/haptics.dart';
-import '../../../shared/theme/app_colors.dart';
 import '../../settings/app_settings_provider.dart';
 import '../../settings/widgets/settings_content.dart';
 import '../chub_account_provider.dart';
@@ -291,19 +290,9 @@ class _GroupSwitch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Switch(
+    return GlazeSwitch(
       value: value,
-      onChanged: (v) {
-        Haptics.selectionClick();
-        onChanged(v);
-      },
-      activeThumbColor: context.cs.primary,
-      activeTrackColor: context.cs.primary.withValues(alpha: 0.5),
-      trackOutlineColor: WidgetStateProperty.resolveWith(
-        (states) => states.contains(WidgetState.selected)
-            ? Colors.transparent
-            : context.cs.outlineVariant,
-      ),
+      onChanged: onChanged,
       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
     );
   }

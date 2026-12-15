@@ -71,26 +71,29 @@ class LayoutPreviewCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        mouseCursor: SystemMouseCursors.click,
-        borderRadius: BorderRadius.circular(18),
-        onTap: onTap,
-        child: Ink(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: isActive
-                ? context.cs.primary.withValues(alpha: 0.16)
-                : Colors.white.withValues(alpha: 0.05),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
+    return Semantics(
+      selected: isActive,
+      button: true,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          mouseCursor: SystemMouseCursors.click,
+          borderRadius: BorderRadius.circular(18),
+          onTap: onTap,
+          child: Ink(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
               color: isActive
-                  ? context.cs.primary.withValues(alpha: 0.45)
-                  : Colors.white.withValues(alpha: 0.1),
-              width: isActive ? 1.5 : 1,
+                  ? context.cs.primary.withValues(alpha: 0.16)
+                  : context.cs.surfaceContainer,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: isActive
+                    ? context.cs.primary.withValues(alpha: 0.45)
+                    : context.cs.outlineVariant,
+                width: isActive ? 1.5 : 1,
+              ),
             ),
-          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -115,6 +118,7 @@ class LayoutPreviewCard extends StatelessWidget {
             ],
           ),
         ),
+      ),
       ),
     );
   }
@@ -159,7 +163,7 @@ class LayoutMiniPreview extends StatelessWidget {
           Container(
             height: 12,
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.06),
+              color: context.cs.onSurface.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(999),
             ),
           ),
@@ -221,7 +225,7 @@ class _MiniHeaderRow extends StatelessWidget {
             shape: BoxShape.circle,
             color: isUser
                 ? context.cs.primary.withValues(alpha: 0.75)
-                : Colors.white.withValues(alpha: 0.18),
+                : context.cs.onSurface.withValues(alpha: 0.22),
           ),
         ),
         const SizedBox(width: 6),
@@ -230,7 +234,7 @@ class _MiniHeaderRow extends StatelessWidget {
           height: 7,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(999),
-            color: Colors.white.withValues(alpha: 0.16),
+            color: context.cs.onSurface.withValues(alpha: 0.20),
           ),
         ),
       ],
@@ -253,7 +257,7 @@ class _MiniTextLine extends StatelessWidget {
         height: 7,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(999),
-          color: Colors.white.withValues(alpha: 0.13),
+          color: context.cs.onSurface.withValues(alpha: 0.16),
         ),
       ),
     );
@@ -285,7 +289,9 @@ class _MiniBubble extends StatelessWidget {
             bottomLeft: const Radius.circular(12),
             bottomRight: const Radius.circular(12),
           ),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+          border: Border.all(
+            color: context.cs.outlineVariant.withValues(alpha: 0.55),
+          ),
         ),
         child: Column(
           children: [
@@ -294,8 +300,8 @@ class _MiniBubble extends StatelessWidget {
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(999),
                 color: alignRight
-                    ? Colors.white.withValues(alpha: 0.55)
-                    : context.cs.onSurface.withValues(alpha: 0.15),
+                    ? context.cs.onPrimary.withValues(alpha: 0.6)
+                    : context.cs.onSurface.withValues(alpha: 0.18),
               ),
             ),
             const SizedBox(height: 4),
@@ -306,8 +312,8 @@ class _MiniBubble extends StatelessWidget {
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(999),
                   color: alignRight
-                      ? Colors.white.withValues(alpha: 0.4)
-                      : context.cs.onSurface.withValues(alpha: 0.1),
+                      ? context.cs.onPrimary.withValues(alpha: 0.42)
+                      : context.cs.onSurface.withValues(alpha: 0.12),
                 ),
               ),
             ),
