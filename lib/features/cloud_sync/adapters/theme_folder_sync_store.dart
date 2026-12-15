@@ -1,103 +1,145 @@
 import 'dart:convert';
 
-import 'package:drift/drift.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter/foundation.dart';
 
 import '../../../core/application/sync_repo_interfaces.dart';
 import '../../../core/db/app_db.dart';
-import '../../../core/models/folder.dart';
 import '../../../core/utils/time_helpers.dart';
+import '../../../shared/application/sync_theme_store.dart';
 import '../services/theme_folder_state.dart';
+import 'theme_folder_rows.dart';
+import 'theme_folder_sync_journal.dart';
 
-/// Device-local storage for the last merged theme folder state.
-abstract class ThemeFolderSyncStateStorage {
-  Future<String?> read();
-  Future<void> write(String value);
-}
-
-class PrefsThemeFolderSyncStateStorage implements ThemeFolderSyncStateStorage {
-  static const key = 'gz_sync_theme_folders_v1';
-
-  const PrefsThemeFolderSyncStateStorage();
-
-  @override
-  Future<String?> read() async =>
-      (await SharedPreferences.getInstance()).getString(key);
-
-  @override
-  Future<void> write(String value) async =>
-      (await SharedPreferences.getInstance()).setString(key, value);
-}
+export 'theme_folder_sync_journal.dart'
+    show PrefsThemeFolderSyncStateStorage, ThemeFolderSyncStateStorage;
 
 /// Cloud-sync adapter for theme folders (see [SyncThemeFolderStore]).
 ///
-/// The device keeps the last merged state. Comparing it with the database
-/// shows what changed here since: a folder or membership that is gone becomes
-/// a tombstone, an edited one gets a newer version. The database rows stay
-/// the source of truth for the UI; this state only adds history.
+/// The device keeps the last merged state in a journal. Comparing it with the
+/// database shows what changed here since: a folder or membership that is gone
+/// becomes a tombstone, an edited one gets a newer version. The database rows
+/// stay the source of truth for the UI; the journal only adds history.
+///
+/// A merge is planned from one snapshot of the rows and written only if the
+/// rows still match it, so an edit made meanwhile is never overwritten; the
+/// merge then starts again from the new rows. The state being written is
+/// journaled first, so an interrupted merge is recognised on the next run.
 class ThemeFolderSyncStore implements SyncThemeFolderStore {
   /// Tombstones older than this are dropped.
   static const tombstoneLifetimeSeconds = 365 * 24 * 60 * 60;
 
-  static final _theme = FolderDomain.theme.wireName;
-  static final _lorebook = FolderDomain.lorebook.wireName;
+  /// Merge attempts before giving up on rows that keep changing.
+  static const maxMergeAttempts = 5;
 
-  final AppDatabase _db;
-  final ThemeFolderSyncStateStorage _storage;
+  final ThemeFolderRows _rows;
+  final ThemeFolderJournal _journal;
   final Future<Set<String>> Function()? _themeIds;
   final Future<Set<String>> Function()? _lorebookIds;
   final int Function() _now;
+  Future<void> _tail = Future.value();
 
   ThemeFolderSyncStore(
-    this._db, {
-    this._storage = const PrefsThemeFolderSyncStateStorage(),
+    AppDatabase db, {
+    ThemeFolderSyncStateStorage storage =
+        const PrefsThemeFolderSyncStateStorage(),
     this._themeIds,
     this._lorebookIds,
     this._now = currentTimestampSeconds,
-  });
+  }) : _rows = ThemeFolderRows(db),
+       _journal = ThemeFolderJournal(storage);
+
+  /// The store the app uses: the repair looks up theme presets and
+  /// lorebooks in their own stores.
+  ThemeFolderSyncStore.forLibraries(
+    AppDatabase db, {
+    required SyncThemePresetStore themes,
+    required SyncLorebookStore lorebooks,
+    ThemeFolderSyncStateStorage storage =
+        const PrefsThemeFolderSyncStateStorage(),
+    int Function() now = currentTimestampSeconds,
+  }) : this(
+         db,
+         storage: storage,
+         now: now,
+         themeIds: () async => {for (final t in await themes.getAll()) t.id},
+         lorebookIds: () async => {
+           for (final l in await lorebooks.getAll()) l.id,
+         },
+       );
 
   @override
-  Future<Map<String, dynamic>> payload() async => (await _observe()).toJson();
+  Future<Map<String, dynamic>> payload() =>
+      _serial(() async => (await _observe(null)).state.toJson());
 
   @override
   Future<Set<String>> knownFolderIds() async {
-    final saved = await _load();
-    final rows = await _themeFolderRows();
-    return {...saved.state.folders.keys, for (final r in rows) r.folderId};
+    final entry = await _journal.load();
+    final snapshot = await _rows.read();
+    return {
+      ...entry.state.folders.keys,
+      ...?entry.pending?.folders.keys,
+      ...snapshot.theme.keys,
+    };
   }
 
   @override
   Future<void> merge({
     Map<String, dynamic>? cloud,
     Map<String, dynamic>? foldersMirror,
-  }) async {
-    await _repairBouncedFolders();
-    final local = await _observe();
-    final merged = local
-        .merge(ThemeFolderState.fromJson(cloud))
-        .merge(ThemeFolderState.fromFoldersMirror(foldersMirror))
-        .pruneTombstones(_now() - tombstoneLifetimeSeconds);
-    if (jsonEncode(merged.toJson()) != jsonEncode(local.toJson())) {
-      await _writeRows(merged, {...local.folders.keys, ...merged.folders.keys});
+  }) => _serial(() async {
+    final incoming = ThemeFolderState.fromJson(
+      cloud,
+    ).merge(ThemeFolderState.fromFoldersMirror(foldersMirror));
+    for (var attempt = 0; attempt < maxMergeAttempts; attempt++) {
+      final inventory = await _inventory();
+      if (inventory != null) {
+        await _rows.repairBounced(inventory.themeIds, inventory.lorebookIds);
+      }
+      final lorebookIds = inventory?.lorebookIds;
+      final local = await _observe(lorebookIds);
+      final merged = local.state
+          .merge(incoming)
+          .pruneTombstones(_now() - tombstoneLifetimeSeconds);
+      if (local.snapshot.shows(merged, lorebookIds)) {
+        if (_encode(merged) != _encode(local.state)) {
+          await _journal.save(merged);
+        }
+        return;
+      }
+      await _journal.save(local.state, pending: merged);
+      final written = await _rows.write(
+        merged,
+        {...local.state.folders.keys, ...merged.folders.keys},
+        local.snapshot.fingerprint,
+        lorebookIds,
+      );
+      if (written) {
+        await _journal.save(merged);
+        return;
+      }
+      // Edited meanwhile: nothing was written. Plan again from the new rows.
+      await _journal.save(local.state);
     }
-    final saved = await _load();
-    await _save(_Saved(merged, repaired: saved.repaired));
-  }
+    throw ThemeFolderSyncStateException(
+      'Theme folders kept changing during sync. Sync again.',
+    );
+  });
 
   // ── Local state ────────────────────────────────────────────────────────
 
-  /// The database as a versioned state, relative to the last saved one.
-  /// Saved again when it differs, so a deletion keeps its first timestamp and
-  /// the payload hash stays stable between calls.
-  Future<ThemeFolderState> _observe() async {
-    final saved = await _load();
-    final base = saved.state;
+  /// The database as a versioned state, relative to the journal. Saved again
+  /// when it differs, so a deletion keeps its first timestamp and the payload
+  /// hash stays stable between calls.
+  Future<_Observed> _observe(Set<String>? lorebookIds) async {
+    final entry = await _journal.load();
+    final snapshot = await _rows.read();
+    final base = entry.pending == null
+        ? entry.state
+        : _resolve(entry.state, entry.pending!, snapshot, lorebookIds);
     final now = _now();
-    final rows = await _themeFolderRows();
-    final memberRows = await _themeMemberRows();
 
     final folders = <String, ThemeFolderRecord>{};
-    for (final row in rows) {
+    for (final row in snapshot.theme.values) {
       final current = ThemeFolderRecord(
         id: row.folderId,
         name: row.name,
@@ -114,7 +156,11 @@ class ThemeFolderSyncStore implements SyncThemeFolderStore {
     }
     for (final previous in base.folders.values) {
       if (folders.containsKey(previous.id)) continue;
-      folders[previous.id] = previous.deleted
+      // An ID held by another domain is not a deletion here: either an older
+      // build turned the folder into a lorebook folder, which the next merge
+      // moves back, or the ID belongs to a folder sync never touches.
+      final held = snapshot.others.containsKey(previous.id);
+      folders[previous.id] = previous.deleted || held
           ? previous
           : ThemeFolderRecord.tombstone(
               previous.id,
@@ -122,9 +168,8 @@ class ThemeFolderSyncStore implements SyncThemeFolderStore {
             );
     }
 
-    final liveFolderIds = {for (final r in rows) r.folderId};
     final members = <String, ThemeFolderMemberRecord>{};
-    for (final row in memberRows) {
+    for (final row in snapshot.theme.keys.expand(snapshot.membersOf)) {
       final key = ThemeFolderMemberRecord.memberKey(row.folderId, row.memberId);
       final previous = base.members[key];
       members[key] = previous != null && !previous.deleted
@@ -142,7 +187,7 @@ class ThemeFolderSyncStore implements SyncThemeFolderStore {
       // A deleted folder takes its rows with it. Keep the memberships as they
       // were, so a folder that comes back keeps its contents.
       final removed =
-          !previous.deleted && liveFolderIds.contains(previous.folderId);
+          !previous.deleted && snapshot.theme.containsKey(previous.folderId);
       members[previous.key] = removed
           ? ThemeFolderMemberRecord(
               folderId: previous.folderId,
@@ -154,10 +199,48 @@ class ThemeFolderSyncStore implements SyncThemeFolderStore {
     }
 
     final state = ThemeFolderState(folders: folders, members: members);
-    if (jsonEncode(state.toJson()) != jsonEncode(base.toJson())) {
-      await _save(_Saved(state, repaired: saved.repaired));
+    if (entry.pending != null || _encode(state) != _encode(entry.state)) {
+      await _journal.save(state);
     }
-    return state;
+    return _Observed(state, snapshot);
+  }
+
+  /// The base for a merge that may or may not have reached the database.
+  ///
+  /// Per folder and per membership: the pending record if the rows match it,
+  /// the earlier record if they match that, otherwise (edited since) the
+  /// pending one. A row that a merge wrote is therefore never taken for a
+  /// local edit, and a write that never landed is not taken as one either.
+  static ThemeFolderState _resolve(
+    ThemeFolderState saved,
+    ThemeFolderState pending,
+    ThemeFolderSnapshot rows,
+    Set<String>? lorebookIds,
+  ) {
+    T? pick<T>(T? p, T? s, bool matchesP, bool matchesS) =>
+        matchesP ? p : (matchesS ? s : (p ?? s));
+
+    final folders = <String, ThemeFolderRecord>{};
+    for (final id in {...saved.folders.keys, ...pending.folders.keys}) {
+      final p = pending.folders[id];
+      final s = saved.folders[id];
+      final held = !rows.claimable(id, lorebookIds);
+      final record = held
+          ? p ?? s
+          : pick(p, s, rows.folderMatches(id, p), rows.folderMatches(id, s));
+      if (record != null) folders[id] = record;
+    }
+    final members = <String, ThemeFolderMemberRecord>{};
+    for (final key in {...saved.members.keys, ...pending.members.keys}) {
+      final record = pick(
+        pending.members[key],
+        saved.members[key],
+        rows.memberMatches(key, pending),
+        rows.memberMatches(key, saved),
+      );
+      if (record != null) members[key] = record;
+    }
+    return ThemeFolderState(folders: folders, members: members);
   }
 
   ThemeFolderRecord _versioned(
@@ -181,128 +264,34 @@ class ThemeFolderSyncStore implements SyncThemeFolderStore {
 
   static int _after(int version, int now) => now > version ? now : version + 1;
 
-  // ── Database ───────────────────────────────────────────────────────────
+  static String _encode(ThemeFolderState state) => jsonEncode(state.toJson());
 
-  Future<List<FolderRow>> _themeFolderRows() =>
-      (_db.select(_db.folders)..where((t) => t.domain.equals(_theme))).get();
-
-  Future<List<FolderMemberRow>> _themeMemberRows() {
-    final themeIds = _db.selectOnly(_db.folders)
-      ..addColumns([_db.folders.folderId])
-      ..where(_db.folders.domain.equals(_theme));
-    return (_db.select(
-      _db.folderMembers,
-    )..where((t) => t.folderId.isInQuery(themeIds))).get();
-  }
-
-  /// Replaces the rows of every folder in [ids], whatever their domain: a
-  /// theme folder that an older build turned into a lorebook folder keeps its
-  /// ID, so this also moves it back.
-  Future<void> _writeRows(ThemeFolderState state, Set<String> ids) async {
-    if (ids.isEmpty) return;
-    final idList = ids.toList();
-    await _db.transaction(() async {
-      for (var i = 0; i < idList.length; i += 500) {
-        final chunk = idList.sublist(
-          i,
-          i + 500 > idList.length ? idList.length : i + 500,
-        );
-        await (_db.delete(
-          _db.folderMembers,
-        )..where((t) => t.folderId.isIn(chunk))).go();
-        await (_db.delete(
-          _db.folders,
-        )..where((t) => t.folderId.isIn(chunk))).go();
-      }
-      for (final f in state.liveFolders) {
-        await _db
-            .into(_db.folders)
-            .insert(
-              FolderRow(
-                folderId: f.id,
-                domain: _theme,
-                name: f.name,
-                color: f.color,
-                sortOrder: f.sortOrder,
-                createdAt: f.createdAt,
-                updatedAt: f.version,
-              ),
-            );
-      }
-      for (final m in state.liveMembers) {
-        await _db
-            .into(_db.folderMembers)
-            .insertOnConflictUpdate(
-              FolderMemberRow(
-                folderId: m.folderId,
-                memberId: m.memberId,
-                addedAt: m.version,
-              ),
-            );
-      }
-    });
-  }
-
-  /// Once per device: a lorebook folder whose members are all themes and no
-  /// lorebook was a theme folder bounced through an older build before its ID
-  /// was known here. Move it back. Empty folders cannot be told apart.
-  Future<void> _repairBouncedFolders() async {
-    final saved = await _load();
-    if (saved.repaired) return;
+  /// Theme and lorebook IDs for the repair, or null when either lookup is
+  /// missing or fails: then nothing is repaired by guesswork this time.
+  Future<({Set<String> themeIds, Set<String> lorebookIds})?>
+  _inventory() async {
     final themeIdsOf = _themeIds;
     final lorebookIdsOf = _lorebookIds;
-    if (themeIdsOf == null || lorebookIdsOf == null) return;
-    final themeIds = await themeIdsOf();
-    final lorebookIds = await lorebookIdsOf();
-
-    final candidates = await (_db.select(
-      _db.folders,
-    )..where((t) => t.domain.equals(_lorebook))).get();
-    final moved = <String>[];
-    for (final folder in candidates) {
-      final memberIds =
-          (await (_db.select(
-            _db.folderMembers,
-          )..where((t) => t.folderId.equals(folder.folderId))).get()).map(
-            (m) => m.memberId,
-          );
-      if (memberIds.isEmpty) continue;
-      if (memberIds.every(themeIds.contains) &&
-          !memberIds.any(lorebookIds.contains)) {
-        moved.add(folder.folderId);
-      }
-    }
-    if (moved.isNotEmpty) {
-      await (_db.update(_db.folders)..where((t) => t.folderId.isIn(moved)))
-          .write(FoldersCompanion(domain: Value(_theme)));
-    }
-    await _save(_Saved(saved.state, repaired: true));
-  }
-
-  // ── Saved state ────────────────────────────────────────────────────────
-
-  Future<_Saved> _load() async {
-    final raw = await _storage.read();
-    if (raw == null || raw.isEmpty) return const _Saved(ThemeFolderState.empty);
+    if (themeIdsOf == null || lorebookIdsOf == null) return null;
     try {
-      final json = jsonDecode(raw) as Map<String, dynamic>;
-      return _Saved(
-        ThemeFolderState.fromJson(json['state'] as Map<String, dynamic>?),
-        repaired: json['repaired'] == true,
-      );
-    } catch (_) {
-      // A broken record only costs history: start again from the database.
-      return const _Saved(ThemeFolderState.empty);
+      return (themeIds: await themeIdsOf(), lorebookIds: await lorebookIdsOf());
+    } catch (e) {
+      debugPrint('[sync] theme folder repair skipped: $e');
+      return null;
     }
   }
 
-  Future<void> _save(_Saved saved) => _storage.write(
-    jsonEncode({'state': saved.state.toJson(), 'repaired': saved.repaired}),
-  );
+  /// Runs one operation at a time, so two callers never plan from the same
+  /// journal entry.
+  Future<T> _serial<T>(Future<T> Function() body) {
+    final result = _tail.then((_) => body());
+    _tail = result.then((_) {}, onError: (_) {});
+    return result;
+  }
 }
 
-class _Saved {
+class _Observed {
   final ThemeFolderState state;
-  final bool repaired;
-  const _Saved(this.state, {this.repaired = false});
+  final ThemeFolderSnapshot snapshot;
+  const _Observed(this.state, this.snapshot);
 }

@@ -67,6 +67,14 @@ class SyncEngine {
   final SyncPluginStore? _pluginStore;
   final SyncThemeFolderStore? _themeFolderStore;
   final SyncQueue _queue = SyncQueue();
+
+  /// What this sync found of the cloud theme folders file: the hash of its
+  /// actual content, or the manifest entry of a file that could not be read
+  /// and that this device must not overwrite.
+  ({String? fileHash, SyncManifestEntry? blockedBy})? _themeCloud;
+
+  /// Hash of the theme folders payload this push uploaded.
+  String? _uploadedThemeFoldersHash;
   late final SyncBinaryAssetSyncer _binarySyncer;
   bool _includeApiKeys = false;
 
@@ -157,7 +165,7 @@ class SyncEngine {
     // Fold the other devices' counters in first, so the upload is the union
     // rather than this device's view alone.
     await _mergeCloudUsageStats(cloudManifest);
-    await _mergeCloudThemeFolders(cloudManifest);
+    await _mergeCloudThemeFolders(cloudManifest, previousManifest);
     final localManifest = await _manifestBuilder.buildLocalManifest(
       cloudManifest: cloudManifest,
     );
@@ -221,6 +229,29 @@ class SyncEngine {
             await SyncSerialization.deleteCloudFileIfExists(_adapter, entry);
           });
         }
+        continue;
+      }
+
+      // Theme folders: the content read this sync decides, not the listed
+      // hash; a file this device may not overwrite is left as it is.
+      final themeCloud = _themeCloud;
+      if (entry.type == themeFoldersType && themeCloud != null) {
+        if (themeCloud.blockedBy != null) continue;
+        if (themeCloud.fileHash == entry.hash) {
+          hashSkippedKeys.add(entry.key);
+          continue;
+        }
+        tasks.add(() async {
+          processed++;
+          onProgress(
+            SyncProgress(
+              current: processed,
+              total: tasks.length,
+              message: 'Pushing ${entry.type}:${entry.id}',
+            ),
+          );
+          await _pushEntry(entry);
+        });
         continue;
       }
 
@@ -294,6 +325,15 @@ class SyncEngine {
     final cleanedEntries = Map<String, SyncManifestEntry>.from(
       localManifest.entries,
     )..removeWhere((_, e) => e.deleted);
+    // The manifest describes what was uploaded, even if theme folders changed
+    // after the manifest was built.
+    final themeKey = entryKey(themeFoldersType, themeFoldersType);
+    final uploadedThemeHash = _uploadedThemeFoldersHash;
+    final themeEntry = cleanedEntries[themeKey];
+    if (uploadedThemeHash != null && themeEntry != null) {
+      cleanedEntries[themeKey] = themeEntry.copyWith(hash: uploadedThemeHash);
+    }
+    final themeBlockedBy = _themeCloud?.blockedBy;
 
     final updatedManifest = localManifest.copyWith(
       version: SyncManifest.currentVersion,
@@ -306,12 +346,37 @@ class SyncEngine {
           ? _includeApiKeys
           : cloudManifest.apiKeysIncluded,
     );
+    // A theme folders file left alone keeps its cloud entry, so other devices
+    // still see that it holds history; this device keeps its own previous
+    // entry, so it does not claim to know that file.
+    final uploadedManifest = themeBlockedBy == null
+        ? updatedManifest
+        : updatedManifest.copyWith(
+            entries: {...cleanedEntries, themeKey: themeBlockedBy},
+          );
+    final keptEntries = {...cleanedEntries};
+    final previousThemeEntry = previousManifest.entries[themeKey];
+    if (themeBlockedBy != null) {
+      keptEntries.remove(themeKey);
+      if (previousThemeEntry != null) {
+        keptEntries[themeKey] = previousThemeEntry;
+      }
+    }
+    final keptManifest = updatedManifest.copyWith(entries: keptEntries);
     final manifestJson = jsonEncode(
-      updatedManifest.toJson(includeLocalState: false),
+      uploadedManifest.toJson(includeLocalState: false),
     );
     await _adapter.upload(cloudPath('manifest', 'manifest'), manifestJson);
-    await _manifestBuilder.writeLocalManifest(updatedManifest);
+    await _manifestBuilder.writeLocalManifest(keptManifest);
     await _manifestBuilder.clearDeleted();
+    if (themeBlockedBy != null) {
+      throw ThemeFolderSyncStateException(
+        'The cloud copy of theme folders is missing or damaged, and this '
+        'device has not seen its latest version, so it was left alone. '
+        'Everything else was pushed. Sync the device that last changed theme '
+        'folders to restore it.',
+      );
+    }
   }
 
   Future<({Set<String> paths, Set<String> foldersWithFiles})>
@@ -360,7 +425,7 @@ class SyncEngine {
     final previousManifest = await _manifestBuilder.readLocalManifest();
     final isFirstSync = previousManifest.lastSync == 0;
     await _mergeCloudUsageStats(cloudManifest);
-    await _mergeCloudThemeFolders(cloudManifest);
+    await _mergeCloudThemeFolders(cloudManifest, previousManifest);
     final localManifest = await _manifestBuilder.buildLocalManifest(
       cloudManifest: cloudManifest,
     );
@@ -481,7 +546,7 @@ class SyncEngine {
     if (cloudManifest == null) return;
     final previousManifest = await _manifestBuilder.readLocalManifest();
     await _mergeCloudUsageStats(cloudManifest);
-    await _mergeCloudThemeFolders(cloudManifest);
+    await _mergeCloudThemeFolders(cloudManifest, previousManifest);
     final localManifest = await _manifestBuilder.buildLocalManifest(
       cloudManifest: cloudManifest,
     );
@@ -813,6 +878,9 @@ class SyncEngine {
     // pulling in between never finds the entry without its files.
     if (entry.type == 'plugins') await _pushPluginFiles(entry, data);
     await _adapter.upload(entry.path, json);
+    if (entry.type == themeFoldersType) {
+      _uploadedThemeFoldersHash = SyncSerialization.computeSyncHash(data);
+    }
 
     if (entry.type == 'character') {
       await _binarySyncer.pushCharacterAvatar(entry.id);
@@ -1542,58 +1610,96 @@ class SyncEngine {
   /// Folds the cloud theme folders into the local ones before the manifest is
   /// built, the same way as [_mergeCloudUsageStats].
   ///
-  /// The file is read whenever its hash is not known to match, and in
-  /// particular when the cloud manifest does not list it: a build without theme
-  /// folders rewrites the manifest without this entry but leaves the file, and
-  /// pushing over it unread would drop another device's edits. Theme rows that
-  /// a build without this entry wrote into `folders` are folded in as well.
-  /// Only a missing file counts as empty; any other failure stops the sync.
-  Future<void> _mergeCloudThemeFolders(SyncManifest? cloudManifest) async {
+  /// The file is the source of truth and is read on every sync; its manifest
+  /// entry is only a hint. A device that uploaded the file but stopped before
+  /// the manifest, a build without theme folders that rewrote the manifest
+  /// without the entry, and a missing manifest all leave a file that pushing
+  /// unread would overwrite. The generic `folders` payload is read too when its
+  /// hash is not known to match, or when nothing lists it, for the theme rows
+  /// that builds without this singleton mirror there.
+  ///
+  /// The manifest listing a file that cannot be read is different: that file
+  /// held history (deletions included) that this device may never have seen.
+  /// Unless its listed hash is one this device produced or merged, the push
+  /// leaves it alone and reports [ThemeFolderSyncStateException] instead of
+  /// uploading a copy that could bring deleted folders back. The device that
+  /// wrote it repairs it on its next sync.
+  Future<void> _mergeCloudThemeFolders(
+    SyncManifest? cloudManifest,
+    SyncManifest previousManifest,
+  ) async {
+    _themeCloud = null;
     final store = _themeFolderStore;
     if (store == null) return;
 
-    Map<String, dynamic>? cloud;
-    final listed =
-        cloudManifest?.entries[entryKey(themeFoldersType, themeFoldersType)];
-    final localHash = SyncSerialization.computeSyncHash(await store.payload());
-    if (listed == null || listed.deleted || listed.hash != localHash) {
-      try {
-        cloud = await SyncSerialization.readRequiredCloudEntity(
-          _adapter,
-          SyncManifestEntry(
-            type: themeFoldersType,
-            id: themeFoldersType,
-            path: cloudPath(themeFoldersType, themeFoldersType),
-            updatedAt: 0,
-            hash: '',
-          ),
-        );
-      } on CloudFileNotFoundException {
-        cloud = null;
+    final key = entryKey(themeFoldersType, themeFoldersType);
+    final listed = cloudManifest?.entries[key];
+    final path = cloudPath(themeFoldersType, themeFoldersType);
+    final (data: cloud, readable: readable) = await _readCloudMap(path);
+
+    if (cloud == null && listed != null && !listed.deleted) {
+      final localHash = SyncSerialization.computeSyncHash(
+        await store.payload(),
+      );
+      final known =
+          listed.hash == localHash ||
+          listed.hash == previousManifest.entries[key]?.hash;
+      if (!known) {
+        _themeCloud = (fileHash: null, blockedBy: listed);
+        // Local repair still runs; nothing from the cloud is folded in.
+        await store.merge();
+        return;
       }
+    } else if (!readable) {
+      debugPrint('[sync] unlisted theme folders file is replaced');
     }
 
     Map<String, dynamic>? mirror;
-    final folders = cloudManifest?.entries[entryKey('folders', 'folders')];
     final folderStore = _folderStore;
-    if (folders != null && !folders.deleted && folderStore != null) {
-      final localFolders = SyncSerialization.computeSyncHash(
-        await folderStore.getAll(),
-      );
-      if (folders.hash != localFolders) {
-        try {
-          mirror = await SyncSerialization.readRequiredCloudEntity(
-            _adapter,
-            folders,
-          );
-        } on CloudFileNotFoundException {
-          mirror = null;
-        }
+    if (folderStore != null) {
+      final folders = cloudManifest?.entries[entryKey('folders', 'folders')];
+      final known =
+          folders != null &&
+          !folders.deleted &&
+          folders.hash ==
+              SyncSerialization.computeSyncHash(await folderStore.getAll());
+      if (!known && folders?.deleted != true) {
+        mirror = (await _readCloudMap(cloudPath('folders', 'folders'))).data;
       }
     }
 
-    if (cloud == null && mirror == null) return;
+    // Always: the merge also runs the local repair of folders that an older
+    // build turned into lorebook folders.
     await store.merge(cloud: cloud, foldersMirror: mirror);
+    _themeCloud = (
+      fileHash: cloud == null ? null : SyncSerialization.computeSyncHash(cloud),
+      blockedBy: null,
+    );
+  }
+
+  /// A cloud JSON object: null data when the file does not exist, and
+  /// `readable: false` when it exists but is not a JSON object. Any other
+  /// failure (network, size limit) stops the sync.
+  Future<({Map<String, dynamic>? data, bool readable})> _readCloudMap(
+    String path,
+  ) async {
+    final String raw;
+    try {
+      raw = await _adapter.download(path);
+    } on CloudFileNotFoundException {
+      return (data: null, readable: true);
+    }
+    if (raw.length > maxSyncPayloadBytes) {
+      throw Exception('Payload exceeds limit for $path');
+    }
+    try {
+      final json = jsonDecode(raw);
+      if (json is Map<String, dynamic>) return (data: json, readable: true);
+    } on FormatException {
+      // Falls through: unreadable.
+    }
+    debugPrint('[sync] cloud file is not a JSON object: $path');
+    return (data: null, readable: false);
   }
 
   Future<void> _mergeCloudReconciliationState(

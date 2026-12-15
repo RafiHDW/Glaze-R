@@ -31,14 +31,10 @@ final syncServiceProvider = FutureProvider<SyncService>((ref) async {
   final themeStorage = await ThemePresetStorage.create();
   final pluginStore = await ref.watch(pluginStoreProvider.future);
   final lorebookRepo = ref.watch(lorebookRepoProvider);
-  final themeFolderStore = ThemeFolderSyncStore(
+  final themeFolderStore = ThemeFolderSyncStore.forLibraries(
     ref.watch(appDbProvider),
-    themeIds: () async => {
-      for (final preset in await themeStorage.getAll()) preset.id,
-    },
-    lorebookIds: () async => {
-      for (final lorebook in await lorebookRepo.getAll()) lorebook.id,
-    },
+    themes: themeStorage,
+    lorebooks: lorebookRepo,
   );
 
   final service = SyncService(

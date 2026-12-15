@@ -146,6 +146,16 @@ abstract class SyncThemeFolderStore {
   Future<Set<String>> knownFolderIds();
 }
 
+/// Theme folder sync stopped instead of guessing. The message says why and
+/// what to do; the next sync can go ahead.
+class ThemeFolderSyncStateException implements Exception {
+  final String message;
+  ThemeFolderSyncStateException(this.message);
+
+  @override
+  String toString() => 'Theme folder sync: $message';
+}
+
 abstract class SyncMemoryGraphStore {
   Future<List<String>> getAllSessionIds();
   Future<Map<String, dynamic>?> getBySessionId(String sessionId);

@@ -9,14 +9,19 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:glaze_flutter/core/db/app_db.dart';
 import 'package:glaze_flutter/core/db/repositories/folder_repo.dart';
+import 'package:glaze_flutter/core/db/repositories/lorebook_repo.dart';
+import 'package:glaze_flutter/core/models/lorebook.dart';
 import 'package:glaze_flutter/core/db/repositories/preset_folder_repo.dart';
 import 'package:glaze_flutter/core/models/folder.dart';
 import 'package:glaze_flutter/features/cloud_sync/adapters/folder_sync_store.dart';
 import 'package:glaze_flutter/features/cloud_sync/adapters/theme_folder_sync_store.dart';
 import 'package:glaze_flutter/features/cloud_sync/services/sync_engine.dart';
 import 'package:glaze_flutter/features/cloud_sync/services/sync_manifest.dart';
+import 'package:glaze_flutter/features/cloud_sync/services/sync_serialization.dart';
 import 'package:glaze_flutter/features/cloud_sync/sync_models.dart';
 import 'package:glaze_flutter/features/cloud_sync/sync_repo_interfaces.dart';
+import 'package:glaze_flutter/shared/theme/theme_preset.dart';
+import 'package:glaze_flutter/shared/theme/theme_preset_storage.dart';
 
 import '../sync_lifecycle_test.dart'
     show
@@ -38,6 +43,37 @@ import '../sync_lifecycle_test.dart'
         FakeTrackerSnapshotStore,
         FakeTrackerValueStore;
 import 'theme_folder_sync_store_test.dart' show Clock, MemoryStateStorage;
+
+/// Runs [beforeSecondPayload] when sync asks for the payload a second time in
+/// one push: after the manifest is built, before the upload.
+class EditDuringPush implements SyncThemeFolderStore {
+  final ThemeFolderSyncStore inner;
+  Future<void> Function()? beforeSecondPayload;
+  int _calls = 0;
+  EditDuringPush(this.inner);
+
+  @override
+  Future<Map<String, dynamic>> payload() async {
+    _calls++;
+    final edit = beforeSecondPayload;
+    if (_calls == 2 && edit != null) {
+      beforeSecondPayload = null;
+      await edit();
+    }
+    return inner.payload();
+  }
+
+  @override
+  Future<void> merge({
+    Map<String, dynamic>? cloud,
+    Map<String, dynamic>? foldersMirror,
+  }) => inner.merge(cloud: cloud, foldersMirror: foldersMirror);
+
+  @override
+  Future<Set<String>> knownFolderIds() => inner.knownFolderIds();
+
+  void reset() => _calls = 0;
+}
 
 /// The build that shipped before theme folders: `FolderDomain` had no
 /// `theme`, so `fromWireName` turned it into `lorebook` on the way out.
@@ -192,21 +228,38 @@ class Device {
   final Clock clock;
   late final FolderRepo folders = FolderRepo(db);
   late final ThemeFolderSyncStore? themeStore;
+
+  /// What sync talks to: [themeStore], possibly wrapped by a test.
+  late final SyncThemeFolderStore? syncThemeStore;
   late final SyncFolderStore folderStore;
   late final SyncEngine engine;
   late final DeviceManifestProvider manifest;
 
-  Device(this.build, this.cloud, this.clock, {MemoryStateStorage? state})
-    : state = state ?? MemoryStateStorage() {
-    themeStore = build == Build.fixed
-        ? ThemeFolderSyncStore(db, storage: this.state, now: clock.call)
-        : null;
+  /// [makeThemeStore] replaces the default store (no repair lookups);
+  /// [wrapThemeStore] lets a test observe what sync asks of it.
+  Device(
+    this.build,
+    this.cloud,
+    this.clock, {
+    MemoryStateStorage? state,
+    ThemeFolderSyncStore Function(AppDatabase db, MemoryStateStorage state)?
+    makeThemeStore,
+    SyncThemeFolderStore Function(ThemeFolderSyncStore store)? wrapThemeStore,
+  }) : state = state ?? MemoryStateStorage() {
+    themeStore = build != Build.fixed
+        ? null
+        : makeThemeStore?.call(db, this.state) ??
+              ThemeFolderSyncStore(db, storage: this.state, now: clock.call);
+    final store = themeStore;
+    syncThemeStore = store == null
+        ? null
+        : wrapThemeStore?.call(store) ?? store;
     folderStore = switch (build) {
       Build.fixed => FolderSyncStore(
         db,
         folders,
         PresetFolderRepo(db),
-        themeStore,
+        syncThemeStore,
       ),
       Build.unfixedK8 => UnfixedK8FolderSyncStore(db),
       Build.preK8 => PreK8FolderSyncStore(db),
@@ -238,7 +291,7 @@ class Device {
         studioConfigStore: studioConfigs,
         studioPresetStore: studioPresets,
         folderStore: folderStore,
-        themeFolderStore: themeStore,
+        themeFolderStore: syncThemeStore,
       ),
     );
     engine = SyncEngine(
@@ -272,7 +325,7 @@ class Device {
       0,
       Duration.zero,
       null,
-      themeStore,
+      syncThemeStore,
     );
   }
 
@@ -335,8 +388,21 @@ void main() {
   late Clock clock;
   final devices = <Device>[];
 
-  Device device(Build build, {MemoryStateStorage? state}) {
-    final d = Device(build, cloud, clock, state: state);
+  Device device(
+    Build build, {
+    MemoryStateStorage? state,
+    ThemeFolderSyncStore Function(AppDatabase db, MemoryStateStorage state)?
+    makeThemeStore,
+    SyncThemeFolderStore Function(ThemeFolderSyncStore store)? wrapThemeStore,
+  }) {
+    final d = Device(
+      build,
+      cloud,
+      clock,
+      state: state,
+      makeThemeStore: makeThemeStore,
+      wrapThemeStore: wrapThemeStore,
+    );
     devices.add(d);
     return d;
   }
@@ -652,5 +718,237 @@ void main() {
     expect(await repaired.themeFolders(), {'x': 'Dark'});
     expect(await repaired.lorebookFolderIds(), {'o1'});
     expect(await repaired.members('x'), {'t1'});
+  });
+
+  group('missing or inconsistent cloud state', () {
+    test('a K8 mirror survives a lost manifest', () async {
+      final a = device(Build.unfixedK8);
+      await a.putFolder('x', 'Dark');
+      await a.addMember('x', 't');
+      await a.sync();
+      cloud.files.remove(cloudPath('manifest', 'manifest'));
+
+      final b = device(Build.fixed);
+      await b.sync(pushFirst: true);
+      expect(cloudDomainOf('x'), 'theme');
+      expect(await b.themeFolders(), {'x': 'Dark'});
+      expect(await b.members('x'), {'t'});
+    });
+
+    test(
+      'a file uploaded before an interrupted manifest update is still read',
+      () async {
+        final a = device(Build.fixed);
+        final b = device(Build.fixed);
+        await a.putFolder('x', 'Dark');
+        await a.sync();
+        await b.sync();
+        final path = cloudPath('manifest', 'manifest');
+        final prior = cloud.files[path]!;
+        await a.folders.delete('x');
+        await a.sync();
+        cloud.files[path] = prior; // the manifest upload never happened
+
+        await b.sync(pushFirst: true);
+        expect(await b.themeFolders(), isEmpty);
+      },
+    );
+
+    test('a listed file that is missing is not rebuilt by a device that never '
+        'saw it', () async {
+      final a = device(Build.fixed);
+      final b = device(Build.fixed);
+      await a.putFolder('x', 'Dark');
+      await a.sync();
+      await b.sync();
+      await a.folders.delete('x');
+      await a.sync();
+      final file = cloudPath(themeFoldersType, themeFoldersType);
+      cloud.files.remove(file);
+
+      // B still has x. It must not upload it over the lost deletion.
+      await expectLater(
+        b.sync(pushFirst: true),
+        throwsA(isA<ThemeFolderSyncStateException>()),
+      );
+      expect(cloud.files.containsKey(file), isFalse);
+      expect(manifestLists(themeFoldersType), isTrue);
+
+      final c = device(Build.fixed);
+      await expectLater(
+        c.sync(),
+        throwsA(isA<ThemeFolderSyncStateException>()),
+      );
+      expect(await c.themeFolders(), isEmpty);
+
+      // A wrote that version, so A repairs it; then everyone converges.
+      await a.sync();
+      expect(cloud.files.containsKey(file), isTrue);
+      await b.sync();
+      await c.sync();
+      for (final d in [a, b, c]) {
+        expect(await d.themeFolders(), isEmpty);
+      }
+    });
+
+    test('a damaged file that this device wrote is repaired', () async {
+      final a = device(Build.fixed);
+      await a.putFolder('x', 'Dark');
+      await a.sync();
+      final file = cloudPath(themeFoldersType, themeFoldersType);
+      cloud.files[file] = '{not json';
+
+      await a.sync();
+      expect(jsonDecode(cloud.files[file]!), isA<Map<String, dynamic>>());
+      final c = device(Build.fixed);
+      await c.sync();
+      expect(await c.themeFolders(), {'x': 'Dark'});
+    });
+
+    test('a damaged history slot does not bring a deletion back', () async {
+      final a = device(Build.fixed);
+      await a.putFolder('x', 'Dark');
+      await a.sync();
+      await a.folders.delete('x');
+      a.state.value = '{bad';
+      await a.sync(pushFirst: true);
+      expect(await a.themeFolders(), isEmpty);
+      final c = device(Build.fixed);
+      await c.sync();
+      expect(await c.themeFolders(), isEmpty);
+    });
+  });
+
+  group('what the cloud holds', () {
+    test('the manifest hash describes the uploaded file', () async {
+      late EditDuringPush wrapped;
+      final a = device(
+        Build.fixed,
+        wrapThemeStore: (store) => wrapped = EditDuringPush(store),
+      );
+      await a.putFolder('x', 'Dark');
+      wrapped.beforeSecondPayload = () => a.putFolder('y', 'Late');
+      await a.engine.pushEntities(onProgress: (_) {}, includeApiKeys: false);
+
+      final file = cloud.files[cloudPath(themeFoldersType, themeFoldersType)]!;
+      final manifest =
+          jsonDecode(cloud.files[cloudPath('manifest', 'manifest')]!)
+              as Map<String, dynamic>;
+      final listed =
+          (manifest['entries'] as Map)[entryKey(
+                themeFoldersType,
+                themeFoldersType,
+              )]
+              as Map;
+      expect(
+        listed['hash'],
+        SyncSerialization.computeSyncHash(jsonDecode(file)),
+      );
+      expect(file, contains('Late'));
+    });
+
+    test('another writer\'s file under a hash this device knows is merged and '
+        'pushed back', () async {
+      final a = device(Build.fixed);
+      final b = device(Build.fixed);
+      await a.putFolder('x', 'Dark');
+      await a.sync();
+      await b.sync();
+      // B uploads its file, but A's manifest write lands last.
+      final manifestPath = cloudPath('manifest', 'manifest');
+      final manifestOfA = cloud.files[manifestPath]!;
+      clock.now = 2000;
+      await b.putFolder('y', 'From B', updatedAt: 2000);
+      await b.sync();
+      cloud.files[manifestPath] = manifestOfA;
+
+      await a.sync();
+      expect(await a.themeFolders(), {'x': 'Dark', 'y': 'From B'});
+      final c = device(Build.fixed);
+      await c.sync();
+      expect(await c.themeFolders(), {'x': 'Dark', 'y': 'From B'});
+    });
+  });
+
+  test('an older file under the current hash is replaced', () async {
+    final a = device(Build.fixed);
+    await a.putFolder('x', 'Dark');
+    await a.sync();
+    final file = cloudPath(themeFoldersType, themeFoldersType);
+    final older = cloud.files[file]!;
+    await a.putFolder('y', 'Light');
+    await a.sync();
+    // A stale writer (or a restored revision) puts the older file back; the
+    // manifest still lists A's current hash.
+    cloud.files[file] = older;
+
+    await a.sync();
+    expect(cloud.files[file], contains('Light'));
+    final c = device(Build.fixed);
+    await c.sync();
+    expect(await c.themeFolders(), {'x': 'Dark', 'y': 'Light'});
+  });
+
+  group('repair on upgrade', () {
+    test('a profile holding only a bounced folder is repaired', () async {
+      final a = device(Build.unfixedK8);
+      await a.putFolder('x', 'Dark', domain: 'lorebook');
+      await a.addMember('x', 't');
+      await a.sync();
+
+      final b = device(
+        Build.fixed,
+        makeThemeStore: (db, state) => ThemeFolderSyncStore(
+          db,
+          storage: state,
+          now: clock.call,
+          themeIds: () async => {'t'},
+          lorebookIds: () async => <String>{},
+        ),
+      );
+      await b.putFolder('x', 'Dark', domain: 'lorebook');
+      await b.addMember('x', 't');
+      await b.sync(pushFirst: true);
+      await b.sync();
+      expect(await b.themeFolders(), {'x': 'Dark'});
+      expect(await b.lorebookFolderIds(), isEmpty);
+    });
+
+    test('the app\'s lookups repair themes and spare lorebooks', () async {
+      final themes = await ThemePresetStorage.create();
+      await themes.saveAll(const [
+        ThemePreset(id: 'theme-a', name: 'A'),
+        ThemePreset(id: 'theme-b', name: 'B'),
+      ]);
+      late LorebookRepo lorebooks;
+      final b = device(
+        Build.fixed,
+        makeThemeStore: (db, state) {
+          lorebooks = LorebookRepo(db);
+          return ThemeFolderSyncStore.forLibraries(
+            db,
+            themes: themes,
+            lorebooks: lorebooks,
+            storage: state,
+            now: clock.call,
+          );
+        },
+      );
+      await lorebooks.put(const Lorebook(id: 'book-1', name: 'World'));
+      await b.putFolder('bounced', 'Dark', domain: 'lorebook');
+      await b.addMember('bounced', 'theme-a');
+      await b.addMember('bounced', 'theme-b');
+      await b.putFolder('mixed', 'Mixed', domain: 'lorebook');
+      await b.addMember('mixed', 'theme-a');
+      await b.addMember('mixed', 'book-1');
+      await b.putFolder('real', 'Worlds', domain: 'lorebook');
+      await b.addMember('real', 'book-1');
+      await b.putFolder('empty', 'Empty', domain: 'lorebook');
+
+      await b.sync();
+      expect(await b.themeFolders(), {'bounced': 'Dark'});
+      expect(await b.lorebookFolderIds(), {'mixed', 'real', 'empty'});
+      expect(await b.members('bounced'), {'theme-a', 'theme-b'});
+    });
   });
 }
