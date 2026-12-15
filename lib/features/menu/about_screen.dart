@@ -90,7 +90,9 @@ class _HeroCard extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: cs.primary.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(22),
-                      border: Border.all(color: cs.primary.withValues(alpha: 0.2)),
+                      border: Border.all(
+                        color: cs.primary.withValues(alpha: 0.2),
+                      ),
                     ),
                     padding: const EdgeInsets.all(14),
                     child: SvgPicture.string(
@@ -98,7 +100,10 @@ class _HeroCard extends StatelessWidget {
                       width: 44,
                       height: 44,
                       fit: BoxFit.contain,
-                      colorFilter: ColorFilter.mode(cs.primary, BlendMode.srcIn),
+                      colorFilter: ColorFilter.mode(
+                        cs.primary,
+                        BlendMode.srcIn,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -157,10 +162,7 @@ class _CommunitySection extends StatelessWidget {
   final String lang;
   final Future<void> Function(String url) onLink;
 
-  const _CommunitySection({
-    required this.lang,
-    required this.onLink,
-  });
+  const _CommunitySection({required this.lang, required this.onLink});
 
   @override
   Widget build(BuildContext context) {
@@ -243,66 +245,69 @@ class _UpdatesSectionState extends State<_UpdatesSection> {
       header: 'update_section_header'.tr(),
       headerIcon: Icons.system_update_alt_rounded,
       items: [
-        MouseRegion(cursor: SystemMouseCursors.click, child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: _checking ? null : _check,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-            child: Row(
-              children: [
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: cs.primary.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(10),
+        MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: _checking ? null : _check,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+              child: Row(
+                children: [
+                  Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: cs.primary.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    alignment: Alignment.center,
+                    child: _checking
+                        ? SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: GlazeSpinner(color: cs.primary),
+                          )
+                        : Icon(
+                            Icons.refresh_rounded,
+                            size: 22,
+                            color: cs.primary,
+                          ),
                   ),
-                  alignment: Alignment.center,
-                  child: _checking
-                      ? SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: GlazeSpinner(color: cs.primary),
-                        )
-                      : Icon(
-                          Icons.refresh_rounded,
-                          size: 22,
-                          color: cs.primary,
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'update_check_button'.tr(),
+                          style: TextStyle(
+                            color: cs.onSurface,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'update_check_button'.tr(),
-                        style: TextStyle(
-                          color: cs.onSurface,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
+                        const SizedBox(height: 2),
+                        Text(
+                          subtitle,
+                          style: TextStyle(
+                            color: cs.onSurfaceVariant.withValues(alpha: 0.7),
+                            fontSize: 12,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        subtitle,
-                        style: TextStyle(
-                          color: cs.onSurfaceVariant.withValues(alpha: 0.7),
-                          fontSize: 12,
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-                Icon(
-                  Icons.arrow_forward_ios_rounded,
-                  size: 14,
-                  color: cs.onSurfaceVariant.withValues(alpha: 0.35),
-                ),
-              ],
+                  Icon(
+                    Icons.arrow_forward_ios_rounded,
+                    size: 14,
+                    color: cs.onSurfaceVariant.withValues(alpha: 0.35),
+                  ),
+                ],
+              ),
             ),
           ),
-        )),
+        ),
       ],
     );
   }
@@ -332,10 +337,17 @@ class _AuthorsSection extends StatelessWidget {
         ),
         _AuthorTile(
           name: 'danvitv',
-          role: 'about_role_danvitv'.tr(),
+          role: "${'about_role_danvitv'.tr()} · ${'about_danvitv_until'.tr()}",
           initial: 'D',
           accentColor: const Color(0xFF79CE96),
           imageAsset: 'assets/danvitv.png',
+        ),
+        _AuthorTile(
+          name: 'pusyagirrrl',
+          role: 'about_role_pusyagirrrl'.tr(),
+          initial: 'P',
+          accentColor: context.cs.primary,
+          imageAsset: 'assets/pusyagirrrl.webp',
         ),
       ],
     );
@@ -406,26 +418,29 @@ class _VersionBadgeState extends ConsumerState<_VersionBadge> {
   @override
   Widget build(BuildContext context) {
     final cs = context.cs;
-    return MouseRegion(cursor: SystemMouseCursors.click, child: GestureDetector(
-      onTap: _handleTap,
-      behavior: HitTestBehavior.opaque,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-        decoration: BoxDecoration(
-          color: cs.primary.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Text(
-          'v$appVersion',
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            color: cs.primary,
-            letterSpacing: 0.3,
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        onTap: _handleTap,
+        behavior: HitTestBehavior.opaque,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+          decoration: BoxDecoration(
+            color: cs.primary.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Text(
+            'v$appVersion',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: cs.primary,
+              letterSpacing: 0.3,
+            ),
           ),
         ),
       ),
-    ));
+    );
   }
 }
 
@@ -446,38 +461,44 @@ class _LicenseSection extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              MouseRegion(cursor: SystemMouseCursors.click, child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => onLink('https://www.gnu.org/licenses/agpl-3.0.html'),
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: cs.primary.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        'AGPL-3.0',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: cs.primary,
-                          letterSpacing: 0.3,
+              MouseRegion(
+                cursor: SystemMouseCursors.click,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () =>
+                      onLink('https://www.gnu.org/licenses/agpl-3.0.html'),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: cs.primary.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'AGPL-3.0',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: cs.primary,
+                            letterSpacing: 0.3,
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 4),
-                      Icon(
-                        Icons.open_in_new_rounded,
-                        size: 13,
-                        color: cs.primary,
-                      ),
-                    ],
+                        const SizedBox(width: 4),
+                        Icon(
+                          Icons.open_in_new_rounded,
+                          size: 13,
+                          color: cs.primary,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              )),
+              ),
               const SizedBox(height: 10),
               Text(
                 'about_license_text'.tr(),
@@ -522,69 +543,74 @@ class _LinkTileState extends State<_LinkTile> {
   @override
   Widget build(BuildContext context) {
     final cs = context.cs;
-    return MouseRegion(cursor: SystemMouseCursors.click, child: GestureDetector(
-      onTapDown: (_) => setState(() => _pressed = true),
-      onTapUp: (_) {
-        setState(() => _pressed = false);
-        widget.onTap();
-      },
-      onTapCancel: () => setState(() => _pressed = false),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 120),
-        color: _pressed ? cs.primary.withValues(alpha: 0.08) : Colors.transparent,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-        child: Row(
-          children: [
-            Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                color: widget.brandColor.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(10),
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        onTapDown: (_) => setState(() => _pressed = true),
+        onTapUp: (_) {
+          setState(() => _pressed = false);
+          widget.onTap();
+        },
+        onTapCancel: () => setState(() => _pressed = false),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 120),
+          color: _pressed
+              ? cs.primary.withValues(alpha: 0.08)
+              : Colors.transparent,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+          child: Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: widget.brandColor.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                padding: const EdgeInsets.all(8),
+                child: SvgPicture.asset(
+                  widget.svgAsset,
+                  width: 22,
+                  height: 22,
+                  colorFilter: widget.useIconColor
+                      ? ColorFilter.mode(widget.brandColor, BlendMode.srcIn)
+                      : null,
+                ),
               ),
-              padding: const EdgeInsets.all(8),
-              child: SvgPicture.asset(
-                widget.svgAsset,
-                width: 22,
-                height: 22,
-                colorFilter: widget.useIconColor
-                    ? ColorFilter.mode(widget.brandColor, BlendMode.srcIn)
-                    : null,
-              ),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    widget.label,
-                    style: TextStyle(
-                      color: cs.onSurface,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      widget.label,
+                      style: TextStyle(
+                        color: cs.onSurface,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    widget.subtitle,
-                    style: TextStyle(
-                      color: cs.onSurfaceVariant.withValues(alpha: 0.7),
-                      fontSize: 12,
+                    const SizedBox(height: 2),
+                    Text(
+                      widget.subtitle,
+                      style: TextStyle(
+                        color: cs.onSurfaceVariant.withValues(alpha: 0.7),
+                        fontSize: 12,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-            Icon(
-              Icons.arrow_forward_ios_rounded,
-              size: 14,
-              color: cs.onSurfaceVariant.withValues(alpha: 0.35),
-            ),
-          ],
+              Icon(
+                Icons.arrow_forward_ios_rounded,
+                size: 14,
+                color: cs.onSurfaceVariant.withValues(alpha: 0.35),
+              ),
+            ],
+          ),
         ),
       ),
-    ));
+    );
   }
 }
 
@@ -618,10 +644,7 @@ class _AuthorTile extends StatelessWidget {
                   ? LinearGradient(
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
-                      colors: [
-                        accentColor,
-                        accentColor.withValues(alpha: 0.6),
-                      ],
+                      colors: [accentColor, accentColor.withValues(alpha: 0.6)],
                     )
                   : null,
               image: imageAsset != null
@@ -632,9 +655,7 @@ class _AuthorTile extends StatelessWidget {
                   : null,
               borderRadius: BorderRadius.circular(10),
               border: imageAsset != null
-                  ? Border.all(
-                      color: accentColor.withValues(alpha: 0.4),
-                    )
+                  ? Border.all(color: accentColor.withValues(alpha: 0.4))
                   : null,
             ),
             alignment: Alignment.center,

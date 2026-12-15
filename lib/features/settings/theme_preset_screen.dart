@@ -11,6 +11,7 @@ import '../../shared/theme/messenger_palette.dart';
 import '../../shared/theme/surface_colors.dart';
 import '../../shared/theme/theme_preset.dart';
 import '../../shared/theme/theme_provider.dart';
+import 'theme_library.dart';
 import 'widgets/palette_preview.dart';
 import '../../shared/widgets/glaze_scaffold.dart';
 import '../../shared/widgets/menu_group.dart';
@@ -62,6 +63,17 @@ class ThemePresetScreen extends ConsumerWidget {
               currentHex: currentHex,
               isMaterialYou: isMaterialYou,
               theme: theme,
+            ),
+            MenuGroup(
+              header: 'theme_presets'.tr(),
+              items: [
+                MenuItem(
+                  icon: Icons.folder_open_rounded,
+                  label: 'theme_tab_my'.tr(),
+                  value: activePreset.name,
+                  onTap: () => openThemeLibrary(context),
+                ),
+              ],
             ),
             _buildLayoutGroup(context, ref, activePreset),
           ],

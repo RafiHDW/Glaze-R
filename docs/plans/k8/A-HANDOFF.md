@@ -9,3 +9,7 @@ Foundation includes grouped More, shared destination and settings search, direct
 Verification commands and baseline caveats are recorded in VERIFICATION.md. Final analysis with CI flags returned the same 17 nonfatal findings as baseline. Focused tests passed, git diff --check passed. Full baseline has two Windows teardown locks. Physical Android, interactive Windows, integrated tests and CI remain pending. No pending foundation edits or B/C prerequisites.
 
 Next A action is theme organization (#903). Inspect folder sync and unknown-domain fallback before introducing the theme domain. Continue app settings, provider and onboarding workflows, diagnostics, glossary, credits (#915), shared requests and C's startup review hook. B owns remaining #902, C owns #913. Preserve all protected behavior in OWNERSHIP.md. No publishing or merging to main without authorization.
+
+## A checkpoint after ace90052
+
+Resumed k8-a on codex/k8-foundation. B 45ec4189 and C c747bbe8 report complete, clean. Origin main still fd735b52, PRs 1–45 merged. Adapted #903 to a saved library from Appearance and More search, without Studio or the upstream empty catalog. Import does not activate the theme. The folder adapter preserves raw domains. Added #915 credits and upstream portrait. Six foundation tests passed with previews at all three sizes including opening and searching My Themes. PNGs local only. Next finish settings, onboarding and utilities, review both branches and integrate locally. Device and integrated gates pending.

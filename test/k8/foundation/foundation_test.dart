@@ -138,6 +138,16 @@ void main() {
       );
       await pumpNavigation(tester);
       expect(c.read(themeProvider).activePreset.accentColor, '#FFB347');
+      await tester.ensureVisible(find.text('My Themes').first);
+      await pumpNavigation(tester);
+      await tester.tap(find.text('My Themes').first);
+      await pumpNavigation(tester);
+      await capture('themes-$tag');
+      await tester.tap(find.byTooltip('Search themes'));
+      await pumpNavigation(tester);
+      await tester.enterText(find.byType(TextField).last, '__missing_theme__');
+      await pumpNavigation(tester);
+      expect(find.text('search_no_results'.tr()), findsOneWidget);
       expect(tester.takeException(), isNull);
     }, variant: platform);
 
