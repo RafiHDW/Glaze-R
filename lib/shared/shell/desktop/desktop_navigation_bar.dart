@@ -60,8 +60,8 @@ class DesktopNavigationBar extends ConsumerWidget {
                 style: GlassSurfaceStyle.pill,
                 borderRadius: _radius,
                 onTap: back ? () => _goBack(context, config) : null,
-                child: SizedBox(
-                  height: 40,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 40),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 13),
                     child: Row(
@@ -99,8 +99,8 @@ class DesktopNavigationBar extends ConsumerWidget {
                     borderRadius: _radius,
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: SizedBox(
-                        height: 40,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 40),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
