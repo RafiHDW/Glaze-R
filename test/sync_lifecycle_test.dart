@@ -531,6 +531,7 @@ class InMemoryManifestProvider implements SyncManifestProvider {
   final Map<String, String> _storage = {};
 
   InMemoryManifestProvider({
+    SyncImageStore? imageStore,
     required SyncCharacterStore characterRepo,
     required SyncChatStore chatRepo,
     required SyncPersonaStore personaRepo,
@@ -547,6 +548,7 @@ class InMemoryManifestProvider implements SyncManifestProvider {
     SyncReconciliationStateStore? reconciliationStateStore,
     SyncPluginStore? pluginStore,
   }) : _builder = SyncManifestBuilder(
+         imageStore: imageStore,
          characterRepo: characterRepo,
          chatRepo: chatRepo,
          personaRepo: personaRepo,
@@ -662,6 +664,7 @@ class SyncWorld {
     sessionLorebookOverlays = sessionLorebookOverlayStore;
     _reconcilePulledSessions = reconcilePulledSessions;
     manifestProvider = InMemoryManifestProvider(
+      imageStore: images,
       characterRepo: characters,
       chatRepo: chats,
       personaRepo: personas,

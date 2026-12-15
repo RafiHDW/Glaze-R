@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import '../sync_models.dart';
 import 'sync_serialization.dart';
 
@@ -6,7 +8,7 @@ import 'sync_serialization.dart';
 /// A push uploads entry files first and the manifest last. If it stops in
 /// between, the files hold versions the manifest does not list, and a device
 /// that trusts the manifest would replace, delete or unlist them unseen. So a
-/// push first uploads this notice (one small file per device under
+/// push first uploads this notice (one small file per push under
 /// [folder]), then the files, then the manifest, and removes the notice last.
 ///
 /// Every device reads the notices left behind and checks each announced file
@@ -38,20 +40,27 @@ class SyncPublication {
 
   /// One file per push: a copied app data folder shares the device ID, and
   /// its notices must not replace each other.
-  static String pathFor(String deviceId, int createdAt) =>
-      '$folder/$deviceId-$createdAt.json';
+  static String pathFor(String deviceId, int createdAt) {
+    final random = Random.secure();
+    final nonce = List.generate(4, (_) => random.nextInt(1 << 30)).join('-');
+    return '$folder/$deviceId-$createdAt-$nonce.json';
+  }
 
   /// Fingerprint of a payload as uploaded. The uploaded JSON and the same
   /// file decoded give the same value.
   static String fingerprint(Map<String, dynamic> payload) =>
       SyncSerialization.computeSyncHash(payload).substring(0, 32);
 
-  Map<String, dynamic> toJson() => {
-    'version': version,
-    'deviceId': deviceId,
-    'createdAt': createdAt,
-    'changes': {for (final c in changes.entries) c.key: c.value.toJson()},
-  };
+  Map<String, dynamic> toJson() {
+    final encoded = {for (final c in changes.entries) c.key: c.value.toJson()};
+    return {
+      'version': version,
+      'deviceId': deviceId,
+      'createdAt': createdAt,
+      'changes': encoded,
+      'changesHash': SyncSerialization.computeSyncHash(encoded),
+    };
+  }
 
   /// Null for anything this build cannot read.
   static SyncPublication? tryParse(Object? json) {
@@ -61,14 +70,27 @@ class SyncPublication {
     final createdAt = json['createdAt'];
     if (json['version'] != version ||
         changes is! Map ||
+        changes.isEmpty ||
         deviceId is! String ||
-        createdAt is! int) {
+        deviceId.isEmpty ||
+        createdAt is! int ||
+        createdAt <= 0) {
+      return null;
+    }
+    // Earlier notices have no checksum. New ones also detect partial loss
+    // of entries or a damaged fingerprint that still looks like a hash.
+    if (json.containsKey('changesHash') &&
+        json['changesHash'] != SyncSerialization.computeSyncHash(changes)) {
       return null;
     }
     final parsed = <String, SyncPublicationChange>{};
     for (final e in changes.entries) {
       final change = SyncPublicationChange.tryParse(e.value);
-      if (e.key is! String || change == null) return null;
+      if (change == null ||
+          e.key != change.entry.key ||
+          change.entry.path != cloudPath(change.entry.type, change.entry.id)) {
+        return null;
+      }
       parsed[e.key as String] = change;
     }
     return SyncPublication(
@@ -85,11 +107,18 @@ class SyncPublicationChange {
   final SyncManifestEntry entry;
   final String? fingerprint;
 
-  const SyncPublicationChange(this.entry, this.fingerprint);
+  final bool? apiKeysIncluded;
+
+  const SyncPublicationChange(
+    this.entry,
+    this.fingerprint, {
+    this.apiKeysIncluded,
+  });
 
   Map<String, dynamic> toJson() => {
     'entry': entry.toJson(),
     'fingerprint': ?fingerprint,
+    'apiKeysIncluded': ?apiKeysIncluded,
   };
 
   static SyncPublicationChange? tryParse(Object? json) {
@@ -102,7 +131,18 @@ class SyncPublicationChange {
     try {
       final parsed = SyncManifestEntry.fromJson(entry.cast<String, dynamic>());
       if (parsed.deleted != (fingerprint == null)) return null;
-      return SyncPublicationChange(parsed, fingerprint as String?);
+      if (fingerprint is String &&
+          !RegExp(r'^[a-f0-9]{32}$').hasMatch(fingerprint)) {
+        return null;
+      }
+      if (!parsed.deleted && !RegExp(r'^[a-f0-9]{64}$').hasMatch(parsed.hash)) {
+        return null;
+      }
+      return SyncPublicationChange(
+        parsed,
+        fingerprint as String?,
+        apiKeysIncluded: json['apiKeysIncluded'] as bool?,
+      );
     } on Object {
       return null;
     }
@@ -118,7 +158,7 @@ class SyncPublicationView {
   final Map<String, SyncPublication> notices;
 
   /// Entries taken from a notice instead of the listed manifest, with the
-  /// device whose push wrote them.
+  /// exact notice path, even when two devices share an ID and clock.
   final Map<String, String> promotedBy;
 
   /// False when the notices could not be listed: [manifest] is the listed
@@ -143,14 +183,16 @@ class SyncPublicationView {
   static Future<SyncPublicationView> reconcile(
     SyncManifest? listed,
     Map<String, SyncPublication> notices,
-    Future<String?> Function(String path) fileFingerprint,
-  ) async {
+    Future<String?> Function(String path) fileFingerprint, {
+    ({bool hasKeys, String hash}) Function()? apiPayload,
+  }) async {
     if (notices.isEmpty) return SyncPublicationView(listed, const {});
     final entries = <String, SyncManifestEntry>{...?listed?.entries};
     final ordered = notices.entries.toList()
       ..sort((a, b) => a.value.createdAt.compareTo(b.value.createdAt));
     final fingerprints = <String, String?>{};
     final promotedBy = <String, String>{};
+    var apiKeysIncluded = listed?.apiKeysIncluded ?? false;
     Future<String?> fingerprintAt(String path) async =>
         fingerprints.containsKey(path)
         ? fingerprints[path]
@@ -161,10 +203,23 @@ class SyncPublicationView {
         final change = c.value;
         final actual = await fingerprintAt(change.entry.path);
         if (change.entry.deleted) {
-          if (actual == null) entries.remove(c.key);
+          if (actual == null) {
+            entries.remove(c.key);
+            if (change.entry.type == 'api_presets') apiKeysIncluded = false;
+          }
         } else if (actual == change.fingerprint) {
           entries[c.key] = change.entry;
-          promotedBy[c.key] = n.value.deviceId;
+          promotedBy[c.key] = n.key;
+          if (change.entry.type == 'api_presets') {
+            // Older notices lack the mode and can carry an accepted hash
+            // for the stripped copy. Use only the verified file's metadata.
+            final payload = apiPayload?.call();
+            apiKeysIncluded =
+                payload?.hasKeys == true || change.apiKeysIncluded == true;
+            if (payload != null) {
+              entries[c.key] = change.entry.copyWith(hash: payload.hash);
+            }
+          }
         }
       }
     }
@@ -172,6 +227,7 @@ class SyncPublicationView {
         ? null
         : (listed ?? const SyncManifest(deviceId: '', createdAt: 0)).copyWith(
             entries: entries,
+            apiKeysIncluded: apiKeysIncluded,
           );
     return SyncPublicationView(manifest, notices, promotedBy);
   }

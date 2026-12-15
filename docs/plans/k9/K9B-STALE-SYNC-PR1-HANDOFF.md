@@ -1,19 +1,20 @@
 # K9B · Stale-sync PR-1 (stale-push guard, three-way decisions) — handoff
 
-15 December 2026. Synchronization and data integrity (Claude). For Codex
-independent review before publication.
+Updated 16 December 2026. **Read § 12 for current recovery behavior and
+local verification.** Sections 10 and 11 record earlier review rounds.
+Publication remains separate from this local work.
 
 | | |
 | --- | --- |
 | Worktree | `C:\Users\rathore\.codex\worktrees\k9b-stale-push\Glaze-R` |
 | Branch | `codex/k9b-stale-push-guard` (local only, not pushed, no PR) |
 | Base | `origin/main` = `1b79d6be3cb23c068ea37fe18a2446440e2f5d2d` (fetched and verified before editing; main had not moved) |
-| Commits | `b9a5c8cf` (PR-1), `a423bc07` (review round 1, § 10), and a third commit with review round 2 (§ 11); exact SHA in the review note (`git log --oneline -4`) |
+| Commits | `b9a5c8cf` (PR-1), `a423bc07` (review round 1, § 10), `acfe4d06` (§ 11), and the local recovery correction (§ 12, see `git log --oneline -4`) |
 | Source | investigation `codex/k9b-stale-sync` @ `f582234a` (read, ported selectively, not merged); merged PR #47 handoff `docs/plans/k9/K9B-P1-1-HANDOFF.md` |
 
 Not in this change: PR-2 (durable deletion tombstones), PR-3 (item-level
-merge of collection singletons), `pureBlack`, cloud format changes, schema
-changes, new dependencies, UI redesign.
+merge of collection singletons), `pureBlack`, changes to the main manifest
+format, schema changes, new dependencies, UI redesign.
 
 ## 1 · What was wrong (verified on the base)
 
@@ -304,7 +305,7 @@ PR-3, item-level merge (base snapshot per collection):
 ## 9 · Restart for Codex review
 
 1. `git -C C:\Users\rathore\.codex\worktrees\k9b-stale-push\Glaze-R log --oneline -4`
-   (three commits on `1b79d6be`: PR-1, review round 1, review round 2).
+   (four local commits on `1b79d6be` through review round 3).
 2. Generated files exist in the worktree; if regenerating:
    `dart run build_runner build --delete-conflicting-outputs`, then
    `dart run easy_localization:generate -S assets/translations -s en.json -f keys -o locale_keys.g.dart`.
@@ -313,7 +314,7 @@ PR-3, item-level merge (base snapshot per collection):
    `pushEntities` and the two pull loops, `_finalizePull`,
    `resolveConflict`, then `folder_sync_scope.dart` and the scope helpers at
    the end of the engine.
-4. Run `test/k9/stale_sync_pr1_test.dart` (groups 10–13 are the review
+4. Run `test/k9/stale_sync_pr1_test.dart` (groups 10–14 are the review
    blockers), then the focused list in § 11.
 5. Points worth a second opinion: the upgrade guard (§ 2), the folder scope
    memo instead of a manifest field, deletion kept when the cloud copy was
@@ -659,3 +660,81 @@ and the files were restored and checked with `cmp`.
 **Not run:** the migration suite, the WebView suite, real devices, real
 cloud providers (listing and "not found" behaviour of Google Drive and
 Dropbox is assumed from the adapters' existing use), CI.
+
+## 12 · Review round 3 on `acfe4d06`
+
+All four independent probes failed again on the unmodified engine in this
+worktree. The original tests used a shared fake cloud and separate device
+preferences. Group 14 in `test/k9/stale_sync_pr1_test.dart` keeps those
+cases and extends them. This section supersedes the corresponding rules
+in § 11.
+
+### What changed
+
+1. **Retry ownership.** Each notice path includes the device ID, time and a
+   random suffix. The device saves outstanding paths in preferences before
+   uploading. Reconciliation records the matching path for each entry.
+   Both push and pull adopt only entries from those exact paths for this
+   device. This works before the first local manifest and across multiple
+   failed pushes. Cleanup removes those paths after publication. The
+   one-hour rule for other devices still applies. A timestamp left by the
+   earlier build alone cannot establish ownership, so a later edit may
+   require a conflict choice on upgrade.
+2. **Unreadable cloud state.** A listed notice that disappears, cannot be
+   read, fails validation or uses an unsupported version stops both push
+   and pull. The same applies to unreadable announced JSON. A confirmed
+   missing entry file still participates in deletion recovery. A failed
+   folder listing allows only a no-op push, which writes no manifest.
+   New notices include a checksum of the changes. Older notices without
+   it still receive structural validation. The checksum detects accidental
+   corruption and provides no authentication.
+3. **API presets.** Notices record the inclusion switch for the upload.
+   Recovery checks the file fingerprint, recomputes the manifest hash
+   from the items and detects nonempty API or embedding keys even for
+   older notices. Only a completed upload replaces the recovered flag.
+   The notice contains hashes and metadata. Recovery errors omit provider
+   text and JSON fragments that could contain credentials.
+4. **Payload changes.** The engine checks the planned hash against the
+   local payload using the existing type-specific normalization. Repairs
+   and explicit API-key mode overrides publish the actual payload hash.
+   Chat uploads cost one additional batched metadata read per push with
+   chats. Missing or changed data at announcement or upload keeps the
+   previous cloud entry and local base, including absence. Skipped tasks
+   do not increase the upload count. The persona avatar fixture now
+   supplies the same image store to the builder and engine as production.
+
+### Recovery and limits
+
+Retry on an updated build with a working connection. If a notice or file
+remains unreadable, back up the cloud folder and restore the damaged file
+from provider history where available. Preserve pending notices until the
+unpublished files have been recovered. A valid retry resumes automatically.
+A provider without recoverable history may require manual reconciliation.
+
+The older-client, concurrent-writer and binary-asset limits in § 11 remain.
+PR-2 still owns durable deletions and PR-3 still owns collection union.
+No real provider, device, migration, WebView JavaScript suite or CI run
+was used for this correction.
+
+### Local verification
+
+Group 14 exercises copied IDs, repeated interrupted writes, an interrupted
+first push, both conflict choices, a newer edit during resolution, damaged
+and unsupported notices, failed downloads, recovery after repair, both API
+modes and skipped uploads, legacy embedding keys, disappearing characters
+and changes between planning and announcement. Publication unit tests also
+cover same-millisecond paths and loss of one change from a valid notice.
+
+| Check | Result |
+| --- | --- |
+| Original round-3 probes on `acfe4d06` | 4 failed out of 4, matching the independent log |
+| `flutter test --no-pub test/k9/stale_sync_pr1_test.dart test/cloud_sync/sync_publication_test.dart` | 100 passed, 3 skipped |
+| Focused list from § 10, including temporary copies of the 17 theme-folder and 14 stale-sync review probes | 491 passed, 3 skipped in 44 seconds. All seven temporary test files removed after the run |
+| `flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings` | Exit 0, 16 existing findings outside changed files |
+| `flutter test --no-pub --exclude-tags db-migration -r expanded` | 5,462 passed, 97 skipped in 3 minutes 26 seconds, permanent tests only |
+| `git diff --check` | Clean |
+
+The formatter reports the same two pre-existing hunks in
+`test/sync_lifecycle_test.dart` as on `acfe4d06`. Both are outside the
+fixture changes and were left alone. The existing `pubspec.lock` drift
+remains unstaged.

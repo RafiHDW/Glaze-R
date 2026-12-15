@@ -32,7 +32,7 @@ void main() {
         'n': notice('A', 1, {x1.key: SyncPublicationChange(x1, 'f1')}),
       }, (_) async => 'f1');
       expect(view.manifest!.entries[x0.key]!.hash, 'h1');
-      expect(view.promotedBy, {x0.key: 'A'});
+      expect(view.promotedBy, {x0.key: 'n'});
     },
   );
 
@@ -73,17 +73,27 @@ void main() {
       'a': notice('A', 1, {x1.key: SyncPublicationChange(x1, 'f1')}),
     }, (_) async => 'f2');
     expect(view.manifest!.entries[x0.key]!.hash, 'h2');
-    expect(view.promotedBy, {x0.key: 'B'});
+    expect(view.promotedBy, {x0.key: 'b'});
+  });
+
+  test('copied IDs have distinct paths even at the same millisecond', () {
+    expect(
+      SyncPublication.pathFor('A', 1),
+      isNot(SyncPublication.pathFor('A', 1)),
+    );
   });
 
   test('notices round-trip; damaged or newer ones read as null', () {
     final n = notice('A', 5, {
-      x1.key: SyncPublicationChange(x1, 'f1'),
+      x1.key: SyncPublicationChange(x1.copyWith(hash: 'a' * 64), 'b' * 32),
       'character:Z': SyncPublicationChange(e('Z', '', deleted: true), null),
     });
+    final damaged = n.toJson();
+    (damaged['changes'] as Map).remove('character:Z');
+    expect(SyncPublication.tryParse(damaged), isNull);
     final back = SyncPublication.tryParse(n.toJson())!;
     expect(back.deviceId, 'A');
-    expect(back.changes[x1.key]!.fingerprint, 'f1');
+    expect(back.changes[x1.key]!.fingerprint, 'b' * 32);
     expect(back.changes['character:Z']!.entry.deleted, isTrue);
     expect(SyncPublication.tryParse({...n.toJson(), 'version': 2}), isNull);
     expect(SyncPublication.tryParse('x'), isNull);

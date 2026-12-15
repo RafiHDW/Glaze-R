@@ -13,6 +13,7 @@ library;
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:glaze_flutter/features/cloud_sync/services/sync_engine.dart';
 import 'package:glaze_flutter/features/cloud_sync/services/sync_serialization.dart';
 import 'package:glaze_flutter/features/cloud_sync/sync_models.dart';
 
@@ -1268,6 +1269,346 @@ void main() {
         expect(a.characterIds, isEmpty);
       },
       skip: 'PR-2: durable deletion tombstones',
+    );
+  });
+
+  group('14 · interrupted publication recovery', () {
+    String pending(SharedFakeCloud c) =>
+        c.files.keys.singleWhere((k) => k.startsWith('$cloudBase/pending/'));
+    void checkApiHash(SharedFakeCloud c) {
+      expect(
+        c.manifest!.entries[entryKey('api_presets', 'api_presets')]!.hash,
+        SyncSerialization.computeSyncHash(
+          c.read('api_presets', 'api_presets')!['items'],
+        ),
+      );
+    }
+
+    Future<void> interrupt(
+      Device d,
+      SharedFakeCloud c, {
+      bool apiKeys = false,
+    }) async {
+      c.uploadFailures.add(cloudPath('manifest', 'manifest'));
+      await expectLater(d.push(includeApiKeys: apiKeys), throwsA(anything));
+      c.uploadFailures.clear();
+    }
+
+    test(
+      'first push interrupted before any local manifest accepts later edits',
+      () async {
+        final c = SharedFakeCloud();
+        final a = Device('A', c);
+        a.lorebooks.data['LA'] = lorebook('LA');
+        await interrupt(a, c);
+        a.lorebooks.data['LB'] = lorebook('LB');
+        expect((await a.push()).needsPull, 0);
+        expect(c.singletonIds('lorebooks'), ['LA', 'LB']);
+        expect(await a.pull(), isEmpty);
+      },
+    );
+
+    test('older notices recover embedding keys without a mode field', () async {
+      final c = SharedFakeCloud();
+      final a = await seededDevice(c);
+      final b = await syncedPeer('B', c);
+      a.apiConfigs.data['P2'] = api(
+        'P2',
+      ).copyWith(embeddingApiKey: 'private-data');
+      await interrupt(a, c, apiKeys: true);
+      final path = pending(c);
+      final notice = jsonDecode(c.files[path]!) as Map;
+      expect(c.files[path], isNot(contains('private-data')));
+      (notice['changes'][entryKey('api_presets', 'api_presets')] as Map).remove(
+        'apiKeysIncluded',
+      );
+      notice.remove('changesHash');
+      notice['changes'][entryKey(
+            'api_presets',
+            'api_presets',
+          )]['entry']['hash'] =
+          'a' * 64;
+      c.files[path] = jsonEncode(notice);
+      await b.push();
+      expect(c.manifest!.apiKeysIncluded, isTrue);
+      checkApiHash(c);
+    });
+
+    test(
+      'a local conflict choice cannot replace a later interrupted edit',
+      () async {
+        final c = SharedFakeCloud();
+        final a = await seededDevice(c);
+        final b = await syncedPeer('B', c);
+        a.lorebooks.data['LA'] = lorebook('LA');
+        await a.push();
+        b.lorebooks.data['LB'] = lorebook('LB');
+        expect(keys(await b.pull()), [entryKey('lorebooks', 'lorebooks')]);
+        a.lorebooks.data['LA2'] = lorebook('LA2');
+        await interrupt(a, c);
+        await b.resolveAll('local');
+        expect(c.singletonIds('lorebooks'), contains('LA2'));
+        expect(keys(await b.pull()), [entryKey('lorebooks', 'lorebooks')]);
+        await b.resolveAll('cloud');
+        expect(b.lorebookIds, contains('LA2'));
+        expect(await b.fullSync(), isEmpty);
+      },
+    );
+
+    test('two interrupted pushes from copied IDs', () async {
+      final c = SharedFakeCloud();
+      final a = await seededDevice(c);
+      final b = Device('B', c)
+        ..prefs['gz_sync_device_id'] = a.prefs['gz_sync_device_id']!;
+      expect(await b.pull(), isEmpty);
+      a.lorebooks.data['LA'] = lorebook('LA');
+      await interrupt(a, c);
+      b.characters.data['Y'] = character('Y', updatedAt: nowMs());
+      await interrupt(b, c);
+      expect(
+        c.files.keys.where((k) => k.startsWith('$cloudBase/pending/')),
+        hasLength(2),
+      );
+      expect(c.singletonIds('lorebooks'), contains('LA'));
+      await b.push();
+      expect(c.singletonIds('lorebooks'), contains('LA'));
+    });
+    test('API key flag after recovery', () async {
+      final c = SharedFakeCloud();
+      final a = await seededDevice(c);
+      final b = await syncedPeer('B', c);
+      a.prefs[SyncSerialization.includeApiKeysPrefKey] = true;
+      a.apiConfigs.data['P2'] = api('P2').copyWith(apiKey: 'test-key');
+      await interrupt(a, c, apiKeys: true);
+      expect(c.files[pending(c)], isNot(contains('test-key')));
+      expect(
+        c.read('api_presets', 'api_presets').toString(),
+        contains('test-key'),
+      );
+      await b.push();
+      expect(
+        c.read('api_presets', 'api_presets').toString(),
+        contains('test-key'),
+      );
+      expect(c.manifest!.apiKeysIncluded, isTrue);
+      checkApiHash(c);
+    });
+    test('broken notice', () async {
+      final c = SharedFakeCloud();
+      final a = await seededDevice(c);
+      final b = await syncedPeer('B', c);
+      a.lorebooks.data['LA'] = lorebook('LA');
+      await interrupt(a, c);
+      final path = c.files.keys.singleWhere(
+        (k) => k.startsWith('$cloudBase/pending/'),
+      );
+      final original = c.files[path]!;
+      b.lorebooks.data['LB'] = lorebook('LB');
+      for (final invalid in [
+        '{',
+        jsonEncode({...jsonDecode(original) as Map, 'version': 900}),
+        jsonEncode({
+          ...jsonDecode(original) as Map,
+          'changes': <String, dynamic>{},
+        }),
+        original.replaceFirst('"fingerprint":"', '"fingerprint":"bad'),
+      ]) {
+        c.files[path] = invalid;
+        final snapshot = Map.of(c.files);
+        await expectLater(
+          b.push(),
+          throwsA(isA<SyncPublicationUnknownException>()),
+        );
+        await expectLater(
+          b.pull(),
+          throwsA(isA<SyncPublicationUnknownException>()),
+        );
+        expect(c.files, snapshot);
+        expect(b.lorebookIds, contains('LB'));
+      }
+      c.files[path] = original;
+      expect(keys(await b.pull()), [entryKey('lorebooks', 'lorebooks')]);
+      await b.resolveEach('cloud');
+      expect(await b.fullSync(), isEmpty);
+      expect(c.singletonIds('lorebooks'), contains('LA'));
+    });
+    test('local disappears after announcement', () async {
+      final c = SharedFakeCloud();
+      final a = await seededDevice(c);
+      a.characters.data['Z'] = character('Z', updatedAt: nowMs());
+      c.afterUpload = (p) {
+        if (p.startsWith('$cloudBase/pending/')) a.characters.data.remove('Z');
+      };
+      await a.push();
+      expect(c.read('character', 'Z'), isNull);
+      expect(
+        c.manifest!.entries.containsKey(entryKey('character', 'Z')),
+        isFalse,
+      );
+    });
+
+    test(
+      'copied ID pull keeps a conflict while retrying consecutive local failures',
+      () async {
+        final c = SharedFakeCloud();
+        final a = await seededDevice(c);
+        final b = Device('B', c)
+          ..prefs['gz_sync_device_id'] = a.prefs['gz_sync_device_id']!;
+        await b.pull();
+        a.lorebooks.data['LA'] = lorebook('LA');
+        await interrupt(a, c);
+        final foreign = pending(c);
+        b.characters.data['Y'] = character('Y');
+        await interrupt(b, c);
+        b.presets.data['R2'] = preset('R2');
+        await interrupt(b, c);
+        b.characters.data['Y'] = character('Y', name: 'later');
+        b.lorebooks.data['LB'] = lorebook('LB');
+        expect(keys(await b.pull()), [entryKey('lorebooks', 'lorebooks')]);
+        await b.resolveAll('local');
+        expect(c.read('character', 'Y')!['name'], 'later');
+        expect(c.singletonIds('lorebooks'), contains('LB'));
+        expect(pending(c), foreign);
+        expect(await b.fullSync(), isEmpty);
+        expect(keys(await a.pull()), [entryKey('lorebooks', 'lorebooks')]);
+      },
+    );
+
+    test(
+      'unreadable notice or payload stops both directions without leaking errors',
+      () async {
+        final c = SharedFakeCloud();
+        final a = await seededDevice(c);
+        final b = await syncedPeer('B', c);
+        a.lorebooks.data['LA'] = lorebook('LA');
+        await interrupt(a, c);
+        for (final path in [pending(c), cloudPath('lorebooks', 'lorebooks')]) {
+          c.downloadFailures.add(path);
+          final safe = throwsA(
+            isA<SyncPublicationUnknownException>().having(
+              (e) => e.toString(),
+              'safe retry instructions',
+              allOf(contains('Retry'), isNot(contains('private-data'))),
+            ),
+          );
+          await expectLater(b.pull(), safe);
+          await expectLater(b.push(), safe);
+          c.downloadFailures.clear();
+        }
+        expect(await b.fullSync(), isEmpty);
+        expect(b.lorebookIds, contains('LA'));
+      },
+    );
+
+    test(
+      'interrupted stripped upload clears the old flag and recovers the actual hash',
+      () async {
+        final c = SharedFakeCloud();
+        final a = await seededDevice(c);
+        a.apiConfigs.data['P1'] = api(
+          'P1',
+        ).copyWith(embeddingApiKey: 'private-data');
+        await a.push(includeApiKeys: true);
+        checkApiHash(c);
+        expect(c.manifest!.apiKeysIncluded, isTrue);
+        final b = await syncedPeer('B', c);
+        a.apiConfigs.data['P2'] = api('P2');
+        await interrupt(a, c);
+        await b.push();
+        expect(c.manifest!.apiKeysIncluded, isFalse);
+        expect(
+          c.read('api_presets', 'api_presets').toString(),
+          isNot(contains('private-data')),
+        );
+        checkApiHash(c);
+      },
+    );
+
+    for (final include in [true, false]) {
+      test(
+        'skipped API upload preserves previous flag and hash when requested mode is $include',
+        () async {
+          final c = SharedFakeCloud();
+          final a = await seededDevice(c);
+          a.apiConfigs.data['P1'] = api('P1').copyWith(apiKey: 'private-data');
+          a.prefs[SyncSerialization.includeApiKeysPrefKey] = !include;
+          await a.push(includeApiKeys: !include);
+          final before = c.files[cloudPath('api_presets', 'api_presets')];
+          a.prefs[SyncSerialization.includeApiKeysPrefKey] = include;
+          a.apiConfigs.data['P2'] = api('P2');
+          c.afterUpload = (path) {
+            if (path.startsWith('$cloudBase/pending/')) {
+              expect(c.files[path], isNot(contains('private-data')));
+              a.apiConfigs.data['P3'] = api('P3');
+            }
+          };
+          await a.push(includeApiKeys: include);
+          expect(c.manifest!.apiKeysIncluded, !include);
+          expect(c.files[cloudPath('api_presets', 'api_presets')], before);
+          checkApiHash(c);
+          c.afterUpload = null;
+          await a.push(includeApiKeys: include);
+          expect(c.manifest!.apiKeysIncluded, include);
+          checkApiHash(c);
+        },
+      );
+    }
+
+    for (final before in [true, false]) {
+      test(
+        'existing character disappears ${before ? "before" : "after"} notice and retains old base',
+        () async {
+          final c = SharedFakeCloud();
+          final a = await seededDevice(c);
+          final key = entryKey('character', 'X');
+          final original = c.manifest!.entries[key]!.hash;
+          a.characters.data['X'] = character('X', name: 'edit');
+          if (before) {
+            c.beforeList = (path) {
+              if (path != '$cloudBase/pending') a.characters.data.remove('X');
+            };
+          } else {
+            c.afterUpload = (path) {
+              if (path.startsWith('$cloudBase/pending/')) {
+                a.characters.data.remove('X');
+              }
+            };
+          }
+          expect((await a.push()).uploaded, 0);
+          expect(c.read('character', 'X')!['name'], 'X');
+          expect(c.manifest!.entries[key]!.hash, original);
+          c.beforeList = null;
+          c.afterUpload = null;
+          a.characters.data['X'] = character('X', name: 'retry');
+          await a.push();
+          expect(c.read('character', 'X')!['name'], 'retry');
+          expect((await a.push()).uploaded, 0);
+        },
+      );
+    }
+    test(
+      'change between planning and notice never publishes a stale hash',
+      () async {
+        final c = SharedFakeCloud();
+        final a = await seededDevice(c);
+        a.lorebooks.data['LA'] = lorebook('LA');
+        c.beforeList = (path) {
+          if (path != '$cloudBase/pending') {
+            a.lorebooks.data['LB'] = lorebook('LB');
+          }
+        };
+        await a.push();
+        expect(c.singletonIds('lorebooks'), ['L1', 'L2']);
+        c.beforeList = null;
+        await a.push();
+        expect(
+          c.manifest!.entries[entryKey('lorebooks', 'lorebooks')]!.hash,
+          SyncSerialization.computeSyncHash(
+            c.read('lorebooks', 'lorebooks')!['items'],
+          ),
+        );
+        expect(c.singletonIds('lorebooks'), containsAll(['LA', 'LB']));
+      },
     );
   });
 }
