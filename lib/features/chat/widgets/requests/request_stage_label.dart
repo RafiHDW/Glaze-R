@@ -3,27 +3,6 @@ import 'package:flutter/material.dart';
 
 import '../../state/request_timeline.dart';
 
-/// Colour per stage family, picked per brightness so the timeline reads the
-/// same on a light preset as on a dark one.
-Color requestFamilyColor(BuildContext context, RequestStageFamily family) {
-  final dark = Theme.of(context).brightness == Brightness.dark;
-  Color pick(int onDark, int onLight) => Color(dark ? onDark : onLight);
-  return switch (family) {
-    RequestStageFamily.main => pick(0xFFC42A4A, 0xFF3F5C96),
-    RequestStageFamily.agent => pick(0xFFC084FC, 0xFF7C3AED),
-    RequestStageFamily.cleaner => pick(0xFF4ADE80, 0xFF16A34A),
-    RequestStageFamily.ledger => pick(0xFF22D3EE, 0xFF0E7490),
-    RequestStageFamily.memory => pick(0xFF60A5FA, 0xFF2563EB),
-    RequestStageFamily.extBlock => pick(0xFFFBBF24, 0xFFB45309),
-    RequestStageFamily.card => pick(0xFFF472B6, 0xFFBE185D),
-    RequestStageFamily.summary => pick(0xFF94A3B8, 0xFF64748B),
-    RequestStageFamily.embedding => pick(0xFF2DD4BF, 0xFF0F766E),
-    RequestStageFamily.image => pick(0xFFFB7185, 0xFFBE123C),
-    RequestStageFamily.plugin => pick(0xFFA3E635, 0xFF4D7C0F),
-    RequestStageFamily.other => pick(0xFFA9AAAB, 0xFF6B6C6E),
-  };
-}
-
 String requestFamilyLabel(RequestStageFamily family) => switch (family) {
   RequestStageFamily.main => 'requests_stage_main'.tr(),
   RequestStageFamily.agent => 'requests_stage_agents'.tr(),
@@ -62,6 +41,17 @@ String requestStepLabel({String? stage, String? agentId}) {
   if (stage == null || stage.isEmpty) return 'requests_stage_unknown'.tr();
   final dot = stage.indexOf('.');
   return dot < 0 || dot == stage.length - 1 ? stage : stage.substring(dot + 1);
+}
+
+/// What a request is called wherever it is shown: its family, and its step
+/// when the family does more than one thing.
+String requestTitle({String? stage, String? agentId}) {
+  final family = requestFamilyLabel(requestStageFamily(stage));
+  final hasStep =
+      (agentId != null && agentId.isNotEmpty) || (stage ?? '').contains('.');
+  return hasStep
+      ? '$family · ${requestStepLabel(stage: stage, agentId: agentId)}'
+      : family;
 }
 
 /// Time of a request, with the date in front when it was not today — the

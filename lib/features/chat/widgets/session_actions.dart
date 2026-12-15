@@ -23,7 +23,7 @@ void showSessionActions(
 ) {
   GlazeBottomSheet.show<String>(
     context,
-    title: 'Session',
+    title: sessionTitle(session),
     items: [
       BottomSheetItem(
         icon: Icons.upload_file,
@@ -68,9 +68,9 @@ void _showRenameDialog(
 ) {
   GlazeBottomSheet.show<void>(
     context,
-    title: 'Rename Session',
+    title: 'action_rename'.tr(),
     input: BottomSheetInput(
-      placeholder: 'Session name',
+      placeholder: 'session_name_hint'.tr(),
       value: sessionTitle(session),
       confirmLabel: 'action_rename'.tr(),
       onConfirm: (val) {

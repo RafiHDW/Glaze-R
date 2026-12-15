@@ -13,8 +13,7 @@ import '../providers/prompt_build_providers.dart';
 import '../../../core/models/api_config.dart';
 import '../../../features/settings/api_list_provider.dart';
 import '../../../shared/theme/app_colors.dart';
-import '../../../shared/widgets/sheet_view.dart';
-import '../../../shared/widgets/glass_surface.dart';
+import '../../../shared/widgets/glaze_action_button.dart';
 import '../../settings/api_settings_screen.dart';
 import '../../settings/tokenizer_labels.dart';
 import '../../settings/tokenizer_provider.dart';
@@ -22,20 +21,13 @@ import '../../../core/llm/tokenizer.dart';
 import '../chat_provider.dart';
 import '../state/cached_token_breakdown.dart';
 import 'requests/inspector_insets.dart';
+import 'memory/memory_books_controls.dart';
 import 'tokenizer_widgets.dart';
 
 class TokenizerSheet extends ConsumerStatefulWidget {
   final String charId;
 
-  /// When true, render only the body content (no SheetView chrome) for
-  /// embedding inside the Prompt Inspector's tabbed shell.
-  final bool embedded;
-
-  const TokenizerSheet({
-    super.key,
-    required this.charId,
-    this.embedded = false,
-  });
+  const TokenizerSheet({super.key, required this.charId});
 
   @override
   ConsumerState<TokenizerSheet> createState() => _TokenizerSheetState();
@@ -49,13 +41,6 @@ class _TokenizerSheetState extends ConsumerState<TokenizerSheet> {
   /// Something changed while a count was running; count again when it ends,
   /// so the last change is never the one left out.
   bool _recountPending = false;
-
-  /// Slider positions while the sheet is open, null until the user drags one.
-  ///
-  /// The stored setting is the value until then. Reading it once in
-  /// `initState` instead froze whatever was loaded at that moment — the
-  /// defaults, when the sheet opened before settings arrived — and the next
-  /// save wrote those defaults back over the stored ones.
 
   @override
   void initState() {
@@ -189,72 +174,23 @@ class _TokenizerSheetState extends ConsumerState<TokenizerSheet> {
       if (prev != null && prev != next) _recount();
     });
 
-    final contextSize = _contextSize ?? 4096;
     final bd = _breakdown;
-    final used = bd?.totalTokens ?? 0;
-    final remaining = bd?.remaining ?? (contextSize - used);
-    final usedPercent = contextSize > 0 ? (used / contextSize * 100) : 0.0;
-    final historyFill = bd?.historyFillPercent ?? 0.0;
-
     // A recount keeps the previous numbers on screen; the spinner is only for
     // when there is nothing to show yet.
-    final body = _loading && bd == null
-        ? const Center(child: GlazeSpinner())
-        : bd == null
-        ? Center(
-            child: Text(
-              'label_no_data'.tr(),
-              style: TextStyle(color: context.cs.onSurfaceVariant),
-            ),
-          )
-        : _buildMainView(
-            bd,
-            contextSize,
-            used,
-            remaining,
-            usedPercent,
-            historyFill,
-          );
-
-    if (widget.embedded) {
-      // The Prompt Inspector injects the floating-header height as the body's
-      // top inset. Offset the whole embedded column (toolbar included) by it,
-      // then strip the inset from descendants so the scroll body — which also
-      // reads padding.top — doesn't add the gap a second time.
-      return Padding(
-        padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
-        child: MediaQuery.removePadding(
-          context: context,
-          removeTop: true,
-          child: body,
-        ),
+    if (bd == null) {
+      return Center(
+        child: _loading
+            ? const GlazeSpinner()
+            : Text(
+                'label_no_data'.tr(),
+                style: TextStyle(color: context.cs.onSurfaceVariant),
+              ),
       );
     }
-
-    return SheetView(
-      title: 'tab_context'.tr(),
-      showBack: true,
-      fitContent: true,
-      onBack: () => Navigator.of(context).maybePop(),
-      actions: [
-        SheetViewAction(
-          icon: const Icon(Icons.refresh, size: 20),
-          tooltip: 'action_recalculate'.tr(),
-          onPressed: _loading ? () {} : _calculate,
-        ),
-      ],
-      body: body,
-    );
+    return _buildMainView(bd, _contextSize ?? 4096);
   }
 
-  Widget _buildMainView(
-    TokenBreakdown bd,
-    int contextSize,
-    int used,
-    int remaining,
-    double usedPercent,
-    double historyFill,
-  ) {
+  Widget _buildMainView(TokenBreakdown bd, int contextSize) {
     final messages =
         ref.watch(chatProvider(widget.charId)).value?.messages ??
         const <ChatMessage>[];
@@ -270,140 +206,71 @@ class _TokenizerSheetState extends ConsumerState<TokenizerSheet> {
         ? -1
         : visibleMessages.indexWhere((m) => m.id == anchorId);
 
-    return Builder(
-      builder: (context) => ListView(
-        shrinkWrap: true,
-        padding: withInspectorBottomInset(
-          context,
-          const EdgeInsets.all(
-            16,
-          ).copyWith(top: 16 + MediaQuery.paddingOf(context).top),
+    void openSettings() => unawaited(
+      showApiSettingsSheet(context, focusSection: ApiSettingsSection.context),
+    );
+
+    return ListView(
+      padding: withInspectorBottomInset(
+        context,
+        EdgeInsets.only(top: MediaQuery.paddingOf(context).top, bottom: 24),
+      ),
+      children: [
+        TokenizerLayout(
+          breakdown: bd,
+          contextSize: contextSize,
+          marks: _trimMarks(),
         ),
-        children: [
-          HeroCard(
-            used: used,
-            contextSize: contextSize,
-            remaining: remaining,
-            historyFill: historyFill,
+        MemoryListHeading('context_how_counted'.tr()),
+        if (bd.cutoffIndex > 0 || anchorIndex >= 0)
+          HistoryCutRow(
+            cutoffCount: bd.cutoffIndex,
+            anchor: anchorIndex < 0
+                ? null
+                : (
+                    number: anchorIndex + 1,
+                    text: visibleMessages[anchorIndex].content,
+                    pinned: bd.historyAnchorPinned,
+                  ),
+            onOpenSettings: openSettings,
           ),
-          const SizedBox(height: 12),
-          _buildTokenizerTile(context),
-          const SizedBox(height: 24),
-          TokenizerLayout(
-            breakdown: bd,
-            contextSize: contextSize,
-            marks: _trimMarks(),
-          ),
-          if (bd.cutoffIndex > 0) ...[
-            const SizedBox(height: 12),
-            // The gear leads to the connection's Context section: the window
-            // and the trim mode are what decide this number, and neither is
-            // adjustable from here.
-            CutoffWarning(
-              cutoffCount: bd.cutoffIndex,
-              onOpenSettings: () => showApiSettingsSheet(
-                context,
-                focusSection: ApiSettingsSection.context,
+        _tokenizerRow(openSettings),
+        if (hiddenCount > 0)
+          // Hiding is done by selecting messages in the chat; this is the only
+          // bulk way back, so it stays.
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: GlazeActionButton(
+                icon: Icons.visibility_outlined,
+                label: 'action_unhide_all_count'.tr(args: ['$hiddenCount']),
+                onTap: () async {
+                  await ref
+                      .read(chatProvider(widget.charId).notifier)
+                      .unhideAllMessages();
+                  await _calculate();
+                },
               ),
             ),
-          ],
-          if (anchorIndex >= 0) ...[
-            const SizedBox(height: 12),
-            CacheAnchorTile(
-              messageNumber: anchorIndex + 1,
-              preview: visibleMessages[anchorIndex].content,
-              pinned: bd.historyAnchorPinned,
-            ),
-          ],
-          if (hiddenCount > 0) ...[
-            const SizedBox(height: 24),
-            // Hiding is done by selecting messages in the chat; this is the
-            // only bulk way back, so it stays.
-            _ActionTile(
-              icon: Icons.visibility_outlined,
-              label: 'action_unhide_all_count'.tr(args: ['$hiddenCount']),
-              onTap: () async {
-                await ref
-                    .read(chatProvider(widget.charId).notifier)
-                    .unhideAllMessages();
-                await _calculate();
-              },
-            ),
-          ],
-        ],
-      ),
+          ),
+      ],
     );
   }
-}
 
-extension on _TokenizerSheetState {
-  Widget _buildTokenizerTile(BuildContext context) {
+  Widget _tokenizerRow(VoidCallback openSettings) {
     final status = ref.watch(tokenizerStatusProvider);
     final setting = ref.watch(
       activeApiConfigProvider.select((c) => c?.tokenizer ?? kTokenizerAuto),
     );
     final pending = status.requested != status.active;
-    return TokenizerInfoTile(
+    return TokenizerInfoRow(
       activeLabel: tokenizerLabel(status.active),
       pendingLabel: pending ? tokenizerLabel(status.requested) : null,
       isAuto: TokenizerKind.fromId(setting) == null,
-      downloading: pending && status.phase == TokenizerPhase.downloading,
       failed: pending && status.phase == TokenizerPhase.failed,
       onRetry: () => ref.read(tokenizerStatusProvider.notifier).retry(),
-      onOpenSettings: () => showApiSettingsSheet(
-        context,
-        focusSection: ApiSettingsSection.context,
-      ),
-    );
-  }
-}
-
-class _ActionTile extends StatelessWidget {
-  const _ActionTile({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final enabled = onTap != null;
-    final tint = context.cs.onSurface;
-    return Opacity(
-      opacity: enabled ? 1 : 0.45,
-      child: GlassSurface(
-        borderRadius: BorderRadius.circular(12),
-        tint: tint.withValues(alpha: 0.06),
-        border: Border.all(color: tint.withValues(alpha: 0.18)),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, size: 16, color: context.cs.onSurface),
-              const SizedBox(width: 8),
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: context.cs.onSurface,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+      onOpenSettings: openSettings,
     );
   }
 }

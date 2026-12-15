@@ -26,8 +26,8 @@ import '../../../core/llm/transport/post_processing_chat_transport.dart';
 import '../../../core/models/api_config.dart';
 import '../services/prompt_preview_post_processor.dart';
 import '../../../shared/theme/app_colors.dart';
+import '../../../shared/widgets/glaze_action_button.dart';
 import '../../../shared/widgets/glaze_toast.dart';
-import '../../../shared/widgets/sheet_view.dart';
 import '../../settings/api_list_provider.dart';
 import '../../settings/tokenizer_provider.dart';
 import '../chat_provider.dart';
@@ -70,15 +70,6 @@ List<Map<String, dynamic>> buildPreviewApiMessages(
 class PromptPreviewScreen extends ConsumerStatefulWidget {
   final String charId;
 
-  /// When true, render only the body content (no SheetView chrome) for
-  /// embedding inside the Prompt Inspector's tabbed shell.
-  final bool embedded;
-
-  /// Set when the screen is a drill-down (the Requests tab opens it as "the
-  /// request that would go out next"): the embedded toolbar then leads with a
-  /// back button instead of relying on a tab strip that is hidden.
-  final VoidCallback? onBack;
-
   /// Opens with the coverage block unfolded — where the context card under the
   /// chat header deep-links to.
   final bool coverageExpanded;
@@ -86,8 +77,6 @@ class PromptPreviewScreen extends ConsumerStatefulWidget {
   const PromptPreviewScreen({
     super.key,
     required this.charId,
-    this.embedded = false,
-    this.onBack,
     this.coverageExpanded = false,
   });
 
@@ -223,64 +212,33 @@ class _PromptPreviewScreenState extends ConsumerState<PromptPreviewScreen> {
     ref.listen(tokenizerStatusProvider.select((s) => s.active), (prev, next) {
       if (prev != null && prev != next && !_loading) _build();
     });
-    if (widget.embedded) {
-      // The Prompt Inspector injects the floating-header height as the body's
-      // top inset. Offset the whole embedded column (toolbar + body) by it,
-      // then strip the inset from descendants so _buildBody — which also reads
-      // padding.top — doesn't add the gap a second time.
-      return Padding(
-        padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
-        child: MediaQuery.removePadding(
-          context: context,
-          removeTop: true,
-          child: Column(
-            children: [
-              InspectorToolbar(
-                title: 'magic_request_preview'.tr(),
-                onBack: widget.onBack,
-                actions: _toolbarActions(context),
-              ),
-              Expanded(child: _buildBody()),
-            ],
-          ),
-        ),
-      );
-    }
-
-    return SheetView(
-      titleWidget: Row(
-        children: [
-          Expanded(
-            child: Text(
-              'magic_request_preview'.tr(),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                color: context.cs.onSurface,
-              ),
+    // The inspector's floating-header height arrives as the top inset. The
+    // column takes it once; the body below must not add it again.
+    return Padding(
+      padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
+      child: MediaQuery.removePadding(
+        context: context,
+        removeTop: true,
+        child: Column(
+          children: [
+            InspectorToolbar(
+              title: 'requests_next_request'.tr(),
+              actions: _toolbarActions(context),
             ),
-          ),
-          ..._toolbarActions(context),
-        ],
+            Expanded(child: _buildBody()),
+          ],
+        ),
       ),
-      showBack: true,
-      onBack: () => Navigator.of(context).maybePop(),
-      body: _buildBody(),
     );
   }
 
   List<Widget> _toolbarActions(BuildContext context) => [
-    if (_raw) ...[
-      IconButton(
-        visualDensity: VisualDensity.compact,
-        icon: Icon(Icons.copy, size: 20, color: context.cs.primary),
-        tooltip: 'action_copy'.tr(),
-        onPressed: _copyContent,
+    if (_raw)
+      GlazeActionButton.iconOnly(
+        icon: Icons.copy_rounded,
+        label: 'action_copy'.tr(),
+        onTap: _copyContent,
       ),
-      const SizedBox(width: 4),
-    ],
     InspectorViewToggle(
       isRaw: _raw,
       onChanged: (isRaw) => setState(() => _raw = isRaw),

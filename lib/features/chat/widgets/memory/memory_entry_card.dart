@@ -2,40 +2,34 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/models/memory_book.dart';
-import '../../../../shared/theme/app_colors.dart';
-import '../../../../shared/widgets/glaze_bottom_sheet.dart';
 import 'memory_books_controls.dart';
 
-const Color _kOrange = Color(0xFFFF9800);
-const Color _kGreen = Color(0xFF4CAF50);
-
-/// One approved memory in the "Approved" tab.
+/// One approved memory. Tapping it edits it; the rest is in its menu, and a
+/// long press starts a selection.
 ///
-/// Laid out like a Prompt Inspector message card: a plaque whose hairline is
-/// tinted by state, a title line, the counters, then a two-line preview of the
-/// body. Tapping the plaque is Edit; Delete lives in the row's overflow rather
-/// than as a permanent chip.
-///
-/// State is the outline, not a word. A pill spelling out "needs rebuild" on
-/// every affected row repeated what the orange hairline already said, and on
-/// the three-quarters of rows that are simply active it said nothing at all.
+/// An active memory says nothing about its state, so the ones that need a
+/// look stand out.
 class MemoryEntryCard extends StatelessWidget {
   final MemoryEntry entry;
 
-  /// Spells the row's state out under the title. Off in the Approved tab,
-  /// where every row is approved and the word would be noise; on in the search
-  /// results, where approved memories and drafts sit in one list and the row
-  /// has to say which it is.
+  /// Says the memory is approved. For the search results, where memories and
+  /// drafts share one list.
   final bool showStatus;
+
+  /// Null outside selection.
+  final bool? selected;
 
   final VoidCallback onEdit;
   final VoidCallback onDelete;
+  final VoidCallback? onSelect;
 
   const MemoryEntryCard({
     super.key,
     required this.entry,
     required this.onEdit,
     required this.onDelete,
+    this.onSelect,
+    this.selected,
     this.showStatus = false,
   });
 
@@ -44,112 +38,84 @@ class MemoryEntryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final title = entry.title.isNotEmpty
-        ? entry.title
-        : 'memory_books_untitled_memory'.tr();
-    final ledgerRange = entry.ledgerRange.trim();
-    final displayTitle = ledgerRange.isEmpty ? title : '$title · $ledgerRange';
-    // Active is the normal state: it gets the plaque's neutral hairline and no
-    // badge, so the rows that do need attention are the ones that stand out.
+    final title = memoryTitle(
+      entry.title,
+      untitled: 'memory_books_untitled_memory'.tr(),
+    );
+    final selecting = selected != null;
     return MemoryRow(
-      accent: _isActive ? null : _kOrange,
-      onTap: onEdit,
+      selected: selected,
+      onTap: selecting ? onSelect : onEdit,
+      onLongPress: onSelect,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  displayTitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: _isActive
-                        ? context.cs.onSurface
-                        : context.cs.onSurfaceVariant,
+          MemoryRowTitle(
+            title,
+            trailing: selecting
+                ? null
+                : MemoryRowMenuButton(
+                    title: title,
+                    itemsBuilder: (menu) => [
+                      memoryMenuItem(
+                        menu,
+                        icon: Icons.edit_outlined,
+                        label: 'action_edit'.tr(),
+                        onTap: onEdit,
+                      ),
+                      if (onSelect case final onSelect?)
+                        memoryMenuItem(
+                          menu,
+                          icon: Icons.check_circle_outline_rounded,
+                          label: 'memory_select'.tr(),
+                          onTap: onSelect,
+                        ),
+                      memoryMenuItem(
+                        menu,
+                        icon: Icons.delete_outline_rounded,
+                        label: 'btn_delete'.tr(),
+                        isDestructive: true,
+                        onTap: onDelete,
+                      ),
+                    ],
                   ),
-                ),
-              ),
-              const SizedBox(width: 6),
-              if (!_isActive) ...[
-                const SizedBox(width: 6),
-                MemoryStatusIcon(
-                  icon: Icons.build_circle_outlined,
-                  label: 'memory_books_entry_needs_rebuild'.tr(),
-                  color: _kOrange,
-                ),
-              ],
-              const SizedBox(width: 2),
-              MemoryRowMenuButton(
-                title: displayTitle,
-                itemsBuilder: (menuContext) => [
-                  BottomSheetItem(
-                    icon: Icons.edit_outlined,
-                    label: 'action_edit'.tr(),
-                    onTap: () {
-                      Navigator.of(menuContext, rootNavigator: true).pop();
-                      onEdit();
-                    },
-                  ),
-                  BottomSheetItem(
-                    icon: Icons.delete_outline,
-                    label: 'btn_delete'.tr(),
-                    isDestructive: true,
-                    onTap: () {
-                      Navigator.of(menuContext, rootNavigator: true).pop();
-                      onDelete();
-                    },
-                  ),
-                ],
-              ),
-            ],
           ),
-          if (showStatus) ...[
-            const SizedBox(height: 3),
-            Text(
-              _isActive
-                  ? 'memory_books_status_approved'.tr()
-                  : 'memory_books_entry_needs_rebuild'.tr(),
-              style: TextStyle(
-                fontSize: 11.5,
-                color: _isActive ? _kGreen : _kOrange,
-              ),
-            ),
-          ],
-          const SizedBox(height: 3),
-          Text(
-            _subtitle(),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 11,
-              color: context.cs.onSurfaceVariant.withValues(alpha: 0.75),
-            ),
+          MemoryRowMeta(
+            [
+              memorySourceLabel(entry.ledgerRange, entry.messageIds.length),
+              entry.keys.take(3).join(', '),
+            ].where((part) => part.isNotEmpty).join(' · '),
           ),
-          if (entry.content.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Text(
-              entry.content,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 12,
-                height: 1.35,
-                color: context.cs.onSurfaceVariant,
-              ),
+          if (!_isActive)
+            MemoryRowState(
+              icon: Icons.build_circle_outlined,
+              label: 'memory_entry_outdated'.tr(),
+              problem: true,
+            )
+          else if (showStatus)
+            MemoryRowState(
+              icon: Icons.check_circle_outline_rounded,
+              label: 'memory_books_status_approved'.tr(),
             ),
-          ],
+          if (entry.content.isNotEmpty) MemoryRowPreview(entry.content),
         ],
       ),
     );
   }
-
-  String _subtitle() {
-    final keys = entry.keys.take(3).join(', ');
-    final messages = 'memory_messages_n'.plural(entry.messageIds.length);
-    return keys.isEmpty ? messages : '$messages • $keys';
-  }
 }
+
+/// A memory nobody named is titled by the messages it covers, "1-15": say so.
+String memoryTitle(String title, {required String untitled}) {
+  final trimmed = title.trim();
+  if (trimmed.isEmpty) return untitled;
+  return RegExp(r'^\d+([-–]\d+)?$').hasMatch(trimmed)
+      ? 'memory_messages_range'.tr(namedArgs: {'range': trimmed})
+      : title;
+}
+
+/// When in the story it happened, and how many messages it retells. Empty
+/// for one written by hand.
+String memorySourceLabel(String storyTime, int messages) => [
+  storyTime.trim(),
+  if (messages > 0) 'memory_messages_n'.plural(messages),
+].where((part) => part.isNotEmpty).join(' · ');

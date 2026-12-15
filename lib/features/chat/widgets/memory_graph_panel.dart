@@ -1,17 +1,34 @@
+import 'dart:async';
+
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/models/memory_graph.dart';
 import '../../../core/state/db_provider.dart';
 import '../../../core/state/memory_agent_providers.dart';
-import '../../../shared/theme/app_colors.dart';
+import '../../../core/utils/error_format.dart';
 import '../../../shared/widgets/glaze_action_button.dart';
+import '../../../shared/widgets/glaze_error_block.dart';
+import '../../../shared/widgets/glaze_sheet.dart';
 import '../../../shared/widgets/glaze_spinner.dart';
-import '../../../shared/widgets/glaze_tab_bar.dart';
-import '../../../shared/widgets/menu_group.dart';
-import '../../../shared/widgets/swipe_tab_switcher.dart';
-import '../../../shared/widgets/tab_slide_switcher.dart';
+import '../../../shared/widgets/glaze_toast.dart';
+import '../../../shared/widgets/sheet_view.dart';
+import 'memory/memory_books_controls.dart';
+import 'memory/memory_list.dart';
 
+/// Opens the people and places this chat's memories mention.
+Future<void> showMemoryGraph(BuildContext context, String sessionId) =>
+    showGlazeSheet<void>(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => MemoryGraphPanel(sessionId: sessionId),
+    );
+
+/// Who and what the memories of a chat are about, read from their text.
+/// Read-only: the list is rebuilt from the memories, never edited by hand.
 class MemoryGraphPanel extends ConsumerStatefulWidget {
   final String sessionId;
 
@@ -22,125 +39,119 @@ class MemoryGraphPanel extends ConsumerStatefulWidget {
 }
 
 class _MemoryGraphPanelState extends ConsumerState<MemoryGraphPanel> {
-  int _tabIndex = 0;
+  List<MemoryEntity>? _entities;
+  Object? _error;
   bool _rebuilding = false;
 
   @override
-  Widget build(BuildContext context) {
-    return Dialog(
-      child: SizedBox(
-        width: 600,
-        height: 500,
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: Row(
-                children: [
-                  Text(
-                    'Memory Graph',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const Spacer(),
-                  GlazeActionButton(
-                    icon: Icons.refresh,
-                    label: 'Rebuild',
-                    tone: GlazeActionTone.primary,
-                    busy: _rebuilding,
-                    onTap: _rebuildGraph,
-                  ),
-                  const SizedBox(width: 8),
-                  IconButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.close),
-                  ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: GlazeTabBar(
-                tabs: const [
-                  GlazeTabItem(
-                    label: 'Entities',
-                    icon: Icons.account_tree_outlined,
-                  ),
-                ],
-                activeIndex: _tabIndex,
-                onChanged: (index) => setState(() => _tabIndex = index),
-              ),
-            ),
-            const SizedBox(height: 8),
-            Expanded(
-              child: SwipeTabSwitcher(
-                index: _tabIndex,
-                length: 1,
-                onChanged: (index) => setState(() => _tabIndex = index),
-                child: TabSlideSwitcher(
-                  index: _tabIndex,
-                  child: _entitiesTab(),
-                ),
-              ),
-            ),
-          ],
-        ),
+  void initState() {
+    super.initState();
+    _reload();
+  }
+
+  void _reload() => unawaited(_load());
+
+  Future<void> _load() async {
+    try {
+      final rows = await ref
+          .read(memoryEntityRepoProvider)
+          .getBySessionId(widget.sessionId);
+      if (!mounted) return;
+      setState(() {
+        _entities = _mergeEntities(rows);
+        _error = null;
+      });
+    } catch (error) {
+      if (mounted) setState(() => _error = error);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => SheetView(
+    title: 'memory_graph_title'.tr(),
+    showBack: true,
+    actions: [
+      SheetViewAction(
+        icon: _rebuilding
+            ? const SizedBox.square(dimension: 20, child: GlazeSpinner())
+            : const Icon(Icons.refresh_rounded),
+        tooltip: 'memory_graph_rebuild'.tr(),
+        onPressed: _rebuilding ? () {} : _rebuildGraph,
       ),
+    ],
+    body: Builder(builder: _body),
+  );
+
+  Widget _body(BuildContext context) {
+    final entities = _entities;
+    final padding = EdgeInsets.only(
+      top: MediaQuery.paddingOf(context).top + 8,
+      bottom: MediaQuery.paddingOf(context).bottom + 24,
+    );
+    if (_error case final error?) {
+      return ListView(
+        padding: padding + const EdgeInsets.symmetric(horizontal: 16),
+        children: [GlazeErrorBlock.fromError(error)],
+      );
+    }
+    if (entities == null) return const Center(child: GlazeSpinner());
+    if (entities.isEmpty) {
+      return ListView(
+        padding: padding,
+        children: [
+          MemoryEmptyState(
+            message: 'memory_graph_empty'.tr(),
+            actions: [
+              GlazeActionButton(
+                icon: Icons.refresh_rounded,
+                label: 'memory_graph_rebuild'.tr(),
+                busy: _rebuilding,
+                onTap: _rebuildGraph,
+              ),
+            ],
+          ),
+        ],
+      );
+    }
+    final people = [
+      for (final e in entities)
+        if (e.entityType == 'character') e,
+    ];
+    final rest = [
+      for (final e in entities)
+        if (e.entityType != 'character') e,
+    ];
+    return ListView(
+      padding: padding,
+      children: [
+        if (people.isNotEmpty) ...[
+          MemoryListHeading('memory_graph_people'.tr()),
+          for (final e in people) _row(e),
+        ],
+        if (rest.isNotEmpty) ...[
+          MemoryListHeading('memory_graph_places'.tr()),
+          for (final e in rest) _row(e),
+        ],
+      ],
     );
   }
 
-  Widget _entitiesTab() {
-    return FutureBuilder(
-      future: ref
-          .read(memoryEntityRepoProvider)
-          .getBySessionId(widget.sessionId),
-      builder: (context, snapshot) {
-        if (!snapshot.hasData) {
-          return const Center(child: GlazeSpinner());
-        }
-        final entities = _mergeEntities(snapshot.data!);
-        if (entities.isEmpty) {
-          return const Center(
-            child: Text('No entities extracted yet. Run Rebuild to populate.'),
-          );
-        }
-        return ListView(
-          padding: const EdgeInsets.fromLTRB(0, 4, 0, 12),
-          children: [
-            MenuGroup(
-              items: [
-                for (final e in entities)
-                  MenuItem(
-                    iconWidget: Icon(
-                      e.entityType == 'character'
-                          ? Icons.person_outline
-                          : Icons.place_outlined,
-                      size: 20,
-                      color: context.cs.primary,
-                    ),
-                    label: e.name,
-                    subtitle:
-                        '${e.entityType} · salience ${e.salienceAvg.toStringAsFixed(2)} · ${e.mentionCount} mentions'
-                        '${e.aliases.isNotEmpty ? " · aliases: ${e.aliases.join(", ")}" : ""}',
-                    trailing: e.status == 'active'
-                        ? null
-                        : Text(
-                            e.status,
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: e.status == 'deceased'
-                                  ? Colors.red
-                                  : context.cs.onSurfaceVariant,
-                            ),
-                          ),
-                    onTap: () {},
-                  ),
-              ],
-            ),
-          ],
-        );
-      },
-    );
-  }
+  Widget _row(MemoryEntity e) => MemoryRow(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        MemoryRowTitle(e.name),
+        const SizedBox(height: 2),
+        MemoryRowMeta(
+          [
+            'memory_graph_mentions_n'.plural(e.mentionCount),
+            if (e.aliases.isNotEmpty) e.aliases.join(', '),
+            if (e.status != 'active') e.status,
+          ].join(' · '),
+        ),
+      ],
+    ),
+  );
 
   List<MemoryEntity> _mergeEntities(List<MemoryEntity> rows) {
     final byName = <String, MemoryEntity>{};
@@ -184,6 +195,9 @@ class _MemoryGraphPanelState extends ConsumerState<MemoryGraphPanel> {
       if (book == null) return;
       final builder = ref.read(memoryGraphBuilderProvider);
       await builder.rebuildSession(widget.sessionId, book.entries);
+      _reload();
+    } catch (error) {
+      if (mounted) GlazeToast.show(context, formatError(error), isError: true);
     } finally {
       if (mounted) setState(() => _rebuilding = false);
     }

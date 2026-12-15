@@ -3,11 +3,11 @@ import 'dart:io';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:glaze_flutter/core/models/memory_book.dart';
 import 'package:glaze_flutter/core/state/memory_settings_provider.dart';
-import 'package:glaze_flutter/features/chat/widgets/memory/memory_books_controls.dart';
 import 'package:glaze_flutter/features/chat/widgets/memory/memory_books_toolbar.dart';
 import 'package:glaze_flutter/features/memory/controllers/memory_settings_mapper.dart';
+
+import 'package:glaze_flutter/shared/widgets/glaze_action_button.dart';
 
 import 'helpers/pump_localized.dart';
 
@@ -64,8 +64,7 @@ void main() {
     testWidgets('the queue and its action are untouched', (tester) async {
       await _pumpPanel(tester, autoGenerateEnabled: false);
       expect(find.text('3 drafts need generation'), findsOneWidget);
-      expect(find.text('Generate Batch'), findsOneWidget);
-      expect(find.byType(MemoryActionTile), findsOneWidget);
+      expect(find.byType(GlazeActionButton), findsOneWidget);
     });
   });
 

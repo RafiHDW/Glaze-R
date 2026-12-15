@@ -82,7 +82,7 @@ String? _presetSublabel(
   if (isChatBound) return 'tab_dialogs'.tr();
   if (isCharBound) return 'header_characters'.tr();
   final enabledBlocks = preset.blocks.where((b) => b.enabled).length;
-  if (enabledBlocks > 0) return '$enabledBlocks blocks';
+  if (enabledBlocks > 0) return 'preset_blocks_n'.plural(enabledBlocks);
   return null;
 }
 

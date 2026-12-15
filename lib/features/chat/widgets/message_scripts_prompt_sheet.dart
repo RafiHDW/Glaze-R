@@ -80,23 +80,14 @@ class _MessageScriptsPromptBody extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            width: 56,
-            height: 56,
-            decoration: BoxDecoration(
-              color: cs.primary.withValues(alpha: 0.12),
-              shape: BoxShape.circle,
-            ),
-            alignment: Alignment.center,
-            child: Icon(Icons.code_rounded, color: cs.primary, size: 30),
-          ),
-          const SizedBox(height: 18),
+          Icon(Icons.code_rounded, color: cs.primary, size: 32),
+          const SizedBox(height: 12),
           Text(
             'message_scripts_detected_title'.tr(),
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 19,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w600,
               color: cs.onSurface,
             ),
           ),
@@ -111,10 +102,11 @@ class _MessageScriptsPromptBody extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 22),
+          // The safe answer is the one that stands out.
           GlazeActionButton(
             icon: Icons.check_rounded,
             label: 'message_scripts_detected_enable'.tr(),
-            tone: GlazeActionTone.primary,
+            tone: GlazeActionTone.neutral,
             expand: true,
             onTap: () => Navigator.of(context).pop(true),
           ),
@@ -122,7 +114,7 @@ class _MessageScriptsPromptBody extends StatelessWidget {
           GlazeActionButton(
             icon: Icons.block_rounded,
             label: 'message_scripts_detected_keep_off'.tr(),
-            tone: GlazeActionTone.neutral,
+            tone: GlazeActionTone.primary,
             expand: true,
             onTap: () => Navigator.of(context).pop(false),
           ),

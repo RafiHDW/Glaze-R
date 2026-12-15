@@ -2,83 +2,60 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../shared/theme/app_colors.dart';
+import '../../../../shared/widgets/glaze_action_button.dart';
+import '../memory/memory_books_controls.dart';
 
-/// The line above every drill-down in the Prompt Inspector: back, what you are
-/// looking at, and the actions for it.
+/// What you are looking at inside the inspector, and what you can do with it.
 ///
-/// The inspector hides its tab strip while a drill-down is open, so this is the
-/// only thing telling you where you are — and the next request and a captured
-/// one get the same one, because they are the same kind of thing.
+/// It carries no back button: the sheet's own header has one, and that one
+/// closes the open request before it closes the sheet.
 class InspectorToolbar extends StatelessWidget {
   const InspectorToolbar({
     super.key,
     required this.title,
     this.subtitle,
-    this.titleColor,
-    this.onBack,
     this.actions = const [],
   });
 
   final String title;
   final String? subtitle;
-
-  /// A captured request titles itself in its stage family's colour, the way its
-  /// row in the timeline does.
-  final Color? titleColor;
-
-  final VoidCallback? onBack;
   final List<Widget> actions;
 
   @override
-  Widget build(BuildContext context) {
-    final cs = context.cs;
-
-    return Padding(
-      padding: EdgeInsets.fromLTRB(onBack == null ? 16 : 4, 4, 8, 4),
-      child: Row(
-        children: [
-          if (onBack != null)
-            IconButton(
-              visualDensity: VisualDensity.compact,
-              icon: const Icon(Icons.arrow_back_rounded, size: 20),
-              tooltip: 'requests_back_to_list'.tr(),
-              onPressed: onBack,
-            ),
-          Expanded(
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(20, 8, 12, 8),
+    child: Row(
+      children: [
+        Expanded(
+          child: Semantics(
+            header: true,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
                   title,
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: titleColor ?? cs.onSurface,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w600,
+                    color: context.cs.onSurface,
                   ),
                 ),
-                if (subtitle != null)
-                  Text(
-                    subtitle!,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
-                  ),
+                MemoryRowMeta(subtitle ?? ''),
               ],
             ),
           ),
-          ...actions,
-        ],
-      ),
-    );
-  }
+        ),
+        for (final action in actions) ...[const SizedBox(width: 8), action],
+      ],
+    ),
+  );
 }
 
-/// Formatted / raw switch. Two icons in a pill with the active one lit — the
-/// same control the Request Preview has always had, now shared with a captured
-/// request so both are read the same way.
+/// Switches between the readable request and the JSON that goes over the wire.
+/// One button whose name says where it leads.
 class InspectorViewToggle extends StatelessWidget {
   const InspectorViewToggle({
     super.key,
@@ -89,60 +66,10 @@ class InspectorViewToggle extends StatelessWidget {
   final bool isRaw;
   final ValueChanged<bool> onChanged;
 
-  static const double _segment = 32;
-
   @override
-  Widget build(BuildContext context) {
-    final cs = context.cs;
-
-    return MouseRegion(cursor: SystemMouseCursors.click, child: GestureDetector(
-      onTap: () => onChanged(!isRaw),
-      behavior: HitTestBehavior.opaque,
-      child: Container(
-        height: _segment,
-        decoration: BoxDecoration(
-          color: cs.onSurface.withValues(alpha: 0.06),
-          border: Border.all(color: cs.outlineVariant),
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Stack(
-          children: [
-            AnimatedPositioned(
-              duration: const Duration(milliseconds: 250),
-              curve: Curves.easeOutCubic,
-              left: isRaw ? _segment : 0,
-              top: 0,
-              bottom: 0,
-              width: _segment,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: cs.primary,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-              ),
-            ),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _icon(context, Icons.visibility, active: !isRaw),
-                _icon(context, Icons.code, active: isRaw),
-              ],
-            ),
-          ],
-        ),
-      )),
-    );
-  }
-
-  Widget _icon(BuildContext context, IconData icon, {required bool active}) =>
-      SizedBox(
-        width: _segment,
-        child: Center(
-          child: Icon(
-            icon,
-            size: 16,
-            color: active ? context.cs.onPrimary : context.cs.onSurfaceVariant,
-          ),
-        ),
-      );
+  Widget build(BuildContext context) => GlazeActionButton.iconOnly(
+    icon: isRaw ? Icons.notes_rounded : Icons.data_object_rounded,
+    label: isRaw ? 'requests_view_readable'.tr() : 'requests_view_raw'.tr(),
+    onTap: () => onChanged(!isRaw),
+  );
 }

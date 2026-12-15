@@ -9,12 +9,14 @@ import '../../../core/models/memory_book.dart';
 import '../../../core/utils/error_format.dart';
 import '../../../core/state/db_provider.dart';
 import '../../../core/state/memory_settings_provider.dart';
+import '../../../shared/widgets/glaze_action_button.dart';
 import '../../../shared/widgets/glaze_bottom_sheet.dart';
 import '../../../shared/widgets/glaze_filter_chip_bar.dart';
 import '../../../shared/widgets/glaze_spinner.dart';
 import '../../../shared/widgets/glaze_tab_bar.dart';
 import '../../../shared/widgets/glaze_text_field.dart';
 import '../../../shared/widgets/glaze_toast.dart';
+import '../../../shared/widgets/selection_bar.dart';
 import '../../../shared/widgets/swipe_tab_switcher.dart';
 import '../../../shared/widgets/tab_slide_switcher.dart';
 import '../../memory/controllers/memory_book_controller.dart';
@@ -60,24 +62,26 @@ class MemoryBooksActions {
   final VoidCallback openSettings;
   final VoidCallback scanChat;
   final VoidCallback addEntry;
-  final VoidCallback? deleteAllDrafts;
+
+  /// Rows are being picked: the selection bar has the bottom of the list.
+  final bool selecting;
 
   const MemoryBooksActions({
     required this.openSettings,
     required this.scanChat,
     required this.addEntry,
-    required this.deleteAllDrafts,
+    required this.selecting,
   });
 
   /// Whether [other] would render the same chrome. The callbacks are stable
   /// behaviour of the tab's state, so only the values the chrome reads can
   /// differ — publishing a new set that matches the old one changes nothing on
   /// screen.
-  bool sameChrome(MemoryBooksActions other) =>
-      (deleteAllDrafts == null) == (other.deleteAllDrafts == null);
+  bool sameChrome(MemoryBooksActions other) => selecting == other.selecting;
 }
 
-/// Memory Books tab of the Memory sheet — "Shelf" layout.
+/// Memory Books tab of the Memory sheet: approved memories and the drafts
+/// waiting for a decision, as two lists of rows.
 ///
 /// The tab strip is pinned above the list, so it stays reachable while
 /// scrolling and stays off `TopEdgeBlur`'s raster path; the configuration, the
@@ -121,6 +125,11 @@ class _MemoryBooksTabState extends ConsumerState<MemoryBooksTab> {
   bool _searching = false;
 
   String _query = '';
+
+  /// Picked rows of the tab on screen; null outside selection. Ids of drafts
+  /// on the drafts tab, of memories on the other.
+  Set<String>? _selected;
+  bool _batchBusy = false;
   _EntryFilter _entryFilter = _EntryFilter.all;
   _DraftFilter _draftFilter = _DraftFilter.all;
 
@@ -169,14 +178,20 @@ class _MemoryBooksTabState extends ConsumerState<MemoryBooksTab> {
   /// up on the list that was last in use.
   void _setTab(int index) {
     if (index == _tabIndex) return;
-    setState(() => _tabIndex = index);
+    setState(() {
+      _tabIndex = index;
+      _selected = null;
+    });
     unawaited(_tabStore.save(index));
   }
 
   /// Swaps the tab strip for the search bar. The tab the reader was on is
   /// kept, not reset — closing the search puts them back on it.
   void _openSearch() {
-    setState(() => _searching = true);
+    setState(() {
+      _searching = true;
+      _selected = null;
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _searchFocus.requestFocus();
     });
@@ -258,14 +273,14 @@ class _MemoryBooksTabState extends ConsumerState<MemoryBooksTab> {
   // ─── Build ───────────────────────────────────────────────────────
 
   /// Published after the frame, never during build: the host rebuilds on it.
-  void _publishActions(int draftCount) {
+  void _publishActions() {
     final publish = widget.onActions;
     if (publish == null) return;
     final actions = MemoryBooksActions(
       openSettings: _openSettings,
       scanChat: _scanChat,
       addEntry: _addEntry,
-      deleteAllDrafts: draftCount > 1 ? _deleteAllDrafts : null,
+      selecting: _selected != null,
     );
     final published = _publishedActions;
     if (published != null && published.sameChrome(actions)) return;
@@ -305,9 +320,10 @@ class _MemoryBooksTabState extends ConsumerState<MemoryBooksTab> {
     final isGenerating = ref
         .watch(memoryDraftJobsProvider)
         .isBusy(widget.sessionId);
-    _publishActions(scanDrafts.length);
+    _publishActions();
 
-    return Column(
+    final selected = _selected;
+    final list = Column(
       children: [
         // The host sheet reports its header height as MediaQuery top padding;
         // the pinned controls start below it so they do not sit under the
@@ -326,6 +342,154 @@ class _MemoryBooksTabState extends ConsumerState<MemoryBooksTab> {
         ),
       ],
     );
+    if (selected == null) return list;
+    // What can be picked is what the tab shows: a filter narrows "all".
+    final shown = _tabIndex == _tabApproved
+        ? [for (final e in _visibleEntries(curatedEntries)) e.id]
+        : [for (final d in _visibleDrafts(scanDrafts)) d.id];
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) setState(() => _selected = null);
+      },
+      child: Stack(
+        children: [
+          list,
+          Positioned(
+            left: 16,
+            right: 16,
+            bottom: MediaQuery.paddingOf(context).bottom + 16,
+            child: GlazeSelectionBar(
+              count: selected.length,
+              allSelected: shown.isNotEmpty && shown.every(selected.contains),
+              onCancel: () => setState(() => _selected = null),
+              onSelectAll: () => setState(
+                () => _selected = shown.every(selected.contains)
+                    ? <String>{}
+                    : shown.toSet(),
+              ),
+              onDelete: _batchBusy ? null : _deleteSelected,
+              onMore: () => _showSelectionActions(scanDrafts),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Iterable<MemoryEntry> _visibleEntries(List<MemoryEntry> entries) =>
+      entries.where(
+        (entry) =>
+            _passesEntryFilter(entry) &&
+            _matchesQuery(entry.title, entry.content, entry.keys),
+      );
+
+  Iterable<MemoryDraft> _visibleDrafts(List<MemoryDraft> drafts) =>
+      drafts.where(
+        (draft) =>
+            _passesDraftFilter(draft) &&
+            _matchesQuery(draft.title, draft.content, draft.keys),
+      );
+
+  // ─── Selection ───────────────────────────────────────────────────
+
+  void _toggle(String id) => setState(() {
+    final next = {...?_selected};
+    if (!next.remove(id)) next.add(id);
+    // Unpicking the last row leaves the selection, as elsewhere.
+    _selected = next.isEmpty ? null : next;
+  });
+
+  void _showSelectionActions(List<MemoryDraft> drafts) {
+    final selected = _selected ?? const <String>{};
+    final picked = drafts.where((d) => selected.contains(d.id));
+    final jobs = ref.read(memoryDraftJobsProvider);
+    bool running(MemoryDraft d) => jobs.isGenerating(widget.sessionId, d.id);
+    final ready = [
+      for (final d in picked)
+        if (d.content.isNotEmpty && !running(d)) d.id,
+    ];
+    final unwritten = [
+      for (final d in picked)
+        if (d.content.isEmpty && !running(d)) d.id,
+    ];
+    GlazeBottomSheet.show<void>(
+      context,
+      title: 'memory_selected_n'.plural(selected.length),
+      items: [
+        if (ready.isNotEmpty)
+          memoryMenuItem(
+            context,
+            icon: Icons.check_rounded,
+            label: 'memory_approve_n'.plural(ready.length),
+            onTap: () => _batch(ready, _ctrl.approveDraft),
+          ),
+        if (unwritten.isNotEmpty)
+          memoryMenuItem(
+            context,
+            icon: Icons.auto_awesome_outlined,
+            label: 'memory_write_n'.plural(unwritten.length),
+            onTap: () {
+              setState(() => _selected = null);
+              unawaited(_writeInTurn(unwritten));
+            },
+          ),
+        memoryMenuItem(
+          context,
+          icon: Icons.delete_outline_rounded,
+          label: 'memory_delete_n'.plural(selected.length),
+          isDestructive: true,
+          onTap: _deleteSelected,
+        ),
+      ],
+    );
+  }
+
+  /// One request at a time: the batch size the reader set is for the queue,
+  /// and a hand-picked set must not outrun it.
+  Future<void> _writeInTurn(List<String> ids) async {
+    for (final id in ids) {
+      if (!mounted) return;
+      await _ctrl.generateDraft(id);
+    }
+  }
+
+  /// Runs [action] over the rows one after another, so each write builds on
+  /// the one before. The first failure stops the run and is shown; rows done
+  /// by then stay done.
+  Future<void> _batch(
+    List<String> ids,
+    Future<void> Function(String id) action,
+  ) async {
+    if (_batchBusy) return;
+    setState(() => _batchBusy = true);
+    try {
+      for (final id in ids) {
+        await action(id);
+        if (!mounted) return;
+        _selected?.remove(id);
+      }
+      _selected = null;
+    } catch (error) {
+      if (mounted) GlazeToast.show(context, formatError(error), isError: true);
+    } finally {
+      if (mounted) setState(() => _batchBusy = false);
+    }
+  }
+
+  Future<void> _deleteSelected() async {
+    final ids = [...?_selected];
+    if (ids.isEmpty) return;
+    final drafts = _tabIndex != _tabApproved;
+    final confirmed = await confirmMemoryDelete(
+      context,
+      title: 'memory_delete_n'.plural(ids.length),
+      description: drafts
+          ? 'memory_delete_drafts_hint'.tr()
+          : 'memory_delete_entries_hint'.tr(),
+    );
+    if (!confirmed || !mounted) return;
+    await _batch(ids, drafts ? _ctrl.deleteDraft : _ctrl.deleteEntry);
   }
 
   /// The two-tab body: one list, showing whichever tab is selected, with the
@@ -369,12 +533,9 @@ class _MemoryBooksTabState extends ConsumerState<MemoryBooksTab> {
           _buildFilters(entries, drafts),
           TabSlideSwitcher(
             index: _tabIndex,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: _tabIndex == _tabApproved
-                  ? _buildApprovedTab(entries)
-                  : _buildDraftsTab(drafts),
-            ),
+            child: _tabIndex == _tabApproved
+                ? _buildApprovedTab(entries)
+                : _buildDraftsTab(drafts),
           ),
         ],
       ),
@@ -411,13 +572,9 @@ class _MemoryBooksTabState extends ConsumerState<MemoryBooksTab> {
                 label: 'memory_books_tab_approved'.tr(
                   args: ['${entries.length}'],
                 ),
-                icon: Icons.check_circle_outline_rounded,
               ),
               GlazeTabItem(
-                label: 'memory_books_tab_scan_drafts'.tr(
-                  args: ['${drafts.length}'],
-                ),
-                icon: Icons.drafts_outlined,
+                label: 'memory_tab_drafts'.tr(args: ['${drafts.length}']),
               ),
             ],
             activeIndex: _tabIndex,
@@ -425,7 +582,7 @@ class _MemoryBooksTabState extends ConsumerState<MemoryBooksTab> {
           ),
         ),
         const SizedBox(width: 8),
-        MemoryCircleButton(
+        GlazeActionButton.iconOnly(
           icon: Icons.search_rounded,
           label: 'memory_books_search_open'.tr(),
           onTap: _openSearch,
@@ -451,7 +608,7 @@ class _MemoryBooksTabState extends ConsumerState<MemoryBooksTab> {
           ),
         ),
         const SizedBox(width: 8),
-        MemoryCircleButton(
+        GlazeActionButton.iconOnly(
           icon: Icons.close_rounded,
           label: 'memory_books_search_close'.tr(),
           onTap: _closeSearch,
@@ -486,9 +643,9 @@ class _MemoryBooksTabState extends ConsumerState<MemoryBooksTab> {
           ? 'memory_books_empty_approved'.tr()
           : 'memory_books_empty_filtered'.tr(),
       padding: EdgeInsets.fromLTRB(
-        16,
+        0,
         8,
-        16,
+        0,
         // Clears the nav bar and the extended FAB the host floats over the
         // bottom of this list.
         MediaQuery.paddingOf(context).bottom + 88,
@@ -521,13 +678,7 @@ class _MemoryBooksTabState extends ConsumerState<MemoryBooksTab> {
   }
 
   Widget _buildApprovedTab(List<MemoryEntry> entries) {
-    final visible = entries
-        .where(
-          (entry) =>
-              _passesEntryFilter(entry) &&
-              _matchesQuery(entry.title, entry.content, entry.keys),
-        )
-        .toList();
+    final visible = _visibleEntries(entries).toList();
     return MemoryListBody<MemoryEntry>(
       items: visible,
       idOf: (entry) => entry.id,
@@ -536,29 +687,38 @@ class _MemoryBooksTabState extends ConsumerState<MemoryBooksTab> {
       emptyMessage: entries.isEmpty
           ? 'memory_books_empty_approved'.tr()
           : 'memory_books_empty_filtered'.tr(),
+      emptyActions: entries.isEmpty ? _emptyActions() : const [],
       rowBuilder: (context, entry) => _buildEntryCard(entry),
     );
   }
 
   Widget _buildDraftsTab(List<MemoryDraft> drafts) {
-    final visible = drafts
-        .where(
-          (draft) =>
-              _passesDraftFilter(draft) &&
-              _matchesQuery(draft.title, draft.content, draft.keys),
-        )
-        .toList();
+    final visible = _visibleDrafts(drafts).toList();
     return MemoryListBody<MemoryDraft>(
       items: visible,
       idOf: (draft) => draft.id,
       nameOf: (draft) => draft.title,
       createdAtOf: (draft) => draft.createdAt,
       emptyMessage: drafts.isEmpty
-          ? 'memory_books_empty_scan_drafts'.tr()
+          ? 'memory_drafts_empty'.tr()
           : 'memory_books_empty_filtered'.tr(),
+      emptyActions: drafts.isEmpty ? [_emptyActions().first] : const [],
       rowBuilder: (context, draft) => _buildDraftCard(draft),
     );
   }
+
+  List<Widget> _emptyActions() => [
+    GlazeActionButton(
+      icon: Icons.manage_search_rounded,
+      label: 'memory_books_btn_scan_chat'.tr(),
+      onTap: _scanChat,
+    ),
+    GlazeActionButton(
+      icon: Icons.edit_note_rounded,
+      label: 'memory_books_add_manual'.tr(),
+      onTap: _addEntry,
+    ),
+  ];
 
   /// One approved entry row, shared by the approved tab and the search results.
   /// The key prefix keeps an approved draft (which keeps its id as an entry)
@@ -568,8 +728,10 @@ class _MemoryBooksTabState extends ConsumerState<MemoryBooksTab> {
       key: ValueKey('$keyPrefix${entry.id}'),
       entry: entry,
       showStatus: keyPrefix.isNotEmpty,
+      selected: _searching ? null : _selected?.contains(entry.id),
+      onSelect: _searching ? null : () => _toggle(entry.id),
       onEdit: () => _editEntry(entry),
-      onDelete: () => _deleteEntry(entry.id),
+      onDelete: () => _deleteEntry(entry),
     );
   }
 
@@ -580,6 +742,8 @@ class _MemoryBooksTabState extends ConsumerState<MemoryBooksTab> {
       // list, and an approved draft keeps its id as the entry's.
       key: ValueKey('draft-${draft.id}'),
       draft: draft,
+      selected: _searching ? null : _selected?.contains(draft.id),
+      onSelect: _searching ? null : () => _toggle(draft.id),
       isGenerating: jobs.isGenerating(widget.sessionId, draft.id),
       generatingSince: jobs.startedAt(widget.sessionId, draft.id),
       onGenerate: () => _generateDraft(draft.id),
@@ -587,7 +751,7 @@ class _MemoryBooksTabState extends ConsumerState<MemoryBooksTab> {
       onCancel: () => _cancelDraft(draft.id),
       onApprove: () => _approveDraft(draft.id),
       onEdit: () => _editDraft(draft),
-      onDelete: () => _deleteDraft(draft.id),
+      onDelete: () => _deleteDraft(draft),
     );
   }
 
@@ -641,18 +805,34 @@ class _MemoryBooksTabState extends ConsumerState<MemoryBooksTab> {
     }
   }
 
-  void _deleteDraft(String draftId) async {
-    await _ctrl.deleteDraft(draftId);
+  /// An unwritten draft holds nothing of the reader's: it goes at once.
+  void _deleteDraft(MemoryDraft draft) async {
+    if (draft.content.isNotEmpty) {
+      final confirmed = await confirmMemoryDelete(
+        context,
+        title: memoryTitle(
+          draft.title,
+          untitled: 'memory_books_untitled_draft'.tr(),
+        ),
+        description: 'memory_delete_drafts_hint'.tr(),
+      );
+      if (!confirmed || !mounted) return;
+    }
+    await _ctrl.deleteDraft(draft.id);
     if (mounted) setState(() {});
   }
 
-  void _deleteAllDrafts() async {
-    await _ctrl.deleteAllDrafts();
-    if (mounted) setState(() {});
-  }
-
-  void _deleteEntry(String entryId) async {
-    await _ctrl.deleteEntry(entryId);
+  void _deleteEntry(MemoryEntry entry) async {
+    final confirmed = await confirmMemoryDelete(
+      context,
+      title: memoryTitle(
+        entry.title,
+        untitled: 'memory_books_untitled_memory'.tr(),
+      ),
+      description: 'memory_delete_entries_hint'.tr(),
+    );
+    if (!confirmed || !mounted) return;
+    await _ctrl.deleteEntry(entry.id);
     if (mounted) setState(() {});
   }
 
@@ -678,10 +858,10 @@ class _MemoryBooksTabState extends ConsumerState<MemoryBooksTab> {
   }
 
   void _editEntry(MemoryEntry entry) async {
-    final result = await GlazeBottomSheet.show<MemoryEntry>(
+    final result = await MemoryEntryEditorSheet.show(
       context,
-      title: entry.title.isNotEmpty ? entry.title : 'action_edit'.tr(),
-      child: MemoryEntryEditorSheet(entry: entry),
+      title: 'memory_edit_title'.tr(),
+      entry: entry,
     );
     if (result != null && mounted) {
       try {
@@ -699,10 +879,10 @@ class _MemoryBooksTabState extends ConsumerState<MemoryBooksTab> {
       status: 'active',
       createdAt: DateTime.now().millisecondsSinceEpoch,
     );
-    final result = await GlazeBottomSheet.show<MemoryEntry>(
+    final result = await MemoryEntryEditorSheet.show(
       context,
-      title: 'action_create_new'.tr(),
-      child: MemoryEntryEditorSheet(entry: entry),
+      title: 'memory_new_title'.tr(),
+      entry: entry,
     );
     if (result != null && mounted) {
       await _ctrl.addEntry(result);
@@ -722,10 +902,10 @@ class _MemoryBooksTabState extends ConsumerState<MemoryBooksTab> {
       status: 'active',
       createdAt: draft.createdAt,
     );
-    final result = await GlazeBottomSheet.show<MemoryEntry>(
+    final result = await MemoryEntryEditorSheet.show(
       context,
-      title: 'action_edit'.tr(),
-      child: MemoryEntryEditorSheet(entry: entry),
+      title: 'memory_edit_draft_title'.tr(),
+      entry: entry,
     );
     if (result != null && mounted) {
       await _ctrl.editDraft(draft, result);

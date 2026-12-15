@@ -2,19 +2,22 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../shared/theme/app_colors.dart';
+import '../../../../core/llm/lorebook_coverage.dart';
+import '../../../../shared/widgets/glaze_action_button.dart';
+import '../../../../shared/widgets/glaze_error_block.dart';
 import '../../../../shared/widgets/glaze_filter_chip_bar.dart';
 import '../../../../shared/widgets/glaze_spinner.dart';
 import '../../state/lorebook_coverage_provider.dart';
+import '../requests/inspector_fold.dart';
 import 'coverage_entry_tile.dart';
 import 'coverage_summary.dart';
 
-/// The lorebook half of the context card under the chat header.
+/// Which lorebook entries the next request would carry.
 ///
-/// Reads the same [lorebookCoverageProvider] the Prompt Inspector's coverage
-/// tab reads, so the two can never report different numbers for one turn; the
-/// list is capped and scrolls inside the card rather than growing the card into
-/// the message list.
+/// Reads the same [lorebookCoverageProvider] the card under the chat header
+/// reads, so the two can never report different numbers. The rows sit in the
+/// page: a capped list that scrolled on its own inside the page trapped the
+/// drag.
 class LorebookCoverageSection extends ConsumerStatefulWidget {
   const LorebookCoverageSection({super.key, required this.charId});
 
@@ -27,87 +30,73 @@ class LorebookCoverageSection extends ConsumerStatefulWidget {
 
 class _LorebookCoverageSectionState
     extends ConsumerState<LorebookCoverageSection> {
-  CoverageFilter _filter = CoverageFilter.injected;
-  final ScrollController _scrollController = ScrollController();
+  static const _page = 12;
 
-  @override
-  void dispose() {
-    _scrollController.dispose();
-    super.dispose();
-  }
+  CoverageFilter _filter = CoverageFilter.injected;
+  bool _showAll = false;
 
   @override
   Widget build(BuildContext context) {
     final coverage = ref.watch(lorebookCoverageProvider(widget.charId));
-
     return coverage.when(
       loading: () => const Padding(
         padding: EdgeInsets.symmetric(vertical: 18),
         child: Center(child: GlazeSpinner()),
       ),
-      error: (e, _) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Text(
-          '${'title_error'.tr()}: $e',
-          maxLines: 3,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontSize: 11, color: context.cs.error),
+      error: (e, _) => GlazeErrorBlock.fromError(e),
+      data: _list,
+    );
+  }
+
+  Widget _list(CoverageResult result) {
+    if (result.totalCandidates == 0) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 12),
+        child: InspectorNote('coverage_no_active_books'.tr()),
+      );
+    }
+    final entries = filterCoverageEntries(result.entries, _filter);
+    final shown = _showAll ? entries : entries.take(_page).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 8),
+        GlazeFilterChipBar<CoverageFilter>(
+          current: _filter,
+          options: CoverageFilter.values,
+          // The counts ride on the filters: what is in, what was cut, and what
+          // stayed quiet is one line instead of a legend above a second line.
+          labelBuilder: (f) =>
+              '${coverageFilterLabel(f)} '
+              '${filterCoverageEntries(result.entries, f).length}',
+          onSelected: (f) => setState(() {
+            _filter = f;
+            _showAll = false;
+          }),
         ),
-      ),
-      data: (result) {
-        if (result.totalCandidates == 0) {
-          return Padding(
-            padding: const EdgeInsets.symmetric(vertical: 10),
-            child: Text(
-              'coverage_no_active_books'.tr(),
-              style: TextStyle(
-                fontSize: 11,
-                color: context.cs.onSurfaceVariant,
+        if (entries.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: InspectorNote('lorebook_no_entries_category'.tr()),
+          ),
+        for (final entry in shown)
+          CoverageEntryTile(
+            key: ValueKey('${entry.lorebookId}/${entry.id}'),
+            entry: entry,
+          ),
+        if (entries.length > shown.length)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: GlazeActionButton(
+                icon: Icons.expand_more_rounded,
+                label: 'memory_show_all_n'.plural(entries.length),
+                onTap: () => setState(() => _showAll = true),
               ),
             ),
-          );
-        }
-        final entries = filterCoverageEntries(result.entries, _filter);
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            CoverageStatBar(result: result, dense: true),
-            const SizedBox(height: 4),
-            GlazeFilterChipBar<CoverageFilter>(
-              current: _filter,
-              options: CoverageFilter.values.toList(),
-              labelBuilder: coverageFilterLabel,
-              onSelected: (f) => setState(() => _filter = f),
-            ),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 240),
-              child: Scrollbar(
-                controller: _scrollController,
-                child: ListView.builder(
-                  controller: _scrollController,
-                  shrinkWrap: true,
-                  physics: const ClampingScrollPhysics(),
-                  padding: EdgeInsets.zero,
-                  itemCount: entries.isEmpty ? 1 : entries.length,
-                  itemBuilder: (_, i) => entries.isEmpty
-                      ? Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          child: Text(
-                            'lorebook_no_entries_category'.tr(),
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: context.cs.onSurfaceVariant,
-                            ),
-                          ),
-                        )
-                      : CoverageEntryTile(entry: entries[i], dense: true),
-                ),
-              ),
-            ),
-          ],
-        );
-      },
+          ),
+      ],
     );
   }
 }

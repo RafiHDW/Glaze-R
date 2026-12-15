@@ -7,21 +7,27 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../shared/shell/desktop/desktop_floating_provider.dart';
 import '../../../shared/shell/shell_header_provider.dart';
+import '../../../shared/theme/app_colors.dart';
+import '../../../shared/widgets/glaze_action_button.dart';
 import '../../../shared/widgets/glaze_bottom_sheet.dart';
+import '../../../shared/widgets/glaze_error_block.dart';
 import '../../../shared/widgets/glaze_scaffold.dart';
 import '../../../shared/widgets/glaze_switch.dart';
 import '../../../shared/widgets/glaze_toast.dart';
 import '../../../shared/widgets/menu_group.dart';
 import '../../../shared/widgets/sheet_view.dart';
-import '../../../shared/widgets/variation_chip.dart';
 import '../compat/tavo/tavo_hub.dart';
-import '../compat/tavo/tavo_manifest_converter.dart';
 import '../models/installed_plugin.dart';
 import '../models/plugin_manifest.dart';
 import '../providers/plugin_hub_provider.dart';
 import '../providers/plugin_library_provider.dart';
 import '../services/plugin_compatibility.dart';
 import '../services/plugin_package_reader.dart';
+import '../services/plugin_store.dart';
+import '../widgets/plugin_cover.dart';
+import 'plugin_access_review.dart';
+import 'plugin_access_view.dart';
+import 'plugin_data_actions.dart';
 import 'plugin_detail_screen.dart';
 import 'plugin_hub_link_offer.dart';
 import 'plugin_hub_sheet.dart';
@@ -49,9 +55,15 @@ class PluginsScreen extends ConsumerWidget {
     final bottomPad = MediaQuery.of(context).padding.bottom + 20.0;
     return GlazeScaffold(
       title: 'plugins_title'.tr(),
-      showBackground: true,
       extendBodyBehindHeader: true,
       onBack: () => Navigator.of(context).pop(),
+      actions: [
+        IconButton(
+          icon: const Icon(Icons.add_rounded),
+          tooltip: 'plugins_add'.tr(),
+          onPressed: () => showAddPluginSheet(context, ref),
+        ),
+      ],
       body: ListView(
         padding: EdgeInsets.fromLTRB(0, topPad + 8, 0, bottomPad),
         children: pluginListGroups(context, ref),
@@ -72,6 +84,13 @@ class PluginsSheet extends ConsumerWidget {
       title: 'plugins_title'.tr(),
       startExpanded: startExpanded,
       showRouteBackground: false,
+      actions: [
+        SheetViewAction(
+          icon: const Icon(Icons.add_rounded),
+          tooltip: 'plugins_add'.tr(),
+          onPressed: () => showAddPluginSheet(context, ref),
+        ),
+      ],
       // The header inset SheetView reports lives inside its own subtree, so
       // the padding is read from a context below it.
       body: Builder(
@@ -89,83 +108,223 @@ class PluginsSheet extends ConsumerWidget {
   }
 }
 
-/// What the plugin screen and sheet list: the install rows, then every
-/// installed plugin with its switch and menu.
+/// What the plugin screen and sheet list: whatever waits for the user, then
+/// every installed plugin with its switch and menu. Without any, how to get
+/// one.
 List<Widget> pluginListGroups(BuildContext context, WidgetRef ref) {
   final library = ref.watch(pluginLibraryProvider);
+  final plugins = library.value;
+  final updates = ref.watch(pluginHubUpdatesProvider).value ?? const {};
   final locale = context.locale.toLanguageTag();
-  final plugins = library.value ?? const <InstalledPlugin>[];
-  final updates =
-      ref.watch(pluginHubUpdatesProvider).value ?? const <String, Object>{};
-  return [
-    MenuGroup(
-      description: 'plugins_intro'.tr(),
-      items: [
-        MenuItem(
-          icon: Icons.file_open_outlined,
-          label: 'plugins_import'.tr(),
-          subtitle: 'plugins_import_hint'.tr(),
-          onTap: () => importPluginFromFile(context, ref),
-        ),
-        MenuItem(
-          icon: Icons.link_rounded,
-          label: 'plugins_install_from_link'.tr(),
-          subtitle: 'plugins_install_from_link_hint'.tr(),
-          onTap: () => _askForLink(context),
-        ),
-      ],
-    ),
-    MenuGroup(
-      header: 'plugins_installed'.tr(),
-      headerIcon: Icons.extension_rounded,
-      description: library.isLoading
-          ? null
-          : plugins.isEmpty
-          ? 'plugins_empty'.tr()
-          : null,
-      items: [
-        for (final plugin in plugins)
-          MenuItem(
-            icon: Icons.extension_outlined,
-            label: plugin.localizer(locale).resolve(plugin.manifest.name),
-            subtitle: [
-              if (plugin.manifest.author?.trim() case final a?
-                  when a.isNotEmpty)
-                a,
-              plugin.manifest.version,
-            ].join(' · '),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Converted Tavo packages are marked; Glaze's own
-                // plugins need no label.
-                if (updates.containsKey(plugin.id)) ...[
-                  VariationChip(name: 'plugins_hub_update_chip'.tr()),
-                  const SizedBox(width: 6),
-                ],
-                if (plugin.manifest.compat == kTavoCompat) ...[
-                  const VariationChip(name: 'Tavo'),
-                  const SizedBox(width: 10),
-                ],
-                GlazeSwitch(
-                  value: plugin.enabled,
-                  onChanged: (v) => ref
-                      .read(pluginLibraryProvider.notifier)
-                      .setEnabled(plugin.id, v),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.more_vert_rounded),
-                  tooltip: 'plugins_more'.tr(),
-                  visualDensity: VisualDensity.compact,
-                  onPressed: () => _showPluginMenu(context, ref, plugin),
-                ),
-              ],
-            ),
-            onTap: () => openPluginDetailScreen(context, plugin.id),
+  String name(InstalledPlugin x) =>
+      x.localizer(locale).resolve(x.manifest.name);
+
+  if (plugins == null) {
+    return [
+      if (library.hasError)
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              GlazeErrorBlock.fromError(library.error!),
+              const SizedBox(height: 12),
+              GlazeActionButton(
+                icon: Icons.refresh_rounded,
+                label: 'plugins_hub_retry'.tr(),
+                expand: true,
+                onTap: () => ref.invalidate(pluginLibraryProvider),
+              ),
+            ],
           ),
-      ],
+        ),
+    ];
+  }
+  final waiting = [
+    for (final x in plugins)
+      if (x.review.isNotEmpty) x,
+  ];
+  final outdated = [
+    for (final x in plugins)
+      if (updates.containsKey(x.id)) x,
+  ];
+  return [
+    if (plugins.isEmpty)
+      QuietMenuGroups(
+        child: MenuGroup(
+          header: 'plugins_empty'.tr(),
+          description: 'plugins_empty_body'.tr(),
+          items: _addRows(context, ref),
+        ),
+      ),
+    if (waiting.isNotEmpty || outdated.isNotEmpty)
+      QuietMenuGroups(
+        child: MenuGroup(
+          header: 'plugins_attention'.tr(),
+          items: [
+            for (final x in waiting)
+              MenuItem(
+                icon: Icons.gpp_maybe_outlined,
+                label: 'plugins_attention_review'.tr(
+                  namedArgs: {'name': name(x)},
+                ),
+                subtitle: pluginReviewSummary(x.review),
+                onTap: () => showPluginAccessReview(context, x.id),
+              ),
+            for (final x in outdated)
+              MenuItem(
+                icon: Icons.system_update_alt_rounded,
+                label: 'plugins_attention_update'.tr(
+                  namedArgs: {'name': name(x)},
+                ),
+                subtitle: '${x.manifest.version} → ${updates[x.id]!.version}',
+                onTap: () => openPluginHubLink(context, updates[x.id]!.pageUrl),
+              ),
+          ],
+        ),
+      ),
+    if (plugins.isNotEmpty)
+      QuietMenuGroups(
+        child: MenuGroup(
+          header: 'plugins_installed'.tr(),
+          description: 'plugins_drawer_status'.tr(
+            namedArgs: {
+              'on': '${plugins.where((x) => x.enabled).length}',
+              'total': '${plugins.length}',
+            },
+          ),
+          items: [
+            for (final x in plugins)
+              _PluginRow(key: ValueKey(x.id), plugin: x, name: name(x)),
+          ],
+        ),
+      ),
+    Padding(
+      padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
+      child: Text(
+        'plugins_intro'.tr(),
+        style: TextStyle(
+          fontSize: 13,
+          height: 1.45,
+          color: context.cs.onSurfaceVariant,
+        ),
+      ),
     ),
   ];
+}
+
+class _PluginRow extends ConsumerWidget {
+  const _PluginRow({super.key, required this.plugin, required this.name});
+
+  final InstalledPlugin plugin;
+  final String name;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final author = plugin.manifest.author?.trim() ?? '';
+    return InkWell(
+      mouseCursor: SystemMouseCursors.click,
+      onTap: () => openPluginDetailScreen(context, plugin.id),
+      onLongPress: () => _showPluginMenu(context, ref, plugin),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 10, 4, 10),
+        child: Row(
+          children: [
+            Opacity(
+              opacity: plugin.enabled ? 1 : 0.5,
+              child: PluginCover(plugin: plugin, size: 44),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: plugin.enabled
+                          ? context.cs.onSurface
+                          : context.cs.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    [
+                      if (author.isNotEmpty) author,
+                      plugin.manifest.version,
+                      if (plugin.manifest.compat != null) 'Tavo',
+                    ].join(' · '),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: context.cs.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Semantics(
+              label: name,
+              child: GlazeSwitch(
+                value: plugin.enabled,
+                onChanged: (v) => ref
+                    .read(pluginLibraryProvider.notifier)
+                    .setEnabled(plugin.id, v),
+              ),
+            ),
+            IconButton(
+              icon: const Icon(Icons.more_vert_rounded),
+              tooltip: 'plugins_more'.tr(),
+              onPressed: () => _showPluginMenu(context, ref, plugin),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+List<Widget> _addRows(
+  BuildContext context,
+  WidgetRef ref, {
+  VoidCallback? before,
+}) => [
+  MenuItem(
+    icon: Icons.file_open_outlined,
+    label: 'plugins_import'.tr(),
+    subtitle: 'plugins_import_hint'.tr(),
+    onTap: () {
+      before?.call();
+      importPluginFromFile(context, ref);
+    },
+  ),
+  MenuItem(
+    icon: Icons.link_rounded,
+    label: 'plugins_install_from_link'.tr(),
+    subtitle: 'plugins_install_from_link_hint'.tr(),
+    onTap: () {
+      before?.call();
+      _askForLink(context);
+    },
+  ),
+];
+
+/// The two ways to add a plugin.
+void showAddPluginSheet(BuildContext context, WidgetRef ref) {
+  final navigator = Navigator.of(context, rootNavigator: true);
+  GlazeBottomSheet.show<void>(
+    context,
+    title: 'plugins_add'.tr(),
+    child: QuietMenuGroups(
+      child: MenuGroup(items: _addRows(context, ref, before: navigator.pop)),
+    ),
+  );
 }
 
 /// Export, data and uninstall for one plugin of the list.
@@ -298,11 +457,10 @@ Future<InstalledPlugin?> installPluginPackage(
     context,
     'plugins_installed_toast'.tr(namedArgs: {'name': name}),
   );
-  // New permissions start off; offer to switch them on right away.
-  final asked = installed.manifest.permissions.where(
-    (x) => !sameAuthor || !before.manifest.permissions.contains(x),
-  );
-  if (asked.isNotEmpty) {
+  // What is new starts off; offer to switch it on right away.
+  if (installed.review.isNotEmpty) {
+    await showPluginAccessReview(context, installed.id);
+  } else if (!sameAuthor && installed.manifest.permissions.isNotEmpty) {
     await showPluginPermissionsSheet(context, installed.id);
   }
   return installed;
@@ -368,8 +526,15 @@ Future<bool?> _confirmUpdate(
   final added = [
     for (final x in next.permissions)
       if (!installed.manifest.permissions.contains(x))
-        '• ${_permissionName(x)}',
+        '• ${pluginPermissionName(x)}',
   ];
+  final hosts = installed.allows(PluginPermission.network)
+      ? PluginStore.newPluginHosts(
+          installed.manifest,
+          next,
+          installed.toRecord(),
+        )
+      : const <String>{};
   final lines = [
     'plugins_update_version'.tr(
       namedArgs: {'from': installed.manifest.version, 'to': next.version},
@@ -385,6 +550,14 @@ Future<bool?> _confirmUpdate(
       'plugins_update_new_permissions'.tr(),
       ...added,
     ],
+    if (sameAuthor && hosts.isNotEmpty) ...[
+      'plugins_update_new_hosts'.tr(),
+      for (final h in hosts.take(8)) '• $h',
+      if (hosts.length > 8)
+        'plugins_update_more_hosts'.tr(
+          namedArgs: {'count': '${hosts.length - 8}'},
+        ),
+    ],
   ];
   return GlazeBottomSheet.show<bool>(
     context,
@@ -399,10 +572,4 @@ Future<bool?> _confirmUpdate(
       onButtonTap: () => Navigator.of(context, rootNavigator: true).pop(true),
     ),
   );
-}
-
-String _permissionName(String permission) {
-  final key = 'plugins_permission_name_${permission.replaceAll('.', '_')}';
-  final text = key.tr();
-  return text == key ? permission : text;
 }

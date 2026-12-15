@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../../../shared/state/preset_sort.dart';
 import '../../../../shared/theme/app_colors.dart';
-import '../../../../shared/widgets/glass_surface.dart';
 
 /// The one list body every Memory Books collection is rendered through.
 ///
@@ -21,6 +20,7 @@ class MemoryListBody<T> extends StatelessWidget {
 
   /// Shown in place of the rows when [items] is empty.
   final String emptyMessage;
+  final List<Widget> emptyActions;
 
   /// Whether the body owns the scroll view (`true`, for the search results) or
   /// is a plain column inside the tab's own list (`false`).
@@ -37,6 +37,7 @@ class MemoryListBody<T> extends StatelessWidget {
     required this.createdAtOf,
     required this.rowBuilder,
     required this.emptyMessage,
+    this.emptyActions = const [],
     this.scrollable = false,
     this.padding = EdgeInsets.zero,
   });
@@ -56,7 +57,7 @@ class MemoryListBody<T> extends StatelessWidget {
     if (sorted.isEmpty) {
       return Padding(
         padding: padding,
-        child: MemoryEmptyState(message: emptyMessage),
+        child: MemoryEmptyState(message: emptyMessage, actions: emptyActions),
       );
     }
 
@@ -78,31 +79,36 @@ class MemoryListBody<T> extends StatelessWidget {
   }
 }
 
-/// The shared empty placeholder of a Memory Books list.
+/// What an empty list says, and what can be done about it.
 class MemoryEmptyState extends StatelessWidget {
   final String message;
+  final List<Widget> actions;
 
-  const MemoryEmptyState({super.key, required this.message});
+  const MemoryEmptyState({
+    super.key,
+    required this.message,
+    this.actions = const [],
+  });
 
   @override
-  Widget build(BuildContext context) {
-    return GlassSurface(
-      borderRadius: BorderRadius.circular(16),
-      border: Border.all(color: context.cs.outlineVariant),
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Center(
-          child: Text(
-            message,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 13,
-              height: 1.4,
-              color: context.cs.onSurfaceVariant,
-            ),
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(20, 28, 20, 20),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          message,
+          style: TextStyle(
+            fontSize: 15,
+            height: 1.45,
+            color: context.cs.onSurfaceVariant,
           ),
         ),
-      ),
-    );
-  }
+        if (actions.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          Wrap(spacing: 8, runSpacing: 8, children: actions),
+        ],
+      ],
+    ),
+  );
 }

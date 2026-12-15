@@ -1,3 +1,6 @@
+// ignore_for_file: implementation_imports
+import 'package:easy_localization/src/localization.dart';
+import 'package:easy_localization/src/translations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:glaze_flutter/features/chat/widgets/requests/inspector_insets.dart';
@@ -12,6 +15,14 @@ import 'package:glaze_flutter/features/chat/widgets/requests/request_body_view.d
 /// the inset in every one of the inspector's scroll surfaces and put the bottom
 /// row — and the buttons on it — under the nav bar.
 void main() {
+  // Plurals need a locale; the keys themselves are enough here.
+  setUpAll(
+    () => Localization.load(
+      const Locale('en'),
+      translations: Translations(const {}),
+    ),
+  );
+
   group('withInspectorBottomInset', () {
     Future<EdgeInsets> resolve(WidgetTester tester, double inset) async {
       late EdgeInsets padding;

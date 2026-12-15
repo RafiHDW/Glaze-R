@@ -8,8 +8,10 @@ import '../../../core/models/chat_message.dart';
 import '../../../shared/widgets/glaze_bottom_sheet.dart';
 import '../../../shared/widgets/glaze_toast.dart';
 import '../../settings/api_list_provider.dart';
+import '../../settings/app_settings_provider.dart';
 import '../chat_provider.dart';
 import '../editing_message_provider.dart';
+import 'memory/memory_books_controls.dart';
 import 'message_delete_confirmation.dart';
 
 /// Opens the inline editor for [messageId] when the chat is idle.
@@ -58,6 +60,43 @@ Future<void> deleteMessageWithConfirmation(
   await ref.read(chatProvider(charId).notifier).deleteMessage(messageIndex);
 }
 
+/// Asks, then deletes the version of a reply that is on screen. The setting
+/// that silences the message question silences this one too.
+///
+/// The index was right when the menu opened. If the chat moved on while the
+/// question was up, nothing is deleted rather than the wrong message.
+Future<void> _deleteVersion(
+  BuildContext context,
+  WidgetRef ref, {
+  required String charId,
+  required String messageId,
+  required Future<void> Function(ChatNotifier notifier) delete,
+}) async {
+  Navigator.of(context, rootNavigator: true).pop();
+  ({int index, int swipe, int pass})? target() {
+    final state = ref.read(chatProvider(charId)).value;
+    if (state == null || state.isGenerating) return null;
+    final index = state.messages.indexWhere((m) => m.id == messageId);
+    if (index < 0) return null;
+    final message = state.messages[index];
+    return (index: index, swipe: message.swipeId, pass: message.agentSwipeId);
+  }
+
+  final before = target();
+  if (before == null) return;
+  final ask = ref.read(appSettingsProvider).value?.confirmMessageDelete ?? true;
+  if (ask &&
+      !await confirmMemoryDelete(
+        context,
+        title: 'delete_version_title'.tr(),
+        description: 'delete_version_desc'.tr(),
+      )) {
+    return;
+  }
+  if (!context.mounted || target() != before) return;
+  await delete(ref.read(chatProvider(charId).notifier));
+}
+
 void showMessageContextMenu({
   required BuildContext context,
   required WidgetRef ref,
@@ -101,7 +140,7 @@ void showMessageContextMenu({
       BottomSheetItem(
         icon: Icons.stop_circle,
         iconColor: Theme.of(context).colorScheme.error,
-        label: 'Stop Generating',
+        label: 'action_stop_generation'.tr(),
         onTap: () {
           Navigator.of(context, rootNavigator: true).pop();
           ref.read(chatProvider(charId).notifier).abortGeneration();
@@ -111,7 +150,7 @@ void showMessageContextMenu({
       if ((!isUser && isLast && !isGenerating) || isError)
         BottomSheetItem(
           icon: Icons.refresh,
-          label: 'Regenerate',
+          label: 'action_regenerate'.tr(),
           onTap: () async {
             Navigator.of(context, rootNavigator: true).pop();
             if (await beforeRegenerate?.call() == false) return;
@@ -123,7 +162,8 @@ void showMessageContextMenu({
       if (!isError && !isActivelyGenerating)
         BottomSheetItem(
           icon: Icons.call_split,
-          label: 'Branch',
+          label: 'action_branch_here'.tr(),
+          hint: 'action_branch_hint'.tr(),
           onTap: () async {
             Navigator.of(context, rootNavigator: true).pop();
             final branch = await ref
@@ -158,26 +198,28 @@ void showMessageContextMenu({
       if (canDeleteSwipe && !isGenerating)
         BottomSheetItem(
           icon: Icons.delete_sweep_outlined,
-          label: 'Delete Swipe',
+          label: 'action_delete_version'.tr(),
           isDestructive: true,
-          onTap: () {
-            Navigator.of(context, rootNavigator: true).pop();
-            ref
-                .read(chatProvider(charId).notifier)
-                .deleteActiveSwipe(messageIndex);
-          },
+          onTap: () => _deleteVersion(
+            context,
+            ref,
+            charId: charId,
+            messageId: messageId,
+            delete: (notifier) => notifier.deleteActiveSwipe(messageIndex),
+          ),
         ),
       if (canDeleteAgentSwipe && !isGenerating)
         BottomSheetItem(
           icon: Icons.delete_outline,
-          label: 'Delete Agent Swipe',
+          label: 'action_delete_pass'.tr(),
           isDestructive: true,
-          onTap: () {
-            Navigator.of(context, rootNavigator: true).pop();
-            ref
-                .read(chatProvider(charId).notifier)
-                .deleteActiveAgentSwipe(messageIndex);
-          },
+          onTap: () => _deleteVersion(
+            context,
+            ref,
+            charId: charId,
+            messageId: messageId,
+            delete: (notifier) => notifier.deleteActiveAgentSwipe(messageIndex),
+          ),
         ),
     ],
   ];

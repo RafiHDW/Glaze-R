@@ -8,6 +8,7 @@ import '../../../core/services/memory_prompt_presets.dart';
 import '../../../core/state/db_provider.dart';
 import '../../../core/state/memory_settings_provider.dart';
 import '../../settings/api_settings_screen.dart';
+import '../../../shared/widgets/editor_actions.dart';
 import '../../../shared/widgets/glaze_bottom_sheet.dart';
 import '../../../shared/widgets/menu_group.dart';
 import '../../../shared/widgets/sheet_view.dart';
@@ -84,6 +85,9 @@ class _MemoryGenerationSettingsSheetState
   late final MemorySettingsDraft _draft;
   final ScrollController _scrollController = ScrollController();
 
+  /// What Save would return for an untouched form.
+  late MemorySettingsSheetResult _untouched;
+
   @override
   void initState() {
     super.initState();
@@ -92,6 +96,7 @@ class _MemoryGenerationSettingsSheetState
       vectorThreshold: ref.read(memoryGlobalSettingsProvider).vectorThreshold,
       memoryBookApi: ref.read(pipelineSettingsProvider).memoryBookApi,
     );
+    _untouched = _result();
   }
 
   @override
@@ -108,15 +113,26 @@ class _MemoryGenerationSettingsSheetState
 
   void _onChanged() => setState(() {});
 
-  void _save() {
-    Navigator.pop(
-      context,
-      MemorySettingsSheetResult(
-        settings: _draft.toSettings(widget.settings),
-        vectorThreshold: _draft.vectorThreshold,
-        memoryBookApi: _draft.memoryBookApi,
-      ),
-    );
+  MemorySettingsSheetResult _result() => MemorySettingsSheetResult(
+    settings: _draft.toSettings(widget.settings),
+    vectorThreshold: _draft.vectorThreshold,
+    memoryBookApi: _draft.memoryBookApi,
+  );
+
+  void _save() => Navigator.pop(context, _result());
+
+  bool get _dirty {
+    final now = _result();
+    return now.settings != _untouched.settings ||
+        now.vectorThreshold != _untouched.vectorThreshold ||
+        now.memoryBookApi != _untouched.memoryBookApi;
+  }
+
+  Future<bool> _mayLeave() async =>
+      !_dirty || await confirmEditorDiscard(context);
+
+  Future<void> _back() async {
+    if (await _mayLeave() && mounted) Navigator.pop(context);
   }
 
   @override
@@ -143,44 +159,49 @@ class _MemoryGenerationSettingsSheetState
       onChanged: _onChanged,
     );
 
-    return SheetView(
-      title: 'memory_books_settings_title'.tr(),
-      showBack: true,
-      scrollController: _scrollController,
-      actions: [
-        SheetViewAction(
-          icon: const Icon(Icons.check_rounded),
-          tooltip: 'btn_save'.tr(),
-          onPressed: _save,
-        ),
-      ],
-      // Builder, not this build's `context`: SheetView reports its measured
-      // header height as MediaQuery padding *to its body subtree*, so reading
-      // it from the context that creates the SheetView returns zero and the
-      // first row lays out underneath the header.
-      body: Builder(
-        builder: (bodyContext) => ListView(
-          controller: _scrollController,
-          padding: EdgeInsets.only(
-            top: MediaQuery.paddingOf(bodyContext).top + 12,
-            bottom: MediaQuery.paddingOf(bodyContext).bottom + 24,
+    return QuietMenuGroups(
+      child: SheetView(
+        title: 'memory_books_settings_title'.tr(),
+        showBack: true,
+        canPop: false,
+        onBack: _back,
+        confirmDismiss: _mayLeave,
+        scrollController: _scrollController,
+        actions: [editorSaveAction(_save)],
+        // Builder, not this build's `context`: SheetView reports its measured
+        // header height as MediaQuery padding *to its body subtree*, so reading
+        // it from the context that creates the SheetView returns zero and the
+        // first row lays out underneath the header.
+        body: Builder(
+          builder: (bodyContext) => ListView(
+            controller: _scrollController,
+            padding: EdgeInsets.only(
+              top: MediaQuery.paddingOf(bodyContext).top + 12,
+              bottom: MediaQuery.paddingOf(bodyContext).bottom + 24,
+            ),
+            children: [
+              ...capture.build(context),
+              MenuCollapsibleSection(
+                label: 'memory_section_writing'.tr(),
+                children: [
+                  ...capture.promptSections(context),
+                  ...api.build(context),
+                ],
+              ),
+              MenuCollapsibleSection(
+                label: 'memory_section_budget'.tr(),
+                children: selection.budgetSections(context),
+              ),
+              MenuCollapsibleSection(
+                label: 'memory_selector_settings'.tr(),
+                children: selection.selectorSections(context),
+              ),
+              MenuCollapsibleSection(
+                label: 'memory_section_search'.tr(),
+                children: retrieval.matchingSections(context),
+              ),
+            ],
           ),
-          children: [
-            ...capture.build(context),
-            ...api.build(context),
-            MenuCollapsibleSection(
-              label: 'memory_section_budget'.tr(),
-              children: selection.budgetSections(context),
-            ),
-            MenuCollapsibleSection(
-              label: 'memory_selector_settings'.tr(),
-              children: selection.selectorSections(context),
-            ),
-            MenuCollapsibleSection(
-              label: 'memory_section_search'.tr(),
-              children: retrieval.matchingSections(context),
-            ),
-          ],
         ),
       ),
     );
@@ -199,9 +220,13 @@ class _MemoryGenerationSettingsSheetState
     if (!mounted) return;
     // The screen may have changed the slot; take what it left behind so Save
     // does not write this sheet's older copy back over it.
-    setState(
-      () => _draft.memoryBookApi = ref.read(pipelineSettingsProvider)
-          .memoryBookApi,
+    final slot = ref.read(pipelineSettingsProvider).memoryBookApi;
+    setState(() => _draft.memoryBookApi = slot);
+    // The slot is already written: it is no longer an unsaved edit.
+    _untouched = MemorySettingsSheetResult(
+      settings: _untouched.settings,
+      vectorThreshold: _untouched.vectorThreshold,
+      memoryBookApi: slot,
     );
   }
 

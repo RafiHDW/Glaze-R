@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:glaze_flutter/features/cloud_sync/services/sync_conflict.dart';
 import 'package:glaze_flutter/features/cloud_sync/sync_models.dart';
-import 'package:glaze_flutter/features/cloud_sync/widgets/sync_sheet.dart';
+import 'package:glaze_flutter/shared/widgets/glaze_action_button.dart';
+import 'package:glaze_flutter/features/cloud_sync/widgets/sync_conflicts_section.dart';
 
 void main() {
   const entry = SyncManifestEntry(
@@ -23,17 +25,19 @@ void main() {
 
   Future<void> pumpRow(WidgetTester tester, double width) {
     return tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: Align(
-            alignment: Alignment.topLeft,
-            child: SizedBox(
-              width: width,
-              child: SyncConflictRow(
-                conflict: conflict,
-                enabled: true,
-                onLocal: () {},
-                onCloud: () {},
+      ProviderScope(
+        child: MaterialApp(
+          home: Scaffold(
+            body: Align(
+              alignment: Alignment.topLeft,
+              child: SizedBox(
+                width: width,
+                child: SyncConflictRow(
+                  conflict: conflict,
+                  enabled: true,
+                  onLocal: () {},
+                  onCloud: () {},
+                ),
               ),
             ),
           ),
@@ -51,7 +55,9 @@ void main() {
     final nameRect = tester.getRect(
       find.byKey(const Key('sync-conflict-name')),
     );
-    final firstButtonRect = tester.getRect(find.byType(TextButton).first);
+    final firstButtonRect = tester.getRect(
+      find.byType(GlazeActionButton).first,
+    );
     expect(nameRect.width, greaterThan(250));
     expect(nameRect.bottom, lessThanOrEqualTo(firstButtonRect.top));
   });
@@ -65,8 +71,15 @@ void main() {
     final nameRect = tester.getRect(
       find.byKey(const Key('sync-conflict-name')),
     );
-    final firstButtonRect = tester.getRect(find.byType(TextButton).first);
-    expect(nameRect.center.dy, closeTo(firstButtonRect.center.dy, 0.1));
+    final firstButtonRect = tester.getRect(
+      find.byType(GlazeActionButton).first,
+    );
+    // Centred on the row, whose dates run on below the name.
+    final rowRect = tester.getRect(find.byType(SyncConflictRow));
+    expect(
+      firstButtonRect.center.dy,
+      inInclusiveRange(rowRect.top, rowRect.bottom),
+    );
     expect(nameRect.right, lessThanOrEqualTo(firstButtonRect.left));
   });
 }

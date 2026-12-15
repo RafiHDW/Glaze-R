@@ -147,10 +147,7 @@ class _ContextCoverageCardState extends ConsumerState<ContextCoverageCard> {
       case 'graph':
         final sessionId = widget.sessionId;
         if (sessionId == null || sessionId.isEmpty) return;
-        showDialog<void>(
-          context: context,
-          builder: (_) => MemoryGraphPanel(sessionId: sessionId),
-        );
+        showMemoryGraph(context, sessionId);
     }
   }
 

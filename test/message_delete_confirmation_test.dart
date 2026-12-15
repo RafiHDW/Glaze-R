@@ -187,7 +187,7 @@ void main() {
     await tester.tap(find.text('go'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Branch'), findsOneWidget);
+    expect(find.text('action_branch_here'), findsOneWidget);
     expect(find.text('Copy'), findsNothing);
     expect(find.text('Edit'), findsNothing);
     expect(find.text('Delete'), findsNothing);

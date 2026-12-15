@@ -7,17 +7,9 @@ import '../../../../core/llm/request_tokens.dart';
 import '../../../../core/llm/tokenizer.dart';
 import '../../../../shared/theme/app_colors.dart';
 import '../../services/prompt_preview_post_processor.dart';
+import '../memory/memory_books_controls.dart';
 import 'inspector_surface.dart';
 import 'prompt_attachment_preview.dart';
-
-/// Role accents. Semantic status colours with no token behind them, so they are
-/// hoisted here rather than repeated inline (`docs/UI_KIT.md` § Colours).
-const Color _systemAccent = Color(0xFF5B8DEF);
-const Color _userAccent = Color(0xFFB57BE0);
-const Color _assistantAccent = Color(0xFF4CAF7D);
-const Color _otherAccent = Color(0xFF9AA0A6);
-const Color _depthAccent = Color(0xFFE0A030);
-const Color _cacheAccent = Color(0xFF3FA7C4);
 
 /// One message of a request, in the shape the inspector renders.
 ///
@@ -25,7 +17,7 @@ const Color _cacheAccent = Color(0xFF3FA7C4);
 /// (which knows which block a message came from and whether post-processing
 /// merged several), and a captured request from the JSON that actually went out
 /// (which knows only role and content). Everything the capture cannot answer is
-/// optional, so one card renders both.
+/// optional, so one row renders both.
 class InspectorMessage {
   const InspectorMessage({
     required this.role,
@@ -148,10 +140,10 @@ class InspectorMessage {
   }
 }
 
-/// One message of a request: collapsed to its header and a two-line preview,
-/// expanded to its attachments and its rendered content.
-class InspectorMessageCard extends StatefulWidget {
-  const InspectorMessageCard({
+/// One message of a request: who, which block, how much, and its first lines.
+/// Open it is the whole text with its attachments.
+class InspectorMessageRow extends StatefulWidget {
+  const InspectorMessageRow({
     super.key,
     required this.index,
     required this.message,
@@ -166,229 +158,95 @@ class InspectorMessageCard extends StatefulWidget {
   final bool renderMarkdown;
 
   @override
-  State<InspectorMessageCard> createState() => _InspectorMessageCardState();
+  State<InspectorMessageRow> createState() => _InspectorMessageRowState();
 }
 
-class _InspectorMessageCardState extends State<InspectorMessageCard> {
+class _InspectorMessageRowState extends State<InspectorMessageRow> {
   bool _expanded = false;
 
   @override
   Widget build(BuildContext context) {
     final message = widget.message;
     final images = message.imagePaths;
+    final role = _roleLabel(message.role);
+    final block = message.blockName;
 
-    return InspectorPlaque(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.all(10),
-      accent: _roleAccent(message.role),
-      onTap: () => setState(() => _expanded = !_expanded),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _header(context, message),
-          if (!_expanded && message.content.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Text(
-              message.content,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 12,
-                color: context.cs.onSurfaceVariant.withValues(alpha: 0.8),
-              ),
+    return Semantics(
+      expanded: _expanded,
+      child: MemoryRow(
+        onTap: () => setState(() => _expanded = !_expanded),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: MemoryRowTitle(
+                    block == null ? role : '$role · $block',
+                  ),
+                ),
+                const SizedBox(width: 12),
+                MemoryRowMeta(
+                  '#${widget.index + 1} · '
+                  '${'requests_tokens_n'.plural(message.tokens)}',
+                ),
+                const SizedBox(width: 4),
+                Icon(
+                  _expanded
+                      ? Icons.expand_less_rounded
+                      : Icons.expand_more_rounded,
+                  size: 22,
+                  color: context.cs.onSurfaceVariant,
+                ),
+              ],
             ),
-          ],
-          // A merge can pull several attachments into one message, so every
-          // source image is listed rather than just the first.
-          if (!_expanded)
+            MemoryRowMeta(_facts(message)),
+            if (message.isCacheAnchor)
+              Tooltip(
+                message: 'prompt_cache_anchor_hint'.tr(),
+                child: MemoryRowState(
+                  icon: Icons.anchor_rounded,
+                  label: 'requests_cache_starts'.tr(),
+                ),
+              ),
+            if (!_expanded && message.content.isNotEmpty)
+              MemoryRowPreview(message.content.trim()),
+            // A merge can pull several attachments into one message, so every
+            // source image is listed rather than just the first.
             for (final path in images) ...[
               const SizedBox(height: 8),
-              PromptAttachmentPreview(imagePath: path),
+              PromptAttachmentPreview(imagePath: path, expanded: _expanded),
             ],
-          if (_expanded) ...[
-            const SizedBox(height: 8),
-            for (final path in images) ...[
-              PromptAttachmentPreview(imagePath: path, expanded: true),
-              const SizedBox(height: 8),
-            ],
-            if (message.content.isNotEmpty)
+            if (_expanded && message.content.isNotEmpty) ...[
+              const SizedBox(height: 10),
               InspectorTextBox(
                 child: widget.renderMarkdown
                     ? PromptMarkdownPreview(content: message.content)
                     : SelectableText(
                         message.content,
-                        style: TextStyle(
-                          fontSize: 12,
-                          height: 1.4,
-                          color: context.cs.onSurface,
-                        ),
+                        style: inspectorTextStyle(context),
                       ),
               ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _header(BuildContext context, InspectorMessage message) {
-    final tokens = message.tokens;
-
-    return Row(
-      children: [
-        InspectorRoleChip(role: message.role),
-        if (message.isCacheAnchor) ...[
-          const SizedBox(width: 4),
-          Tooltip(
-            message: 'prompt_cache_anchor_hint'.tr(),
-            child: _Badge(
-              label: 'prompt_cache_anchor'.tr(),
-              color: _cacheAccent,
-            ),
-          ),
-        ],
-        if (message.mergedCount > 1) ...[
-          const SizedBox(width: 4),
-          _MergedBadge(count: message.mergedCount),
-        ],
-        if (message.blockName != null) ...[
-          const SizedBox(width: 8),
-          Flexible(
-            child: Text(
-              message.blockName!,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w500,
-                color: context.cs.onSurfaceVariant,
-              ),
-            ),
-          ),
-        ],
-        const Spacer(),
-        Text(
-          '#${widget.index + 1}',
-          style: TextStyle(
-            fontSize: 10,
-            color: context.cs.onSurfaceVariant.withValues(alpha: 0.7),
-          ),
-        ),
-        const SizedBox(width: 6),
-        Text(
-          '$tokens t',
-          style: TextStyle(fontSize: 10, color: context.cs.onSurfaceVariant),
-        ),
-        if (message.isDepth && message.depth != null) ...[
-          const SizedBox(width: 4),
-          _Badge(label: 'd${message.depth}', color: _depthAccent),
-        ],
-        Icon(
-          _expanded ? Icons.expand_less_rounded : Icons.expand_more_rounded,
-          size: 16,
-          color: context.cs.onSurfaceVariant,
-        ),
-      ],
-    );
-  }
-}
-
-/// The role tag every message card leads with.
-class InspectorRoleChip extends StatelessWidget {
-  const InspectorRoleChip({super.key, required this.role});
-
-  final String role;
-
-  @override
-  Widget build(BuildContext context) {
-    final accent = _roleAccent(role);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(
-        color: accent.withValues(alpha: 0.18),
-        border: Border.all(color: accent.withValues(alpha: 0.45)),
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Text(
-        role.toUpperCase(),
-        style: TextStyle(
-          fontSize: 10,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.4,
-          color: accent,
-        ),
-      ),
-    );
-  }
-}
-
-Color _roleAccent(String role) => switch (role) {
-  'system' => _systemAccent,
-  'user' => _userAccent,
-  'assistant' => _assistantAccent,
-  _ => _otherAccent,
-};
-
-/// How many built blocks post-processing folded into this one message. Without
-/// it a merged card reads as one oversized block and nothing on screen says the
-/// connection reshaped the prompt.
-class _MergedBadge extends StatelessWidget {
-  const _MergedBadge({required this.count});
-
-  final int count;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = context.cs.primary;
-    return Tooltip(
-      message: 'prompt_preview_merged_blocks'.tr(args: ['$count']),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.15),
-          borderRadius: BorderRadius.circular(6),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.merge_rounded, size: 11, color: color),
-            const SizedBox(width: 2),
-            Text(
-              '$count',
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
-                color: color,
-              ),
-            ),
+            ],
           ],
         ),
       ),
     );
   }
-}
 
-class _Badge extends StatelessWidget {
-  const _Badge({required this.label, required this.color});
+  /// What shaped the message on its way here. Usually nothing.
+  String _facts(InspectorMessage message) => [
+    if (message.isDepth && message.depth != null)
+      'requests_at_depth'.tr(args: ['${message.depth}']),
+    if (message.mergedCount > 1)
+      'prompt_preview_merged_blocks'.tr(args: ['${message.mergedCount}']),
+  ].join(' · ');
 
-  final String label;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(5),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: 9,
-          fontWeight: FontWeight.w600,
-          color: color,
-        ),
-      ),
-    );
-  }
+  static String _roleLabel(String role) => switch (role) {
+    'system' => 'role_system'.tr(),
+    'user' => 'role_user'.tr(),
+    'assistant' => 'role_assistant'.tr(),
+    _ => role,
+  };
 }
