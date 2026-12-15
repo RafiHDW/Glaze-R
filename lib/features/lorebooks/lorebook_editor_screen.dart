@@ -1390,7 +1390,11 @@ class _MatchPreviewState extends State<_MatchPreview> {
               padding: const EdgeInsets.symmetric(vertical: 2),
               child: Row(
                 children: [
-                  const Icon(Icons.check_circle, size: 14, color: Colors.green),
+                  Icon(
+                    Icons.check_circle,
+                    size: 14,
+                    color: context.semanticSuccess,
+                  ),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(

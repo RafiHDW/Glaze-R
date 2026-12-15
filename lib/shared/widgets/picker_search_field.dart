@@ -36,7 +36,7 @@ class PickerSearchField extends StatelessWidget {
         isDense: true,
         contentPadding: const EdgeInsets.symmetric(vertical: 10),
         filled: true,
-        fillColor: Colors.white.withValues(alpha: 0.05),
+        fillColor: context.cs.surfaceContainerHighest,
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
       ),
     );

@@ -35,7 +35,7 @@ class GlazeSelectionBar extends StatelessWidget {
     this.compact = false,
   });
 
-  Widget _buildSelectAllBtn({double size = 40}) => _CircleIconBtn(
+  Widget _buildSelectAllBtn({double size = 48}) => _CircleIconBtn(
     icon: allSelected ? Icons.deselect_rounded : Icons.select_all_rounded,
     tooltip: allSelected
         ? 'action_deselect_all'.tr()
@@ -44,7 +44,7 @@ class GlazeSelectionBar extends StatelessWidget {
     size: size,
   );
 
-  Widget _buildDeleteBtn({double size = 40}) => _CircleIconBtn(
+  Widget _buildDeleteBtn({double size = 48}) => _CircleIconBtn(
     icon: Icons.delete_outline_rounded,
     tooltip: 'action_delete'.tr(),
     onTap: count > 0 ? onDelete : null,
@@ -106,13 +106,13 @@ class GlazeSelectionBar extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: 56),
           child: Row(
             children: [
-              const SizedBox(width: 8),
+              const SizedBox(width: 4),
               _CircleIconBtn(
                 icon: Icons.close_rounded,
                 tooltip: 'action_cancel'.tr(),
                 onTap: onCancel,
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   '$count ${'selected_count'.tr()}',
@@ -127,18 +127,18 @@ class GlazeSelectionBar extends StatelessWidget {
               ),
               if (onSelectAll != null) ...[
                 _buildSelectAllBtn(),
-                const SizedBox(width: 8),
+                const SizedBox(width: 4),
               ],
               if (onDelete != null) ...[
                 _buildDeleteBtn(),
-                const SizedBox(width: 8),
+                const SizedBox(width: 4),
               ],
               _CircleIconBtn(
                 icon: Icons.more_horiz_rounded,
                 tooltip: 'selection_more'.tr(),
                 onTap: count > 0 ? onMore : null,
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 4),
             ],
           ),
         ),
@@ -157,7 +157,7 @@ class _CircleIconBtn extends StatelessWidget {
     required this.icon,
     this.tooltip,
     this.onTap,
-    this.size = 40,
+    this.size = 48,
   });
 
   @override

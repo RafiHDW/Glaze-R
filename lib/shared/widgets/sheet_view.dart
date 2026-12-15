@@ -7,6 +7,7 @@ import '../theme/surface_colors.dart';
 import '../theme/theme_preset.dart';
 import '../theme/theme_provider.dart';
 import '../theme/ui_scale.dart';
+import '../shell/desktop/desktop_layout_provider.dart';
 import '../shell/desktop/sidebar_sheet_provider.dart';
 import '../shell/nav_height_provider.dart';
 import '../shell/shell_header_provider.dart';
@@ -1420,13 +1421,15 @@ class _SheetViewHeader extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(vertical: 10),
                 child: Center(
                   child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 300),
+                    duration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 300),
                     curve: Curves.easeOutCubic,
                     width: expanded ? 24.0 : 36.0,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(
-                        alpha: expanded ? 0.6 : 0.35,
+                      color: context.cs.onSurfaceVariant.withValues(
+                        alpha: expanded ? 0.65 : 0.4,
                       ),
                       borderRadius: BorderRadius.circular(2),
                     ),
@@ -1445,6 +1448,9 @@ class _SheetViewHeader extends StatelessWidget {
                 // reads as a misalignment.
                 if (showBack) ...[
                   _HeaderIconButton(
+                    tooltip: MaterialLocalizations.of(
+                      context,
+                    ).backButtonTooltip,
                     onPressed: onBack ?? () => Navigator.of(context).maybePop(),
                     child: Icon(
                       Icons.arrow_back,
@@ -1567,6 +1573,7 @@ class _HeaderIconButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fg = foregroundColor ?? context.cs.primary;
+    final minSize = DesktopScope.isDesktopOf(context) ? 40.0 : 44.0;
     final button = Material(
       color: Colors.transparent,
       shape: const CircleBorder(),
@@ -1578,10 +1585,10 @@ class _HeaderIconButton extends StatelessWidget {
         // needs (a switch): a fixed square let one spill past it, off the edge
         // of a flush header.
         child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            minWidth: 40,
-            minHeight: 40,
-            maxHeight: 40,
+          constraints: BoxConstraints(
+            minWidth: minSize,
+            minHeight: minSize,
+            maxHeight: minSize,
           ),
           child: IconTheme(
             data: IconThemeData(color: fg),
@@ -1594,8 +1601,18 @@ class _HeaderIconButton extends StatelessWidget {
       ),
     );
 
-    if (tooltip == null || tooltip!.isEmpty) return button;
-    return Tooltip(message: tooltip!, child: button);
+    if (tooltip == null || tooltip!.isEmpty) {
+      return Semantics(button: true, child: button);
+    }
+    return Semantics(
+      button: true,
+      label: tooltip!,
+      child: Tooltip(
+        message: tooltip!,
+        excludeFromSemantics: true,
+        child: button,
+      ),
+    );
   }
 }
 
@@ -1611,15 +1628,21 @@ class _SheetTabButton extends StatelessWidget {
     final foreground = active
         ? context.cs.primary
         : context.cs.onSurfaceVariant;
-    return Material(
-      color: active
-          ? context.cs.primary.withValues(alpha: 0.12)
-          : Colors.white.withValues(alpha: 0.04),
-      borderRadius: context.glazeBorderRadius(12),
-      child: InkWell(
-        mouseCursor: SystemMouseCursors.click,
+    return Semantics(
+      button: true,
+      selected: active,
+      enabled: onTap != null,
+      child: Material(
+        color: active
+            ? context.cs.primary.withValues(alpha: 0.12)
+            : context.cs.surfaceContainerHighest,
         borderRadius: context.glazeBorderRadius(12),
-        onTap: onTap,
+        child: InkWell(
+          mouseCursor: onTap != null
+              ? SystemMouseCursors.click
+              : SystemMouseCursors.basic,
+          borderRadius: context.glazeBorderRadius(12),
+          onTap: onTap,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
           decoration: BoxDecoration(
@@ -1652,6 +1675,7 @@ class _SheetTabButton extends StatelessWidget {
           ),
         ),
       ),
+    ),
     );
   }
 }

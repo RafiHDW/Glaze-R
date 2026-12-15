@@ -260,7 +260,9 @@ class ThemePresetTile extends ConsumerWidget {
     final highlightColor = selected ? cs.primary : accent;
     final highlighted = selected || (isActive && !selecting);
     final highlight = AnimatedContainer(
-      duration: const Duration(milliseconds: 220),
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 220),
       curve: Curves.easeOut,
       decoration: BoxDecoration(
         color: highlighted

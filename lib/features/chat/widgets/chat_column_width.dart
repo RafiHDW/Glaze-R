@@ -204,7 +204,7 @@ class _GripState extends State<_Grip> {
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 200),
             color: _lit
-                ? Colors.white.withValues(alpha: 0.2)
+                ? Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.16)
                 : Colors.transparent,
           ),
         ),

@@ -18,15 +18,19 @@ class GlazeErrorDialog {
     Object error, {
     String prefix = '',
   }) async {
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     await showGeneralDialog<void>(
       context: context,
       barrierDismissible: true,
       barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
       barrierColor: Colors.black.withValues(alpha: 0.55),
-      transitionDuration: const Duration(milliseconds: 240),
+      transitionDuration: reduceMotion
+          ? Duration.zero
+          : const Duration(milliseconds: 240),
       pageBuilder: (_, _, _) =>
           _ErrorDialogContent(message: '$prefix${formatError(error)}'),
       transitionBuilder: (context, animation, secondaryAnimation, child) {
+        if (MediaQuery.disableAnimationsOf(context)) return child;
         final curved = CurvedAnimation(
           parent: animation,
           curve: Curves.easeOutCubic,
@@ -77,7 +81,7 @@ class _ErrorDialogContentState extends ConsumerState<_ErrorDialogContent> {
       insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 48),
       child: GlassSurface(
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0x33FFFFFF)),
+        border: Border.all(color: cs.outlineVariant),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxHeight: 320),
           child: Column(
@@ -122,7 +126,7 @@ class _ErrorDialogContentState extends ConsumerState<_ErrorDialogContent> {
                   ],
                 ),
               ),
-              const Divider(height: 1, thickness: 1, color: Color(0x22FFFFFF)),
+              Divider(height: 1, thickness: 1, color: cs.outlineVariant),
               // ── Scrollable error text ───────────────────────────────────────
               Flexible(
                 child: Scrollbar(
@@ -132,7 +136,7 @@ class _ErrorDialogContentState extends ConsumerState<_ErrorDialogContent> {
                       widget.message,
                       style: TextStyle(
                         fontFamily: uiFont,
-                        color: const Color(0xFFCF6679),
+                        color: cs.error,
                         fontSize: 12.5,
                         height: 1.55,
                       ),
@@ -141,7 +145,7 @@ class _ErrorDialogContentState extends ConsumerState<_ErrorDialogContent> {
                 ),
               ),
               // ── Copy row ───────────────────────────────────────────────────
-              const Divider(height: 1, thickness: 1, color: Color(0x22FFFFFF)),
+              Divider(height: 1, thickness: 1, color: cs.outlineVariant),
               Material(
                 color: Colors.transparent,
                 child: InkWell(

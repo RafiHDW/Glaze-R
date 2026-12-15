@@ -119,8 +119,8 @@ class ConnectionChip extends StatelessWidget {
       deleteIcon: const Icon(Icons.close, size: 14),
       onDeleted: onRemove,
       visualDensity: VisualDensity.compact,
-      backgroundColor: Colors.white.withValues(alpha: 0.08),
-      side: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
+      backgroundColor: context.cs.surfaceContainerHighest,
+      side: BorderSide(color: context.cs.outlineVariant),
     );
   }
 }
@@ -164,10 +164,10 @@ class ConnectionScopeChip extends StatelessWidget {
       decoration: BoxDecoration(
         color: selected
             ? color.withValues(alpha: 0.3)
-            : Colors.white.withValues(alpha: 0.05),
+            : context.cs.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(6),
         border: Border.all(
-          color: selected ? color : Colors.white.withValues(alpha: 0.1),
+          color: selected ? color : context.cs.outlineVariant,
         ),
       ),
       child: Text(

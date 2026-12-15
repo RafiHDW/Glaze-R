@@ -237,6 +237,29 @@ class GlazeColors extends ThemeExtension<GlazeColors> {
   }
 }
 
+/// Shared brightness-aware semantic status colors used across coverage,
+/// lorebooks, and badges so dark AMOLED and light themes both keep strong
+/// contrast without repeating raw hex literals.
+class GlazeSemanticColors {
+  GlazeSemanticColors._();
+
+  static Color success(Brightness brightness) => brightness == Brightness.dark
+      ? const Color(0xFF4ADE80)
+      : const Color(0xFF166534);
+
+  static Color onSuccess(Brightness brightness) => brightness == Brightness.dark
+      ? const Color(0xFF052E16)
+      : const Color(0xFFFFFFFF);
+
+  static Color warning(Brightness brightness) => brightness == Brightness.dark
+      ? const Color(0xFFFBBF24)
+      : const Color(0xFF92400E);
+
+  static Color onWarning(Brightness brightness) => brightness == Brightness.dark
+      ? const Color(0xFF291A00)
+      : const Color(0xFFFFFFFF);
+}
+
 extension GlazeColorsX on BuildContext {
   GlazeColors get colors =>
       Theme.of(this).extension<GlazeColors>() ?? GlazeColors.dark;
@@ -244,4 +267,16 @@ extension GlazeColorsX on BuildContext {
 
   /// Fill behind inputs and selectors styled as inputs.
   Color get inputFill => cs.surfaceContainerHighest;
+
+  Color get semanticSuccess =>
+      GlazeSemanticColors.success(Theme.of(this).brightness);
+
+  Color get semanticOnSuccess =>
+      GlazeSemanticColors.onSuccess(Theme.of(this).brightness);
+
+  Color get semanticWarning =>
+      GlazeSemanticColors.warning(Theme.of(this).brightness);
+
+  Color get semanticOnWarning =>
+      GlazeSemanticColors.onWarning(Theme.of(this).brightness);
 }

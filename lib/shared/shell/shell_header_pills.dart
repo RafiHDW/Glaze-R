@@ -21,9 +21,14 @@ class ShellBrandMark extends StatelessWidget {
 
 /// Renders the tab's existing header claim without changing its reserved height.
 class ShellHeaderPills extends StatelessWidget {
-  const ShellHeaderPills({super.key, required this.config});
+  const ShellHeaderPills({
+    super.key,
+    required this.config,
+    this.showBrandMark = true,
+  });
 
   final ShellHeaderConfig config;
+  final bool showBrandMark;
 
   @override
   Widget build(BuildContext context) {
@@ -55,8 +60,8 @@ class ShellHeaderPills extends StatelessWidget {
               child: GlassSurface(
                 style: GlassSurfaceStyle.pill,
                 borderRadius: pill,
-                child: SizedBox(
-                  height: 40,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 44),
                   child: Row(
                     mainAxisSize: config.titleWidget == null
                         ? MainAxisSize.min
@@ -69,21 +74,23 @@ class ShellHeaderPills extends StatelessWidget {
                           ).backButtonTooltip,
                           iconSize: 17,
                           constraints: const BoxConstraints.tightFor(
-                            width: 40,
-                            height: 40,
+                            width: 44,
+                            height: 44,
                           ),
                           onPressed:
                               config.onBack ??
                               () => Navigator.of(context).maybePop(),
                           icon: const Icon(Icons.arrow_back_ios_new_rounded),
                         )
-                      else
+                      else if (config.leading != null || showBrandMark)
                         SizedBox(
                           width: 40,
                           child: Center(
                             child: config.leading ?? const ShellBrandMark(),
                           ),
-                        ),
+                        )
+                      else
+                        const SizedBox(width: 14),
                       if (title != null)
                         Flexible(
                           child: Padding(
@@ -107,8 +114,8 @@ class ShellHeaderPills extends StatelessWidget {
                   constraints:
                       action is IconButton ||
                           (action is SizedBox && action.child is IconButton)
-                      ? const BoxConstraints.tightFor(width: 40, height: 40)
-                      : const BoxConstraints(minWidth: 40, maxHeight: 40),
+                      ? const BoxConstraints.tightFor(width: 44, height: 44)
+                      : const BoxConstraints(minWidth: 44, minHeight: 44),
                   child: Center(widthFactor: 1, child: action),
                 ),
               ),

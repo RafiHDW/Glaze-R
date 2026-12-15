@@ -23,11 +23,13 @@ import '../theme/ui_scale.dart';
 
 class BottomSheetAction {
   final IconData icon;
+  final String label;
   final Color? color;
   final VoidCallback onTap;
 
   const BottomSheetAction({
     required this.icon,
+    required this.label,
     this.color,
     required this.onTap,
   });
@@ -299,6 +301,7 @@ class GlazeBottomSheet {
                 for (final action in item.actions)
                   DesktopPopupAction(
                     icon: action.icon,
+                    label: action.label,
                     color: action.color,
                     onTap: action.onTap,
                   ),
@@ -680,7 +683,9 @@ class _GlazeBottomSheetContentState
                   padding: EdgeInsets.only(top: _headerH),
                   child: RawScrollbar(
                     controller: _scrollController,
-                    thumbColor: Colors.white.withValues(alpha: 0.15),
+                    thumbColor: context.cs.onSurfaceVariant.withValues(
+                      alpha: 0.28,
+                    ),
                     radius: const Radius.circular(3),
                     thickness: 4,
                     padding: const EdgeInsets.only(right: 3),
@@ -980,14 +985,14 @@ class _SheetSearchField extends StatelessWidget {
             minHeight: 0,
           ),
           filled: true,
-          fillColor: Colors.white.withValues(alpha: 0.06),
+          fillColor: context.cs.surfaceContainerHighest,
           border: OutlineInputBorder(
             borderRadius: context.glazeBorderRadius(12),
             borderSide: BorderSide.none,
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: context.glazeBorderRadius(12),
-            borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.1)),
+            borderSide: BorderSide(color: context.cs.outlineVariant),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: context.glazeBorderRadius(12),
@@ -1040,7 +1045,7 @@ class _HandleBar extends StatelessWidget {
           width: 32,
           height: 4,
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.35),
+            color: context.cs.onSurfaceVariant.withValues(alpha: 0.4),
             borderRadius: BorderRadius.circular(2),
           ),
         ),
@@ -1183,7 +1188,7 @@ class _ItemsList extends StatelessWidget {
                   Divider(
                     height: 1,
                     thickness: 1,
-                    color: Colors.white.withValues(alpha: 0.06),
+                    color: context.cs.outlineVariant.withValues(alpha: 0.55),
                   ),
                 KeyedSubtree(
                   key: i == scrollToIndex ? scrollTargetKey : null,
@@ -1207,9 +1212,9 @@ class _ItemsList extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                 child: Container(
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.06),
+                    color: context.cs.surfaceContainerHighest,
                     border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.1),
+                      color: context.cs.outlineVariant,
                     ),
                     borderRadius: context.glazeBorderRadius(16),
                   ),
@@ -1249,69 +1254,68 @@ class _ItemRowState extends State<_ItemRow> {
   @override
   Widget build(BuildContext context) {
     final item = widget.item;
-    return MouseRegion(cursor: SystemMouseCursors.click, child: GestureDetector(
-      onTapDown: (_) => setState(() => _pressed = true),
-      onTapCancel: () => setState(() => _pressed = false),
-      onTap: () {
-        setState(() => _pressed = false);
-        Haptics.selectionClick();
-        item.onTap();
-      },
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 100),
-        color: _pressed
-            ? Colors.white.withValues(alpha: 0.08)
-            : Colors.transparent,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        child: Row(
-          children: [
-            if (item.iconWidget != null) ...[
-              SizedBox(
-                width: 22,
-                height: 22,
-                child: Center(child: item.iconWidget),
-              ),
-              const SizedBox(width: 16),
-            ] else if (item.icon != null) ...[
-              Icon(
-                item.icon,
-                size: 22,
-                color:
-                    item.iconColor ??
-                    (item.isDestructive
-                        ? const Color(0xFFFF4444)
-                        : context.cs.onSurfaceVariant),
-              ),
-              const SizedBox(width: 16),
-            ],
-            Expanded(
-              child: item.centered
-                  ? Center(child: _ItemLabel(item: item))
-                  : _ItemLabel(item: item),
+    return Semantics(
+      button: true,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          mouseCursor: SystemMouseCursors.click,
+          onTapDown: (_) => setState(() => _pressed = true),
+          onTapCancel: () => setState(() => _pressed = false),
+          onTap: () {
+            setState(() => _pressed = false);
+            Haptics.selectionClick();
+            item.onTap();
+          },
+          child: AnimatedContainer(
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 100),
+            color: _pressed
+                ? context.cs.onSurface.withValues(alpha: 0.08)
+                : Colors.transparent,
+            padding: item.actions.isNotEmpty
+                ? const EdgeInsets.fromLTRB(16, 4, 8, 4)
+                : const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            child: Row(
+              children: [
+                if (item.iconWidget != null) ...[
+                  SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: Center(child: item.iconWidget),
+                  ),
+                  const SizedBox(width: 16),
+                ] else if (item.icon != null) ...[
+                  Icon(
+                    item.icon,
+                    size: 22,
+                    color:
+                        item.iconColor ??
+                        (item.isDestructive
+                            ? context.cs.error
+                            : context.cs.onSurfaceVariant),
+                  ),
+                  const SizedBox(width: 16),
+                ],
+                Expanded(
+                  child: item.centered
+                      ? Center(child: _ItemLabel(item: item))
+                      : _ItemLabel(item: item),
+                ),
+                if (item.actions.isNotEmpty)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: item.actions
+                        .map((a) => _SheetActionButton(action: a))
+                        .toList(),
+                  ),
+              ],
             ),
-            if (item.actions.isNotEmpty)
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: item.actions
-                    .map(
-                      (a) => MouseRegion(cursor: SystemMouseCursors.click, child: GestureDetector(
-                        onTap: a.onTap,
-                        child: Padding(
-                          padding: const EdgeInsets.all(8),
-                          child: Icon(
-                            a.icon,
-                            size: 22,
-                            color: a.color ?? context.cs.onSurfaceVariant,
-                          ),
-                        ),
-                      )),
-                    )
-                    .toList(),
-              ),
-          ],
+          ),
         ),
       ),
-    ));
+    );
   }
 }
 
@@ -1335,15 +1339,17 @@ class _LazyItemRow extends StatelessWidget {
       ),
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.06),
+          color: context.cs.surfaceContainerHighest,
           border: Border(
             top: BorderSide(
-              color: Colors.white.withValues(alpha: isFirst ? 0.1 : 0.06),
+              color: isFirst
+                  ? context.cs.outlineVariant
+                  : context.cs.outlineVariant.withValues(alpha: 0.55),
             ),
-            left: BorderSide(color: Colors.white.withValues(alpha: 0.1)),
-            right: BorderSide(color: Colors.white.withValues(alpha: 0.1)),
+            left: BorderSide(color: context.cs.outlineVariant),
+            right: BorderSide(color: context.cs.outlineVariant),
             bottom: isLast
-                ? BorderSide(color: Colors.white.withValues(alpha: 0.1))
+                ? BorderSide(color: context.cs.outlineVariant)
                 : BorderSide.none,
           ),
         ),
@@ -1403,7 +1409,7 @@ class _ItemCardRowState extends State<_ItemCardRow> {
   Widget build(BuildContext context) {
     final item = widget.item;
     return Material(
-      color: Colors.white.withValues(alpha: 0.06),
+      color: context.cs.surfaceContainerHighest,
       borderRadius: context.glazeBorderRadius(16),
       child: InkWell(
         mouseCursor: SystemMouseCursors.click,
@@ -1414,10 +1420,12 @@ class _ItemCardRowState extends State<_ItemCardRow> {
         borderRadius: context.glazeBorderRadius(16),
         child: Container(
           decoration: BoxDecoration(
-            border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
+            border: Border.all(color: context.cs.outlineVariant),
             borderRadius: context.glazeBorderRadius(16),
           ),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          padding: item.actions.isNotEmpty
+              ? const EdgeInsets.fromLTRB(16, 4, 8, 4)
+              : const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           child: Row(
             children: [
               if (item.iconWidget != null) ...[
@@ -1434,7 +1442,7 @@ class _ItemCardRowState extends State<_ItemCardRow> {
                   color:
                       item.iconColor ??
                       (item.isDestructive
-                          ? const Color(0xFFFF4444)
+                          ? context.cs.error
                           : context.cs.onSurfaceVariant),
                 ),
                 const SizedBox(width: 16),
@@ -1448,19 +1456,7 @@ class _ItemCardRowState extends State<_ItemCardRow> {
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: item.actions
-                      .map(
-                        (a) => MouseRegion(cursor: SystemMouseCursors.click, child: GestureDetector(
-                          onTap: a.onTap,
-                          child: Padding(
-                            padding: const EdgeInsets.all(8),
-                            child: Icon(
-                              a.icon,
-                              size: 22,
-                              color: a.color ?? context.cs.onSurfaceVariant,
-                            ),
-                          ),
-                        )),
-                      )
+                      .map((a) => _SheetActionButton(action: a))
                       .toList(),
                 ),
             ],
@@ -1479,7 +1475,7 @@ class _ItemLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = item.isDestructive
-        ? const Color(0xFFFF4444)
+        ? context.cs.error
         : context.cs.onSurface;
     if (item.hint != null) {
       return Column(
@@ -1589,7 +1585,7 @@ class GlazeSessionRow extends StatelessWidget {
       );
     }
     return Material(
-      color: Colors.white.withValues(alpha: 0.06),
+      color: context.cs.surfaceContainerHighest,
       borderRadius: context.glazeBorderRadius(16),
       child: InkWell(
         mouseCursor: SystemMouseCursors.click,
@@ -1597,7 +1593,7 @@ class GlazeSessionRow extends StatelessWidget {
         borderRadius: context.glazeBorderRadius(16),
         child: DecoratedBox(
           decoration: BoxDecoration(
-            border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
+            border: Border.all(color: context.cs.outlineVariant),
             borderRadius: context.glazeBorderRadius(16),
           ),
           child: content,
@@ -1841,27 +1837,37 @@ class _CardRowState extends State<_CardRow> {
     final item = widget.item;
     final hasImage = item.imageUrl != null;
 
-    return MouseRegion(cursor: SystemMouseCursors.click, child: GestureDetector(
-      onTapDown: (_) => setState(() => _pressed = true),
-      onTapUp: (_) {
-        setState(() => _pressed = false);
-        item.onTap();
-      },
-      onTapCancel: () => setState(() => _pressed = false),
-      onLongPress: item.onLongPress,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 100),
+    return Semantics(
+      button: true,
+      selected: item.isActive ? true : null,
+      child: Material(
+        type: MaterialType.transparency,
+        borderRadius: context.glazeBorderRadius(12),
+        child: InkWell(
+          mouseCursor: SystemMouseCursors.click,
+          borderRadius: context.glazeBorderRadius(12),
+          onTapDown: (_) => setState(() => _pressed = true),
+          onTap: () {
+            setState(() => _pressed = false);
+            item.onTap();
+          },
+          onTapCancel: () => setState(() => _pressed = false),
+          onLongPress: item.onLongPress,
+          child: AnimatedContainer(
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 100),
         constraints: hasImage ? const BoxConstraints(minHeight: 160) : null,
         decoration: BoxDecoration(
           color: _pressed
               ? context.cs.primary.withValues(alpha: 0.1)
               : item.isActive
               ? context.cs.primary.withValues(alpha: 0.2)
-              : Colors.white.withValues(alpha: 0.04),
+              : context.cs.surfaceContainerHighest,
           border: Border.all(
             color: item.isActive
                 ? context.cs.primary.withValues(alpha: 0.4)
-                : const Color(0xFF555555),
+                : context.cs.outlineVariant,
           ),
           borderRadius: context.glazeBorderRadius(12),
           image: hasImage
@@ -1899,7 +1905,9 @@ class _CardRowState extends State<_CardRow> {
                     fontSize: 9,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 0.08 * 9,
-                    color: Colors.white.withValues(alpha: 0.5),
+                    color: hasImage
+                        ? Colors.white.withValues(alpha: 0.7)
+                        : context.cs.onSurfaceVariant,
                   ),
                 ),
               ),
@@ -1950,7 +1958,9 @@ class _CardRowState extends State<_CardRow> {
           ],
         ),
       ),
-    ));
+        ),
+      ),
+    );
   }
 }
 
@@ -2039,6 +2049,52 @@ class _CardItemInfo extends StatelessWidget {
   }
 }
 
+class _SheetActionButton extends StatelessWidget {
+  final BottomSheetAction action;
+
+  const _SheetActionButton({required this.action});
+
+  @override
+  Widget build(BuildContext context) {
+    final minTarget = isDesktopLayout(context) ? 40.0 : 48.0;
+    final button = Semantics(
+      container: true,
+      button: true,
+      label: action.label,
+      child: Material(
+        type: MaterialType.transparency,
+        shape: const CircleBorder(),
+        child: InkWell(
+          mouseCursor: SystemMouseCursors.click,
+          customBorder: const CircleBorder(),
+          onTap: action.onTap,
+          child: ExcludeSemantics(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minWidth: minTarget,
+                minHeight: minTarget,
+              ),
+              child: Center(
+                child: Icon(
+                  action.icon,
+                  size: 22,
+                  color: action.color ?? context.cs.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    if (action.label.isEmpty) return button;
+    return Tooltip(
+      message: action.label,
+      excludeFromSemantics: true,
+      child: button,
+    );
+  }
+}
+
 class _CardActions extends StatelessWidget {
   final List<BottomSheetAction> actions;
   final bool hasImage;
@@ -2047,32 +2103,57 @@ class _CardActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final minTarget = isDesktopLayout(context) ? 36.0 : 44.0;
     return Column(
       mainAxisSize: MainAxisSize.min,
-      children: actions
-          .map(
-            (a) => MouseRegion(cursor: SystemMouseCursors.click, child: GestureDetector(
+      children: actions.map((a) {
+        final button = Semantics(
+          container: true,
+          button: true,
+          label: a.label,
+          child: Material(
+            type: MaterialType.transparency,
+            shape: const CircleBorder(),
+            child: InkWell(
+              mouseCursor: SystemMouseCursors.click,
+              customBorder: const CircleBorder(),
               onTap: a.onTap,
-              child: Container(
-                margin: const EdgeInsets.only(bottom: 4),
-                padding: const EdgeInsets.all(6),
-                decoration: hasImage
-                    ? BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.4),
-                        shape: BoxShape.circle,
-                      )
-                    : null,
-                child: Icon(
-                  a.icon,
-                  size: 20,
-                  color: hasImage
-                      ? Colors.white
-                      : (a.color ?? context.cs.onSurfaceVariant),
+              child: ExcludeSemantics(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minWidth: minTarget,
+                    minHeight: minTarget,
+                  ),
+                  child: Center(
+                    child: Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: hasImage
+                          ? BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.4),
+                              shape: BoxShape.circle,
+                            )
+                          : null,
+                      child: Icon(
+                        a.icon,
+                        size: 20,
+                        color: hasImage
+                            ? Colors.white
+                            : (a.color ?? context.cs.onSurfaceVariant),
+                      ),
+                    ),
+                  ),
                 ),
               ),
-            )),
-          )
-          .toList(),
+            ),
+          ),
+        );
+        if (a.label.isEmpty) return button;
+        return Tooltip(
+          message: a.label,
+          excludeFromSemantics: true,
+          child: button,
+        );
+      }).toList(),
     );
   }
 }

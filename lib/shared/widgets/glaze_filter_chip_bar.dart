@@ -35,7 +35,11 @@ class GlazeFilterChipBar<T> extends StatelessWidget {
                   color: selected ? context.cs.primary : context.cs.onSurfaceVariant,
                 ),
                 selectedColor: context.cs.primary.withValues(alpha: 0.15),
-                side: BorderSide(color: selected ? context.cs.primary : Colors.white12),
+                side: BorderSide(
+                  color: selected
+                      ? context.cs.primary
+                      : context.cs.outlineVariant,
+                ),
               ),
             );
           }).toList(),

@@ -62,7 +62,7 @@ class _MenuScreenState extends ConsumerState<MenuScreen> with ShellHeaderMixin {
 
   @override
   ShellHeaderConfig buildShellHeader() =>
-      ShellHeaderConfig(title: 'tab_more'.tr());
+      ShellHeaderConfig(flat: true, title: 'tab_more'.tr());
 
   @override
   void dispose() {

@@ -408,7 +408,10 @@ class _DesktopHeader extends ConsumerWidget {
               key: ObjectKey(entry.key),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: ShellHeaderPills(config: entry.config),
+                child: ShellHeaderPills(
+                  config: entry.config,
+                  showBrandMark: false,
+                ),
               ),
             ),
     );

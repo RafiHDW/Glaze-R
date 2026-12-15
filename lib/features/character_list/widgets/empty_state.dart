@@ -86,9 +86,12 @@ class _CardsIllustration extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = context.cs;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: 1),
-      duration: const Duration(milliseconds: 700),
+      tween: Tween(begin: reduceMotion ? 1 : 0, end: 1),
+      duration: reduceMotion
+          ? Duration.zero
+          : const Duration(milliseconds: 700),
       builder: (context, t, _) {
         // The front card rises first, then the side cards fan out from
         // behind it.
@@ -147,8 +150,8 @@ class _MutedCard extends StatelessWidget {
       width: _cardWidth * 0.9,
       height: _cardHeight * 0.9,
       decoration: BoxDecoration(
-        color: Color.lerp(context.cs.surface, Colors.white, 0.06),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
+        color: context.cs.surfaceContainer,
+        border: Border.all(color: context.cs.outlineVariant),
         borderRadius: BorderRadius.circular(14),
       ),
       child: Column(

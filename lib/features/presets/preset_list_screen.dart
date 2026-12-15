@@ -720,18 +720,18 @@ class _PresetListScreenState extends ConsumerState<PresetListScreen> {
         mouseCursor: SystemMouseCursors.click,
         onTap: () => _showAddSheet(context),
         borderRadius: BorderRadius.circular(14),
-        splashColor: Colors.white.withValues(alpha: 0.1),
+        splashColor: context.cs.onPrimary.withValues(alpha: 0.1),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 14),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.add, color: Colors.white, size: 20),
+              Icon(Icons.add, color: context.cs.onPrimary, size: 20),
               const SizedBox(width: 8),
               Text(
                 'preset_add_import'.tr(),
                 style: TextStyle(
-                  color: Colors.white,
+                  color: context.cs.onPrimary,
                   fontSize: 15,
                   fontWeight: FontWeight.w600,
                 ),
@@ -1563,11 +1563,13 @@ class _PsCard extends ConsumerWidget {
           const SizedBox(width: 4),
           _RowIconButton(
             icon: Icons.edit_outlined,
+            tooltip: 'action_edit'.tr(),
             color: secondaryText,
             onTap: onEdit,
           ),
           _RowIconButton(
             icon: Icons.more_vert,
+            tooltip: 'selection_more'.tr(),
             color: secondaryText,
             onTap: onMenu,
           ),
@@ -1582,28 +1584,42 @@ class _PsCard extends ConsumerWidget {
 
 class _RowIconButton extends StatelessWidget {
   final IconData icon;
+  final String tooltip;
   final Color color;
   final VoidCallback? onTap;
 
   const _RowIconButton({
     required this.icon,
+    required this.tooltip,
     required this.color,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: 32,
-      height: 34,
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(8),
-        child: InkWell(
-          mouseCursor: SystemMouseCursors.click,
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(8),
-          child: Icon(icon, size: 18, color: color),
+    final enabled = onTap != null;
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: tooltip,
+      child: Tooltip(
+        message: tooltip,
+        excludeFromSemantics: true,
+        child: SizedBox(
+          width: 44,
+          height: 44,
+          child: Material(
+            color: Colors.transparent,
+            borderRadius: BorderRadius.circular(8),
+            child: InkWell(
+              mouseCursor: enabled
+                  ? SystemMouseCursors.click
+                  : SystemMouseCursors.basic,
+              onTap: onTap,
+              borderRadius: BorderRadius.circular(8),
+              child: Center(child: Icon(icon, size: 18, color: color)),
+            ),
+          ),
         ),
       ),
     );
@@ -1663,19 +1679,39 @@ class _ConnBadge extends StatelessWidget {
       color = context.cs.onSurfaceVariant.withValues(alpha: 0.5); // grey
     }
 
-    return MouseRegion(cursor: SystemMouseCursors.click, child: GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 30,
-        height: 30,
-        decoration: BoxDecoration(
-          color: (hasChatBinding || hasCharBinding || isActive)
-              ? color.withValues(alpha: 0.12)
-              : Colors.white.withValues(alpha: 0.04),
-          borderRadius: BorderRadius.circular(8),
+    final label = 'header_connections'.tr();
+    return Semantics(
+      button: true,
+      label: label,
+      child: Tooltip(
+        message: label,
+        excludeFromSemantics: true,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            mouseCursor: SystemMouseCursors.click,
+            borderRadius: BorderRadius.circular(8),
+            onTap: onTap,
+            child: SizedBox(
+              width: 44,
+              height: 44,
+              child: Center(
+                child: Container(
+                  width: 30,
+                  height: 30,
+                  decoration: BoxDecoration(
+                    color: (hasChatBinding || hasCharBinding || isActive)
+                        ? color.withValues(alpha: 0.12)
+                        : context.cs.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Icon(Icons.link, size: 16, color: color),
+                ),
+              ),
+            ),
+          ),
         ),
-        child: Icon(Icons.link, size: 16, color: color),
       ),
-    ));
+    );
   }
 }

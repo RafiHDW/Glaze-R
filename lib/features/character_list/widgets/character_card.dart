@@ -217,7 +217,7 @@ class _CharacterCardState extends ConsumerState<CharacterCard>
         child: InkWell(
           mouseCursor: SystemMouseCursors.click,
           borderRadius: radius,
-          hoverColor: Colors.white.withValues(alpha: 0.08),
+          hoverColor: context.cs.onSurface.withValues(alpha: 0.08),
           focusColor: context.cs.primary.withValues(alpha: 0.35),
           onTap: selecting ? _toggleSelected : _open,
           onLongPress: onMenu,

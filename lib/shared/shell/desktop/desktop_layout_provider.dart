@@ -79,8 +79,12 @@ const double kTabletShortestSideBreakpoint = 600;
 /// Android uses bottom navigation at every width. On iOS, only a wide tablet
 /// held in landscape uses the desktop layout.
 bool isDesktopViewportSize(Size size) {
-  // Keep the desktop shell down to the minimum supported Windows width.
-  if (defaultTargetPlatform == TargetPlatform.windows) return size.width >= 720;
+  // Keep the desktop shell down to the minimum supported desktop window width.
+  if (defaultTargetPlatform == TargetPlatform.windows ||
+      defaultTargetPlatform == TargetPlatform.linux ||
+      defaultTargetPlatform == TargetPlatform.macOS) {
+    return size.width >= 720;
+  }
   if (defaultTargetPlatform == TargetPlatform.android ||
       size.width < kDesktopWidthBreakpoint) {
     return false;

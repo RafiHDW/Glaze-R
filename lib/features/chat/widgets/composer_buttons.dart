@@ -89,24 +89,32 @@ class _ComposerActionButtonState extends State<ComposerActionButton>
     final floating = widget.blurRegionId != null;
     final still =
         widget.batterySaver || MediaQuery.disableAnimationsOf(context);
-    final btn = Tooltip(
-      message: widget.label,
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        child: GestureDetector(
-          onTap: widget.onTap,
-          onTapDown: (widget.onTap != null && !still)
-              ? (_) => _press.forward()
-              : null,
-          onTapUp: (widget.onTap != null && !still)
-              ? (_) => _press.reverse()
-              : null,
-          onTapCancel: (widget.onTap != null && !still)
-              ? () => _press.reverse()
-              : null,
-          child: ScaleTransition(
-            scale: _scale,
-            child: widget.flat ? _flat(context, still) : _glass(floating),
+    final enabled = widget.onTap != null;
+    final btn = Semantics(
+      button: true,
+      enabled: enabled,
+      toggled: widget.active,
+      label: widget.label,
+      child: Tooltip(
+        message: widget.label,
+        excludeFromSemantics: true,
+        child: Material(
+          type: MaterialType.transparency,
+          shape: const CircleBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            mouseCursor: enabled
+                ? SystemMouseCursors.click
+                : SystemMouseCursors.basic,
+            customBorder: const CircleBorder(),
+            onTap: widget.onTap,
+            onTapDown: (enabled && !still) ? (_) => _press.forward() : null,
+            onTapUp: (enabled && !still) ? (_) => _press.reverse() : null,
+            onTapCancel: (enabled && !still) ? () => _press.reverse() : null,
+            child: ScaleTransition(
+              scale: _scale,
+              child: widget.flat ? _flat(context, still) : _glass(floating),
+            ),
           ),
         ),
       ),
@@ -216,56 +224,73 @@ class _ComposerSendButtonState extends State<ComposerSendButton>
   Widget build(BuildContext context) {
     final still =
         widget.batterySaver || MediaQuery.disableAnimationsOf(context);
-    final button = InkWell(
-      mouseCursor: SystemMouseCursors.click,
-      customBorder: const CircleBorder(),
-      onTap: widget.onTap,
-      onTapDown: still ? null : (_) => _press.forward(),
-      onTapUp: still ? null : (_) => _press.reverse(),
-      onTapCancel: still ? null : () => _press.reverse(),
-      child: ScaleTransition(
-        scale: _scale,
-        child: Container(
-          height: 40,
-          width: 40,
-          decoration: BoxDecoration(
-            color: widget.stopping
-                ? context.cs.errorContainer
-                : widget.sending
-                ? context.surfaces.ctaPrimaryBg
-                : context.cs.primaryContainer,
-            shape: BoxShape.circle,
-          ),
-          child: Center(
-            child: AnimatedSwitcher(
-              duration: still
-                  ? Duration.zero
-                  : const Duration(milliseconds: 200),
-              transitionBuilder: (child, animation) => FadeTransition(
-                opacity: animation,
-                child: ScaleTransition(
-                  scale: Tween<double>(begin: 0.8, end: 1.0).animate(
-                    CurvedAnimation(parent: animation, curve: Curves.easeOut),
+    final enabled = widget.onTap != null;
+    final button = Material(
+      type: MaterialType.transparency,
+      shape: const CircleBorder(),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        mouseCursor: enabled
+            ? SystemMouseCursors.click
+            : SystemMouseCursors.basic,
+        customBorder: const CircleBorder(),
+        onTap: widget.onTap,
+        onTapDown: (enabled && !still) ? (_) => _press.forward() : null,
+        onTapUp: (enabled && !still) ? (_) => _press.reverse() : null,
+        onTapCancel: (enabled && !still) ? () => _press.reverse() : null,
+        child: ScaleTransition(
+          scale: _scale,
+          child: Container(
+            height: 40,
+            width: 40,
+            decoration: BoxDecoration(
+              color: widget.stopping
+                  ? context.cs.errorContainer
+                  : widget.sending
+                  ? context.surfaces.ctaPrimaryBg
+                  : context.cs.primaryContainer,
+              shape: BoxShape.circle,
+            ),
+            child: Center(
+              child: AnimatedSwitcher(
+                duration: still
+                    ? Duration.zero
+                    : const Duration(milliseconds: 200),
+                transitionBuilder: (child, animation) => FadeTransition(
+                  opacity: animation,
+                  child: ScaleTransition(
+                    scale: Tween<double>(begin: 0.8, end: 1.0).animate(
+                      CurvedAnimation(parent: animation, curve: Curves.easeOut),
+                    ),
+                    child: child,
                   ),
-                  child: child,
                 ),
-              ),
-              child: ActionGlyph(
-                key: ValueKey(widget.glyph ?? widget.icon),
-                icon: widget.icon,
-                glyph: widget.glyph,
-                color: widget.stopping
-                    ? context.cs.onErrorContainer
-                    : widget.sending
-                    ? context.surfaces.ctaPrimaryFg
-                    : context.cs.onPrimaryContainer,
-                size: 20,
+                child: ActionGlyph(
+                  key: ValueKey(widget.glyph ?? widget.icon),
+                  icon: widget.icon,
+                  glyph: widget.glyph,
+                  color: widget.stopping
+                      ? context.cs.onErrorContainer
+                      : widget.sending
+                      ? context.surfaces.ctaPrimaryFg
+                      : context.cs.onPrimaryContainer,
+                  size: 20,
+                ),
               ),
             ),
           ),
         ),
       ),
     );
-    return Tooltip(message: widget.label, child: button);
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: widget.label,
+      child: Tooltip(
+        message: widget.label,
+        excludeFromSemantics: true,
+        child: button,
+      ),
+    );
   }
 }

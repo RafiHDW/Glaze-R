@@ -31,11 +31,13 @@ class PointerPositionTracker extends StatelessWidget {
 /// secondary action such as "edit" beside the item it belongs to.
 class DesktopPopupAction {
   final IconData icon;
+  final String? label;
   final Color? color;
   final VoidCallback onTap;
 
   const DesktopPopupAction({
     required this.icon,
+    this.label,
     this.color,
     required this.onTap,
   });
@@ -347,13 +349,24 @@ class _PopupRow extends StatelessWidget {
               ),
               for (final action in entry.actions) ...[
                 const SizedBox(width: 8),
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => onAction(action),
-                  child: Icon(
-                    action.icon,
-                    size: 18,
-                    color: action.color ?? context.cs.onSurfaceVariant,
+                Semantics(
+                  container: true,
+                  button: true,
+                  label: action.label,
+                  child: Tooltip(
+                    message: action.label ?? '',
+                    excludeFromSemantics: true,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => onAction(action),
+                      child: ExcludeSemantics(
+                        child: Icon(
+                          action.icon,
+                          size: 18,
+                          color: action.color ?? context.cs.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ],

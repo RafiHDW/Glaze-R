@@ -69,11 +69,15 @@ class _PillTabStripState extends State<PillTabStrip> {
             _scrollController.position.minScrollExtent,
             _scrollController.position.maxScrollExtent,
           );
-      _scrollController.animateTo(
-        target,
-        duration: const Duration(milliseconds: 250),
-        curve: Curves.easeOutCubic,
-      );
+      if (MediaQuery.disableAnimationsOf(context)) {
+        _scrollController.jumpTo(target);
+      } else {
+        _scrollController.animateTo(
+          target,
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOutCubic,
+        );
+      }
     });
   }
 
@@ -92,13 +96,20 @@ class _PillTabStripState extends State<PillTabStrip> {
         final stripWidth = tabWidth * tabs.length;
         final radius = BorderRadius.circular(21);
 
+        final reduceMotion = MediaQuery.disableAnimationsOf(context);
+        final stripHeight = math.max(
+          44.0,
+          MediaQuery.textScalerOf(context).scale(14) + 28,
+        );
         final strip = SizedBox(
           width: stripWidth,
           child: Stack(
             clipBehavior: Clip.none,
             children: [
               AnimatedPositioned(
-                duration: const Duration(milliseconds: 250),
+                duration: reduceMotion
+                    ? Duration.zero
+                    : const Duration(milliseconds: 250),
                 curve: Curves.easeOutCubic,
                 left: activeIndex * tabWidth,
                 top: 3,
@@ -110,7 +121,7 @@ class _PillTabStripState extends State<PillTabStrip> {
                     borderRadius: BorderRadius.circular(18),
                     tint: context.cs.primary,
                     border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.14),
+                      color: context.cs.onPrimary.withValues(alpha: 0.14),
                     ),
                     child: const SizedBox.expand(),
                   ),
@@ -127,31 +138,45 @@ class _PillTabStripState extends State<PillTabStrip> {
 
                     return SizedBox(
                       width: tabWidth,
-                      child: MouseRegion(
-                        cursor: SystemMouseCursors.click,
-                        child: GestureDetector(
-                          onTap: () => widget.onChanged(index),
-                          behavior: HitTestBehavior.opaque,
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(tab.icon, size: 18, color: color),
-                              const SizedBox(width: 8),
-                              // Flexible + ellipsis so a long localized label
-                              // degrades instead of overflowing its tab.
-                              Flexible(
-                                child: Text(
-                                  tab.label,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w600,
-                                    color: color,
-                                  ),
+                      child: Semantics(
+                        button: true,
+                        selected: isActive,
+                        child: Material(
+                          type: MaterialType.transparency,
+                          child: InkWell(
+                            mouseCursor: SystemMouseCursors.click,
+                            borderRadius: BorderRadius.circular(18),
+                            onTap: () => widget.onChanged(index),
+                            child: Center(
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                ),
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    if (tab.icon != null) ...[
+                                      Icon(tab.icon, size: 18, color: color),
+                                      const SizedBox(width: 8),
+                                    ],
+                                    // Flexible + ellipsis so a long localized label
+                                    // degrades instead of overflowing its tab.
+                                    Flexible(
+                                      child: Text(
+                                        tab.label,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w600,
+                                          color: color,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
-                            ],
+                            ),
                           ),
                         ),
                       ),
@@ -174,7 +199,7 @@ class _PillTabStripState extends State<PillTabStrip> {
           length: tabs.length,
           onChanged: widget.onChanged,
           child: SizedBox(
-            height: 42,
+            height: stripHeight,
             child: GlassSurface(
               borderRadius: radius,
               tint: context.cs.surface,
@@ -300,57 +325,74 @@ class _UnderlineTab extends StatelessWidget {
           size: 17,
           color: Color.lerp(idle, accent, t),
         );
-        return MouseRegion(
-          cursor: SystemMouseCursors.click,
-          child: GestureDetector(
-            onTap: onTap,
-            behavior: HitTestBehavior.opaque,
-            child: Padding(
-              // Vertical padding only — it grows the tap target to a comfortable
-              // height without moving the rule away from its label.
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Container(
-                padding: const EdgeInsets.only(bottom: 6),
-                decoration: BoxDecoration(
-                  // A bottom border rather than a stretched child: the border
-                  // takes the container's width, and the container takes the
-                  // row's, so the rule matches the label without an
-                  // IntrinsicWidth pass.
-                  border: Border(
-                    bottom: BorderSide(
-                      color: accent.withValues(alpha: t),
-                      width: 2,
+        return Semantics(
+          button: true,
+          selected: active,
+          label: iconOnly ? tab.label : null,
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              mouseCursor: SystemMouseCursors.click,
+              borderRadius: BorderRadius.circular(8),
+              onTap: onTap,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 44),
+                child: Padding(
+                  // Vertical padding only — it grows the tap target to a comfortable
+                  // height without moving the rule away from its label.
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    widthFactor: 1,
+                    child: Container(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      decoration: BoxDecoration(
+                        // A bottom border rather than a stretched child: the border
+                        // takes the container's width, and the container takes the
+                        // row's, so the rule matches the label without an
+                        // IntrinsicWidth pass.
+                        border: Border(
+                          bottom: BorderSide(
+                            color: accent.withValues(alpha: t),
+                            width: 2,
+                          ),
+                        ),
+                      ),
+                      child: iconOnly
+                          ? Tooltip(
+                              message: tab.label,
+                              excludeFromSemantics: true,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: icon,
+                              ),
+                            )
+                          : Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (tab.icon != null) ...[
+                                  icon,
+                                  const SizedBox(width: 7),
+                                ],
+                                // Flexible + ellipsis so a long localized label degrades
+                                // instead of overflowing the header.
+                                Flexible(
+                                  child: Text(
+                                    tab.label,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w600,
+                                      color: Color.lerp(idle, live, t),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
                     ),
                   ),
                 ),
-                child: iconOnly
-                    ? Tooltip(
-                        message: tab.label,
-                        child: FittedBox(fit: BoxFit.scaleDown, child: icon),
-                      )
-                    : Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (tab.icon != null) ...[
-                            icon,
-                            const SizedBox(width: 7),
-                          ],
-                          // Flexible + ellipsis so a long localized label degrades
-                          // instead of overflowing the header.
-                          Flexible(
-                            child: Text(
-                              tab.label,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w600,
-                                color: Color.lerp(idle, live, t),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
               ),
             ),
           ),
@@ -450,8 +492,12 @@ class _ScrollingUnderlineTabStripState
       _keys.add(GlobalKey());
     }
     final onTabMenu = widget.onTabMenu;
+    final stripHeight = math.max(
+      ScrollingUnderlineTabStrip.height,
+      MediaQuery.textScalerOf(context).scale(14) + 30,
+    );
     return SizedBox(
-      height: ScrollingUnderlineTabStrip.height,
+      height: stripHeight,
       child: Listener(
         onPointerSignal: _onPointerSignal,
         child: SingleChildScrollView(
@@ -494,36 +540,40 @@ class _ScrollingUnderlineTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final accent = context.cs.primary;
     return Semantics(
+      button: true,
       selected: active,
-      child: InkWell(
-        mouseCursor: SystemMouseCursors.click,
-        onTap: onTap,
-        onLongPress: onMenu,
-        onSecondaryTap: onMenu,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minWidth: 64, maxWidth: 220),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                border: Border(
-                  bottom: BorderSide(
-                    color: active ? accent : Colors.transparent,
-                    width: 3,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          mouseCursor: SystemMouseCursors.click,
+          onTap: onTap,
+          onLongPress: onMenu,
+          onSecondaryTap: onMenu,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 64, maxWidth: 220),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  border: Border(
+                    bottom: BorderSide(
+                      color: active ? accent : Colors.transparent,
+                      width: 3,
+                    ),
                   ),
                 ),
-              ),
-              child: Center(
-                widthFactor: 1,
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: active ? accent : context.cs.onSurface,
+                child: Center(
+                  widthFactor: 1,
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: active ? accent : context.cs.onSurface,
+                    ),
                   ),
                 ),
               ),

@@ -438,8 +438,8 @@ class MenuGroup extends StatelessWidget {
               padding: const EdgeInsets.only(right: 8),
               child: Text(
                 description!,
-                style: const TextStyle(
-                  color: Color(0xFF99A2AD),
+                style: TextStyle(
+                  color: context.cs.onSurfaceVariant,
                   fontSize: 12,
                   fontWeight: FontWeight.normal,
                 ),
@@ -485,7 +485,7 @@ class MenuItem extends StatefulWidget {
   final String? subtitle;
   final String? value;
   final Widget? trailing;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   /// Shown under [label], above [subtitle], e.g. a chip marking where the
   /// row comes from.
@@ -500,7 +500,7 @@ class MenuItem extends StatefulWidget {
     this.value,
     this.trailing,
     this.badge,
-    required this.onTap,
+    this.onTap,
   });
 
   @override
@@ -513,9 +513,11 @@ class _MenuItemState extends State<MenuItem> {
   @override
   Widget build(BuildContext context) {
     final quiet = QuietMenuGroups.of(context);
+    final onTap = widget.onTap;
     void activate() {
+      if (onTap == null) return;
       Haptics.selectionClick();
-      widget.onTap();
+      onTap();
     }
 
     final row = AnimatedContainer(
@@ -584,6 +586,7 @@ class _MenuItemState extends State<MenuItem> {
         ],
       ),
     );
+    if (onTap == null) return row;
     if (quiet) {
       return InkWell(
         mouseCursor: SystemMouseCursors.click,
@@ -686,9 +689,7 @@ class MenuSwitchItem extends StatelessWidget {
                     Text(
                       description!,
                       style: TextStyle(
-                        color: quiet
-                            ? context.cs.onSurfaceVariant
-                            : const Color(0xFF99A2AD),
+                        color: context.cs.onSurfaceVariant,
                         fontSize: 12,
                         fontWeight: FontWeight.normal,
                       ),
@@ -886,8 +887,8 @@ class MenuFieldItem extends StatelessWidget {
             const SizedBox(height: 1),
             Text(
               description!,
-              style: const TextStyle(
-                color: Color(0xFF99A2AD),
+              style: TextStyle(
+                color: context.cs.onSurfaceVariant,
                 fontSize: 12,
                 fontWeight: FontWeight.normal,
               ),
@@ -1095,8 +1096,8 @@ class _MenuRangeItemState extends State<MenuRangeItem> {
               padding: const EdgeInsets.only(top: 1),
               child: Text(
                 widget.description!,
-                style: const TextStyle(
-                  color: Color(0xFF99A2AD),
+                style: TextStyle(
+                  color: context.cs.onSurfaceVariant,
                   fontSize: 12,
                   fontWeight: FontWeight.normal,
                 ),
@@ -1388,8 +1389,8 @@ class MenuSelectorItem extends StatelessWidget {
               const SizedBox(height: 1),
               Text(
                 description!,
-                style: const TextStyle(
-                  color: Color(0xFF99A2AD),
+                style: TextStyle(
+                  color: context.cs.onSurfaceVariant,
                   fontSize: 12,
                   fontWeight: FontWeight.normal,
                 ),

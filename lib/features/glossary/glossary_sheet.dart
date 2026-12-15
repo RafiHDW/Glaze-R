@@ -199,11 +199,29 @@ class _GlossarySheetState extends ConsumerState<GlossarySheet> {
     'advanced': (Color(0x2EA0AEC0), Color(0xFFA0AEC0)),
   };
 
+  static const Map<String, (Color, Color)> _categoryColorsLight = {
+    'basics': (Color(0x1F2B5CB8), Color(0xFF2B5CB8)),
+    'characters': (Color(0x1FB85D14), Color(0xFFB85D14)),
+    'chat': (Color(0x1F946200), Color(0xFF946200)),
+    'presets': (Color(0x1F6B46C1), Color(0xFF6B46C1)),
+    'memory': (Color(0x1F0F766E), Color(0xFF0F766E)),
+    'lorebooks': (Color(0x1FB91C1C), Color(0xFFB91C1C)),
+    'extraction': (Color(0x1F3752B2), Color(0xFF3752B2)),
+    'regex': (Color(0x1F0D746D), Color(0xFF0D746D)),
+    'interface': (Color(0x1FA61E69), Color(0xFFA61E69)),
+    'faq': (Color(0x1F1E7E45), Color(0xFF1E7E45)),
+    'advanced': (Color(0x1F4A5568), Color(0xFF4A5568)),
+  };
+
   IconData _iconFor(String id) =>
       _categoryIcons[id] ?? _categoryIcons['advanced']!;
 
-  (Color, Color) _colorFor(String id) =>
-      _categoryColors[id] ?? _categoryColors['basics']!;
+  (Color, Color) _colorFor(BuildContext context, String id) {
+    final map = Theme.of(context).brightness == Brightness.dark
+        ? _categoryColors
+        : _categoryColorsLight;
+    return map[id] ?? map['basics']!;
+  }
 
   // ── Build ──────────────────────────────────────────────────────────────
 
@@ -376,7 +394,7 @@ class _GlossarySheetState extends ConsumerState<GlossarySheet> {
             label: c.label,
             count: c.terms.length,
             icon: _iconFor(c.id),
-            colors: _colorFor(c.id),
+            colors: _colorFor(context, c.id),
             countLabel: _safeTr('glossary_terms', fallback: 'terms'),
             onTap: () => _selectCategory(c),
           ),
@@ -520,7 +538,7 @@ class _GlossarySheetState extends ConsumerState<GlossarySheet> {
           ),
         ],
         const SizedBox(height: 16),
-        Container(height: 1, color: Colors.white.withValues(alpha: 0.08)),
+        Container(height: 1, color: context.cs.outlineVariant),
         const SizedBox(height: 16),
         _RichDescription(
           desc: term.desc,
@@ -747,14 +765,21 @@ class _RichDescription extends StatelessWidget {
         // external link
         final label = m.group(3)!;
         final url = m.group(4)!;
+        final isDark = Theme.of(context).brightness == Brightness.dark;
         spans.add(
           WidgetSpan(
             alignment: PlaceholderAlignment.middle,
             child: _LinkChip(
               label: label,
-              color: const Color(0xFF68D391),
-              bg: const Color(0x2D48BB78),
-              border: const Color(0x4D48BB78),
+              color: isDark
+                  ? const Color(0xFF68D391)
+                  : const Color(0xFF1E7E45),
+              bg: isDark
+                  ? const Color(0x2D48BB78)
+                  : const Color(0x1F1E7E45),
+              border: isDark
+                  ? const Color(0x4D48BB78)
+                  : const Color(0x401E7E45),
               onTap: () => _openLink(url),
             ),
           ),

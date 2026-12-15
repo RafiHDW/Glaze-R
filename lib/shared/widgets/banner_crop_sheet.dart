@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../theme/banner_crop.dart';
 import '../theme/theme_preset.dart';
+import 'glaze_action_button.dart';
 import 'glaze_bottom_sheet.dart';
 
 /// Interactive bottom sheet for adjusting a character's portrait banner
@@ -300,10 +301,12 @@ class _BannerCropSheetState extends State<BannerCropSheet> {
                 child: Text('btn_cancel'.tr()),
               ),
               const SizedBox(width: 8),
-              FilledButton(
-                onPressed: () =>
+              GlazeActionButton(
+                icon: Icons.check_rounded,
+                tone: GlazeActionTone.primary,
+                label: 'btn_save'.tr(),
+                onTap: () =>
                     Navigator.of(context, rootNavigator: true).pop(_crop),
-                child: Text('btn_save'.tr()),
               ),
             ],
           ),

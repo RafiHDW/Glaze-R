@@ -133,7 +133,7 @@ class PresetBlockRow extends StatelessWidget {
                           vertical: 2,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.05),
+                          color: context.cs.surfaceContainerHighest,
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
@@ -238,10 +238,12 @@ InlineSpan _macroBadge(String label, Color color) {
       ),
       child: Text(
         label.toUpperCase(),
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 9,
           fontWeight: FontWeight.w700,
-          color: Colors.white,
+          color: ThemeData.estimateBrightnessForColor(color) == Brightness.dark
+              ? Colors.white
+              : Colors.black,
           height: 1,
         ),
       ),
@@ -252,7 +254,7 @@ InlineSpan _macroBadge(String label, Color color) {
 Widget _systemBadge(BuildContext context) {
   final cs = context.cs;
   return Tooltip(
-    message: 'System block — injected automatically',
+    message: 'preset_block_system_tooltip'.tr(),
     child: Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(

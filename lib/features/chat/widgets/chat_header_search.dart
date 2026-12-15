@@ -46,6 +46,7 @@ class ChatHeaderSearch extends ConsumerWidget {
               icon: Icons.search_rounded,
               tooltip: 'search_messages'.tr(),
               flat: flat,
+              inTitleBar: inTitleBar,
               onPressed: mobile ? search.openSearch : search.openInline,
             ),
           ),
@@ -143,6 +144,7 @@ class ChatHeaderSearch extends ConsumerWidget {
             icon: Icons.close_rounded,
             tooltip: 'btn_close'.tr(),
             flat: flat,
+            inTitleBar: inTitleBar,
             onPressed: search.closeSearch,
           ),
           const SizedBox(width: 2),
@@ -157,25 +159,30 @@ class _HeaderIconButton extends StatelessWidget {
   final String tooltip;
   final VoidCallback onPressed;
   final bool flat;
+  final bool inTitleBar;
 
   const _HeaderIconButton({
     required this.flat,
     required this.icon,
     required this.tooltip,
     required this.onPressed,
+    this.inTitleBar = false,
   });
 
   @override
   Widget build(BuildContext context) {
+    final constraints = flat
+        ? const BoxConstraints.tightFor(width: 44, height: 44)
+        : inTitleBar
+        ? const BoxConstraints.tightFor(width: 40, height: 32)
+        : const BoxConstraints.tightFor(width: 40, height: 40);
     return IconButton(
       icon: Icon(icon, size: flat ? 22 : 18),
       tooltip: tooltip,
       color: flat ? context.cs.onSurface : context.cs.primary,
       padding: EdgeInsets.zero,
       visualDensity: VisualDensity.compact,
-      constraints: flat
-          ? const BoxConstraints.tightFor(width: 40, height: 40)
-          : const BoxConstraints.tightFor(width: 28, height: 28),
+      constraints: constraints,
       onPressed: onPressed,
     );
   }

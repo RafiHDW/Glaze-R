@@ -243,11 +243,7 @@ class _ContextCoverageCardState extends ConsumerState<ContextCoverageCard> {
       'warning': summary.macroMissing
           ? 'memory_macro_missing_warning'.tr()
           : null,
-      'warnColor': c(
-        cs.brightness == Brightness.dark
-            ? const Color(0xFFFBBF24)
-            : const Color(0xFFB45309),
-      ),
+      'warnColor': c(GlazeSemanticColors.warning(cs.brightness)),
       'chips': MemoryCandidateView.chipsOf(summary, diagnostics),
       'graph': sessionId != null && sessionId.isNotEmpty
           ? {
@@ -264,11 +260,8 @@ class _ContextCoverageCardState extends ConsumerState<ContextCoverageCard> {
   }
 
   Map<String, Object?> _memoryRow(ColorScheme cs, MemoryCandidateView view) {
-    final dark = cs.brightness == Brightness.dark;
-    final selectedColor = dark
-        ? const Color(0xFF4ADE80)
-        : const Color(0xFF16A34A);
-    final warnColor = dark ? const Color(0xFFFBBF24) : const Color(0xFFB45309);
+    final selectedColor = GlazeSemanticColors.success(cs.brightness);
+    final warnColor = GlazeSemanticColors.warning(cs.brightness);
     final verdict = view.selected ? selectedColor : warnColor;
     return {
       'k': view.entryId,

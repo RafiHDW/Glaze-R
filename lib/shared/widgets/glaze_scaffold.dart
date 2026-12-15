@@ -8,6 +8,7 @@ import '../shell/desktop/desktop_floating_provider.dart';
 import '../shell/shell_header_provider.dart';
 import '../shell/title_bar_header.dart';
 import '../theme/app_colors.dart';
+import '../theme/surface_colors.dart';
 import 'glass_surface.dart';
 import 'glaze_action_button.dart';
 import 'glaze_background.dart';
@@ -172,6 +173,7 @@ class _GlazeScaffoldState extends State<GlazeScaffold> {
     final inTitleBar =
         !widget.useShellHeader && TitleBarHeaderScope.of(context);
 
+    final useFlatHeader = context.surfaces.usesGlazePalette;
     final header = SafeArea(
       bottom: false,
       child: Padding(
@@ -186,6 +188,7 @@ class _GlazeScaffoldState extends State<GlazeScaffold> {
                 actions: widget.actions,
                 showBack: widget.showBack,
                 onBack: backHandler,
+                flat: !widget.flushHeader && useFlatHeader,
                 blurViaWebView: widget.headerBlurViaWebView,
                 backdropKey: widget.headerBackdropKey,
                 borderRadius: widget.flushHeader
@@ -195,15 +198,18 @@ class _GlazeScaffoldState extends State<GlazeScaffold> {
       ),
     );
 
+    final headerHideDuration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : kGlazeHeaderHideDuration;
     final animatedHeader = AnimatedSlide(
       offset: widget.hideHeader
           ? const Offset(0, -kGlazeHeaderHideSlideFactor)
           : Offset.zero,
-      duration: kGlazeHeaderHideDuration,
+      duration: headerHideDuration,
       curve: kGlazeHeaderHideCurve,
       child: AnimatedOpacity(
         opacity: widget.hideHeader ? 0.0 : 1.0,
-        duration: kGlazeHeaderHideDuration,
+        duration: headerHideDuration,
         curve: kGlazeHeaderHideCurve,
         child: header,
       ),
@@ -281,6 +287,7 @@ class _GlazeScaffoldState extends State<GlazeScaffold> {
         actions: widget.actions,
         showBack: widget.showBack,
         onBack: backHandler,
+        flat: useFlatHeader,
       ),
       child: withBackground,
     );
@@ -392,6 +399,9 @@ class GlazeAppBar extends ConsumerWidget {
   /// Called on a tap on the plain-text [title]; ignored with [titleWidget].
   final VoidCallback? onTitleTap;
 
+  /// Plain Komikku-style header matching [ShellHeaderConfig.flat] when true.
+  final bool flat;
+
   const GlazeAppBar({
     super.key,
     this.title,
@@ -406,10 +416,48 @@ class GlazeAppBar extends ConsumerWidget {
     this.backdropKey,
     this.border,
     this.showLeading = true,
+    this.flat = false,
   });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (flat) {
+      return SizedBox(
+        height: 56,
+        child: Row(
+          children: [
+            if (showLeading && showBack)
+              IconButton(
+                tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                onPressed: onBack ?? () => Navigator.of(context).maybePop(),
+                icon: const Icon(Icons.arrow_back_rounded),
+              )
+            else if (showLeading && leading != null)
+              leading!,
+            Expanded(
+              child:
+                  titleWidget ??
+                  (title != null
+                      ? tappableHeaderTitle(
+                          onTap: onTitleTap,
+                          child: Text(
+                            title!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: context.cs.onSurface,
+                              fontSize: 22,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        )
+                      : const SizedBox.shrink()),
+            ),
+            ...?actions,
+          ],
+        ),
+      );
+    }
     return GlassSurface(
       enableRipple: true,
       blurViaWebView: blurViaWebView,
@@ -427,6 +475,9 @@ class GlazeAppBar extends ConsumerWidget {
                   ? null
                   : showBack
                   ? IconButton(
+                      tooltip: MaterialLocalizations.of(
+                        context,
+                      ).backButtonTooltip,
                       icon: const Icon(
                         Icons.arrow_back_ios_new_rounded,
                         size: 20,

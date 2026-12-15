@@ -181,18 +181,26 @@ class _LogsScreenState extends ConsumerState<LogsScreen> {
                   MenuGroup(
                     header: 'logs_sessions'.tr(),
                     headerIcon: Icons.receipt_long_rounded,
-                    items: [
-                      for (final file in sessions)
-                        MenuItem(
-                          icon: Icons.description_outlined,
-                          label: _formatDate(file.createdAt),
-                          subtitle: _isCurrent(file)
-                              ? '${'logs_current_session'.tr()} · '
-                                    '${_formatSize(file.bytes)}'
-                              : _formatSize(file.bytes),
-                          onTap: () => _openActions(file),
-                        ),
-                    ],
+                    items: sessions.isEmpty
+                        ? [
+                            MenuItem(
+                              icon: Icons.description_outlined,
+                              label: 'no_results'.tr(),
+                              onTap: null,
+                            ),
+                          ]
+                        : [
+                            for (final file in sessions)
+                              MenuItem(
+                                icon: Icons.description_outlined,
+                                label: _formatDate(file.createdAt),
+                                subtitle: _isCurrent(file)
+                                    ? '${'logs_current_session'.tr()} · '
+                                          '${_formatSize(file.bytes)}'
+                                    : _formatSize(file.bytes),
+                                onTap: () => _openActions(file),
+                              ),
+                          ],
                   ),
                   MenuGroup(
                     description: 'logs_privacy_note'.tr(),

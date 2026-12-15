@@ -203,4 +203,37 @@ void main() {
       isTrue,
     );
   });
+
+  testWidgets(
+    'production preset utility buttons and stash sheet actions expose accessible labels',
+    (tester) async {
+      final handle = tester.ensureSemantics();
+      try {
+        await pumpEditor(
+          tester,
+          presetWith([block('a'), block('b', stashed: true)]),
+        );
+
+        final utilButtons = find.byType(PresetUtilButton);
+        expect(utilButtons, findsNWidgets(2));
+        final stashSem = tester.getSemantics(utilButtons.at(0));
+        final regexSem = tester.getSemantics(utilButtons.at(1));
+        expect(stashSem.label, isNotEmpty);
+        expect(stashSem.label, contains('(1)'));
+        expect(regexSem.label, isNotEmpty);
+
+        await tester.tap(utilButtons.first);
+        await tester.pumpAndSettle();
+
+        final restoreIcon = find.byIcon(Icons.unarchive_outlined);
+        final deleteIcon = find.byIcon(Icons.delete_outline);
+        expect(restoreIcon, findsOneWidget);
+        expect(deleteIcon, findsOneWidget);
+        expect(tester.getSemantics(restoreIcon).label, isNotEmpty);
+        expect(tester.getSemantics(deleteIcon).label, isNotEmpty);
+      } finally {
+        handle.dispose();
+      }
+    },
+  );
 }

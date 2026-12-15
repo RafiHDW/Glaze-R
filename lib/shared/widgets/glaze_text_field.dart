@@ -37,6 +37,8 @@ class GlazeTextField extends StatelessWidget {
   /// Trims the field's vertical padding, for a field that has to sit at the
   /// height of the control it replaces rather than at form height.
   final bool isDense;
+  final Widget? prefixIcon;
+  final Widget? suffixIcon;
 
   const GlazeTextField({
     super.key,
@@ -58,6 +60,8 @@ class GlazeTextField extends StatelessWidget {
     this.enableSuggestions = true,
     this.onSubmitted,
     this.isDense = false,
+    this.prefixIcon,
+    this.suffixIcon,
   });
 
   @override
@@ -82,6 +86,8 @@ class GlazeTextField extends StatelessWidget {
         labelText: label,
         hintText: hint,
         isDense: isDense,
+        prefixIcon: prefixIcon,
+        suffixIcon: suffixIcon,
       ),
     );
   }

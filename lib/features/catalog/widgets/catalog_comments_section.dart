@@ -4,14 +4,9 @@ import 'package:flutter/material.dart';
 
 import '../../../shared/theme/app_colors.dart';
 import '../../../shared/utils/time_formatter.dart';
+import '../../../shared/widgets/glaze_action_button.dart';
 import '../../../shared/widgets/glaze_spinner.dart';
 import '../catalog_models.dart';
-
-const _kSurface = Color(0x0DFFFFFF);
-const _kBorderLine = Color(0x14FFFFFF);
-const _kText75 = Color(0xBFFFFFFF);
-const _kText50 = Color(0x80FFFFFF);
-const _kText35 = Color(0x59FFFFFF);
 
 /// Renders a catalog character's comments as a plain [Column] of cards plus a
 /// footer that reflects the current paging state. It owns no fetching: the host
@@ -77,7 +72,7 @@ class CatalogCommentsView extends StatelessWidget {
         child: Center(
           child: Text(
             'catalog_comments_empty'.tr(),
-            style: const TextStyle(color: _kText35),
+            style: TextStyle(color: context.cs.onSurfaceVariant),
           ),
         ),
       );
@@ -88,7 +83,10 @@ class CatalogCommentsView extends StatelessWidget {
         child: Center(
           child: Text(
             'catalog_end'.tr(),
-            style: const TextStyle(color: _kText35, fontSize: 12),
+            style: TextStyle(
+              color: context.cs.onSurfaceVariant,
+              fontSize: 12,
+            ),
           ),
         ),
       );
@@ -112,27 +110,18 @@ class _FooterError extends StatelessWidget {
           Text(
             'catalog_comments_error'.tr(),
             textAlign: TextAlign.center,
-            style: const TextStyle(color: _kText50, fontSize: 13),
+            style: TextStyle(
+              color: context.cs.onSurfaceVariant,
+              fontSize: 13,
+            ),
           ),
           const SizedBox(height: 12),
-          MouseRegion(cursor: SystemMouseCursors.click, child: GestureDetector(
+          GlazeActionButton(
+            icon: Icons.refresh_rounded,
+            tone: GlazeActionTone.primary,
+            label: 'action_retry'.tr(),
             onTap: onRetry,
-            child: Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
-              decoration: BoxDecoration(
-                color: context.cs.primary,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Text(
-                'action_retry'.tr(),
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          )),
+          ),
         ],
       ),
     );
@@ -148,12 +137,12 @@ class _CommentCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
       decoration: BoxDecoration(
-        color: _kSurface,
+        color: context.cs.surfaceContainer,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: review.isPinned
               ? context.cs.primary.withValues(alpha: 0.28)
-              : _kBorderLine,
+              : context.cs.outlineVariant,
         ),
       ),
       child: Column(
@@ -179,10 +168,10 @@ class _CommentCard extends StatelessWidget {
           const SizedBox(height: 10),
           SelectableText(
             review.content,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13.5,
               height: 1.5,
-              color: _kText75,
+              color: context.cs.onSurface.withValues(alpha: 0.88),
             ),
           ),
           const SizedBox(height: 10),
@@ -204,10 +193,10 @@ class _CommentCard extends StatelessWidget {
                 review.authorName,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13.5,
                   fontWeight: FontWeight.w700,
-                  color: Colors.white,
+                  color: context.cs.onSurface,
                 ),
               ),
             ),
@@ -230,13 +219,15 @@ class _CommentCard extends StatelessWidget {
                     color: const Color(0x33FFC107),
                     borderRadius: BorderRadius.circular(6),
                   ),
-                  child: const Text(
+                  child: Text(
                     'PLUS',
                     style: TextStyle(
                       fontSize: 8,
                       fontWeight: FontWeight.w800,
                       letterSpacing: 0.5,
-                      color: Color(0xFFFFC107),
+                      color: Theme.of(context).brightness == Brightness.dark
+                          ? const Color(0xFFFFC107)
+                          : const Color(0xFF946200),
                     ),
                   ),
                 ),
@@ -248,33 +239,37 @@ class _CommentCard extends StatelessWidget {
             '@${review.authorUserName}',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 11, color: _kText35),
+            style: TextStyle(
+              fontSize: 11,
+              color: context.cs.onSurfaceVariant,
+            ),
           ),
       ],
     );
   }
 
   Widget _buildMetaLine(BuildContext context) {
+    final metaColor = context.cs.onSurfaceVariant;
     return Row(
       children: [
-        const Icon(Icons.favorite_rounded, size: 13, color: _kText50),
+        Icon(Icons.favorite_rounded, size: 13, color: metaColor),
         const SizedBox(width: 4),
         Text(
           '${review.likeCount}',
-          style: const TextStyle(fontSize: 11.5, color: _kText50),
+          style: TextStyle(fontSize: 11.5, color: metaColor),
         ),
         const SizedBox(width: 14),
-        const Icon(Icons.mode_comment_outlined, size: 13, color: _kText50),
+        Icon(Icons.mode_comment_outlined, size: 13, color: metaColor),
         const SizedBox(width: 4),
         Text(
           '${review.replyCount}',
-          style: const TextStyle(fontSize: 11.5, color: _kText50),
+          style: TextStyle(fontSize: 11.5, color: metaColor),
         ),
         const Spacer(),
         if (review.createdAt != null)
           Text(
             formatTimeAgo(review.createdAt!.millisecondsSinceEpoch),
-            style: const TextStyle(fontSize: 11, color: _kText35),
+            style: TextStyle(fontSize: 11, color: metaColor),
           ),
       ],
     );
@@ -315,16 +310,16 @@ class _AvatarFallback extends StatelessWidget {
       width: size,
       height: size,
       alignment: Alignment.center,
-      decoration: const BoxDecoration(
-        color: Color(0x14C42A4A),
+      decoration: BoxDecoration(
+        color: context.cs.primary.withValues(alpha: 0.14),
         shape: BoxShape.circle,
       ),
       child: Text(
         name.isNotEmpty ? name[0].toUpperCase() : '?',
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 15,
           fontWeight: FontWeight.w700,
-          color: _kText50,
+          color: context.cs.onSurfaceVariant,
         ),
       ),
     );

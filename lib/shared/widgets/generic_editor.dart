@@ -252,7 +252,7 @@ class _GenericEditorState extends State<GenericEditor> {
         BottomSheetItem(
           label: 'btn_yes'.tr(),
           icon: Icons.check,
-          iconColor: const Color(0xFFFF4444),
+          iconColor: context.cs.error,
           isDestructive: true,
           onTap: () {
             Navigator.of(context, rootNavigator: true).pop();
@@ -872,7 +872,7 @@ class _GreetingCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const deleteColor = Color(0xFFFF4444);
+    final deleteColor = context.cs.error;
     return Material(
       color: context.cs.outlineVariant.withValues(alpha: 0.08),
       shape: RoundedRectangleBorder(

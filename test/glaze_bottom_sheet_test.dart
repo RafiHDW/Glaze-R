@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:glaze_flutter/shared/shell/desktop/desktop_layout_provider.dart';
 import 'package:glaze_flutter/shared/widgets/glaze_bottom_sheet.dart';
 
 void main() {
@@ -273,5 +274,162 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Item 99', skipOffstage: false), findsOneWidget);
+  });
+
+  testWidgets(
+    'sheet actions expose accessible labels, 48dp mobile targets, and invoke only their own callback',
+    (tester) async {
+      final handle = tester.ensureSemantics();
+      try {
+        await tester.binding.setSurfaceSize(const Size(320, 640));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        var rowTaps = 0;
+        var restoreTaps = 0;
+        var deleteTaps = 0;
+        late BuildContext sheetContext;
+
+        await tester.pumpWidget(
+          ProviderScope(
+            child: MaterialApp(
+              theme: ThemeData.dark(),
+              home: DesktopScope(
+                isDesktop: false,
+                child: Scaffold(
+                  body: Builder(
+                    builder: (context) {
+                      sheetContext = context;
+                      return ElevatedButton(
+                        onPressed: () => GlazeBottomSheet.show<void>(
+                          sheetContext,
+                          title: 'Stash',
+                          items: [
+                            BottomSheetItem(
+                              icon: Icons.notes_rounded,
+                              label: 'A long stashed prompt block title',
+                              onTap: () => rowTaps++,
+                              actions: [
+                                BottomSheetAction(
+                                  icon: Icons.unarchive_outlined,
+                                  label: 'Restore from Stash',
+                                  onTap: () => restoreTaps++,
+                                ),
+                                BottomSheetAction(
+                                  icon: Icons.delete_outline,
+                                  label: 'Delete',
+                                  color: Colors.redAccent,
+                                  onTap: () => deleteTaps++,
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                        child: const Text('Open'),
+                      );
+                    },
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Open'));
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+
+        final restoreFinder = find.bySemanticsLabel('Restore from Stash');
+        final deleteFinder = find.bySemanticsLabel('Delete');
+        expect(restoreFinder, findsOneWidget);
+        expect(deleteFinder, findsOneWidget);
+
+        expect(tester.getSize(restoreFinder).width, greaterThanOrEqualTo(48));
+        expect(tester.getSize(restoreFinder).height, greaterThanOrEqualTo(48));
+        expect(tester.getSize(deleteFinder).width, greaterThanOrEqualTo(48));
+        expect(tester.getSize(deleteFinder).height, greaterThanOrEqualTo(48));
+
+        await tester.tap(restoreFinder);
+        await tester.pump();
+        expect(restoreTaps, 1);
+        expect(deleteTaps, 0);
+        expect(rowTaps, 0);
+
+        await tester.tap(deleteFinder);
+        await tester.pump();
+        expect(restoreTaps, 1);
+        expect(deleteTaps, 1);
+        expect(rowTaps, 0);
+      } finally {
+        handle.dispose();
+      }
+    },
+  );
+
+  testWidgets('desktop popup forwards BottomSheetAction labels and callbacks', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    try {
+      await tester.binding.setSurfaceSize(const Size(1280, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      var rowTaps = 0;
+      var actionTaps = 0;
+      late BuildContext sheetContext;
+
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            theme: ThemeData.dark(),
+            home: DesktopScope(
+              isDesktop: true,
+              child: Scaffold(
+                body: Builder(
+                  builder: (context) {
+                    sheetContext = context;
+                    return ElevatedButton(
+                      onPressed: () => GlazeBottomSheet.show<void>(
+                        sheetContext,
+                        title: 'Stash',
+                        items: [
+                          BottomSheetItem(
+                            label: 'My block',
+                            onTap: () => rowTaps++,
+                            actions: [
+                              BottomSheetAction(
+                                icon: Icons.unarchive_outlined,
+                                label: 'Restore from Stash',
+                                onTap: () => actionTaps++,
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                      child: const Text('Open'),
+                    );
+                  },
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+
+      final actionFinder = find.bySemanticsLabel('Restore from Stash');
+      expect(actionFinder, findsOneWidget);
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+
+      await tester.tap(actionFinder);
+      await tester.pumpAndSettle();
+      expect(actionTaps, 1);
+      expect(rowTaps, 0);
+    } finally {
+      handle.dispose();
+    }
   });
 }

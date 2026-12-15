@@ -201,12 +201,14 @@ class ThirdPartyProvidersScreen extends ConsumerWidget {
         return [
           MenuItem(
             icon: Icons.ramen_dining_outlined,
-            label: 'Saucepan account',
+            label: 'saucepan_account_title'.tr(),
             subtitle: account.isLoggedIn
                 ? (account.handle != null
-                      ? 'Logged in as ${account.handle}'
-                      : 'Logged in')
-                : 'Log in for local companion extraction',
+                      ? 'saucepan_logged_in_as'.tr(
+                          namedArgs: {'handle': account.handle!},
+                        )
+                      : 'saucepan_logged_in'.tr())
+                : 'saucepan_logged_out_hint'.tr(),
             onTap: () => openSaucepanAccountSheet(context, ref),
           ),
         ];

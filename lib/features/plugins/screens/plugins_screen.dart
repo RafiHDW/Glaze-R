@@ -12,6 +12,7 @@ import '../../../shared/widgets/glaze_action_button.dart';
 import '../../../shared/widgets/glaze_bottom_sheet.dart';
 import '../../../shared/widgets/glaze_error_block.dart';
 import '../../../shared/widgets/glaze_scaffold.dart';
+import '../../../shared/widgets/glaze_spinner.dart';
 import '../../../shared/widgets/glaze_switch.dart';
 import '../../../shared/widgets/glaze_toast.dart';
 import '../../../shared/widgets/menu_group.dart';
@@ -120,8 +121,8 @@ List<Widget> pluginListGroups(BuildContext context, WidgetRef ref) {
       x.localizer(locale).resolve(x.manifest.name);
 
   if (plugins == null) {
-    return [
-      if (library.hasError)
+    if (library.hasError) {
+      return [
         Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
@@ -138,6 +139,13 @@ List<Widget> pluginListGroups(BuildContext context, WidgetRef ref) {
             ],
           ),
         ),
+      ];
+    }
+    return [
+      Padding(
+        padding: const EdgeInsets.symmetric(vertical: 48),
+        child: Center(child: GlazeSpinner(color: context.cs.primary)),
+      ),
     ];
   }
   final waiting = [

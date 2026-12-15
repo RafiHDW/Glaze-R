@@ -94,8 +94,8 @@ class _ContextSourceTileState extends State<ContextSourceTile> {
                             : 'catalog_ctx_tokens'.tr(
                                 args: ['${estimateTokens(text)}'],
                               ),
-                        style: const TextStyle(
-                          color: Color(0xFF99A2AD),
+                        style: TextStyle(
+                          color: cs.onSurfaceVariant,
                           fontSize: 12,
                         ),
                       ),

@@ -177,18 +177,9 @@ class _SettingsSectionsState extends State<SettingsSections> {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             if (!showRail && widget.phoneIndex)
-                              SingleChildScrollView(
-                                scrollDirection: Axis.horizontal,
-                                child: Row(
-                                  children: [
-                                    for (final section in widget.sections)
-                                      _SectionButton(
-                                        section: section,
-                                        selected: false,
-                                        onTap: () => _showSection(section),
-                                      ),
-                                  ],
-                                ),
+                              _PhoneSectionIndex(
+                                sections: widget.sections,
+                                onTap: _showSection,
                               ),
                             for (final section in widget.sections)
                               Padding(
@@ -207,6 +198,98 @@ class _SettingsSectionsState extends State<SettingsSections> {
           );
         },
       ),
+    );
+  }
+}
+
+class _PhoneSectionIndex extends StatefulWidget {
+  const _PhoneSectionIndex({required this.sections, required this.onTap});
+
+  final List<SettingsSection> sections;
+  final ValueChanged<SettingsSection> onTap;
+
+  @override
+  State<_PhoneSectionIndex> createState() => _PhoneSectionIndexState();
+}
+
+class _PhoneSectionIndexState extends State<_PhoneSectionIndex> {
+  final ScrollController _controller = ScrollController();
+  bool _fadeStart = false;
+  bool _fadeEnd = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.addListener(_syncFade);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _syncFade());
+  }
+
+  @override
+  void didUpdateWidget(covariant _PhoneSectionIndex oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _syncFade());
+  }
+
+  @override
+  void dispose() {
+    _controller.removeListener(_syncFade);
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _syncFade() {
+    if (!mounted || !_controller.hasClients) return;
+    final pos = _controller.position;
+    final start = pos.pixels > 4;
+    final end = pos.maxScrollExtent - pos.pixels > 4;
+    if (start != _fadeStart || end != _fadeEnd) {
+      setState(() {
+        _fadeStart = start;
+        _fadeEnd = end;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strip = NotificationListener<ScrollMetricsNotification>(
+      onNotification: (_) {
+        _syncFade();
+        return false;
+      },
+      child: SingleChildScrollView(
+        controller: _controller,
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            for (final section in widget.sections)
+              _SectionButton(
+                section: section,
+                selected: false,
+                onTap: () => widget.onTap(section),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (!_fadeStart && !_fadeEnd) return strip;
+    final isRtl = Directionality.of(context) == TextDirection.rtl;
+    final leftFade = isRtl ? _fadeEnd : _fadeStart;
+    final rightFade = isRtl ? _fadeStart : _fadeEnd;
+    return ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: (bounds) => LinearGradient(
+        begin: Alignment.centerLeft,
+        end: Alignment.centerRight,
+        colors: [
+          leftFade ? Colors.transparent : Colors.black,
+          Colors.black,
+          Colors.black,
+          rightFade ? Colors.transparent : Colors.black,
+        ],
+        stops: const [0.0, 0.06, 0.90, 1.0],
+      ).createShader(bounds),
+      child: strip,
     );
   }
 }

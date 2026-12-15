@@ -96,11 +96,13 @@ class _SidebarDragHandleState extends ConsumerState<SidebarDragHandle> {
             setState(() => _dragging = false);
           },
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 200),
             width: SidebarDragHandle.width,
             height: double.infinity,
             color: lit
-                ? Colors.white.withValues(alpha: 0.2)
+                ? Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.16)
                 : Colors.transparent,
           ),
         ),
