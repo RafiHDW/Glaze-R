@@ -139,7 +139,7 @@ void main() {
 
     // Each row says which list it came from, under its title.
     expect(find.text('memory_books_status_approved'.tr()), findsOneWidget);
-    expect(find.text('memory_books_pending_approval'.tr()), findsOneWidget);
+    expect(find.byIcon(Icons.rate_review_outlined), findsOneWidget);
   });
 
   testWidgets('the cross restores the tabs and drops the query', (

@@ -245,7 +245,7 @@ class _PromptPresetListState extends State<PromptPresetList> {
                   icon: Icon(
                     Icons.delete_outline_rounded,
                     size: 18,
-                    color: Colors.red.shade300,
+                    color: context.cs.error,
                   ),
                 ),
               ],

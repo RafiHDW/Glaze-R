@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -173,7 +174,7 @@ void main() {
       jsonEncode({'id': 'm3', 'isUser': true, 'content': ''}),
     ]);
     await f.library.settle();
-    await f.library.tap(find.text('Branch'));
+    await f.library.tap(find.text('action_branch_here'.tr()));
     expect(f.state.session!.sessionIndex, 1);
     expect(f.state.messages, hasLength(4));
     expect(f.page.views, 1);

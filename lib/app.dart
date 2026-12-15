@@ -30,6 +30,7 @@ import 'features/chat/state/cached_token_breakdown.dart';
 import 'shared/widgets/desktop_popup.dart';
 import 'shared/theme/theme_font_provider.dart';
 import 'core/services/onboarding_service.dart';
+import 'features/plugins/screens/plugin_access_review.dart';
 import 'core/services/update_check_coordinator.dart';
 import 'features/cloud_sync/sync_provider.dart';
 import 'features/cloud_sync/sync_models.dart';
@@ -97,7 +98,10 @@ class _GlazeAppState extends ConsumerState<GlazeApp>
     _initInBackground(loadActiveSelections(ref), 'active selections');
     _initInBackground(loadLorebookActivations(ref), 'lorebook activations');
     _initInBackground(loadLorebookSettings(ref), 'lorebook settings');
-    _initInBackground(clearLegacyBuiltInPresets(ref), 'legacy built-in preset cleanup');
+    _initInBackground(
+      clearLegacyBuiltInPresets(ref),
+      'legacy built-in preset cleanup',
+    );
     final notificationForTesting = widget.notificationForTesting;
     if (notificationForTesting != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -250,12 +254,26 @@ class _GlazeAppState extends ConsumerState<GlazeApp>
   void _attachStartupHooks() {
     if (_startupHooksAttached) return;
     _startupHooksAttached = true;
-    checkAndShowOnboarding(context);
+    unawaited(_startupPrompts());
     DeepLinkService.instance.setWebLinkHandler(openPluginHubLinkInApp);
     _listenNotificationNavigation();
     _handleColdStartNotification();
     _syncTokenizerWithConnection();
-    unawaited(offerCrashReportOnStartup());
+  }
+
+  // These dialogs share the root navigator. Never stack a review over setup.
+  Future<void> _startupPrompts() async {
+    await _runStartupStep('onboarding', () => checkAndShowOnboarding(context));
+    if (!mounted) return;
+    await _runStartupStep('crash report', offerCrashReportOnStartup);
+    if (!mounted) return;
+    await _runStartupStep('plugin access review', () async {
+      final root = rootNavigatorKey.currentContext;
+      if (root != null && root.mounted) {
+        await offerPluginPermissionReview(root, ref);
+      }
+    });
+    if (!mounted) return;
     _updateChecks = AutomaticUpdateCheckController(
       check: (presentedUpdateIds) =>
           checkAndShowUpdateOnStartup(presentedUpdateIds: presentedUpdateIds),

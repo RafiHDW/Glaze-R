@@ -69,7 +69,8 @@ class _DropboxIconPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(_DropboxIconPainter oldDelegate) =>
+      oldDelegate.color != color;
 }
 
 class GDriveIcon extends StatelessWidget {
@@ -98,67 +99,27 @@ class _GDriveIconPainter extends CustomPainter {
     final scaleX = size.width / 24.0;
     final scaleY = size.height / 24.0;
 
-    final path = Path()
-      ..moveTo(7.71 * scaleX, 3.5 * scaleY)
-      ..lineTo(16.29 * scaleX, 3.5 * scaleY)
-      ..lineTo(22.85 * scaleX, 15.0 * scaleY)
-      ..lineTo(18.27 * scaleX, 22.5 * scaleY)
-      ..lineTo(5.73 * scaleX, 22.5 * scaleY)
-      ..lineTo(1.15 * scaleX, 15.0 * scaleY)
-      ..close();
-    canvas.drawPath(path, paint);
+    // The three bars of the mark, told apart by the gaps between them.
+    for (final bar in const [
+      [
+        Offset(7.71, 3.5),
+        Offset(1.15, 15),
+        Offset(4.58, 21),
+        Offset(11.13, 9.5),
+      ],
+      [Offset(9.73, 15), Offset(6.3, 21), Offset(19.42, 21), Offset(22.85, 15)],
+      [Offset(22.28, 14), Offset(15.42, 2), Offset(8.58, 2), Offset(15.43, 14)],
+    ]) {
+      canvas.drawPath(
+        Path()..addPolygon([
+          for (final point in bar) point.scale(scaleX, scaleY),
+        ], true),
+        paint,
+      );
+    }
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-class PulsingDot extends StatefulWidget {
-  final Color color;
-  const PulsingDot({super.key, required this.color});
-
-  @override
-  State<PulsingDot> createState() => _PulsingDotState();
-}
-
-class _PulsingDotState extends State<PulsingDot>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 1),
-    )..repeat(reverse: true);
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return FadeTransition(
-      opacity: Tween<double>(begin: 0.3, end: 1.0).animate(_controller),
-      child: Container(
-        width: 10,
-        height: 10,
-        decoration: BoxDecoration(
-          color: widget.color,
-          shape: BoxShape.circle,
-          boxShadow: [
-            BoxShadow(
-              color: widget.color.withValues(alpha: 0.4),
-              blurRadius: 4,
-              spreadRadius: 1,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  bool shouldRepaint(_GDriveIconPainter oldDelegate) =>
+      oldDelegate.color != color;
 }

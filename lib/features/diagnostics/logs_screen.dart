@@ -1,5 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import '../settings/widgets/settings_content.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -146,79 +147,81 @@ class _LogsScreenState extends ConsumerState<LogsScreen> {
       showBackground: false,
       body: crashes == null || sessions == null
           ? const Center(child: GlazeSpinner(size: 32))
-          : ListView(
-              padding: EdgeInsets.fromLTRB(
-                0,
-                topPad + 8,
-                0,
-                // A desktop window has no nav bar to clear.
-                DetachedShellHost.of(context)
-                    ? 16
-                    : ref.watch(navHeightProvider) + 20,
+          : SettingsContent(
+              child: ListView(
+                padding: EdgeInsets.fromLTRB(
+                  0,
+                  topPad + 8,
+                  0,
+                  // A desktop window has no nav bar to clear.
+                  DetachedShellHost.of(context)
+                      ? 16
+                      : ref.watch(navHeightProvider) + 20,
+                ),
+                children: [
+                  MenuGroup(
+                    header: 'logs_crashes'.tr(),
+                    headerIcon: Icons.bug_report_rounded,
+                    items: crashes.isEmpty
+                        ? [_EmptyRow('logs_no_crashes'.tr())]
+                        : [
+                            for (final file in crashes)
+                              MenuItem(
+                                icon: Icons.error_outline_rounded,
+                                label: _formatDate(file.createdAt),
+                                subtitle: [
+                                  if (_crashKinds[file.path] case final kind?)
+                                    crashKindLabel(kind),
+                                  _formatSize(file.bytes),
+                                ].join(' · '),
+                                onTap: () => _openActions(file),
+                              ),
+                          ],
+                  ),
+                  MenuGroup(
+                    header: 'logs_sessions'.tr(),
+                    headerIcon: Icons.receipt_long_rounded,
+                    items: [
+                      for (final file in sessions)
+                        MenuItem(
+                          icon: Icons.description_outlined,
+                          label: _formatDate(file.createdAt),
+                          subtitle: _isCurrent(file)
+                              ? '${'logs_current_session'.tr()} · '
+                                    '${_formatSize(file.bytes)}'
+                              : _formatSize(file.bytes),
+                          onTap: () => _openActions(file),
+                        ),
+                    ],
+                  ),
+                  MenuGroup(
+                    description: 'logs_privacy_note'.tr(),
+                    items: [
+                      MenuItem(
+                        icon: Icons.archive_outlined,
+                        label: 'logs_share_all'.tr(),
+                        subtitle: 'logs_share_all_hint'.tr(),
+                        onTap: () => DiagnosticsShare.shareAll(context),
+                      ),
+                      if (DiagnosticsShare.canOpenFolder)
+                        MenuItem(
+                          icon: Icons.folder_open_outlined,
+                          label: 'logs_open_folder'.tr(),
+                          onTap: DiagnosticsShare.openFolder,
+                        ),
+                    ],
+                  ),
+                  MenuGroup(
+                    items: [
+                      MenuItem(
+                        icon: Icons.delete_sweep_outlined,
+                        label: 'logs_clear'.tr(),
+                        onTap: _confirmClear,
+                      ),
+                    ],
+                  ),
+                ],
               ),
-              children: [
-                MenuGroup(
-                  description: 'logs_privacy_note'.tr(),
-                  items: [
-                    MenuItem(
-                      icon: Icons.archive_outlined,
-                      label: 'logs_share_all'.tr(),
-                      subtitle: 'logs_share_all_hint'.tr(),
-                      onTap: () => DiagnosticsShare.shareAll(context),
-                    ),
-                    if (DiagnosticsShare.canOpenFolder)
-                      MenuItem(
-                        icon: Icons.folder_open_outlined,
-                        label: 'logs_open_folder'.tr(),
-                        onTap: DiagnosticsShare.openFolder,
-                      ),
-                  ],
-                ),
-                MenuGroup(
-                  header: 'logs_crashes'.tr(),
-                  headerIcon: Icons.bug_report_rounded,
-                  items: crashes.isEmpty
-                      ? [_EmptyRow('logs_no_crashes'.tr())]
-                      : [
-                          for (final file in crashes)
-                            MenuItem(
-                              icon: Icons.error_outline_rounded,
-                              label: _formatDate(file.createdAt),
-                              subtitle: [
-                                if (_crashKinds[file.path] case final kind?)
-                                  crashKindLabel(kind),
-                                _formatSize(file.bytes),
-                              ].join(' · '),
-                              onTap: () => _openActions(file),
-                            ),
-                        ],
-                ),
-                MenuGroup(
-                  header: 'logs_sessions'.tr(),
-                  headerIcon: Icons.receipt_long_rounded,
-                  items: [
-                    for (final file in sessions)
-                      MenuItem(
-                        icon: Icons.description_outlined,
-                        label: _formatDate(file.createdAt),
-                        subtitle: _isCurrent(file)
-                            ? '${'logs_current_session'.tr()} · '
-                                  '${_formatSize(file.bytes)}'
-                            : _formatSize(file.bytes),
-                        onTap: () => _openActions(file),
-                      ),
-                  ],
-                ),
-                MenuGroup(
-                  items: [
-                    MenuItem(
-                      icon: Icons.delete_sweep_outlined,
-                      label: 'logs_clear'.tr(),
-                      onTap: _confirmClear,
-                    ),
-                  ],
-                ),
-              ],
             ),
     );
   }

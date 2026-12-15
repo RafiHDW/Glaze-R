@@ -1,4 +1,5 @@
 import '../../models/plugin_manifest.dart';
+import '../../runtime/plugin_network.dart';
 import '../../services/plugin_manifest_parser.dart';
 
 /// Compatibility with Tavo plugin packages (`.tpg`, `manifest.json`).
@@ -27,9 +28,9 @@ const _permissionMap = {
 /// [kTavoInferenceVersion] its permissions were read off its scripts with.
 const String kTavoInferenceKey = 'tavoInference';
 
-/// Bumped whenever [inferTavoPermissions] learns something new, so packages
-/// converted before are read again.
-const int kTavoInferenceVersion = 2;
+/// Bumped whenever [inferTavoPermissions] or [inferTavoHosts] learns
+/// something new, so packages converted before are read again.
+const int kTavoInferenceVersion = 3;
 
 /// Tavo lets every plugin read the library and other chats and asks the
 /// user before writes; Glaze has permissions for those. Its manifest does
@@ -51,7 +52,16 @@ Set<String> inferTavoPermissions(Iterable<String> sources) {
   final generationHooks = RegExp(
     r'''['"`]generation:(prepare|success|error|cancelled)['"`]''',
   );
+  // Tavo plugins reach the internet through the page's own requests; in
+  // Glaze those come with `network`.
+  final requests = RegExp(
+    r'\bfetch\s*\(|\bnew\s+(XMLHttpRequest|WebSocket|EventSource)\b|'
+    r'\bsendBeacon\s*\(',
+  );
   for (final source in sources) {
+    if (requests.hasMatch(source) && inferTavoHosts([source]).isNotEmpty) {
+      found.add(PluginPermission.network);
+    }
     if (events.hasMatch(source)) found.add(PluginPermission.messages);
     if (sendHooks.hasMatch(source)) found.add(PluginPermission.composer);
     if (generationHooks.hasMatch(source)) {
@@ -95,6 +105,62 @@ Set<String> inferTavoPermissions(Iterable<String> sources) {
     }
   }
   return found;
+}
+
+/// An absolute https or wss address in a script. The host has to end at a
+/// path, a quote or a space, so one put together at runtime
+/// (`https://${name}`) is not half-read.
+final RegExp _hostLiteral = RegExp(
+  r'''\b(?:https|wss)://([A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?)(?::\d+)?(?=[/?#'"`\s)\\]|$)''',
+);
+
+/// Hosts that appear in code without being reached: XML namespaces,
+/// documentation placeholders, IP addresses and names that are never on the
+/// internet.
+bool _notAReachedHost(String host) =>
+    !host.contains('.') ||
+    host == 'www.w3.org' ||
+    host == 'w3.org' ||
+    isLocalHostName(host) ||
+    RegExp(r'\.(invalid|test|example)$').hasMatch(host) ||
+    RegExp(r'(^|\.)example\.(com|org|net)$').hasMatch(host) ||
+    RegExp(r'^\d+(\.\d+){3}$').hasMatch(host);
+
+/// At most this many hosts are read off a package, so a minified library
+/// full of links does not fill the list.
+const int kMaxInferredHosts = 64;
+
+/// The internet hosts a Tavo plugin's scripts name in absolute https / wss
+/// addresses, in the order they first appear.
+///
+/// Tavo has no host list, so what is found goes into the manifest's `hosts`
+/// for the user to see. Each stays off until the user switches it on
+/// (`InstalledPlugin.hostsFoundInCode`). An address put together at runtime
+/// is not found; the listed-hosts mode blocks it like any other.
+List<String> inferTavoHosts(Iterable<String> sources) {
+  final hosts = <String>{};
+  for (final source in sources) {
+    for (final m in _hostLiteral.allMatches(source)) {
+      final host = normalizePluginHost(m.group(1)!);
+      if (host == null || _notAReachedHost(host)) continue;
+      hosts.add(host);
+      if (hosts.length >= kMaxInferredHosts) return hosts.toList();
+    }
+  }
+  return hosts.toList();
+}
+
+/// [listed], a manifest's `hosts`, with [found] added after the ones it has.
+List<Object?> mergeInferredHosts(Object? listed, Iterable<String> found) {
+  final out = <Object?>[...(listed is List ? listed : const [])];
+  final have = {
+    for (final h in out)
+      if ((h is Map ? h['host'] : h) case final String name) name.toLowerCase(),
+  };
+  for (final host in found) {
+    if (have.add(host)) out.add(host);
+  }
+  return out;
 }
 
 /// Tavo namespace → the kind in Glaze's `library.<action>.<kind>`.

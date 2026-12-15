@@ -4,11 +4,8 @@ import 'package:collection/collection.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_svg/flutter_svg.dart';
-import 'package:go_router/go_router.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:flutter/services.dart';
 
-import '../../shared/shell/desktop/desktop_floating_provider.dart';
 import '../../core/models/chat_message.dart';
 import '../chat/widgets/triggered_items_sheet.dart';
 import '../diagnostics/crash_prompt.dart';
@@ -22,7 +19,6 @@ import '../../shared/shell/nav_retap_provider.dart';
 import '../../shared/shell/shell_header_provider.dart';
 import '../../shared/widgets/menu_group.dart';
 import '../catalog/widgets/janitor_extract_sheet.dart';
-import '../catalog/widgets/third_party_providers_screen.dart';
 import '../lorebooks/lorebook_connections_sheet.dart';
 import '../personas/persona_connections_sheet.dart';
 import '../personas/persona_list_provider.dart';
@@ -32,11 +28,16 @@ import '../../core/state/lorebook_provider.dart';
 import '../../shared/shell/scroll_to_top.dart';
 import '../../shared/widgets/glaze_toast.dart';
 import '../settings/app_settings_provider.dart';
-import '../settings/setup_screen.dart';
 import '../settings/widgets/settings_content.dart';
 import '../tools/tools_screen.dart';
-import 'menu_actions.dart';
+import '../../shared/widgets/glaze_text_field.dart';
+import '../../shared/theme/theme_provider.dart';
+import '../../shared/theme/theme_preset.dart';
+import 'search/menu_search_entry.dart';
+import 'search/menu_search_index.dart';
+import 'search/menu_search_results.dart';
 import 'update_dialog.dart';
+import 'more_groups.dart';
 import '../../core/services/update_check_service.dart';
 
 class MenuScreen extends ConsumerStatefulWidget {
@@ -48,6 +49,13 @@ class MenuScreen extends ConsumerStatefulWidget {
 
 class _MenuScreenState extends ConsumerState<MenuScreen> with ShellHeaderMixin {
   final ScrollController _scrollController = ScrollController();
+  final _search = TextEditingController();
+
+  void _clear() {
+    _search.clear();
+    FocusScope.of(context).unfocus();
+    setState(() {});
+  }
 
   @override
   int get headerBranchIndex => kSettingsBranchIndex;
@@ -58,15 +66,9 @@ class _MenuScreenState extends ConsumerState<MenuScreen> with ShellHeaderMixin {
 
   @override
   void dispose() {
+    _search.dispose();
     _scrollController.dispose();
     super.dispose();
-  }
-
-  Future<void> _openLink(String url) async {
-    final uri = Uri.parse(url);
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    }
   }
 
   @override
@@ -85,121 +87,138 @@ class _MenuScreenState extends ConsumerState<MenuScreen> with ShellHeaderMixin {
     // already popped by the shell's goBranch(initialLocation: true)).
     ref.listen(navReTapProvider, (_, next) {
       if (next.branchIndex != kSettingsBranchIndex) return;
+      if (_search.text.isNotEmpty) {
+        _clear();
+        return;
+      }
       _scrollController.scrollToTop(context);
     });
 
-    final listPadding = EdgeInsets.only(
-      top: topPad + 8,
-      bottom: navHeight + 20,
+    final developer = ref.watch(devModeProvider);
+    final themeName = ref.watch(
+      themeProvider.select(
+        (s) => s.activePreset.usesGlazePalette ? 'Glaze' : s.activePreset.name,
+      ),
     );
-
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: SettingsSections(
-        controller: _scrollController,
-        padding: listPadding,
-        sections: [
-          (
-            label: 'tab_tools'.tr(),
-            icon: Icons.build_outlined,
-            child: const ToolsScreen(),
-          ),
-          (
-            label: 'settings_group_general'.tr(),
-            icon: Icons.settings_outlined,
-            child: MenuGroup(
-              items: [
-                MenuItem(
-                  icon: Icons.cloud_outlined,
-                  label: 'tab_api'.tr(),
-                  subtitle: 'tools_api_subtitle'.tr(),
-                  onTap: () => context.go(SetupSection.api.location()),
-                ),
-                MenuItem(
-                  icon: Icons.palette_outlined,
-                  label: 'section_appearance'.tr(),
-                  onTap: () => goOrFloat(context, 'theme-settings', push: true),
-                ),
-                MenuItem(
-                  icon: Icons.settings_outlined,
-                  label: 'menu_app_settings'.tr(),
-                  subtitle: 'menu_app_settings_hint'.tr(),
-                  onTap: () => goOrFloat(context, 'settings', push: true),
-                ),
-                MenuItem(
-                  icon: Icons.extension_outlined,
-                  label: 'menu_third_party_providers'.tr(),
-                  subtitle: 'menu_third_party_providers_hint'.tr(),
-                  onTap: () => openThirdPartyProvidersScreen(context),
-                ),
-              ],
-            ),
-          ),
-          if (ref.watch(devModeProvider))
-            (
-              label: 'menu_dev_header'.tr(),
-              icon: Icons.developer_mode_rounded,
-              child: const _DevelopmentSettings(),
-            ),
-          (
-            label: 'section_help'.tr(),
-            icon: Icons.help_outline_rounded,
-            child: MenuGroup(
-              header: 'section_help'.tr(),
-              headerIcon: Icons.help_rounded,
-              items: [
-                MenuItem(
-                  icon: Icons.replay_rounded,
-                  label: 'onboarding_replay'.tr(),
-                  subtitle: 'onboarding_replay_hint'.tr(),
-                  onTap: () => replayOnboarding(context),
-                ),
-              ],
-            ),
-          ),
-          (
-            label: 'section_info'.tr(),
-            icon: Icons.info_outline_rounded,
-            child: MenuGroup(
-              header: 'section_info'.tr(),
-              headerIcon: Icons.info_rounded,
-              items: [
-                MenuItem(
-                  icon: Icons.info_outline_rounded,
-                  label: 'menu_about'.tr(),
-                  subtitle: 'menu_about_hint'.tr(),
-                  onTap: () => goOrFloat(context, 'about', push: true),
-                ),
-                if (lang == 'en')
-                  MenuItem(
-                    iconWidget: SvgPicture.asset(
-                      'assets/logos/discord.svg',
-                      colorFilter: const ColorFilter.mode(
-                        Color(0xFF5865F2),
-                        BlendMode.srcIn,
+    final searching = _search.text.trim().isNotEmpty;
+    return PopScope(
+      canPop: !searching,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped && searching) _clear();
+      },
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        body: ToolsScreen(
+          moreBuilder: (roleplay, data, glossary) {
+            final groups = moreGroups(
+              context,
+              lang: lang,
+              themeName: themeName,
+              roleplay: roleplay,
+              data: data,
+              glossary: glossary,
+            );
+            final padding = EdgeInsets.only(top: 8, bottom: navHeight + 20);
+            return SettingsContent(
+              maxWidth: 1152,
+              child: Column(
+                children: [
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(24, topPad + 8, 24, 4),
+                    child: CallbackShortcuts(
+                      bindings: {
+                        const SingleActivator(LogicalKeyboardKey.escape):
+                            _clear,
+                      },
+                      child: Row(
+                        children: [
+                          const Icon(Icons.search_rounded),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: GlazeTextField(
+                              controller: _search,
+                              hint: 'more_search'.tr(),
+                              textInputAction: TextInputAction.search,
+                              isDense: true,
+                              onChanged: (_) => setState(() {}),
+                            ),
+                          ),
+                          if (_search.text.isNotEmpty)
+                            IconButton(
+                              tooltip: 'btn_close'.tr(),
+                              onPressed: _clear,
+                              icon: const Icon(Icons.close_rounded),
+                            ),
+                        ],
                       ),
                     ),
-                    label: 'about_discord'.tr(),
-                    subtitle: 'about_join_community'.tr(),
-                    onTap: () => _openLink('https://discord.gg/jnGhd7p6Ht'),
-                  )
-                else
-                  MenuItem(
-                    iconWidget: SvgPicture.asset(
-                      'assets/logos/telegram.svg',
-                      colorFilter: const ColorFilter.mode(
-                        Color(0xFF2AABEE),
-                        BlendMode.srcIn,
-                      ),
-                    ),
-                    label: 'about_telegram'.tr(),
-                    subtitle: 'about_join_community'.tr(),
-                    onTap: () => _openLink('https://t.me/glazeapp'),
                   ),
-              ],
-            ),
-          ),
-        ],
+                  Expanded(
+                    child: Stack(
+                      children: [
+                        Offstage(
+                          offstage: searching,
+                          child: SettingsSections(
+                            controller: _scrollController,
+                            padding: padding,
+                            sections: [
+                              for (final group in groups)
+                                (
+                                  label: group.title,
+                                  icon: group.icon,
+                                  child: MenuGroup(
+                                    header: group.title,
+                                    items: [
+                                      for (final row in group.rows)
+                                        MenuItem(
+                                          icon: row.icon,
+                                          iconWidget: row.iconWidget,
+                                          label: row.label,
+                                          subtitle: row.showSummary
+                                              ? row.subtitle
+                                              : null,
+                                          onTap: row.onTap,
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                              if (developer)
+                                (
+                                  label: 'menu_dev_header'.tr(),
+                                  icon: Icons.developer_mode_rounded,
+                                  child: const _DevelopmentSettings(),
+                                ),
+                            ],
+                          ),
+                        ),
+                        if (searching)
+                          MenuSearchResults(
+                            padding: padding,
+                            results: filterMenuSearchEntries([
+                              for (final group in groups)
+                                for (final row in group.rows)
+                                  MenuSearchEntry(
+                                    title: row.label,
+                                    description: row.subtitle,
+                                    breadcrumb: [group.title],
+                                    icon: row.icon,
+                                    open: (_) => row.onTap(),
+                                  ),
+                              ...buildSettingsSearchIndex(),
+                            ], _search.text),
+                            onTap: (entry) {
+                              FocusScope.of(context).unfocus();
+                              entry.open(context);
+                            },
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
       ),
     );
   }

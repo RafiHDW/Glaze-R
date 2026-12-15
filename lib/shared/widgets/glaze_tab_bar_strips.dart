@@ -233,7 +233,8 @@ class UnderlineTabStrip extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final width = constraints.maxWidth;
-          final share = (width - _gap * (tabs.length - 1)) / tabs.length;
+          final gap = width < 380 ? 12.0 : _gap;
+          final share = (width - gap * (tabs.length - 1)) / tabs.length;
           // Too narrow for a readable label: the icons stand alone, each with
           // its label as a tooltip.
           final iconOnly =
@@ -242,8 +243,12 @@ class UnderlineTabStrip extends StatelessWidget {
             children: [
               for (var index = 0; index < tabs.length; index++) ...[
                 if (index > 0)
-                  SizedBox(width: iconOnly ? math.min(_gap, width / 5) : _gap),
+                  SizedBox(width: iconOnly ? math.min(gap, width / 5) : gap),
                 Flexible(
+                  flex: iconOnly
+                      ? 1
+                      : (tabs[index].label.runes.length.clamp(3, 15) +
+                            (tabs[index].icon == null ? 0 : 3)),
                   child: _UnderlineTab(
                     tab: tabs[index],
                     active: index == activeIndex,
@@ -276,7 +281,7 @@ class _UnderlineTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final accent = context.cs.primary;
-    final idle = context.cs.onSurface.withValues(alpha: 0.45);
+    final idle = context.cs.onSurfaceVariant;
     final live = context.cs.onSurface;
 
     // One driver for the label, the icon and the rule, so the whole tab settles
@@ -285,7 +290,9 @@ class _UnderlineTab extends StatelessWidget {
     // tab's width each frame, which buys nothing on a two-tab strip.
     return TweenAnimationBuilder<double>(
       tween: Tween<double>(begin: 0, end: active ? 1 : 0),
-      duration: const Duration(milliseconds: 200),
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 200),
       curve: Curves.easeOut,
       builder: (context, t, _) {
         final icon = Icon(
@@ -324,8 +331,10 @@ class _UnderlineTab extends StatelessWidget {
                     : Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          icon,
-                          const SizedBox(width: 7),
+                          if (tab.icon != null) ...[
+                            icon,
+                            const SizedBox(width: 7),
+                          ],
                           // Flexible + ellipsis so a long localized label degrades
                           // instead of overflowing the header.
                           Flexible(

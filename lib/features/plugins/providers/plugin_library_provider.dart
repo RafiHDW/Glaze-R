@@ -135,6 +135,7 @@ class PluginLibraryNotifier extends AsyncNotifier<List<InstalledPlugin>> {
               ? ({...x.revoked}..remove(permission))
               : {...x.revoked, permission},
           grants: allowed ? null : ({...x.grants}..remove(permission)),
+          review: x.review.without(permissions: [permission]),
         ),
       );
 
@@ -151,23 +152,53 @@ class PluginLibraryNotifier extends AsyncNotifier<List<InstalledPlugin>> {
           ? ({...x.revoked}..removeAll(permissions))
           : {...x.revoked, ...permissions},
       grants: allowed ? null : ({...x.grants}..removeAll(permissions)),
+      review: x.review.without(permissions: permissions),
     ),
   );
 
   /// Off takes `network` away; listed keeps it to
-  /// [InstalledPlugin.allowedHosts] (the manifest's hosts start switched on);
-  /// any lets it reach every host.
+  /// [InstalledPlugin.allowedHosts] (hosts the manifest lists start switched
+  /// on, hosts found in its code off); any lets it reach every host, which
+  /// decides on the ones waiting for review too.
   Future<void> setNetworkMode(String id, PluginNetworkMode mode) => _update(
     id,
     (x) => x.copyWith(
+      review: x.review.without(
+        permissions: const [PluginPermission.network],
+        hosts: mode == PluginNetworkMode.any ? x.review.hosts : const [],
+      ),
       revoked: mode == PluginNetworkMode.off
           ? {...x.revoked, PluginPermission.network}
           : ({...x.revoked}..remove(PluginPermission.network)),
       networkHosts: switch (mode) {
         PluginNetworkMode.off => null,
         PluginNetworkMode.any => () => null,
-        PluginNetworkMode.listed => () => x.networkHosts ?? <String>{},
+        PluginNetworkMode.listed => () => x.networkHosts ?? _knownHosts(x),
       },
+    ),
+  );
+
+  /// The hosts found in code that any-address internet already reached: kept
+  /// when it is narrowed to a list. Those still waiting for review are not.
+  static Set<String> _knownHosts(InstalledPlugin x) =>
+      x.allows(PluginPermission.network)
+      ? x.hostsFoundInCode.difference(x.review.hosts)
+      : <String>{};
+
+  /// The user has looked over what was newly found: whatever they did not
+  /// switch on stays off. Any-address internet they did not confirm becomes
+  /// a list without the new hosts, as it would reach them otherwise.
+  Future<void> finishAccessReview(String id) => _update(
+    id,
+    (x) => x.copyWith(
+      review: PluginAccessReview.none,
+      networkHosts: x.networkAwaitsReview ? () => _knownHosts(x) : null,
+      blockedHosts: x.networkAwaitsReview
+          ? {
+              ...x.blockedHosts,
+              ...x.review.hosts.difference(x.hostsFoundInCode),
+            }
+          : null,
     ),
   );
 
@@ -177,18 +208,23 @@ class PluginLibraryNotifier extends AsyncNotifier<List<InstalledPlugin>> {
 
   /// Adds [host] to, or removes it from, the plugin's allowed hosts; a
   /// manifest host is switched off rather than dropped.
-  Future<void> setHostAllowed(String id, String host, bool allowed) =>
-      _update(id, (x) {
-        final declared = x.manifest.hosts.contains(host);
-        return x.copyWith(
-          networkHosts: () => allowed && !declared
-              ? {...?x.networkHosts, host}
-              : ({...?x.networkHosts}..remove(host)),
-          blockedHosts: allowed || !declared
-              ? ({...x.blockedHosts}..remove(host))
-              : {...x.blockedHosts, host},
-        );
-      });
+  Future<void> setHostAllowed(
+    String id,
+    String host,
+    bool allowed,
+  ) => _update(id, (x) {
+    final declared =
+        x.manifest.hosts.contains(host) && !x.hostsFoundInCode.contains(host);
+    final hosts = x.networkHosts ?? _knownHosts(x);
+    return x.copyWith(
+      review: x.review.without(hosts: [host]),
+      networkHosts: () =>
+          allowed && !declared ? {...hosts, host} : ({...hosts}..remove(host)),
+      blockedHosts: allowed || !declared
+          ? ({...x.blockedHosts}..remove(host))
+          : {...x.blockedHosts, host},
+    );
+  });
 
   /// For a permission that asks first: ask every time, allow for good, or
   /// take it away.
@@ -205,6 +241,7 @@ class PluginLibraryNotifier extends AsyncNotifier<List<InstalledPlugin>> {
       grants: mode == PluginConsentMode.always
           ? {...x.grants, consent}
           : ({...x.grants}..remove(consent)),
+      review: x.review.without(permissions: [consent]),
     ),
   );
 

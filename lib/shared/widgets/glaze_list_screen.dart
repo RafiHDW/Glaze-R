@@ -78,6 +78,14 @@ class GlazeListScreen extends ConsumerWidget {
   final Widget? editorHeaderBottom;
   final Widget? editorFab;
 
+  /// Editor overlay in the bounded body (adapted from hydall/Glaze #902).
+  /// Align it above system insets. It replaces the list selection overlay.
+  final Widget? editorFloating;
+
+  /// Lets a draft editor apply its close policy to a downward fling too.
+  /// Back and desktop close still use the host's normal pop policy.
+  final Future<bool> Function()? confirmDismiss;
+
   /// A step back inside the editor, for a desktop window's title bar.
   final VoidCallback? innerBack;
 
@@ -102,6 +110,8 @@ class GlazeListScreen extends ConsumerWidget {
     this.editorActions = const [],
     this.editorHeaderBottom,
     this.editorFab,
+    this.editorFloating,
+    this.confirmDismiss,
     this.innerBack,
     required this.body,
   });
@@ -182,7 +192,8 @@ class GlazeListScreen extends ConsumerWidget {
                 ),
             ],
       headerBottom: headerBottom,
-      floating: floating,
+      floating: editing ? editorFloating : floating,
+      confirmDismiss: confirmDismiss,
       body: body,
       floatingActionButton: editing
           ? editorFab

@@ -120,10 +120,7 @@ class _PromptInspectorSheetState extends ConsumerState<PromptInspectorSheet> {
   Widget _tabBody(String id) {
     if (!_visitedTabs.contains(id)) return const SizedBox.shrink();
     return switch (id) {
-      PromptInspectorSheet._tabContext => TokenizerSheet(
-        charId: widget.charId,
-        embedded: true,
-      ),
+      PromptInspectorSheet._tabContext => TokenizerSheet(charId: widget.charId),
       _ => RequestTimelineView(
         key: _timelineKey,
         charId: widget.charId,

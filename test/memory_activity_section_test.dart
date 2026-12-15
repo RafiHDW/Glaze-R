@@ -51,9 +51,9 @@ void main() {
   testWidgets('renders the run stats and every candidate', (tester) async {
     await tester.pumpWidget(buildSection());
 
-    expect(find.text('memory_chip_skipped'), findsOneWidget);
-    expect(find.text('memory_chip_latency'), findsOneWidget);
-    expect(find.text('memory_chip_budget'), findsOneWidget);
+    for (final part in ['skipped', 'latency', 'budget']) {
+      expect(find.textContaining('memory_chip_$part'), findsOneWidget);
+    }
     // The row carries the entry's name alone — the verdict is a sentence in
     // the expanded record, not a raw code appended to the line.
     expect(find.text('Bridge memory'), findsOneWidget);

@@ -8,8 +8,9 @@ import '../../../core/platform/haptics.dart';
 import '../../../shared/theme/app_colors.dart';
 import '../../../shared/widgets/glaze_action_button.dart';
 import '../../../shared/widgets/glaze_bottom_sheet.dart';
+import '../../../shared/widgets/glaze_sheet.dart';
 import '../../../shared/widgets/glaze_text_field.dart';
-import '../../../shared/widgets/glass_surface.dart';
+import '../../../shared/widgets/glaze_toast.dart';
 import '../chat_provider.dart';
 import '../composer_pins_provider.dart';
 import '../hidden_composer_actions_provider.dart';
@@ -20,6 +21,7 @@ import 'drawer_panel_scaffold.dart';
 import 'magic_drawer_models.dart';
 import 'magic_drawer_list_row.dart';
 import 'magic_drawer_widgets.dart';
+import 'memory/memory_books_controls.dart';
 import '../../plugins/widgets/plugin_action_cards.dart';
 
 class QuickRepliesPanel extends ConsumerStatefulWidget {
@@ -90,8 +92,12 @@ class _QuickRepliesPanelState extends ConsumerState<QuickRepliesPanel> {
     widget.onClose?.call();
   }
 
-  Future<void> _remove(String id) async {
-    await ref.read(quickRepliesProvider.notifier).remove(id);
+  Future<void> _remove(QuickReply reply) async {
+    // Read first: a closing drawer takes its ref with it.
+    final notifier = ref.read(quickRepliesProvider.notifier);
+    if (await confirmQuickReplyDelete(context, reply.label)) {
+      await notifier.remove(reply.id);
+    }
   }
 
   /// Puts a built-in insert action away. Reversible from the "+" sheet.
@@ -251,7 +257,7 @@ class _QuickRepliesPanelState extends ConsumerState<QuickRepliesPanel> {
                           hovered:
                               _hoverIndex == index && _draggingIndex != index,
                           onTap: () => _handleTap(reply),
-                          onDelete: () => _remove(reply.id),
+                          onDelete: () => _remove(reply),
                           deletable: !reply.isBuiltIn,
                           listRow: list,
                         );
@@ -408,12 +414,13 @@ Future<void> showQuickReplyEditSheet(
   // drawer, which disposes whoever opened it, so `ref` is dead by the time
   // the user taps Add / Save / Delete.
   final notifier = ref.read(quickRepliesProvider.notifier);
-  // Uses the shared Glaze sheet (glass surface + handle + header) instead of
-  // a bare Material sheet, which rendered as a plain light slab.
-  await GlazeBottomSheet.show<void>(
-    context,
-    title: isNew ? 'action_create_new'.tr() : 'action_edit'.tr(),
-    child: _QuickReplyEditForm(
+  await showGlazeSheet<void>(
+    context: context,
+    useRootNavigator: true,
+    isScrollControlled: true,
+    enableDrag: false,
+    backgroundColor: Colors.transparent,
+    builder: (_) => _QuickReplyEditForm(
       initialLabel: reply?.label ?? '',
       initialText: reply?.text ?? '',
       initialIconId: reply?.iconId,
@@ -441,8 +448,15 @@ Future<void> showQuickReplyEditSheet(
   );
 }
 
-/// Add / edit form for a single quick reply, hosted inside a
-/// [GlazeBottomSheet]. Owns its text controllers so the sheet can be dismissed
+/// Asks before a button the reader wrote is gone for good.
+Future<bool> confirmQuickReplyDelete(BuildContext context, String label) =>
+    confirmMemoryDelete(
+      context,
+      title: 'quick_reply_delete_title'.tr(),
+      description: 'quick_reply_delete_desc'.tr(args: [label]),
+    );
+
+/// Add / edit form for a single quick reply, in a sheet of its own. Owns its text controllers so the sheet can be dismissed
 /// (and the form disposed) without the caller having to keep them alive.
 class _QuickReplyEditForm extends StatefulWidget {
   final String initialLabel;
@@ -496,9 +510,17 @@ class _QuickReplyEditFormState extends State<_QuickReplyEditForm> {
     super.dispose();
   }
 
+  bool get _dirty =>
+      _labelCtrl.text != widget.initialLabel ||
+      _textCtrl.text != widget.initialText ||
+      _iconId != widget.initialIconId;
+
   Future<void> _submit() async {
     final label = _labelCtrl.text.trim();
-    if (label.isEmpty) return;
+    if (label.isEmpty) {
+      GlazeToast.show(context, 'quick_reply_name_required'.tr());
+      return;
+    }
     final text = _textCtrl.text;
     // Captured before the pop — this State is disposed by the time the write
     // completes, so `widget` must not be touched afterwards.
@@ -511,153 +533,69 @@ class _QuickReplyEditFormState extends State<_QuickReplyEditForm> {
   Future<void> _delete() async {
     final onDelete = widget.onDelete;
     if (onDelete == null) return;
-    Navigator.of(context).pop();
+    if (!await confirmQuickReplyDelete(context, widget.initialLabel)) return;
+    if (mounted) Navigator.of(context).pop();
     await onDelete();
   }
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          GlazeTextField(
-            controller: _labelCtrl,
-            autofocus: widget.isNew,
-            textInputAction: TextInputAction.next,
-            label: 'label_block_name'.tr(),
-            hint: 'placeholder_block_name'.tr(),
-          ),
-          const SizedBox(height: 12),
-          _IconPicker(
-            selected: _iconId,
-            // Tapping the selected glyph clears it, so the built-in default is
-            // reachable without a "none" swatch that would have to explain
-            // itself.
-            onSelect: (id) =>
-                setState(() => _iconId = _iconId == id ? null : id),
-          ),
-          const SizedBox(height: 12),
-          if (widget.builtIn)
-            _BuiltInNote(text: 'quick_reply_builtin_note'.tr())
-          else
-            GlazeTextField(
-              controller: _textCtrl,
-              maxLines: 4,
-              label: 'label_content'.tr(),
-              hint: 'placeholder_prompt_text'.tr(),
-            ),
-          const SizedBox(height: 20),
-          Row(
-            children: [
-              if (widget.onDelete != null)
-                GlazeActionButton(
-                  icon: Icons.delete_outline,
-                  label: 'btn_delete'.tr(),
-                  tone: GlazeActionTone.destructive,
-                  onTap: _delete,
-                ),
-              const Spacer(),
-              GlazeActionButton(
-                icon: Icons.close_rounded,
-                label: 'btn_cancel'.tr(),
-                tone: GlazeActionTone.neutral,
-                onTap: () => Navigator.of(context).pop(),
-              ),
-              const SizedBox(width: 8),
-              GlazeActionButton(
-                icon: Icons.check_rounded,
-                label: widget.isNew ? 'action_add'.tr() : 'btn_save'.tr(),
-                tone: GlazeActionTone.primary,
-                onTap: _submit,
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Glyph swatches for the card being edited.
-///
-/// One scrolling row rather than a wrap of all thirty-odd: this form sits in a
-/// bottom sheet with the keyboard up, and a five-row grid pushed the prompt
-/// field and the Save button off the bottom of it. A picker sheet on top of a
-/// picker sheet would be worse again.
-class _IconPicker extends StatefulWidget {
-  final String? selected;
-  final ValueChanged<String> onSelect;
-
-  const _IconPicker({required this.selected, required this.onSelect});
-
-  @override
-  State<_IconPicker> createState() => _IconPickerState();
-}
-
-class _IconPickerState extends State<_IconPicker> {
-  final _controller = ScrollController();
-
-  @override
-  void initState() {
-    super.initState();
-    // Open on the card's own glyph rather than at the start of the strip: a
-    // card edited a second time should show what it already has.
-    WidgetsBinding.instance.addPostFrameCallback((_) => _revealSelected());
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  void _revealSelected() {
-    final selected = widget.selected;
-    if (selected == null || !mounted || !_controller.hasClients) return;
-    final index = kQuickReplyIcons.keys.toList().indexOf(selected);
-    if (index < 0) return;
-    const stride = 48.0; // swatch + spacing
-    final viewport = _controller.position.viewportDimension;
-    _controller.jumpTo(
-      (index * stride - viewport / 2 + stride / 2).clamp(
-        _controller.position.minScrollExtent,
-        _controller.position.maxScrollExtent,
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return MemoryEditorView(
+      title: widget.isNew ? 'quick_reply_new'.tr() : 'quick_reply_edit'.tr(),
+      isDirty: () => _dirty,
+      onSave: () => unawaited(_submit()),
       children: [
-        Text(
-          'quick_reply_icon'.tr(),
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            color: context.cs.onSurfaceVariant,
-          ),
-        ),
-        const SizedBox(height: 8),
-        SizedBox(
-          height: 40,
-          child: ListView.separated(
-            controller: _controller,
-            scrollDirection: Axis.horizontal,
-            itemCount: kQuickReplyIcons.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 8),
-            itemBuilder: (context, index) {
-              final entry = kQuickReplyIcons.entries.elementAt(index);
-              return _IconSwatch(
-                icon: entry.value,
-                active: entry.key == widget.selected,
-                onTap: () => widget.onSelect(entry.key),
-              );
-            },
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              GlazeTextField(
+                controller: _labelCtrl,
+                autofocus: widget.isNew,
+                textInputAction: TextInputAction.next,
+                label: 'label_block_name'.tr(),
+                hint: 'placeholder_block_name'.tr(),
+              ),
+              const SizedBox(height: 16),
+              if (widget.builtIn)
+                Text(
+                  'quick_reply_builtin_note'.tr(),
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    height: 1.4,
+                    color: context.cs.onSurfaceVariant,
+                  ),
+                )
+              else
+                GlazeTextField(
+                  controller: _textCtrl,
+                  maxLines: 6,
+                  label: 'quick_reply_text'.tr(),
+                  hint: 'placeholder_prompt_text'.tr(),
+                ),
+              const SizedBox(height: 20),
+              _IconPicker(
+                selected: _iconId,
+                // Tapping the selected glyph clears it, so the built-in
+                // default is reachable without a "none" swatch that would
+                // have to explain itself.
+                onSelect: (id) =>
+                    setState(() => _iconId = _iconId == id ? null : id),
+              ),
+              if (widget.onDelete != null) ...[
+                const SizedBox(height: 28),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: GlazeActionButton(
+                    icon: Icons.delete_outline_rounded,
+                    label: 'btn_delete'.tr(),
+                    tone: GlazeActionTone.destructive,
+                    onTap: () => unawaited(_delete()),
+                  ),
+                ),
+              ],
+            ],
           ),
         ),
       ],
@@ -665,40 +603,59 @@ class _IconPickerState extends State<_IconPicker> {
   }
 }
 
-class _IconSwatch extends StatelessWidget {
-  final IconData icon;
-  final bool active;
-  final VoidCallback onTap;
+/// Every glyph a button can wear, in view at once: the form is a page now, so
+/// the picker no longer has to hide most of them behind a sideways scroll.
+class _IconPicker extends StatelessWidget {
+  final String? selected;
+  final ValueChanged<String> onSelect;
 
-  const _IconSwatch({
-    required this.icon,
-    required this.active,
-    required this.onTap,
-  });
+  const _IconPicker({required this.selected, required this.onSelect});
 
   @override
   Widget build(BuildContext context) {
-    final accent = context.cs.primary;
-    return SizedBox(
-      width: 40,
-      height: 40,
-      child: GlassSurface(
-        borderRadius: BorderRadius.circular(12),
-        onTap: onTap,
-        tint: active ? accent : context.cs.surface,
-        border: Border.all(
-          color: active
-              ? accent.withValues(alpha: 0.6)
-              : context.cs.onSurface.withValues(alpha: 0.08),
-        ),
-        child: Center(
-          child: Icon(
-            icon,
-            size: 20,
-            color: active ? Colors.white : context.cs.onSurface,
+    final cs = context.cs;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'quick_reply_icon'.tr(),
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: cs.onSurfaceVariant,
           ),
         ),
-      ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 4,
+          runSpacing: 4,
+          children: [
+            for (final MapEntry(key: id, value: icon)
+                in kQuickReplyIcons.entries)
+              Semantics(
+                button: true,
+                selected: id == selected,
+                label: id.replaceAll('_', ' '),
+                child: Material(
+                  color: id == selected ? cs.primary : Colors.transparent,
+                  borderRadius: BorderRadius.circular(10),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(10),
+                    onTap: () => onSelect(id),
+                    child: SizedBox.square(
+                      dimension: 44,
+                      child: Icon(
+                        icon,
+                        size: 22,
+                        color: id == selected ? cs.onPrimary : cs.onSurface,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ],
     );
   }
 }
@@ -713,7 +670,7 @@ class _AddSheetResult {
   const _AddSheetResult.restore(this.restore);
 }
 
-/// The "+" sheet body: the create-reply row, then the hidden insert actions.
+/// The "+" sheet body: a new button, then the hidden ones to bring back.
 class _ActionsAddSheet extends StatelessWidget {
   final List<ComposerAction> hiddenActions;
 
@@ -724,49 +681,37 @@ class _ActionsAddSheet extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _AddSheetRow(
+          icon: Icons.add_rounded,
+          label: 'quick_reply_new'.tr(),
+          hint: 'quick_reply_new_hint'.tr(),
+          onTap: () => _pop(context, const _AddSheetResult.createReply()),
+        ),
+        if (hiddenActions.isNotEmpty)
+          MemoryListHeading('composer_action_hidden'.tr()),
+        for (final action in hiddenActions)
           _AddSheetRow(
-            icon: Icons.add,
-            label: 'action_create_new'.tr(),
-            onTap: () => _pop(context, const _AddSheetResult.createReply()),
+            icon: action.icon,
+            glyph: action.glyph,
+            label: action.label,
+            onTap: () => _pop(context, _AddSheetResult.restore(action)),
           ),
-          if (hiddenActions.isNotEmpty) ...[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 14, 20, 6),
-              child: Text(
-                'composer_action_hidden'.tr().toUpperCase(),
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.6,
-                  color: context.cs.onSurfaceVariant.withValues(alpha: 0.8),
-                ),
-              ),
-            ),
-            for (final action in hiddenActions)
-              _AddSheetRow(
-                icon: action.icon,
-                glyph: action.glyph,
-                label: action.label,
-                onTap: () => _pop(context, _AddSheetResult.restore(action)),
-              ),
-          ],
-        ],
-      ),
-    );
-  }
+      ],
+    ),
+  );
 }
 
 class _AddSheetRow extends StatelessWidget {
   final IconData icon;
   final String? glyph;
   final String label;
+  final String? hint;
   final VoidCallback onTap;
 
   const _AddSheetRow({
@@ -774,70 +719,28 @@ class _AddSheetRow extends StatelessWidget {
     required this.label,
     required this.onTap,
     this.glyph,
+    this.hint,
   });
 
   @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      mouseCursor: SystemMouseCursors.click,
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-        child: Row(
-          children: [
-            ActionGlyph(
-              icon: icon,
-              glyph: glyph,
-              size: 20,
-              color: context.cs.onSurface.withValues(alpha: 0.85),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Text(
-                label,
-                style: TextStyle(fontSize: 15, color: context.cs.onSurface),
-              ),
-            ),
-          ],
+  Widget build(BuildContext context) => MemoryRow(
+    onTap: onTap,
+    child: Row(
+      children: [
+        ActionGlyph(
+          icon: icon,
+          glyph: glyph,
+          size: 22,
+          color: context.cs.onSurfaceVariant,
         ),
-      ),
-    );
-  }
-}
-
-/// Explains why a built-in action has no prompt body and no delete button,
-/// standing in for the text field the other cards get.
-class _BuiltInNote extends StatelessWidget {
-  final String text;
-
-  const _BuiltInNote({required this.text});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(8),
-        color: context.cs.primary.withValues(alpha: 0.08),
-        border: Border.all(color: context.cs.primary.withValues(alpha: 0.24)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(Icons.lock_outline, size: 16, color: context.cs.primary),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              text,
-              style: TextStyle(
-                fontSize: 12,
-                height: 1.35,
-                color: context.cs.onSurfaceVariant,
-              ),
-            ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [MemoryRowTitle(label), MemoryRowMeta(hint ?? '')],
           ),
-        ],
-      ),
-    );
-  }
+        ),
+      ],
+    ),
+  );
 }

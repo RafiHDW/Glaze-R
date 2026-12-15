@@ -330,7 +330,11 @@ void main() {
       final list = find
           .descendant(
             of: find.byType(MenuScreen),
-            matching: find.byType(Scrollable),
+            // The search field also owns a horizontal Scrollable.
+            matching: find.byWidgetPredicate(
+              (widget) =>
+                  widget is Scrollable && widget.axisDirection == AxisDirection.down,
+            ),
           )
           .first;
       final position = tester.state<ScrollableState>(list).position;

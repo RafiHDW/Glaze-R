@@ -147,10 +147,7 @@ class _ContextCoverageCardState extends ConsumerState<ContextCoverageCard> {
       case 'graph':
         final sessionId = widget.sessionId;
         if (sessionId == null || sessionId.isEmpty) return;
-        showDialog<void>(
-          context: context,
-          builder: (_) => MemoryGraphPanel(sessionId: sessionId),
-        );
+        showMemoryGraph(context, sessionId);
     }
   }
 
@@ -246,7 +243,11 @@ class _ContextCoverageCardState extends ConsumerState<ContextCoverageCard> {
       'warning': summary.macroMissing
           ? 'memory_macro_missing_warning'.tr()
           : null,
-      'warnColor': c(Colors.orangeAccent),
+      'warnColor': c(
+        cs.brightness == Brightness.dark
+            ? const Color(0xFFFBBF24)
+            : const Color(0xFFB45309),
+      ),
       'chips': MemoryCandidateView.chipsOf(summary, diagnostics),
       'graph': sessionId != null && sessionId.isNotEmpty
           ? {
@@ -263,7 +264,12 @@ class _ContextCoverageCardState extends ConsumerState<ContextCoverageCard> {
   }
 
   Map<String, Object?> _memoryRow(ColorScheme cs, MemoryCandidateView view) {
-    final verdict = view.selected ? Colors.greenAccent : Colors.orangeAccent;
+    final dark = cs.brightness == Brightness.dark;
+    final selectedColor = dark
+        ? const Color(0xFF4ADE80)
+        : const Color(0xFF16A34A);
+    final warnColor = dark ? const Color(0xFFFBBF24) : const Color(0xFFB45309);
+    final verdict = view.selected ? selectedColor : warnColor;
     return {
       'k': view.entryId,
       'lead': {
@@ -277,7 +283,7 @@ class _ContextCoverageCardState extends ConsumerState<ContextCoverageCard> {
         if (view.shortReason != null)
           {
             't': view.shortReason,
-            'c': chromeColor(Colors.orangeAccent),
+            'c': chromeColor(warnColor),
             'bb': true,
           },
       ],

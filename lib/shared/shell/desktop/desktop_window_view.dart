@@ -19,6 +19,7 @@ import '../../../features/presets/preset_editor_screen.dart';
 import '../../../features/regex/regex_sheet.dart';
 import '../../../features/settings/app_settings_screen.dart';
 import '../../../features/settings/theme_preset_screen.dart';
+import '../../../features/settings/theme_library.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/glass_surface.dart';
 import '../shell_header_provider.dart';
@@ -322,7 +323,7 @@ class _WindowFrame extends ConsumerWidget {
           onDetach: window.canGoBack ? () => windows.detach(id) : null,
           onMinimize: () => windows.minimize(id),
           onToggleMaximize: () => windows.toggleMaximize(id),
-          onClose: () => windows.close(id),
+          onClose: () => windows.requestClose(id),
         ),
       ),
       child: DetachedShellHost(
@@ -353,6 +354,7 @@ String desktopWindowTitle(String viewId) => switch (desktopViewName(viewId)) {
   'menu' => 'section_settings'.tr(),
   'settings' => 'menu_app_settings'.tr(),
   'theme-settings' => 'theme_title'.tr(),
+  'theme-library' => 'theme_presets'.tr(),
   'third-party-providers' => 'third_party_providers_title'.tr(),
   'plugins' || 'plugin-detail' => 'plugins_title'.tr(),
   'plugin-history' => 'plugins_history_title'.tr(),
@@ -372,6 +374,7 @@ IconData _windowIcon(String viewId) => switch (desktopViewName(viewId)) {
   'menu' => Icons.settings_rounded,
   'settings' => Icons.settings_rounded,
   'theme-settings' => Icons.palette_rounded,
+  'theme-library' => Icons.folder_open_rounded,
   'third-party-providers' => Icons.extension_rounded,
   'plugins' || 'plugin-detail' => Icons.widgets_rounded,
   'plugin-history' => Icons.history_rounded,
@@ -397,6 +400,7 @@ Widget desktopWindowContent(String viewId) {
       highlightId: view.queryParameters['highlight'],
     ),
     'theme-settings' => const ThemePresetScreen(),
+    'theme-library' => const ThemeLibrary(),
     'third-party-providers' => const ThirdPartyProvidersScreen(),
     'plugins' => const PluginsScreen(),
     'plugin-detail' => PluginDetailScreen(
@@ -548,7 +552,7 @@ class _DockEntry extends ConsumerWidget {
                     tooltip: MaterialLocalizations.of(
                       context,
                     ).closeButtonTooltip,
-                    onPressed: () => windows.close(window.id),
+                    onPressed: () => windows.requestClose(window.id),
                   ),
                 ),
               ],

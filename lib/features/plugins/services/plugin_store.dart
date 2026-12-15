@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -41,10 +42,32 @@ class PluginStore {
 
   /// Replaces the registry with [records].
   Future<void> writeRecords(List<Map<String, Object?>> records) =>
-      _writeRecords(records);
+      _inTurn(() => _writeRecords(records));
 
-  /// The manifest of the package unpacked in [dir].
-  Future<PluginManifest> readManifest(String dir) => _readManifest(dir);
+  /// The last piece of work queued by [_inTurn]; null when none is running.
+  Future<void>? _queue;
+
+  /// Runs [work] after whatever already reads and rewrites the registry.
+  /// Two switches flipped in a row would otherwise write over each other,
+  /// and a permission just taken away could come back.
+  Future<T> _inTurn<T>(Future<T> Function() work) async {
+    final before = _queue;
+    final done = Completer<void>();
+    final mine = _queue = done.future;
+    try {
+      if (before != null) await before;
+      return await work();
+    } finally {
+      if (identical(_queue, mine)) _queue = null;
+      done.complete();
+    }
+  }
+
+  /// The manifest of the package unpacked in [dir], as it was stored: a
+  /// package due to be read again is left for [loadAll], which is what marks
+  /// anything newly found for review.
+  Future<PluginManifest> readManifest(String dir) async =>
+      parsePluginManifest(await _manifestJson(dir));
 
   Future<List<Map<String, dynamic>>> _readRecords() async {
     final file = _registryFile;
@@ -74,16 +97,18 @@ class PluginStore {
   }
 
   /// Every installed plugin whose package still parses, in install order.
-  Future<List<InstalledPlugin>> loadAll() async {
+  Future<List<InstalledPlugin>> loadAll() => _inTurn(_loadAll);
+
+  Future<List<InstalledPlugin>> _loadAll() async {
     final out = <InstalledPlugin>[];
     final records = await _readRecords();
     var changed = false;
     for (final record in records) {
       final id = record['id'] as String;
       try {
-        final found = <String>{};
-        out.add(await _load(id, record, found));
-        if (found.isNotEmpty) changed = true;
+        final before = jsonEncode(record);
+        out.add(await _load(id, record));
+        if (jsonEncode(record) != before) changed = true;
       } catch (e) {
         debugPrint('[PluginStore] skipping $id: $e');
       }
@@ -92,23 +117,32 @@ class PluginStore {
     return out;
   }
 
-  /// Permissions its scripts are found to need when read again arrive
-  /// switched off, as after an update; they are added to [found] and to the
-  /// record, which the caller saves.
-  Future<InstalledPlugin> _load(
-    String id,
-    Map<String, dynamic> record,
-    Set<String> found,
-  ) async {
+  /// What its scripts are found to need when read again arrives switched
+  /// off, as after an update, and waits for the user in [record]'s
+  /// [kPluginReviewKey]; the caller saves [record].
+  ///
+  /// The record is written before the package, so a write that fails halfway
+  /// repeats the reading instead of losing what it found.
+  Future<InstalledPlugin> _load(String id, Map<String, dynamic> record) async {
     final dir = packageDir(id);
-    final manifest = await _readManifest(dir, found);
-    if (found.isNotEmpty) {
-      final old = record['revoked'];
-      record['revoked'] = {
-        if (old is List) ...old.map((x) => '$x'),
-        ...found,
-      }.toList();
+    var json = await _manifestJson(dir);
+    if (_staleInference(json)) {
+      final read = await _reinfer(dir, json);
+      if (read.found.isNotEmpty) {
+        final old = record['revoked'];
+        record['revoked'] = {
+          if (old is List) ...old.map((x) => '$x'),
+          ...read.found.permissions,
+        }.toList();
+        record[kPluginReviewKey] = pendingPluginReview(record, read.found);
+        await _saveRecord(id, record);
+      }
+      json = read.json;
+      await File(
+        p.join(dir, kPluginManifestFile),
+      ).writeAsString(jsonEncode(json), flush: true);
     }
+    final manifest = parsePluginManifest(json);
     final catalogs = <String, Map<String, String>>{};
     for (final e in manifest.localeFiles.entries) {
       try {
@@ -152,8 +186,50 @@ class PluginStore {
       hubDeclined: record['hubDeclined'] == true,
       hubSlug: record['hub'] is String ? record['hub'] as String : null,
       foundInCode: await _foundInCode(dir, manifest),
+      hostsFoundInCode: await _hostsFoundInCode(dir, manifest),
+      review: PluginAccessReview.parse(record[kPluginReviewKey]),
     );
   }
+
+  Future<void> _saveRecord(String id, Map<String, dynamic> record) async {
+    final records = await _readRecords();
+    final index = records.indexWhere((r) => r['id'] == id);
+    if (index < 0) return;
+    records[index] = record;
+    await _writeRecords(records);
+  }
+
+  /// [record]'s pending review with [found] added, less the hosts the user
+  /// already allowed by hand.
+  static Map<String, Object?> pendingPluginReview(
+    Map<String, dynamic> record,
+    PluginAccessReview found,
+  ) {
+    final hosts = record['networkHosts'];
+    final allowed = [if (hosts is List) ...hosts.map((h) => '$h')];
+    return PluginAccessReview.parse(record[kPluginReviewKey])
+        .merge(
+          PluginAccessReview(
+            permissions: found.permissions,
+            hosts: {
+              for (final h in found.hosts)
+                if (!allowed.contains(h) && !pluginHostAllowed(allowed, h)) h,
+            },
+          ),
+        )
+        .toJson();
+  }
+
+  /// A converted package's hosts. Its original manifest has nowhere to list
+  /// any, so they were all read off its scripts.
+  Future<Set<String>> _hostsFoundInCode(
+    String dir,
+    PluginManifest manifest,
+  ) async =>
+      manifest.compat == kTavoCompat &&
+          await File(p.join(dir, kTavoManifestFile)).exists()
+      ? manifest.hosts.toSet()
+      : const {};
 
   /// What a converted package uses without its manifest asking for it: its
   /// permissions less those the original manifest converts to.
@@ -190,23 +266,18 @@ class PluginStore {
     };
   }
 
-  /// Reads `plugin.json`, converting a package installed before it existed.
-  /// Permissions a converted package's scripts are newly found to need go
-  /// into [found].
-  Future<PluginManifest> _readManifest(String dir, [Set<String>? found]) async {
+  /// `plugin.json` as stored, or converted from the original manifest for a
+  /// package installed before Glaze wrote one.
+  Future<Map<String, dynamic>> _manifestJson(String dir) async {
     final own = File(p.join(dir, kPluginManifestFile));
-    if (await own.exists()) {
-      final json = jsonDecode(await own.readAsString());
-      if (json is Map<String, dynamic> && _staleInference(json)) {
-        return _reinfer(dir, own, json, found);
-      }
-      return parsePluginManifest(json);
+    if (!await own.exists()) {
+      return convertTavoManifest(
+        jsonDecode(await File(p.join(dir, kTavoManifestFile)).readAsString()),
+      );
     }
-    final converted = convertTavoManifest(
-      jsonDecode(await File(p.join(dir, kTavoManifestFile)).readAsString()),
-    );
-    await own.writeAsString(jsonEncode(converted));
-    return parsePluginManifest(converted);
+    final json = jsonDecode(await own.readAsString());
+    if (json is Map<String, dynamic>) return json;
+    throw const PluginManifestException('plugin.json must be an object');
   }
 
   static const _legacy = {
@@ -234,13 +305,12 @@ class PluginStore {
 
   /// Its scripts are read again, once. Library and chat access, including
   /// the old catch-all permission that stood for all of it, is replaced by
-  /// what they really use; anything else they need is added, and goes into
-  /// [found], and what else it holds stays.
-  Future<PluginManifest> _reinfer(
+  /// what they really use, and what else it holds stays. Permissions the
+  /// package did not stand for before, and hosts it did not list, are
+  /// returned as `found`.
+  Future<({Map<String, dynamic> json, PluginAccessReview found})> _reinfer(
     String dir,
-    File own,
     Map<String, dynamic> json,
-    Set<String>? found,
   ) async {
     final sources = <String>[];
     await for (final f in Directory(dir).list(recursive: true)) {
@@ -256,18 +326,30 @@ class PluginStore {
     };
     final held = (json['permissions'] as List).cast<String>();
     final inferred = inferTavoPermissions(sources);
-    json['permissions'] = {
+    final permissions = {
       for (final x in held)
         if (!scoped.contains(x)) x,
       ...inferred,
-    }.toList();
-    found?.addAll(
-      inferred.where((x) => !scoped.contains(x) && !held.contains(x)),
+    };
+    final listed = mergeInferredHosts(json['hosts'], const []);
+    final hosts = permissions.contains(PluginPermission.network)
+        ? mergeInferredHosts(listed, inferTavoHosts(sources))
+        : listed;
+    final out = {
+      ...json,
+      'permissions': permissions.toList(),
+      if (hosts.isNotEmpty) 'hosts': hosts,
+      kTavoInferenceKey: kTavoInferenceVersion,
+    };
+    // Throws here, before anything is written, if the result is not valid.
+    parsePluginManifest(out);
+    return (
+      json: out,
+      found: PluginAccessReview(
+        permissions: inferred.difference(PluginPermission.expand(held)),
+        hosts: hosts.skip(listed.length).whereType<String>().toSet(),
+      ),
     );
-    json[kTavoInferenceKey] = kTavoInferenceVersion;
-    final manifest = parsePluginManifest(json);
-    await own.writeAsString(jsonEncode(json));
-    return manifest;
   }
 
   /// Clears every plugin's `files/tmp` (temporary files last one run).
@@ -298,10 +380,13 @@ class PluginStore {
   /// from the installed one's is not trusted as an update: it starts like a
   /// fresh install and the old plugin's data goes. [hubSlug] marks a package
   /// downloaded from the hub; an update from a file keeps the mark.
-  Future<InstalledPlugin> install(
-    PluginPackage package, {
+  Future<InstalledPlugin> install(PluginPackage package, {String? hubSlug}) =>
+      _inTurn(() => _install(package, hubSlug));
+
+  Future<InstalledPlugin> _install(
+    PluginPackage package,
     String? hubSlug,
-  }) async {
+  ) async {
     final id = package.manifest.id;
     final staging = Directory(p.join(root, '.staging-$id'));
     if (await staging.exists()) await staging.delete(recursive: true);
@@ -318,7 +403,7 @@ class PluginStore {
     PluginManifest? previous;
     if (existing != null && await target.exists()) {
       try {
-        previous = await _readManifest(target.path);
+        previous = await readManifest(target.path);
       } catch (_) {
         // An unreadable old manifest counts as asking for nothing.
       }
@@ -337,8 +422,15 @@ class PluginStore {
     final added = package.manifest.permissions.where(
       (x) => !before.contains(x),
     );
+    // The same for hosts, behind internet the user already switched on.
+    final networkKept =
+        existing != null && !added.contains(PluginPermission.network);
+    final newHosts = networkKept
+        ? newPluginHosts(previous!, package.manifest, existing)
+        : const <String>{};
+    final oldBlocked = existing?['blockedHosts'];
     final oldRevoked = existing?['revoked'];
-    final record = <String, Object?>{
+    final record = <String, dynamic>{
       'id': id,
       'enabled': existing == null ? true : existing['enabled'] == true,
       'installedAt': DateTime.now().millisecondsSinceEpoch,
@@ -351,40 +443,69 @@ class PluginStore {
       // The listed-hosts mode with the manifest's hosts on, behind the
       // `network` permission that starts off. An update keeps what the user
       // set up.
-      'networkHosts':
-          existing != null && !added.contains(PluginPermission.network)
-          ? existing['networkHosts']
+      'networkHosts': networkKept ? existing['networkHosts'] : const <String>[],
+      'blockedHosts': networkKept
+          ? {
+              if (oldBlocked is List) ...oldBlocked.map((h) => '$h'),
+              ...newHosts,
+            }.toList()
           : const <String>[],
-      'blockedHosts':
-          existing != null && !added.contains(PluginPermission.network)
-          ? existing['blockedHosts'] ?? const <String>[]
-          : const <String>[],
-      'localNetwork':
-          existing != null && !added.contains(PluginPermission.network)
-          ? existing['localNetwork'] == true
-          : false,
+      'localNetwork': networkKept && existing['localNetwork'] == true,
       'hub': ?(hubSlug ?? existing?['hub']),
       if (hubSlug == null && existing?['hubDeclined'] == true)
         'hubDeclined': true,
     };
+    if (existing != null) {
+      final review = PluginAccessReview.parse(
+        existing[kPluginReviewKey],
+      ).merge(PluginAccessReview(permissions: added.toSet(), hosts: newHosts));
+      // Only what the new version still asks for.
+      final kept = PluginAccessReview(
+        permissions: review.permissions.intersection(
+          package.manifest.permissions.toSet(),
+        ),
+        hosts: review.hosts.intersection(package.manifest.hosts.toSet()),
+      );
+      if (kept.isNotEmpty) record[kPluginReviewKey] = kept.toJson();
+    }
     if (existing == null) {
       records.add(record);
     } else {
       records[records.indexOf(existing)] = record;
     }
     await _writeRecords(records);
-    return _load(id, record, {});
+    return _load(id, record);
   }
 
-  Future<void> save(InstalledPlugin plugin) async {
+  /// Hosts [next] lists that [previous], allowed what [record] says, neither
+  /// listed nor was let reach by another rule.
+  static Set<String> newPluginHosts(
+    PluginManifest previous,
+    PluginManifest next,
+    Map<String, dynamic> record,
+  ) {
+    final added = record['networkHosts'];
+    final blocked = record['blockedHosts'];
+    final rules = [
+      if (added is List) ...added.map((h) => '$h'),
+      for (final h in previous.hosts)
+        if (blocked is! List || !blocked.contains(h)) h,
+    ];
+    return {
+      for (final h in next.hosts)
+        if (!previous.hosts.contains(h) && !pluginHostAllowed(rules, h)) h,
+    };
+  }
+
+  Future<void> save(InstalledPlugin plugin) => _inTurn(() async {
     final records = await _readRecords();
     final index = records.indexWhere((r) => r['id'] == plugin.id);
     if (index < 0) return;
     records[index] = plugin.toRecord();
     await _writeRecords(records);
-  }
+  });
 
-  Future<void> uninstall(String id) async {
+  Future<void> uninstall(String id) => _inTurn(() async {
     final records = await _readRecords()
       ..removeWhere((r) => r['id'] == id);
     await _writeRecords(records);
@@ -392,7 +513,7 @@ class PluginStore {
       final dir = Directory(path);
       if (await dir.exists()) await dir.delete(recursive: true);
     }
-  }
+  });
 
   /// Packs an installed package back into a zip, as it came in: a converted
   /// package goes without the `plugin.json` Glaze wrote for it.

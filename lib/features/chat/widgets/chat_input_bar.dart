@@ -1230,7 +1230,7 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar> {
           icon: action.icon,
           label: action.label,
           onTap: widget.onMagicDrawer,
-          color: widget.isDrawerOpen ? Colors.amber : null,
+          color: widget.isDrawerOpen ? context.cs.primary : null,
           active: widget.isDrawerOpen,
         );
       case ComposerAction.attach:
@@ -1250,7 +1250,7 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar> {
           icon: action.icon,
           label: action.label,
           onTap: _toggleGuidance,
-          color: _guidanceMode ? Colors.orange : null,
+          color: _guidanceMode ? context.cs.primary : null,
           active: _guidanceMode,
         );
       case ComposerAction.asterisk:
@@ -1385,7 +1385,7 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar> {
         ? ComposerGuidanceField(
             controller: _guidanceController,
             focusNode: _guidanceFocus,
-            accent: flat ? context.cs.primary : Colors.orange,
+            accent: context.cs.primary,
             impersonates: _guidanceImpersonates,
             scale: scale,
             letterSpacing: letterSpacing,

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:drift/native.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -73,9 +74,9 @@ Future<void> _open(
     surfaceSize: size,
   );
   await _settle(tester);
-  await tester.ensureVisible(find.text('General'));
+  await tester.ensureVisible(find.text('stats_tab_general'.tr()));
   await _settle(tester);
-  await tester.tap(find.text('General'));
+  await tester.tap(find.text('stats_tab_general'.tr()));
   await _settle(tester);
   // The sheet refreshes the time every second.
   addTearDown(() => tester.pumpWidget(const SizedBox()));
@@ -143,7 +144,7 @@ void main() {
 
       await _pick(tester, 'Other device');
       expect(_figure(formatDuration(5)), findsOneWidget);
-      expect(find.text('No model usage yet'), findsOneWidget);
+      expect(find.text('stats_models_empty'.tr()), findsOneWidget);
 
       await _pick(tester, 'Overall');
       expect(_figure(formatDuration(5465)), findsOneWidget);

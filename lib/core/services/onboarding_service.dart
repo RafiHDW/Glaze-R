@@ -38,13 +38,13 @@ bool shouldRequestNotificationsAfterSkip({
 Future<void> checkAndShowOnboarding(BuildContext context) async {
   if (await isOnboardingComplete()) return;
   if (!context.mounted) return;
-  showOnboarding(context);
+  await showOnboarding(context);
 }
 
-void showOnboarding(BuildContext context) {
+Future<void> showOnboarding(BuildContext context) async {
   final nav = rootNavigatorKey.currentState;
   if (nav == null) return;
-  nav.push(
+  await nav.push(
     PageRouteBuilder<void>(
       opaque: true,
       fullscreenDialog: true,

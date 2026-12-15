@@ -6,6 +6,7 @@ import '../../../shared/theme/app_colors.dart';
 import '../../../shared/utils/time_formatter.dart';
 import '../../../shared/widgets/glaze_action_button.dart';
 import '../../../shared/widgets/glaze_bottom_sheet.dart';
+import '../../../shared/widgets/glaze_error_block.dart';
 import '../../../shared/widgets/glaze_spinner.dart';
 import '../../../shared/widgets/sheet_view.dart';
 import '../../chat_history/chat_history_provider.dart';
@@ -152,7 +153,8 @@ class _SessionPickerAddButton extends ConsumerWidget {
       return const SizedBox.shrink();
     }
     return IconButton(
-      icon: Icon(Icons.add, color: context.cs.primary),
+      tooltip: 'action_new_session'.tr(),
+      icon: Icon(Icons.add_rounded, color: context.cs.primary),
       onPressed: () => _showCreateMenu(context),
     );
   }
@@ -191,8 +193,8 @@ class _SessionPickerListState extends ConsumerState<SessionPickerList> {
       ),
       error: (error, _) => Center(
         child: Padding(
-          padding: const EdgeInsets.all(24.0),
-          child: Text('${'title_error'.tr()}: $error'),
+          padding: const EdgeInsets.all(16),
+          child: GlazeErrorBlock.fromError(error),
         ),
       ),
       data: (all) {
@@ -248,7 +250,7 @@ class _SessionPickerListState extends ConsumerState<SessionPickerList> {
       count: session.messageCount,
       time: time == 0 ? '' : formatSessionTimeAgo(time),
       preview: session.lastMessage.isEmpty
-          ? 'No messages yet'
+          ? 'session_no_messages'.tr()
           : session.lastMessage,
       isActive: session.sessionId == activeSessionId,
       generating: generating,

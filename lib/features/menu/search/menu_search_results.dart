@@ -65,10 +65,10 @@ class MenuSearchResults extends StatelessWidget {
                   icon: entry.icon,
                   label: entry.title,
                   subtitle: entry.description,
-                  trailing: const Icon(
+                  trailing: Icon(
                     Icons.chevron_right,
                     size: 20,
-                    color: Color(0xFF99A2AD),
+                    color: context.cs.onSurfaceVariant,
                   ),
                   onTap: () =>
                       onTap != null ? onTap!(entry) : entry.open(context),

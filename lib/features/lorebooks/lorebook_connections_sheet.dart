@@ -53,23 +53,36 @@ class _LorebookConnectionsSheetState
         .map((e) => e.key)
         .toList();
 
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final globalColor = dark
+        ? const Color(0xFF4ADE80)
+        : const Color(0xFF16A34A);
+
     return Column(
       mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
           child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    '${'header_connections'.tr()}: ${lb.name}',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-                  ),
-                  const HelpTip(term: 'connections'),
-                ],
+              Expanded(
+                child: Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        '${'header_connections'.tr()}: ${lb.name}',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    const HelpTip(term: 'connections'),
+                  ],
+                ),
               ),
               IconButton(
                 icon: const Icon(Icons.close),
@@ -81,29 +94,29 @@ class _LorebookConnectionsSheetState
         const Divider(height: 1),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-          child: Row(
+          child: Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(
                 'lorebook_scope_label'.tr(),
                 style: TextStyle(color: context.cs.onSurfaceVariant),
               ),
-              const SizedBox(width: 8),
               ConnectionScopeChip(
                 label: 'level_global'.tr(),
                 selected: lb.enabled,
-                color: Colors.green,
+                color: globalColor,
               ),
-              const SizedBox(width: 6),
               ConnectionScopeChip(
                 label: 'level_character'.tr(),
                 selected: characterTargetIds.isNotEmpty,
-                color: Colors.purple,
+                color: context.cs.primary,
               ),
-              const SizedBox(width: 6),
               ConnectionScopeChip(
                 label: 'level_chat'.tr(),
                 selected: chatIds.isNotEmpty,
-                color: Colors.orange,
+                color: context.cs.tertiary,
               ),
             ],
           ),

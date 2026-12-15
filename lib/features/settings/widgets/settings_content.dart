@@ -63,11 +63,13 @@ class SettingsSections extends StatefulWidget {
     required this.sections,
     required this.padding,
     this.controller,
+    this.phoneIndex = false,
   });
 
   final List<SettingsSection> sections;
   final EdgeInsets padding;
   final ScrollController? controller;
+  final bool phoneIndex;
 
   @override
   State<SettingsSections> createState() => _SettingsSectionsState();
@@ -86,13 +88,22 @@ class _SettingsSectionsState extends State<SettingsSections> {
     if (target == null) return;
     setState(() => _active = section.label);
     _scrollTarget = key;
-    await Scrollable.ensureVisible(
-      target,
-      duration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : const Duration(milliseconds: 220),
-      curve: Curves.easeOutCubic,
-    );
+    final scrollable = Scrollable.of(target);
+    final render = target.findRenderObject()!;
+    final offset =
+        RenderAbstractViewport.of(render).getOffsetToReveal(render, 0).offset -
+        widget.padding.top;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      scrollable.position.jumpTo(
+        offset.clamp(0.0, scrollable.position.maxScrollExtent),
+      );
+    } else {
+      await scrollable.position.animateTo(
+        offset.clamp(0.0, scrollable.position.maxScrollExtent),
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+      );
+    }
     if (_scrollTarget == key) _scrollTarget = null;
   }
 
@@ -165,6 +176,20 @@ class _SettingsSectionsState extends State<SettingsSections> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
+                            if (!showRail && widget.phoneIndex)
+                              SingleChildScrollView(
+                                scrollDirection: Axis.horizontal,
+                                child: Row(
+                                  children: [
+                                    for (final section in widget.sections)
+                                      _SectionButton(
+                                        section: section,
+                                        selected: false,
+                                        onTap: () => _showSection(section),
+                                      ),
+                                  ],
+                                ),
+                              ),
                             for (final section in widget.sections)
                               Padding(
                                 key: _keyFor(section.label),
@@ -210,7 +235,10 @@ class _SectionButton extends StatelessWidget {
           alignment: AlignmentDirectional.centerStart,
           minimumSize: const Size(0, 40),
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-          textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+          textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+          ),
           foregroundColor: selected
               ? context.cs.onSurface
               : context.cs.onSurfaceVariant,

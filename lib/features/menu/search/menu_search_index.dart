@@ -1,3 +1,4 @@
+import '../../settings/theme_library.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
@@ -59,6 +60,13 @@ List<MenuSearchEntry> buildSettingsSearchIndex() {
         'тема',
       ],
       groupKey: 'settings_group_appearance',
+    ),
+    MenuSearchEntry(
+      title: 'theme_tab_my'.tr(),
+      breadcrumb: [...settings, 'settings_group_appearance'.tr()],
+      icon: Icons.folder_open_outlined,
+      keywords: const ['import theme', 'themes', 'темы', 'импорт'],
+      open: openThemeLibrary,
     ),
     MenuSearchEntry(
       title: 'theme_accent_color'.tr(),

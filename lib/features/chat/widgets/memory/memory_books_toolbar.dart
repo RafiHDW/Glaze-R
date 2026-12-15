@@ -2,96 +2,64 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/platform/haptics.dart';
-import '../../../../shared/theme/app_colors.dart';
-import '../../../../shared/widgets/glass_surface.dart';
+import '../../../../shared/widgets/glaze_action_button.dart';
 import '../../../../shared/widgets/glaze_bottom_sheet.dart';
 import '../../../../shared/widgets/glaze_fab.dart';
 import 'memory_books_controls.dart';
 
-/// Everything the screen can *do*, behind one extended FAB.
-///
-/// Was a row of three tiles and a second row of two, all of one weight — so
-/// "Delete indexes" sat next to "Settings" and read as an equally ordinary
-/// thing to tap, and five buttons occupied the top of the screen before a
-/// single memory. The imperative actions are a sheet now, and the declarative
-/// ones went to the sheet header's settings button.
+/// Adds memories: from the chat, or written by hand. Everything else a memory
+/// book can do is on its rows, in a selection or in the settings.
 class MemoryBooksActionsFab extends StatelessWidget {
   final VoidCallback onScanChat;
   final VoidCallback onAddEntry;
-
-  /// Bulk draft deletion, offered only while there is more than one draft to
-  /// delete. It used to sit inline in the drafts section header, where a long
-  /// localized label and the header's own title ellipsised each other.
-  final VoidCallback? onDeleteAllDrafts;
 
   const MemoryBooksActionsFab({
     super.key,
     required this.onScanChat,
     required this.onAddEntry,
-    this.onDeleteAllDrafts,
   });
 
   @override
-  Widget build(BuildContext context) {
-    return GlazeFab(
-      label: 'memory_books_fab'.tr(),
-      tooltip: 'memory_books_fab'.tr(),
-      onTap: () {
-        Haptics.selectionClick();
-        _open(context);
-      },
-    );
-  }
-
-  void _open(BuildContext context) {
-    void close() => Navigator.of(context, rootNavigator: true).pop();
-    GlazeBottomSheet.show<void>(
-      context,
-      title: 'memory_books_fab'.tr(),
-      items: [
-        BottomSheetItem(
-          icon: Icons.search_rounded,
-          label: 'memory_books_btn_scan_chat'.tr(),
-          hint: 'memory_books_scan_chat_hint'.tr(),
-          onTap: () {
-            close();
-            onScanChat();
-          },
-        ),
-        BottomSheetItem(
-          icon: Icons.edit_note_rounded,
-          label: 'memory_books_add_manual'.tr(),
-          onTap: () {
-            close();
-            onAddEntry();
-          },
-        ),
-        if (onDeleteAllDrafts != null)
+  Widget build(BuildContext context) => GlazeFab(
+    label: 'memory_add'.tr(),
+    tooltip: 'memory_add'.tr(),
+    onTap: () {
+      Haptics.selectionClick();
+      GlazeBottomSheet.show<void>(
+        context,
+        title: 'memory_add'.tr(),
+        items: [
           BottomSheetItem(
-            icon: Icons.delete_outline,
-            label: 'memory_books_delete_all_pending'.tr(),
-            isDestructive: true,
+            icon: Icons.manage_search_rounded,
+            label: 'memory_books_btn_scan_chat'.tr(),
+            hint: 'memory_books_scan_chat_hint'.tr(),
             onTap: () {
-              close();
-              onDeleteAllDrafts!();
+              Navigator.of(context, rootNavigator: true).pop();
+              onScanChat();
             },
           ),
-      ],
-    );
-  }
+          BottomSheetItem(
+            icon: Icons.edit_note_rounded,
+            label: 'memory_books_add_manual'.tr(),
+            onTap: () {
+              Navigator.of(context, rootNavigator: true).pop();
+              onAddEntry();
+            },
+          ),
+        ],
+      );
+    },
+  );
 }
 
-/// Panel offering to fill every draft that still has no content, shown only
-/// while drafts are pending generation or a batch is running.
+/// Offers to write every draft that still has no text. Shown only while some
+/// wait or a batch is running.
 class MemoryBatchPanel extends StatelessWidget {
   final int pendingCount;
   final bool isGenerating;
 
-  /// Whether new drafts fill themselves. Auto-*create* is on out of the box
-  /// and auto-*generate* is not, so the ordinary first encounter with this
-  /// panel is a pile of empty drafts and no stated reason for it — which is
-  /// what the report asked about ("am i doing something wrong?"). Nothing is
-  /// wrong; the panel just never said which of the two switches is off.
+  /// Whether new drafts write themselves. They are created automatically out
+  /// of the box but not written, and the panel says which switch that is.
   final bool autoGenerateEnabled;
   final VoidCallback onGenerateBatch;
 
@@ -104,50 +72,29 @@ class MemoryBatchPanel extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-      child: GlassSurface(
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: context.cs.primary.withValues(alpha: 0.25)),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                isGenerating
-                    ? 'memory_books_badge_generating'.tr()
-                    : 'memory_books_needs_generation_n'.plural(pendingCount),
-                style: TextStyle(
-                  fontSize: 14,
-                  color: context.cs.onSurfaceVariant,
-                ),
-              ),
-              if (!autoGenerateEnabled && !isGenerating) ...[
-                const SizedBox(height: 4),
-                Text(
-                  'memory_books_auto_generate_off_hint'.tr(),
-                  style: TextStyle(
-                    fontSize: 12,
-                    height: 1.35,
-                    color: context.cs.onSurfaceVariant.withValues(alpha: 0.75),
-                  ),
-                ),
-              ],
-              const SizedBox(height: 10),
-              MemoryActionTile(
-                icon: Icons.auto_awesome_rounded,
-                label: isGenerating
-                    ? 'memory_books_btn_generate_remaining'.tr()
-                    : 'memory_books_btn_generate_batch'.tr(),
-                onTap: pendingCount > 0 ? onGenerateBatch : null,
-                emphasised: true,
-              ),
-            ],
-          ),
+  Widget build(BuildContext context) => MemoryRow(
+    padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        MemoryRowTitle(
+          isGenerating
+              ? 'memory_books_generating_elapsed'.tr()
+              : 'memory_books_needs_generation_n'.plural(pendingCount),
         ),
-      ),
-    );
-  }
+        if (!autoGenerateEnabled && !isGenerating) ...[
+          const SizedBox(height: 2),
+          MemoryRowMeta('memory_books_auto_generate_off_hint'.tr()),
+        ],
+        const SizedBox(height: 12),
+        GlazeActionButton(
+          icon: Icons.auto_awesome_outlined,
+          label: isGenerating
+              ? 'memory_books_btn_generate_remaining'.tr()
+              : 'memory_write_all'.tr(),
+          onTap: pendingCount > 0 ? onGenerateBatch : null,
+        ),
+      ],
+    ),
+  );
 }

@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../state/lorebook_coverage_provider.dart';
 import '../../state/memory_activity_provider.dart';
 import '../context_coverage/lorebook_coverage_section.dart';
-import 'coverage_block_shell.dart';
+import 'inspector_fold.dart';
 import 'coverage_memory_block.dart';
 
 /// Coverage of the request that has not been sent yet: which lorebook entries
@@ -42,7 +42,7 @@ class NextTurnCoverageBlock extends ConsumerWidget {
     final memory = ref.watch(lastMemoryActivityProvider(charId));
     final summary = memory == null ? null : MemoryActivitySummary.of(memory);
 
-    return CoverageBlockShell(
+    return InspectorFold(
       initiallyExpanded: initiallyExpanded,
       title: 'requests_coverage_title'.tr(),
       subtitle: coverage == null && summary == null
@@ -61,7 +61,6 @@ class NextTurnCoverageBlock extends ConsumerWidget {
             caption: 'coverage_memory_last_run'.tr(),
             sessionId: sessionId,
           ),
-          const SizedBox(height: 10),
           LorebookCoverageSection(charId: charId),
         ],
       ),

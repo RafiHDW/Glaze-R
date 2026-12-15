@@ -60,6 +60,7 @@ class ToolTile extends StatelessWidget {
     this.iconWidget,
     required this.label,
     required this.subtitle,
+    this.showSummary = false,
     required this.onTap,
   });
 
@@ -67,6 +68,9 @@ class ToolTile extends StatelessWidget {
   final Widget? iconWidget;
   final String label;
   final String subtitle;
+
+  /// A live value worth showing in the compact More list.
+  final bool showSummary;
   final VoidCallback onTap;
 
   @override

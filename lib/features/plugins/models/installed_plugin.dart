@@ -2,6 +2,53 @@ import '../services/plugin_localizer.dart';
 import 'plugin_manifest.dart';
 import 'plugin_settings_schema.dart';
 
+/// Registry key of [InstalledPlugin.review].
+const String kPluginReviewKey = 'reviewPermissions';
+
+/// What was newly found in an installed plugin and waits for the user's
+/// decision. All of it is off until then.
+class PluginAccessReview {
+  const PluginAccessReview({
+    this.permissions = const {},
+    this.hosts = const {},
+  });
+
+  static const none = PluginAccessReview();
+
+  final Set<String> permissions;
+  final Set<String> hosts;
+
+  bool get isEmpty => permissions.isEmpty && hosts.isEmpty;
+  bool get isNotEmpty => !isEmpty;
+
+  PluginAccessReview without({
+    Iterable<String> permissions = const [],
+    Iterable<String> hosts = const [],
+  }) => PluginAccessReview(
+    permissions: this.permissions.difference(permissions.toSet()),
+    hosts: this.hosts.difference(hosts.toSet()),
+  );
+
+  PluginAccessReview merge(PluginAccessReview other) => PluginAccessReview(
+    permissions: {...permissions, ...other.permissions},
+    hosts: {...hosts, ...other.hosts},
+  );
+
+  static PluginAccessReview parse(Object? raw) {
+    if (raw is! Map) return none;
+    Set<String> names(Object? v) => {if (v is List) ...v.whereType<String>()};
+    return PluginAccessReview(
+      permissions: names(raw['permissions']),
+      hosts: names(raw['hosts']),
+    );
+  }
+
+  Map<String, Object?> toJson() => {
+    'permissions': permissions.toList(),
+    'hosts': hosts.toList(),
+  };
+}
+
 /// A plugin unpacked under `<data>/plugins/<id>/` plus its saved state.
 class InstalledPlugin {
   const InstalledPlugin({
@@ -19,6 +66,8 @@ class InstalledPlugin {
     this.hubSlug,
     this.hubDeclined = false,
     this.foundInCode = const {},
+    this.hostsFoundInCode = const {},
+    this.review = PluginAccessReview.none,
     this.dataRevision = 0,
     this.suspended = false,
   });
@@ -68,6 +117,22 @@ class InstalledPlugin {
   /// and that were read off its scripts instead.
   final Set<String> foundInCode;
 
+  /// Of a converted package's hosts, those read off its scripts. The plugin
+  /// never said it needs them, so unlike the hosts a manifest lists they are
+  /// off until the user adds them to [networkHosts].
+  final Set<String> hostsFoundInCode;
+
+  /// What was found after the plugin was installed, or came with an update,
+  /// and that the user has not decided on yet.
+  final PluginAccessReview review;
+
+  /// Any-address internet was allowed before [review]'s hosts were known. It
+  /// is held to the hosts already approved until the user has looked at them.
+  bool get networkAwaitsReview =>
+      networkHosts == null &&
+      review.hosts.isNotEmpty &&
+      allows(PluginPermission.network);
+
   /// Bumped when the plugin's data is replaced or cleared, so its running
   /// frames start over on the new data. Not saved.
   final int dataRevision;
@@ -81,12 +146,22 @@ class InstalledPlugin {
   /// for any host.
   Set<String>? get allowedHosts {
     final extra = networkHosts;
-    if (extra == null) return null;
+    if (extra == null && review.hosts.isEmpty) return null;
     return {
       for (final h in manifest.hosts)
-        if (!blockedHosts.contains(h)) h,
-      ...extra,
+        if (isManifestHostOn(h)) h,
+      ...?extra,
     };
+  }
+
+  /// Whether [host], one of the manifest's, is switched on in the
+  /// listed-hosts mode.
+  bool isManifestHostOn(String host) {
+    final extra = networkHosts;
+    if (extra == null && review.hosts.contains(host)) return false;
+    return hostsFoundInCode.contains(host)
+        ? extra == null || extra.contains(host)
+        : !blockedHosts.contains(host);
   }
 
   /// Whether the plugin may reach [host] at all.
@@ -115,6 +190,7 @@ class InstalledPlugin {
     bool? suspended,
     String? hubSlug,
     bool? hubDeclined,
+    PluginAccessReview? review,
   }) => InstalledPlugin(
     manifest: manifest,
     directory: directory,
@@ -130,6 +206,8 @@ class InstalledPlugin {
     hubSlug: hubSlug ?? this.hubSlug,
     hubDeclined: hubDeclined ?? this.hubDeclined,
     foundInCode: foundInCode,
+    hostsFoundInCode: hostsFoundInCode,
+    review: review ?? this.review,
     dataRevision: dataRevision ?? this.dataRevision,
     suspended: suspended ?? this.suspended,
   );
@@ -174,5 +252,6 @@ class InstalledPlugin {
     'localNetwork': localNetwork,
     'hub': ?hubSlug,
     if (hubDeclined) 'hubDeclined': true,
+    if (review.isNotEmpty) kPluginReviewKey: review.toJson(),
   };
 }

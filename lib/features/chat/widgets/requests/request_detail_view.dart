@@ -12,11 +12,12 @@ import '../../../../core/llm/transport/llm_protocol.dart';
 import '../../../../features/settings/api_list_provider.dart';
 import '../../../../features/settings/tokenizer_provider.dart';
 import '../../../../shared/theme/app_colors.dart';
+import '../../../../shared/widgets/glaze_action_button.dart';
 import '../../../../shared/widgets/glaze_tab_bar.dart';
 import '../../../../shared/widgets/glaze_toast.dart';
 import '../../services/prompt_capture_view_service.dart';
-import '../../state/request_timeline.dart';
 import 'inspector_insets.dart';
+import 'inspector_fold.dart';
 import 'inspector_message.dart';
 import 'request_stage_label.dart';
 import 'inspector_toolbar.dart';
@@ -43,12 +44,10 @@ class RequestDetailView extends ConsumerStatefulWidget {
     super.key,
     required this.charId,
     required this.capture,
-    required this.onBack,
   });
 
   final String charId;
   final PromptCaptureView capture;
-  final VoidCallback onBack;
 
   @override
   ConsumerState<RequestDetailView> createState() => _RequestDetailViewState();
@@ -85,12 +84,6 @@ class _RequestDetailViewState extends ConsumerState<RequestDetailView> {
   @override
   Widget build(BuildContext context) {
     final capture = widget.capture;
-    final family = requestStageFamily(capture.row.stage);
-    final color = requestFamilyColor(context, family);
-    final title = requestStepLabel(
-      stage: capture.row.stage,
-      agentId: capture.row.agentId,
-    );
     final time = DateTime.fromMillisecondsSinceEpoch(capture.row.createdAtMs);
     // The counts below are made now, with the tokenizer that is active now.
     ref.watch(tokenizerStatusProvider.select((s) => s.active));
@@ -110,29 +103,25 @@ class _RequestDetailViewState extends ConsumerState<RequestDetailView> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         InspectorToolbar(
-          title: '${requestFamilyLabel(family)} · $title',
-          subtitle:
-              '${formatRequestTime(time)} · ${capture.messages.length} '
-              '${'requests_messages_short'.tr()}',
-          titleColor: color,
-          onBack: widget.onBack,
+          title: requestTitle(
+            stage: capture.row.stage,
+            agentId: capture.row.agentId,
+          ),
+          subtitle: formatRequestTime(time),
           actions: [
-            IconButton(
-              visualDensity: VisualDensity.compact,
-              icon: Icon(Icons.copy, size: 20, color: context.cs.primary),
-              tooltip: 'action_copy'.tr(),
-              onPressed: () => _copy(_copyText(capture)),
+            GlazeActionButton.iconOnly(
+              icon: Icons.copy_rounded,
+              label: 'action_copy'.tr(),
+              onTap: () => _copy(_copyText(capture)),
             ),
-            const SizedBox(width: 4),
             InspectorViewToggle(
               isRaw: _raw,
               onChanged: (raw) => setState(() => _raw = raw),
             ),
           ],
         ),
-        // Same 12 px gutter the body's plaques sit in.
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
           child: GlazeTabBar(
             tabs: [
               GlazeTabItem(
@@ -167,13 +156,7 @@ class _RequestDetailViewState extends ConsumerState<RequestDetailView> {
                     messageId: capture.row.messageId,
                   ),
                   footer: capture.row.truncated
-                      ? Text(
-                          'requests_truncated_note'.tr(),
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: context.cs.onSurfaceVariant,
-                          ),
-                        )
+                      ? InspectorNote('requests_truncated_note'.tr())
                       : null,
                 ),
         ),
@@ -230,11 +213,7 @@ class _RequestDetailViewState extends ConsumerState<RequestDetailView> {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: Text(
-            'requests_response_none'.tr(),
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 13, color: context.cs.onSurfaceVariant),
-          ),
+          child: InspectorNote('requests_response_none'.tr()),
         ),
       );
     }
@@ -258,16 +237,17 @@ class _RequestDetailViewState extends ConsumerState<RequestDetailView> {
   Widget _text(BuildContext context, String text) => ListView(
     padding: withInspectorBottomInset(
       context,
-      const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      const EdgeInsets.fromLTRB(20, 12, 20, 24),
     ),
     children: [
       SelectableText(
         text,
+        // Code reads as code; a reply reads as prose.
         style: TextStyle(
-          fontSize: 11,
-          height: 1.4,
-          fontFamily: 'monospace',
-          color: context.cs.onSurfaceVariant,
+          fontSize: _raw ? 12.5 : 14.5,
+          height: 1.5,
+          fontFamily: _raw ? 'monospace' : null,
+          color: context.cs.onSurface,
         ),
       ),
     ],

@@ -12,25 +12,32 @@ import '../../core/state/lorebook_provider.dart';
 import '../../core/utils/id_generator.dart';
 import '../../core/utils/time_helpers.dart';
 import '../../shared/shell/desktop/desktop_floating_provider.dart';
+import '../../shared/shell/desktop/desktop_layout_provider.dart';
 import '../../shared/shell/desktop/sidebar_sheet_provider.dart';
+import '../../shared/shell/nav_height_provider.dart';
 import '../../shared/shell/nav_retap_provider.dart';
 import '../../shared/theme/app_colors.dart';
-import '../../shared/widgets/glass_surface.dart';
 import '../../shared/widgets/glaze_bottom_sheet.dart';
 import '../../shared/widgets/glaze_fab.dart';
+import '../../shared/widgets/glaze_list_item.dart';
+import '../../shared/widgets/glaze_list_screen.dart';
 import '../../shared/widgets/glaze_scaffold.dart';
 import '../../shared/widgets/glaze_sheet.dart';
 import '../../shared/widgets/glaze_spinner.dart';
+import '../../shared/widgets/glaze_switch.dart';
 import '../../shared/widgets/glaze_text_field.dart';
 import '../../shared/widgets/glaze_toast.dart';
 import '../../shared/widgets/menu_group.dart';
+import '../../shared/widgets/selection_bar.dart';
 import '../../shared/widgets/sheet_view.dart';
 import 'lorebook_connections_sheet.dart';
 import 'lorebook_update_from_file.dart';
+import 'widgets/lorebook_book_settings_card.dart';
 import 'widgets/lorebook_book_settings_section.dart';
+import 'widgets/lorebook_entry_menus.dart';
 import 'widgets/lorebook_option_sheet.dart';
 
-enum _View { entries, editEntry }
+enum _View { entries, settings, editEntry }
 
 /// Opens lorebook [lorebookId]'s editor from outside the Lorebooks list: on
 /// desktop in a floating window of its own (opening one already open brings it
@@ -59,9 +66,10 @@ class LorebookEditorChrome {
   final List<SheetViewAction> actions;
   final Widget? headerBottom;
   final Widget? fab;
+  final Widget? floating;
 
-  /// A step back inside the editor (an entry back to the entries), while it
-  /// has one to take.
+  /// A step back inside the editor (settings, entry, selection, search), while
+  /// it has one to take.
   final VoidCallback? innerBack;
 
   const LorebookEditorChrome({
@@ -70,6 +78,7 @@ class LorebookEditorChrome {
     this.actions = const [],
     this.headerBottom,
     this.fab,
+    this.floating,
     this.innerBack,
   });
 }
@@ -111,6 +120,18 @@ class LorebookEditorScreenState extends ConsumerState<LorebookEditorScreen> {
       _closeEdit();
       return true;
     }
+    if (_view == _View.settings) {
+      _closeSettings();
+      return true;
+    }
+    if (_selectedIds.isNotEmpty) {
+      setState(_selectedIds.clear);
+      return true;
+    }
+    if (_searchExpanded) {
+      _closeSearch();
+      return true;
+    }
     _flushSave();
     return false;
   }
@@ -122,6 +143,9 @@ class LorebookEditorScreenState extends ConsumerState<LorebookEditorScreen> {
   bool _loaded = false;
 
   final TextEditingController _searchController = TextEditingController();
+  final FocusNode _searchFocus = FocusNode();
+  bool _searchExpanded = false;
+  final Set<String> _selectedIds = {};
 
   // View navigation.
   _View _view = _View.entries;
@@ -165,6 +189,7 @@ class LorebookEditorScreenState extends ConsumerState<LorebookEditorScreen> {
   @override
   void dispose() {
     _searchController.dispose();
+    _searchFocus.dispose();
     _saveDebounce?.cancel();
     _disposeEditControllers();
     super.dispose();
@@ -236,15 +261,6 @@ class LorebookEditorScreenState extends ConsumerState<LorebookEditorScreen> {
       );
     });
     _save();
-  }
-
-  void _deleteEntry(int index) {
-    final entry = _entries[index];
-    setState(() => _entries.removeAt(index));
-    _save();
-    ref
-        .read(embeddingRepoProvider)
-        .deleteByEntryId('${widget.lorebookId}_${entry.id}');
   }
 
   void _addEntryMenu() {
@@ -360,31 +376,123 @@ class LorebookEditorScreenState extends ConsumerState<LorebookEditorScreen> {
     _openEntry(_entries.length - 1);
   }
 
-  void _entryMenu(int index) {
-    GlazeBottomSheet.show<void>(
+  void _openSearch() {
+    setState(() => _searchExpanded = true);
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _searchFocus.requestFocus(),
+    );
+  }
+
+  void _closeSearch() {
+    _searchController.clear();
+    setState(() => _searchExpanded = false);
+  }
+
+  void _openSettings() => setState(() {
+    _selectedIds.clear();
+    _view = _View.settings;
+  });
+
+  void _closeSettings() => setState(() => _view = _View.entries);
+
+  void _startSelection(String entryId) => setState(() {
+    _selectedIds.add(entryId);
+  });
+
+  void _toggleSelected(String entryId) => setState(() {
+    if (!_selectedIds.remove(entryId)) _selectedIds.add(entryId);
+  });
+
+  void _toggleSelectAll(List<LorebookEntry> visible) {
+    final visibleIds = {for (final e in visible) e.id};
+    final allSelected =
+        visibleIds.isNotEmpty && visibleIds.every(_selectedIds.contains);
+    setState(() {
+      if (allSelected) {
+        _selectedIds.removeAll(visibleIds);
+      } else {
+        _selectedIds.addAll(visibleIds);
+      }
+    });
+  }
+
+  void _setEntriesEnabled(Set<String> ids, bool enabled) {
+    setState(() {
+      for (var i = 0; i < _entries.length; i++) {
+        if (ids.contains(_entries[i].id)) {
+          _entries[i] = _entries[i].copyWith(enabled: enabled);
+        }
+      }
+      _selectedIds.clear();
+    });
+    _save();
+  }
+
+  void _resetEntriesMatchingToGlobal(Set<String> ids) {
+    setState(() {
+      for (var i = 0; i < _entries.length; i++) {
+        if (ids.contains(_entries[i].id)) {
+          _entries[i] = _entries[i].copyWith(
+            caseSensitive: null,
+            matchWholeWords: null,
+            position: 'matchGlobal',
+          );
+        }
+      }
+      _selectedIds.clear();
+    });
+    _save();
+    GlazeToast.show(context, 'action_reset'.tr());
+  }
+
+  void _deleteEntriesByIds(Set<String> ids) {
+    final removed = _entries.where((e) => ids.contains(e.id)).toList();
+    if (removed.isEmpty) return;
+    setState(() {
+      _entries.removeWhere((e) => ids.contains(e.id));
+      _selectedIds.removeAll(ids);
+    });
+    _save();
+    final embedRepo = ref.read(embeddingRepoProvider);
+    for (final entry in removed) {
+      unawaited(embedRepo.deleteByEntryId('${widget.lorebookId}_${entry.id}'));
+    }
+  }
+
+  void _showSelectionMenu() {
+    final ids = Set<String>.from(_selectedIds);
+    final selected = _entries.where((e) => ids.contains(e.id)).toList();
+    if (selected.isEmpty) return;
+    showLorebookEntriesSelectionMenu(
       context,
-      title: _entries[index].comment.isNotEmpty
-          ? _entries[index].comment
-          : 'unnamed_entry'.tr(),
-      items: [
-        BottomSheetItem(
-          label: 'btn_edit'.tr(),
-          icon: Icons.edit_outlined,
-          onTap: () {
-            Navigator.of(context, rootNavigator: true).pop();
-            _openEntry(index);
-          },
+      entries: selected,
+      actions: LorebookEntryMenuActions(
+        onSetEnabled: (enabled) => _setEntriesEnabled(ids, enabled),
+        onMatchGlobal: () => _resetEntriesMatchingToGlobal(ids),
+        onDelete: () => confirmDeleteLorebookEntries(
+          context,
+          count: selected.length,
+          onConfirm: () => _deleteEntriesByIds(ids),
         ),
-        BottomSheetItem(
-          label: 'btn_delete'.tr(),
-          icon: Icons.delete_outline,
-          isDestructive: true,
-          onTap: () {
-            Navigator.of(context, rootNavigator: true).pop();
-            _deleteEntry(index);
-          },
+      ),
+    );
+  }
+
+  void _entryMenu(int index) {
+    final entry = _entries[index];
+    showLorebookEntryMenu(
+      context,
+      entry: entry,
+      actions: LorebookEntryMenuActions(
+        onEdit: () => _openEntry(index),
+        onSetEnabled: (enabled) => _setEntriesEnabled({entry.id}, enabled),
+        onMatchGlobal: () => _resetEntriesMatchingToGlobal({entry.id}),
+        onDelete: () => confirmDeleteLorebookEntries(
+          context,
+          count: 1,
+          onConfirm: () => _deleteEntriesByIds({entry.id}),
         ),
-      ],
+      ),
     );
   }
 
@@ -515,20 +623,6 @@ class LorebookEditorScreenState extends ConsumerState<LorebookEditorScreen> {
     _commitEdit(immediate: true);
   }
 
-  void _resetEntriesToGlobal() {
-    setState(() {
-      for (int i = 0; i < _entries.length; i++) {
-        _entries[i] = _entries[i].copyWith(
-          caseSensitive: null,
-          matchWholeWords: null,
-          position: 'matchGlobal',
-        );
-      }
-    });
-    _save();
-    GlazeToast.show(context, 'action_reset'.tr());
-  }
-
   void _renameLorebook() {
     GlazeBottomSheet.show<void>(
       context,
@@ -546,53 +640,12 @@ class LorebookEditorScreenState extends ConsumerState<LorebookEditorScreen> {
     );
   }
 
-  /// Applies an edit from the inline settings block. [settings] null drops
+  /// Applies an edit from the book settings level. [settings] null drops
   /// the book's overrides and goes back to the global settings.
   void _onSettingsChanged(LorebookSettings? settings) {
     setState(() => _settings = settings);
     _saveDebounce?.cancel();
     unawaited(_save());
-  }
-
-  void _entriesMenu() {
-    GlazeBottomSheet.show<void>(
-      context,
-      title: _name,
-      items: [
-        BottomSheetItem(
-          label: 'lorebook_rename'.tr(),
-          icon: Icons.drive_file_rename_outline,
-          onTap: () {
-            Navigator.of(context, rootNavigator: true).pop();
-            _renameLorebook();
-          },
-        ),
-        BottomSheetItem(
-          label: 'header_connections'.tr(),
-          icon: Icons.link,
-          onTap: () {
-            Navigator.of(context, rootNavigator: true).pop();
-            showLorebookConnections(context, widget.lorebookId);
-          },
-        ),
-        BottomSheetItem(
-          label: 'btn_test_connection'.tr(),
-          icon: Icons.science_outlined,
-          onTap: () {
-            Navigator.of(context, rootNavigator: true).pop();
-            _showTestDialog();
-          },
-        ),
-        BottomSheetItem(
-          label: 'action_update_from_file'.tr(),
-          icon: Icons.upload_file_rounded,
-          onTap: () {
-            Navigator.of(context, rootNavigator: true).pop();
-            unawaited(_updateFromFile());
-          },
-        ),
-      ],
-    );
   }
 
   Future<void> _updateFromFile() async {
@@ -603,8 +656,9 @@ class LorebookEditorScreenState extends ConsumerState<LorebookEditorScreen> {
         ?.where((l) => l.id == widget.lorebookId)
         .firstOrNull;
     final trimmedName = _name.trim();
-    final effectiveName =
-        trimmedName.isEmpty ? 'new_lorebook'.tr() : trimmedName;
+    final effectiveName = trimmedName.isEmpty
+        ? 'new_lorebook'.tr()
+        : trimmedName;
     final entriesSnapshot = List<LorebookEntry>.of(_entries);
     final current = existing != null
         ? existing.copyWith(
@@ -686,55 +740,146 @@ class LorebookEditorScreenState extends ConsumerState<LorebookEditorScreen> {
     }
 
     final isEntries = _view == _View.entries;
+    final isSettings = _view == _View.settings;
+    final desktop = isDesktopLayout(context);
+    final filtered = _filteredEntries;
+    final selecting = isEntries && _selectedIds.isNotEmpty;
+    final allSelected =
+        filtered.isNotEmpty &&
+        filtered.every((e) => _selectedIds.contains(e.id));
 
-    final entryTitle = isEntries
-        ? null
-        : (_entries[_editIndex].comment.isNotEmpty
-              ? _entries[_editIndex].comment
-              : 'unnamed_entry'.tr());
-    final actions = isEntries
-        ? [
-            SheetViewAction(
-              icon: const Icon(Icons.more_vert, size: 20),
-              onPressed: _entriesMenu,
+    final String? title;
+    final Widget? titleWidget;
+    if (isSettings) {
+      title = 'title_lorebook_settings'.tr();
+      titleWidget = null;
+    } else if (!isEntries) {
+      title = _entries[_editIndex].comment.isNotEmpty
+          ? _entries[_editIndex].comment
+          : 'unnamed_entry'.tr();
+      titleWidget = null;
+    } else if (_searchExpanded) {
+      title = null;
+      titleWidget = _buildSearchField();
+    } else {
+      title = null;
+      titleWidget = _entriesTitle();
+    }
+
+    final actions = switch (_view) {
+      _View.entries => [
+        SheetViewAction(
+          icon: Icon(
+            _searchExpanded ? Icons.close_rounded : Icons.search,
+            size: 20,
+          ),
+          tooltip:
+              (_searchExpanded
+                      ? 'btn_close'
+                      : 'lorebook_search_entries_tooltip')
+                  .tr(),
+          onPressed: _searchExpanded ? _closeSearch : _openSearch,
+        ),
+        if (desktop && !selecting)
+          SheetViewAction(
+            icon: const Icon(Icons.add, size: 20),
+            tooltip: 'lorebook_new_entry'.tr(),
+            onPressed: _addEntryMenu,
+          ),
+      ],
+      _View.settings => const <SheetViewAction>[],
+      _View.editEntry => [
+        SheetViewAction(
+          icon: Icon(_eEnabled ? Icons.toggle_on : Icons.toggle_off, size: 28),
+          color: _eEnabled ? context.cs.primary : context.cs.onSurfaceVariant,
+          tooltip: 'label_enabled'.tr(),
+          onPressed: () {
+            setState(() => _eEnabled = !_eEnabled);
+            _commitEdit(immediate: true);
+          },
+        ),
+      ],
+    };
+
+    Widget? headerBottom;
+    Widget? floating;
+    if (selecting) {
+      if (desktop) {
+        headerBottom = GlazeSelectionBar(
+          compact: true,
+          count: _selectedIds.length,
+          allSelected: allSelected,
+          onCancel: () => setState(_selectedIds.clear),
+          onSelectAll: () => _toggleSelectAll(filtered),
+          onDelete: () => confirmDeleteLorebookEntries(
+            context,
+            count: _selectedIds.length,
+            onConfirm: () =>
+                _deleteEntriesByIds(Set<String>.from(_selectedIds)),
+          ),
+          onMore: _showSelectionMenu,
+        );
+      } else {
+        final navHeight = ref.watch(navHeightProvider);
+        final inset = MediaQuery.paddingOf(context).bottom;
+        floating = Align(
+          alignment: Alignment.bottomCenter,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              0,
+              16,
+              (navHeight > inset ? navHeight : inset) + 16,
             ),
-          ]
-        : [
-            SheetViewAction(
-              icon: Icon(
-                _eEnabled ? Icons.toggle_on : Icons.toggle_off,
-                size: 28,
+            child: GlazeSelectionBar(
+              count: _selectedIds.length,
+              allSelected: allSelected,
+              onCancel: () => setState(_selectedIds.clear),
+              onSelectAll: () => _toggleSelectAll(filtered),
+              onDelete: () => confirmDeleteLorebookEntries(
+                context,
+                count: _selectedIds.length,
+                onConfirm: () =>
+                    _deleteEntriesByIds(Set<String>.from(_selectedIds)),
               ),
-              color: _eEnabled
-                  ? context.cs.primary
-                  : context.cs.onSurfaceVariant,
-              tooltip: 'label_enabled'.tr(),
-              onPressed: () {
-                setState(() => _eEnabled = !_eEnabled);
-                _commitEdit(immediate: true);
-              },
+              onMore: _showSelectionMenu,
             ),
-          ];
-    final fab = isEntries
+          ),
+        );
+      }
+    }
+
+    final fab = isEntries && !selecting && !desktop
         ? GlazeFab(
             label: 'lorebook_new_entry'.tr(),
             tooltip: 'lorebook_new_entry'.tr(),
             onTap: _addEntryMenu,
           )
         : null;
-    final body = isEntries ? _entriesBody() : _editBody();
+
+    final body = switch (_view) {
+      _View.entries => _entriesBody(filtered, selecting),
+      _View.settings => _settingsBody(),
+      _View.editEntry => _editBody(),
+    };
+
+    final innerBack = !isEntries || selecting || _searchExpanded
+        ? () => handleBack()
+        : null;
 
     if (_hosted) {
       _publishChrome(
         LorebookEditorChrome(
-          title: entryTitle,
-          titleWidget: isEntries ? _entriesTitle() : null,
+          title: title,
+          titleWidget: titleWidget,
           actions: actions,
-          headerBottom: isEntries ? _searchBar() : null,
+          headerBottom: headerBottom,
           fab: fab,
-          innerBack: isEntries ? null : _closeEdit,
+          floating: floating,
+          innerBack: innerBack,
         ),
-        '$_view|$_editIndex|$_name|$entryTitle|$_eEnabled',
+        '$_view|$_editIndex|$_name|$title|$_eEnabled|$_searchExpanded|'
+        '${_selectedIds.length}|$allSelected|$desktop',
       );
       return body;
     }
@@ -743,18 +888,17 @@ class LorebookEditorScreenState extends ConsumerState<LorebookEditorScreen> {
       showRouteBackground: false,
       shellBranchIndex: kSettingsBranchIndex,
       showBack: true,
+      canPop: isEntries && !selecting && !_searchExpanded,
       onBack: () {
-        if (_view == _View.editEntry) {
-          _closeEdit();
-        } else {
+        if (!handleBack()) {
           closeSheet(context);
         }
       },
-      // In a desktop window its title bar steps back from an entry.
-      innerBack: _view == _View.editEntry ? _closeEdit : null,
-      title: entryTitle,
-      titleWidget: isEntries ? _entriesTitle() : null,
-      headerBottom: isEntries ? _searchBar() : null,
+      innerBack: innerBack,
+      title: title,
+      titleWidget: titleWidget,
+      headerBottom: headerBottom,
+      floating: floating,
       actions: actions,
       floatingActionButton: fab,
       body: body,
@@ -791,34 +935,71 @@ class LorebookEditorScreenState extends ConsumerState<LorebookEditorScreen> {
     );
   }
 
-  Widget _searchBar() {
+  Widget _buildSearchField() {
     return TextField(
       controller: _searchController,
-      style: TextStyle(color: context.cs.onSurface, fontSize: 14),
-      decoration: InputDecoration(
-        hintText: 'placeholder_search_lore'.tr(),
-        hintStyle: TextStyle(
-          color: context.cs.onSurfaceVariant.withValues(alpha: 0.5),
-        ),
-        prefixIcon: Icon(
-          Icons.search,
-          size: 18,
-          color: context.cs.onSurfaceVariant,
-        ),
-        isDense: true,
-        contentPadding: const EdgeInsets.symmetric(vertical: 10),
-        filled: true,
-        fillColor: Colors.white.withValues(alpha: 0.05),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-      ),
+      focusNode: _searchFocus,
+      autofocus: true,
       onChanged: (_) => setState(() {}),
+      textInputAction: TextInputAction.search,
+      cursorColor: context.cs.primary,
+      style: TextStyle(color: context.cs.onSurface, fontSize: 16),
+      decoration: InputDecoration(
+        isDense: true,
+        border: InputBorder.none,
+        hintText: 'placeholder_search_lore'.tr(),
+        hintStyle: TextStyle(color: context.cs.onSurfaceVariant, fontSize: 16),
+      ),
+    );
+  }
+
+  // ── Book settings body ─────────────────────────────────────────────────────
+
+  Widget _settingsBody() {
+    return Builder(
+      builder: (context) => ListView(
+        padding: EdgeInsets.only(
+          top: MediaQuery.paddingOf(context).top + 16,
+          bottom: MediaQuery.paddingOf(context).bottom + 40,
+        ),
+        children: [
+          LorebookBookSettingsSection(
+            settings: _settings,
+            onChanged: _onSettingsChanged,
+            actions: [
+              MenuItem(
+                icon: Icons.drive_file_rename_outline,
+                label: 'lorebook_rename'.tr(),
+                value: _name,
+                onTap: _renameLorebook,
+              ),
+              MenuItem(
+                icon: Icons.link,
+                label: 'header_connections'.tr(),
+                onTap: () =>
+                    showLorebookConnections(context, widget.lorebookId),
+              ),
+              MenuItem(
+                icon: Icons.science_outlined,
+                label: 'btn_test_connection'.tr(),
+                onTap: _showTestDialog,
+              ),
+              MenuItem(
+                icon: Icons.upload_file_rounded,
+                label: 'action_update_from_file'.tr(),
+                onTap: () => unawaited(_updateFromFile()),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 
   // ── Entries body ───────────────────────────────────────────────────────────
 
-  Widget _entriesBody() {
-    final filtered = _filteredEntries;
+  Widget _entriesBody(List<LorebookEntry> filtered, bool selecting) {
+    final searching = _searchController.text.trim().isNotEmpty;
     return Builder(
       builder: (context) => ListView(
         padding: const EdgeInsets.fromLTRB(0, 0, 0, 100).add(
@@ -828,11 +1009,14 @@ class LorebookEditorScreenState extends ConsumerState<LorebookEditorScreen> {
           ),
         ),
         children: [
-          LorebookBookSettingsSection(
-            settings: _settings,
-            onChanged: _onSettingsChanged,
-          ),
-          if (_entries.isNotEmpty) _toolbar(),
+          if (!searching)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: LorebookBookSettingsCard(
+                settings: _settings,
+                onTap: _openSettings,
+              ),
+            ),
           if (filtered.isEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 48, 16, 16),
@@ -841,13 +1025,16 @@ class LorebookEditorScreenState extends ConsumerState<LorebookEditorScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
-                      Icons.article_outlined,
+                      searching
+                          ? Icons.search_off_rounded
+                          : Icons.article_outlined,
                       size: 48,
                       color: context.cs.onSurfaceVariant,
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      'no_entries_found'.tr(),
+                      (searching ? 'search_no_results' : 'no_entries_found')
+                          .tr(),
                       style: TextStyle(color: context.cs.onSurfaceVariant),
                     ),
                   ],
@@ -862,30 +1049,20 @@ class LorebookEditorScreenState extends ConsumerState<LorebookEditorScreen> {
                   for (final entry in filtered)
                     _EntryRow(
                       entry: entry,
-                      onTap: () => _openEntry(_entries.indexOf(entry)),
+                      selecting: selecting,
+                      selected: _selectedIds.contains(entry.id),
+                      onTap: selecting
+                          ? () => _toggleSelected(entry.id)
+                          : () => _openEntry(_entries.indexOf(entry)),
+                      onLongPress: selecting
+                          ? null
+                          : () => _startSelection(entry.id),
                       onToggle: () => _toggleEntry(_entries.indexOf(entry)),
                       onMore: () => _entryMenu(_entries.indexOf(entry)),
                     ),
                 ],
               ),
             ),
-        ],
-      ),
-    );
-  }
-
-  Widget _toolbar() {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
-      child: Row(
-        children: [
-          _ToolbarButton(
-            icon: Icons.restore,
-            label: 'match_global'.tr(),
-            secondary: true,
-            onTap: _resetEntriesToGlobal,
-          ),
         ],
       ),
     );
@@ -1248,153 +1425,46 @@ class _MatchPreviewState extends State<_MatchPreview> {
 
 class _EntryRow extends StatelessWidget {
   final LorebookEntry entry;
+  final bool selecting;
+  final bool selected;
   final VoidCallback onTap;
+  final VoidCallback? onLongPress;
   final VoidCallback onToggle;
   final VoidCallback onMore;
 
   const _EntryRow({
     required this.entry,
+    required this.selecting,
+    required this.selected,
     required this.onTap,
+    required this.onLongPress,
     required this.onToggle,
     required this.onMore,
   });
 
   @override
   Widget build(BuildContext context) {
-    final keysPreview = entry.keys.isEmpty
+    final keysPreview = entry.constant
+        ? 'label_constant'.tr()
+        : entry.keys.isEmpty
         ? 'no_keys'.tr()
         : entry.keys.join(', ');
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: GlassSurface(
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            entry.comment.isNotEmpty
-                                ? entry.comment
-                                : 'unnamed_entry'.tr(),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                              color: entry.enabled
-                                  ? context.cs.onSurface
-                                  : context.cs.onSurfaceVariant,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      keysPreview,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: context.cs.onSurfaceVariant.withValues(
-                          alpha: 0.7,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Switch(
-                value: entry.enabled,
-                onChanged: (_) => onToggle(),
-                activeThumbColor: context.cs.primary,
-                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-              MouseRegion(
-                cursor: SystemMouseCursors.click,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: onMore,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(4, 8, 0, 8),
-                    child: Icon(
-                      Icons.more_vert,
-                      size: 20,
-                      color: context.cs.onSurfaceVariant.withValues(alpha: 0.6),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ── Toolbar pill ─────────────────────────────────────────────────────────────
-
-class _ToolbarButton extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final VoidCallback? onTap;
-  final bool secondary;
-
-  const _ToolbarButton({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    this.secondary = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final enabled = onTap != null;
-    final fg = secondary ? Colors.orange : context.cs.onSurfaceVariant;
-    return Opacity(
-      opacity: enabled ? 1 : 0.4,
-      child: Material(
-        color: Colors.white.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(8),
-        child: InkWell(
-          mouseCursor: SystemMouseCursors.click,
-          borderRadius: BorderRadius.circular(8),
-          onTap: onTap,
-          child: Container(
-            decoration: BoxDecoration(
-              border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            child: Row(
+    return GlazeListItem(
+      isActive: entry.enabled,
+      selected: selected,
+      onTap: onTap,
+      onLongPress: onLongPress,
+      title: entry.comment.isNotEmpty ? entry.comment : 'unnamed_entry'.tr(),
+      subtitle: keysPreview,
+      trailing: selecting
+          ? GlazeSelectionCheck(selected: selected)
+          : Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(icon, size: 16, color: fg),
-                const SizedBox(width: 6),
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: fg,
-                  ),
-                ),
+                GlazeSwitch(value: entry.enabled, onChanged: (_) => onToggle()),
+                GlazeListMenuButton(onTap: onMore),
               ],
             ),
-          ),
-        ),
-      ),
     );
   }
 }

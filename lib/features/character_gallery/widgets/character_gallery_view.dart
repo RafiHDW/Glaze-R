@@ -264,57 +264,78 @@ class GalleryTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return MouseRegion(cursor: SystemMouseCursors.click, child: GestureDetector(
-      onTap: onTap,
-      onLongPress: () => _showActions(context, ref),
+    final cs = Theme.of(context).colorScheme;
+    final radius = BorderRadius.circular(10);
+    final label = entry.label?.trim();
+    return Semantics(
+      button: true,
+      label: (label != null && label.isNotEmpty) ? label : 'section_images'.tr(),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(10),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            Image.file(
-              File(resolveGlazeFilePath(entry.imagePath) ?? entry.imagePath),
-              fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => Container(
-                color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                child: Icon(
-                  Icons.broken_image,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+        borderRadius: radius,
+        child: Material(
+          color: cs.surfaceContainerHighest,
+          child: InkWell(
+            mouseCursor: SystemMouseCursors.click,
+            onTap: onTap,
+            onLongPress: () => _showActions(context, ref),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Image.file(
+                  File(resolveGlazeFilePath(entry.imagePath) ?? entry.imagePath),
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => Container(
+                    color: cs.surfaceContainerHighest,
+                    child: Icon(
+                      Icons.broken_image_outlined,
+                      color: cs.onSurfaceVariant,
+                    ),
+                  ),
                 ),
-              ),
+                if (label != null && label.isNotEmpty)
+                  Positioned(
+                    bottom: 0,
+                    left: 0,
+                    right: 0,
+                    child: DecoratedBox(
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Colors.transparent, Color(0xCC000000)],
+                        ),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(6, 12, 6, 4),
+                        child: Text(
+                          label,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w500,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             ),
-            if (entry.label != null && entry.label!.isNotEmpty)
-              Positioned(
-                bottom: 0,
-                left: 0,
-                right: 0,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 4,
-                    vertical: 2,
-                  ),
-                  color: Colors.black54,
-                  child: Text(
-                    entry.label!,
-                    style: const TextStyle(color: Colors.white, fontSize: 11),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ),
-          ],
+          ),
         ),
       ),
-    ));
+    );
   }
 
   void _showActions(BuildContext context, WidgetRef ref) {
+    final label = entry.label?.trim();
     GlazeBottomSheet.show<void>(
       context,
-      title: 'avatar'.tr(),
+      title: (label != null && label.isNotEmpty) ? label : 'section_images'.tr(),
       items: [
         BottomSheetItem(
-          icon: Icons.face,
+          icon: Icons.face_outlined,
           label: 'avatar'.tr(),
           onTap: () async {
             Navigator.of(context, rootNavigator: true).pop();
@@ -322,30 +343,63 @@ class GalleryTile extends ConsumerWidget {
           },
         ),
         BottomSheetItem(
-          icon: Icons.delete,
-          iconColor: Colors.red,
+          icon: Icons.delete_outline_rounded,
           label: 'action_delete_msg'.tr(),
           isDestructive: true,
-          onTap: () async {
+          onTap: () {
             Navigator.of(context, rootNavigator: true).pop();
-            try {
-              final service = await ref.read(galleryServiceProvider.future);
-              await service.deleteImage(entry.characterId, entry.id);
-              ref.invalidate(galleryProvider(charId));
-            } catch (e) {
-              if (context.mounted) {
-                GlazeErrorDialog.show(
-                  context,
-                  e,
-                  prefix: '${'settings_err_failed'.tr()} ',
-                );
-              }
-            }
+            _confirmDeleteGalleryEntry(context, ref, charId: charId, entry: entry);
           },
         ),
       ],
     );
   }
+}
+
+void _confirmDeleteGalleryEntry(
+  BuildContext context,
+  WidgetRef ref, {
+  required String charId,
+  required GalleryEntry entry,
+  VoidCallback? onDeleted,
+}) {
+  GlazeBottomSheet.show<void>(
+    context,
+    title: '${'action_delete_msg'.tr()}?',
+    bigInfo: BottomSheetBigInfo(
+      icon: Icons.delete_outline_rounded,
+      description: 'action_delete_msg'.tr(),
+    ),
+    items: [
+      BottomSheetItem(
+        label: 'action_delete_msg'.tr(),
+        isDestructive: true,
+        centered: true,
+        onTap: () async {
+          Navigator.of(context, rootNavigator: true).pop();
+          try {
+            final service = await ref.read(galleryServiceProvider.future);
+            await service.deleteImage(entry.characterId, entry.id);
+            ref.invalidate(galleryProvider(charId));
+            onDeleted?.call();
+          } catch (e) {
+            if (context.mounted) {
+              GlazeErrorDialog.show(
+                context,
+                e,
+                prefix: '${'settings_err_failed'.tr()} ',
+              );
+            }
+          }
+        },
+      ),
+      BottomSheetItem(
+        label: 'btn_cancel'.tr(),
+        centered: true,
+        onTap: () => Navigator.of(context, rootNavigator: true).pop(),
+      ),
+    ],
+  );
 }
 
 /// Promotes a gallery image to the character's avatar.
@@ -395,13 +449,15 @@ class GalleryViewer extends ConsumerStatefulWidget {
 
 class _GalleryViewerState extends ConsumerState<GalleryViewer> {
   late PageController _pageController;
+  late List<GalleryEntry> _entries;
   late int _currentIndex;
 
   @override
   void initState() {
     super.initState();
-    _currentIndex = widget.initialIndex;
-    _pageController = PageController(initialPage: widget.initialIndex);
+    _entries = List<GalleryEntry>.from(widget.entries);
+    _currentIndex = widget.initialIndex.clamp(0, _entries.isEmpty ? 0 : _entries.length - 1);
+    _pageController = PageController(initialPage: _currentIndex);
   }
 
   @override
@@ -412,116 +468,150 @@ class _GalleryViewerState extends ConsumerState<GalleryViewer> {
 
   @override
   Widget build(BuildContext context) {
-    final entry = widget.entries[_currentIndex];
+    if (_entries.isEmpty) {
+      return const ColoredBox(color: Colors.black);
+    }
+    final entry = _entries[_currentIndex];
+    final label = entry.label?.trim();
 
     return Scaffold(
       backgroundColor: Colors.black,
-      appBar: AppBar(
-        backgroundColor: Colors.black,
-        foregroundColor: Colors.white,
-        title: Text(
-          '${_currentIndex + 1} / ${widget.entries.length}',
-          style: const TextStyle(fontSize: 14),
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.face),
-            tooltip: 'avatar'.tr(),
-            onPressed: () => setGalleryEntryAsAvatar(context, ref, entry),
-          ),
-          IconButton(
-            icon: const Icon(Icons.delete),
-            tooltip: 'action_delete_msg'.tr(),
-            onPressed: () => _confirmDelete(context, entry),
-          ),
-        ],
-      ),
-      body: PageView.builder(
-        controller: _pageController,
-        itemCount: widget.entries.length,
-        onPageChanged: (index) => setState(() => _currentIndex = index),
-        itemBuilder: (context, index) {
-          final e = widget.entries[index];
-          return InteractiveViewer(
-            minScale: 0.5,
-            maxScale: 4.0,
-            child: Center(
-              child: Image.file(
-                File(resolveGlazeFilePath(e.imagePath) ?? e.imagePath),
-                fit: BoxFit.contain,
-                errorBuilder: (_, _, _) => Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.broken_image,
-                      color: Colors.white54,
-                      size: 64,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          PageView.builder(
+            controller: _pageController,
+            itemCount: _entries.length,
+            onPageChanged: (index) => setState(() => _currentIndex = index),
+            itemBuilder: (context, index) {
+              final e = _entries[index];
+              return InteractiveViewer(
+                minScale: 0.5,
+                maxScale: 4.0,
+                child: Center(
+                  child: Image.file(
+                    File(resolveGlazeFilePath(e.imagePath) ?? e.imagePath),
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, _, _) => Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.broken_image_outlined,
+                          color: Colors.white54,
+                          size: 64,
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'no_results'.tr(),
+                          style: const TextStyle(color: Colors.white54),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'no_results'.tr(),
-                      style: const TextStyle(color: Colors.white54),
-                    ),
-                  ],
+                  ),
+                ),
+              );
+            },
+          ),
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: DecoratedBox(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xB3000000), Colors.transparent],
+                ),
+              ),
+              child: SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  child: Row(
+                    children: [
+                      IconButton(
+                        icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+                        tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                        onPressed: () => Navigator.of(context).pop(),
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        '${_currentIndex + 1} / ${_entries.length}',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const Spacer(),
+                      IconButton(
+                        icon: const Icon(Icons.face_outlined, color: Colors.white),
+                        tooltip: 'avatar'.tr(),
+                        onPressed: () => setGalleryEntryAsAvatar(context, ref, entry),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.delete_outline_rounded, color: Colors.white),
+                        tooltip: 'action_delete_msg'.tr(),
+                        onPressed: () => _confirmDelete(context, entry),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
-          );
-        },
-      ),
-      bottomNavigationBar: entry.label != null && entry.label!.isNotEmpty
-          ? BottomAppBar(
-              color: Colors.black87,
-              child: Padding(
-                padding: const EdgeInsets.all(8),
-                child: Text(
-                  entry.label!,
-                  style: const TextStyle(color: Colors.white70, fontSize: 13),
-                  textAlign: TextAlign.center,
+          ),
+          if (label != null && label.isNotEmpty)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: DecoratedBox(
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Colors.transparent, Color(0xCC000000)],
+                  ),
+                ),
+                child: SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+                    child: Text(
+                      label,
+                      style: const TextStyle(color: Colors.white, fontSize: 13),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
                 ),
               ),
-            )
-          : null,
+            ),
+        ],
+      ),
     );
   }
 
   void _confirmDelete(BuildContext context, GalleryEntry entry) {
-    GlazeBottomSheet.show<void>(
+    _confirmDeleteGalleryEntry(
       context,
-      title: '${'action_delete_msg'.tr()}?',
-      bigInfo: BottomSheetBigInfo(
-        icon: Icons.delete_outline,
-        description: 'action_delete_msg'.tr(),
-      ),
-      items: [
-        BottomSheetItem(
-          label: 'action_delete_msg'.tr(),
-          isDestructive: true,
-          centered: true,
-          onTap: () async {
-            Navigator.of(context, rootNavigator: true).pop();
-            try {
-              final service = await ref.read(galleryServiceProvider.future);
-              await service.deleteImage(entry.characterId, entry.id);
-              ref.invalidate(galleryProvider(widget.charId));
-              if (context.mounted) Navigator.pop(context);
-            } catch (e) {
-              if (context.mounted) {
-                GlazeErrorDialog.show(
-                  context,
-                  e,
-                  prefix: '${'settings_err_failed'.tr()} ',
-                );
-              }
-            }
-          },
-        ),
-        BottomSheetItem(
-          label: 'btn_cancel'.tr(),
-          centered: true,
-          onTap: () => Navigator.of(context, rootNavigator: true).pop(),
-        ),
-      ],
+      ref,
+      charId: widget.charId,
+      entry: entry,
+      onDeleted: () {
+        if (!mounted) return;
+        final removedIndex = _entries.indexWhere((e) => e.id == entry.id);
+        if (removedIndex < 0) return;
+        setState(() {
+          _entries.removeAt(removedIndex);
+          if (_entries.isNotEmpty && _currentIndex >= _entries.length) {
+            _currentIndex = _entries.length - 1;
+          }
+        });
+        if (_entries.isEmpty) {
+          Navigator.of(context).pop();
+        }
+      },
     );
   }
 }

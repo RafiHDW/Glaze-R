@@ -323,6 +323,7 @@ class _LorebookListScreenState extends ConsumerState<LorebookListScreen> {
       editorActions: _editorChrome.actions,
       editorHeaderBottom: _editorChrome.headerBottom,
       editorFab: _editorChrome.fab,
+      editorFloating: _editorChrome.floating,
       innerBack: editing ? _editorChrome.innerBack : null,
       body: editing
           ? LorebookEditorScreen(
@@ -1003,16 +1004,21 @@ class _LorebookRow extends StatelessWidget {
               runSpacing: 6,
               children: [
                 if (use.global)
-                  _ConnBadge(label: 'label_global'.tr(), color: Colors.green),
+                  _ConnBadge(
+                    label: 'label_global'.tr(),
+                    color: Theme.of(context).brightness == Brightness.dark
+                        ? const Color(0xFF4ADE80)
+                        : const Color(0xFF16A34A),
+                  ),
                 if (use.characters > 0)
                   _ConnBadge(
                     label: '${use.characters} ${'header_characters'.tr()}',
-                    color: Colors.purple,
+                    color: context.cs.primary,
                   ),
                 if (use.chats > 0)
                   _ConnBadge(
                     label: '${use.chats} ${'tab_dialogs'.tr()}',
-                    color: Colors.orange,
+                    color: context.cs.tertiary,
                   ),
               ],
             ),

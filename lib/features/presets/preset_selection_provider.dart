@@ -43,6 +43,22 @@ class PresetSelectionNotifier extends Notifier<PresetSelectionState> {
         : PresetSelectionState(active: true, keys: next);
   }
 
+  /// Selects every key in [visibleKeys], or clears selection if all of them
+  /// are already selected.
+  void toggleAll(Iterable<String> visibleKeys) {
+    final targets = visibleKeys.toSet();
+    if (targets.isEmpty) return;
+    final allSelected = targets.every(state.keys.contains);
+    if (allSelected) {
+      final remaining = {...state.keys}..removeAll(targets);
+      state = remaining.isEmpty
+          ? const PresetSelectionState()
+          : PresetSelectionState(active: true, keys: remaining);
+    } else {
+      state = PresetSelectionState(active: true, keys: {...state.keys, ...targets});
+    }
+  }
+
   void clear() => state = const PresetSelectionState();
 }
 

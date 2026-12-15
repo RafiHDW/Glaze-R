@@ -519,7 +519,9 @@ class _MenuItemState extends State<MenuItem> {
     }
 
     final row = AnimatedContainer(
-      duration: const Duration(milliseconds: 120),
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 120),
       color: _pressed
           ? context.cs.primary.withValues(alpha: 0.08)
           : Colors.transparent,
@@ -529,7 +531,11 @@ class _MenuItemState extends State<MenuItem> {
           if (widget.iconWidget != null)
             SizedBox(width: 22, height: 22, child: widget.iconWidget)
           else if (widget.icon != null)
-            Icon(widget.icon, size: 22, color: const Color(0xFF99A2AD)),
+            Icon(
+              widget.icon,
+              size: 22,
+              color: quiet ? context.cs.primary : context.cs.onSurfaceVariant,
+            ),
           if (widget.icon != null || widget.iconWidget != null)
             const SizedBox(width: 16),
           Expanded(
@@ -542,8 +548,8 @@ class _MenuItemState extends State<MenuItem> {
                     color: quiet
                         ? context.cs.onSurface
                         : context.cs.onSurfaceVariant,
-                    fontSize: quiet ? 13 : 16,
-                    fontWeight: quiet ? FontWeight.w700 : FontWeight.w400,
+                    fontSize: quiet ? 15 : 16,
+                    fontWeight: quiet ? FontWeight.w500 : FontWeight.w400,
                   ),
                 ),
                 if (widget.badge != null) ...[
@@ -1275,19 +1281,9 @@ class _MenuScriptItemState extends State<MenuScriptItem> {
               ),
             ),
             const SizedBox(width: 8),
-            Switch(
+            GlazeSwitch(
               value: widget.enabled,
-              onChanged: (v) {
-                Haptics.selectionClick();
-                widget.onToggle(v);
-              },
-              activeThumbColor: context.cs.primary,
-              activeTrackColor: context.cs.primary.withValues(alpha: 0.5),
-              trackOutlineColor: WidgetStateProperty.resolveWith(
-                (states) => states.contains(WidgetState.selected)
-                    ? Colors.transparent
-                    : context.cs.outlineVariant,
-              ),
+              onChanged: widget.onToggle,
               materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
             MouseRegion(cursor: SystemMouseCursors.click, child: GestureDetector(
@@ -1508,19 +1504,9 @@ class _ParameterIncludeSwitch extends StatelessWidget {
       width: 40,
       child: FittedBox(
         fit: BoxFit.contain,
-        child: Switch(
+        child: GlazeSwitch(
           value: value,
-          onChanged: (next) {
-            Haptics.selectionClick();
-            onChanged(next);
-          },
-          activeThumbColor: context.cs.primary,
-          activeTrackColor: context.cs.primary.withValues(alpha: 0.5),
-          trackOutlineColor: WidgetStateProperty.resolveWith(
-            (states) => states.contains(WidgetState.selected)
-                ? Colors.transparent
-                : context.cs.outlineVariant,
-          ),
+          onChanged: onChanged,
           materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
         ),
       ),

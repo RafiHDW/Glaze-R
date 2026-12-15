@@ -137,7 +137,9 @@ void main() {
         imageStorage,
         includeApiKeys: includeApiKeys,
       ).buildArchive(tempDir);
-      return ZipDecoder().decodeStream(InputFileStream(file.path));
+      // Archive entries are lazy. Keep this small fixture in memory so Windows
+      // can remove the archive during teardown without a live file handle.
+      return ZipDecoder().decodeBytes(await file.readAsBytes());
     }
 
     Future<Map<String, dynamic>> readJson(Archive a, String name) async =>

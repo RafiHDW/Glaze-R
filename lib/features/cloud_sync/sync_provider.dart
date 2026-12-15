@@ -102,12 +102,11 @@ void notifySyncMessageGenerated(Ref ref) {
   final counter = ref.read(autoSyncMessageCounterProvider) + 1;
   ref.read(autoSyncMessageCounterProvider.notifier).state = counter;
 
-  final threshold = 5;
+  final service = ref.read(syncServiceProvider).value;
+  if (service == null) return;
+  final threshold = service.autoSyncMessageCount;
   if (counter >= threshold) {
     ref.read(autoSyncMessageCounterProvider.notifier).state = 0;
-    final syncAsync = ref.read(syncServiceProvider);
-    syncAsync.whenData((service) {
-      unawaited(service.tryAutoPush().catchError((_) => false));
-    });
+    unawaited(service.tryAutoPush().catchError((_) => false));
   }
 }

@@ -229,7 +229,7 @@ class _UpdateSheetBodyState extends State<_UpdateSheetBody> {
             ),
           ),
           const SizedBox(height: 16),
-          if (article != null) ...[
+          if (article != null || info.notes.isNotEmpty)
             Text(
               'update_changes_header'.tr(),
               style: TextStyle(
@@ -238,23 +238,15 @@ class _UpdateSheetBodyState extends State<_UpdateSheetBody> {
                 color: cs.onSurface,
               ),
             ),
-            const SizedBox(height: 10),
+          const SizedBox(height: 10),
+          if (article != null) ...[
             _ReleaseArticle(markdown: article),
           ] else if (info.notes.isNotEmpty) ...[
-            Text(
-              'update_changes_header'.tr(),
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: cs.onSurface,
-              ),
-            ),
-            const SizedBox(height: 10),
             Container(
               padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.06),
-                border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
+                color: cs.surfaceContainerLow,
+                border: Border.all(color: cs.outlineVariant),
                 borderRadius: BorderRadius.circular(16),
               ),
               child: Column(
@@ -299,37 +291,36 @@ class _UpdateSheetBodyState extends State<_UpdateSheetBody> {
             ),
           ],
           const SizedBox(height: 16),
-          Row(
+          OverflowBar(
+            spacing: 12,
+            overflowSpacing: 8,
+            alignment: MainAxisAlignment.end,
+            overflowAlignment: OverflowBarAlignment.end,
             children: [
-              Expanded(
-                child: GlazeActionButton(
-                  icon: Icons.schedule_rounded,
-                  label: 'update_later'.tr(),
-                  onTap: () => _close(openedActions: false),
-                ),
+              GlazeActionButton(
+                icon: Icons.schedule_rounded,
+                label: 'update_later'.tr(),
+                onTap: () => _close(openedActions: false),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _canInstall
-                    ? GlazeActionButton(
-                        icon: Icons.download_rounded,
-                        label: _installStatus ?? 'update_install'.tr(),
-                        tone: GlazeActionTone.primary,
-                        busy: _installStatus != null,
-                        onTap: _install,
-                      )
-                    : GlazeActionButton(
-                        icon: Icons.open_in_new_rounded,
-                        label: info.source == UpdateSource.ciBuild
-                            ? 'update_open_actions'.tr()
-                            : 'update_open_release'.tr(),
-                        tone: GlazeActionTone.primary,
-                        onTap: () {
-                          _openActions();
-                          _close(openedActions: true);
-                        },
-                      ),
-              ),
+              _canInstall
+                  ? GlazeActionButton(
+                      icon: Icons.download_rounded,
+                      label: _installStatus ?? 'update_install'.tr(),
+                      tone: GlazeActionTone.primary,
+                      busy: _installStatus != null,
+                      onTap: _install,
+                    )
+                  : GlazeActionButton(
+                      icon: Icons.open_in_new_rounded,
+                      label: info.source == UpdateSource.ciBuild
+                          ? 'update_open_actions'.tr()
+                          : 'update_open_release'.tr(),
+                      tone: GlazeActionTone.primary,
+                      onTap: () {
+                        _openActions();
+                        _close(openedActions: true);
+                      },
+                    ),
             ],
           ),
         ],
@@ -354,8 +345,8 @@ class _ReleaseArticle extends StatelessWidget {
         maxHeight: MediaQuery.sizeOf(context).height * 0.45,
       ),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.06),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
+        color: cs.surfaceContainerLow,
+        border: Border.all(color: cs.outlineVariant),
         borderRadius: BorderRadius.circular(16),
       ),
       child: SingleChildScrollView(

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'desktop_layout_provider.dart';
+import '../shell_header_provider.dart';
 import 'desktop_window_geometry.dart';
 
 /// Views that open as desktop floating windows instead of taking over the
@@ -16,6 +17,7 @@ const desktopFloatingViews = <String, String?>{
   'menu': '/settings',
   'settings': '/settings/app',
   'theme-settings': '/settings/appearance',
+  'theme-library': null,
   'third-party-providers': null,
   'plugins': null,
   // `?id=<plugin>`.
@@ -165,6 +167,27 @@ class DesktopWindowsNotifier extends Notifier<List<DesktopWindow>> {
     _replace(
       window.copyWith(stack: window.stack.sublist(0, window.stack.length - 1)),
     );
+  }
+
+  /// User-initiated close, distinct from a completed save or discard.
+  void requestClose(int id, {bool back = false}) {
+    final window = byId(id);
+    if (window == null) return;
+    final view = Uri.parse(window.activeView);
+    if (view.path == 'character-editor' &&
+        view.queryParameters.containsKey('new')) {
+      final entry = resolveShellHeader(
+        ref.read(shellHeaderProvider),
+        desktopWindowHeaderBranch(id),
+      );
+      entry?.config.innerBack?.call();
+      return;
+    }
+    if (back) {
+      pop(id);
+    } else {
+      close(id);
+    }
   }
 
   void close(int id) {

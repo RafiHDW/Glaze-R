@@ -47,6 +47,16 @@ class _OnboardingFlow extends ConsumerStatefulWidget {
 class _OnboardingFlowState extends ConsumerState<_OnboardingFlow> {
   int _currentSlide = 0;
   int _direction = 1;
+  bool _finishing = false;
+
+  void _revisit(OnboardingSlideType step) {
+    final target = _slides.indexWhere((s) => s.type == step);
+    if (target < 0 || _finishing) return;
+    setState(() {
+      _direction = -1;
+      _currentSlide = target;
+    });
+  }
 
   late final List<OnboardingSlideData> _slides = buildOnboardingSlides(
     includeNotifications:
@@ -123,12 +133,18 @@ class _OnboardingFlowState extends ConsumerState<_OnboardingFlow> {
     bool skipped = false,
     String targetRoute = '/characters',
   }) async {
-    await markOnboardingComplete();
-    if (skipped) await _requestPermissionAfterSkip();
-    if (!mounted) return;
-    final router = GoRouter.maybeOf(context);
-    Navigator.of(context).pop();
-    router?.go(targetRoute);
+    if (_finishing) return;
+    _finishing = true;
+    try {
+      await markOnboardingComplete();
+      if (skipped) await _requestPermissionAfterSkip();
+      if (!mounted) return;
+      final router = GoRouter.maybeOf(context);
+      Navigator.of(context).pop();
+      router?.go(targetRoute);
+    } finally {
+      _finishing = false;
+    }
   }
 
   Future<void> _requestPermissionAfterSkip() async {
@@ -552,7 +568,13 @@ class _OnboardingFlowState extends ConsumerState<_OnboardingFlow> {
             : 'onboarding_action_allow_notifications_sub'.tr(),
         onTap: _requestNotifications,
       ),
-      OnboardingSlideType.allSet => const OnboardingDoneStep(),
+      OnboardingSlideType.allSet => Column(
+        children: [
+          OnboardingReview(onRevisit: _revisit),
+          const SizedBox(height: 16),
+          const OnboardingDoneStep(),
+        ],
+      ),
     };
   }
 
