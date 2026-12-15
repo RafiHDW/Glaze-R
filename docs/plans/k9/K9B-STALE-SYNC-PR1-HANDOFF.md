@@ -1,6 +1,6 @@
 # K9B · Stale-sync PR-1 (stale-push guard, three-way decisions) — handoff
 
-Updated 16 December 2026. **Read § 12 for current recovery behavior and
+Updated 16 December 2026. **Read §§ 12–13 for current recovery behavior and
 local verification.** Sections 10 and 11 record earlier review rounds.
 Publication remains separate from this local work.
 
@@ -51,7 +51,8 @@ written only when that is true:
 | Push uploaded the entry, or found it equal | the local entry |
 | Push skipped the entry (cloud moved) | previous base kept (or none) |
 | Pull applied or semantically accepted the cloud copy | the cloud entry (+ `acceptedLocalHashes` as before) |
-| Pull kept a local-only edit | previous base kept |
+| Pull kept a local edit to a listed item | previous base kept |
+| Pull found an unpublished local item absent from the cloud | no base recorded |
 | Pull raised a conflict | previous base kept (or none) |
 | User chose "cloud" | the cloud entry |
 | User chose "local" | the **cloud entry the user saw and declined**, so the next push uploads the local copy over exactly that version and later pulls do not ask again |
@@ -665,7 +666,7 @@ Dropbox is assumed from the adapters' existing use), CI.
 
 All four independent probes failed again on the unmodified engine in this
 worktree. The original tests used a shared fake cloud and separate device
-preferences. Group 14 in `test/k9/stale_sync_pr1_test.dart` keeps those
+preferences. Group 14 in `test/k9/stale_sync_recovery_test.dart` keeps those
 cases and extends them. This section supersedes the corresponding rules
 in § 11.
 
@@ -738,3 +739,31 @@ The formatter reports the same two pre-existing hunks in
 `test/sync_lifecycle_test.dart` as on `acfe4d06`. Both are outside the
 fixture changes and were left alone. The existing `pubspec.lock` drift
 remains unstaged.
+
+## 13 · Finish review of `e14ad300`
+
+Two regression tests failed before the fixes. A pull could mark an
+unpublished local character as synced. A later cloud upload with the same
+ID then replaced the character without a conflict. Pull now records no
+base for unpublished items. A failed manifest download could also leave a
+pull working from pending notices alone. Both directions now stop on an
+unreadable manifest or missing entries map. A confirmed missing file still
+allows recovery of an interrupted first push.
+
+`SyncPublicationStore` owns manifest reads, notices and retry ownership.
+It prepares the pending directory before listing it so the first pull
+works with older libraries on providers that reject missing directories.
+The directory test uses a fake provider. Live Dropbox and Google Drive
+behavior remains unverified.
+
+Run both `test/k9/stale_sync_pr1_test.dart` and
+`test/k9/stale_sync_recovery_test.dart` for the complete stale-sync suite.
+Groups 12–14 now live in the recovery file.
+
+Local verification on Windows used the existing dependency resolution
+with `--no-pub`. The focused sync run passed 308 tests with 3 skips.
+A fresh full run passed 5,465 tests with 97 skips in 3 minutes 30 seconds.
+All 78 migration tests and 384 WebView tests passed separately. Analysis
+reported 16 existing findings outside the changed files and no errors.
+The full rerun supersedes an earlier run started before the pending
+directory change, which failed the new directory test.

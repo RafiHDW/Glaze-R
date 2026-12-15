@@ -9,6 +9,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:flutter_test/flutter_test.dart';
+
 import 'package:glaze_flutter/core/application/character_deletion_store.dart';
 import 'package:glaze_flutter/core/application/session_deletion_store.dart';
 import 'package:glaze_flutter/core/models/api_config.dart';
@@ -37,6 +39,7 @@ class SharedFakeCloud implements CloudAdapter {
   final Set<String> uploadFailures = {};
   final Set<String> downloadFailures = {};
   void Function(String path)? beforeList;
+  final Set<String> folders = {};
   final Set<String> listFailures = {};
 
   /// Called after each successful upload, with its path.
@@ -45,7 +48,10 @@ class SharedFakeCloud implements CloudAdapter {
   @override
   Future<bool> isConnected() async => true;
   @override
-  Future<void> ensureFolder(String path) async {}
+  Future<void> ensureFolder(String path) async {
+    folders.add(path);
+  }
+
   @override
   Future<void> upload(String path, String data) async {
     if (uploadFailures.contains(path)) throw Exception('upload failed: $path');
@@ -512,3 +518,29 @@ Preset preset(String id, [String? name]) => Preset(id: id, name: name ?? id);
 Character character(String id, {String? name, int updatedAt = 0}) =>
     Character(id: id, name: name ?? id, updatedAt: updatedAt);
 int nowMs() => DateTime.now().millisecondsSinceEpoch;
+
+/// Device A with a populated library, synced to an empty cloud.
+Future<Device> seededDevice(SharedFakeCloud cloud) async {
+  final a = Device('A', cloud);
+  a.lorebooks.data
+    ..['L1'] = lorebook('L1')
+    ..['L2'] = lorebook('L2');
+  a.apiConfigs.data['P1'] = api('P1');
+  a.presets.data['R1'] = preset('R1');
+  a.folders.addFolder('F1', 'Fantasy');
+  a.characters.data['X'] = character('X', updatedAt: nowMs());
+  await a.push();
+  return a;
+}
+
+/// A second device that has pulled everything from [cloud].
+Future<Device> syncedPeer(String name, SharedFakeCloud cloud) async {
+  final d = Device(name, cloud);
+  final conflicts = await d.pull();
+  expect(conflicts, isEmpty, reason: '$name first pull has no conflicts');
+  return d;
+}
+
+List<String> keys(List<SyncConflict> conflicts) => [
+  for (final c in conflicts) c.key,
+];
