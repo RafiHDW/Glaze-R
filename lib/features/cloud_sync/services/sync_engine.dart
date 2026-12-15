@@ -65,6 +65,7 @@ class SyncEngine {
   final int _operationDelayMs;
   final Duration _wipePollInterval;
   final SyncPluginStore? _pluginStore;
+  final SyncThemeFolderStore? _themeFolderStore;
   final SyncQueue _queue = SyncQueue();
   late final SyncBinaryAssetSyncer _binarySyncer;
   bool _includeApiKeys = false;
@@ -100,6 +101,7 @@ class SyncEngine {
     this._operationDelayMs = 300,
     this._wipePollInterval = const Duration(seconds: 2),
     this._pluginStore,
+    this._themeFolderStore,
   ]) {
     _binarySyncer = SyncBinaryAssetSyncer(
       _adapter,
@@ -155,6 +157,7 @@ class SyncEngine {
     // Fold the other devices' counters in first, so the upload is the union
     // rather than this device's view alone.
     await _mergeCloudUsageStats(cloudManifest);
+    await _mergeCloudThemeFolders(cloudManifest);
     final localManifest = await _manifestBuilder.buildLocalManifest(
       cloudManifest: cloudManifest,
     );
@@ -357,6 +360,7 @@ class SyncEngine {
     final previousManifest = await _manifestBuilder.readLocalManifest();
     final isFirstSync = previousManifest.lastSync == 0;
     await _mergeCloudUsageStats(cloudManifest);
+    await _mergeCloudThemeFolders(cloudManifest);
     final localManifest = await _manifestBuilder.buildLocalManifest(
       cloudManifest: cloudManifest,
     );
@@ -368,7 +372,7 @@ class SyncEngine {
 
     for (final cloudEntry in entries) {
       // Already merged above; never a conflict, never pulled over local.
-      if (cloudEntry.type == usageStatsType) continue;
+      if (_isMergeOnly(cloudEntry.type)) continue;
       final localEntry = localManifest.entries[cloudEntry.key];
       final previouslyAccepted = previousManifest.entries[cloudEntry.key];
 
@@ -477,6 +481,7 @@ class SyncEngine {
     if (cloudManifest == null) return;
     final previousManifest = await _manifestBuilder.readLocalManifest();
     await _mergeCloudUsageStats(cloudManifest);
+    await _mergeCloudThemeFolders(cloudManifest);
     final localManifest = await _manifestBuilder.buildLocalManifest(
       cloudManifest: cloudManifest,
     );
@@ -485,7 +490,7 @@ class SyncEngine {
     final acceptedCloudEntries = <SyncManifestEntry>[];
 
     for (final cloudEntry in cloudManifest.entries.values) {
-      if (cloudEntry.type == usageStatsType) continue;
+      if (_isMergeOnly(cloudEntry.type)) continue;
       final localEntry = localManifest.entries[cloudEntry.key];
       final previouslyAccepted = previousManifest.entries[cloudEntry.key];
       if (_isAlreadyCurrentOrAccepted(
@@ -1039,6 +1044,8 @@ class SyncEngine {
         case 'folders':
           if (_folderStore == null) return null;
           return await _folderStore.getAll();
+        case themeFoldersType:
+          return await _themeFolderStore?.payload();
         case 'memory_graph':
           if (_memoryGraphStore == null) return null;
           return _memoryGraphStore.getBySessionId(id);
@@ -1142,6 +1149,9 @@ class SyncEngine {
           if (_folderStore != null) {
             await _folderStore.applyAll(data);
           }
+          break;
+        case themeFoldersType:
+          await _themeFolderStore?.merge(cloud: data);
           break;
         case 'memory_graph':
           if (_memoryGraphStore != null) {
@@ -1522,6 +1532,68 @@ class SyncEngine {
       return;
     }
     await UsageStatsLedger.merge(prefs, data);
+  }
+
+  /// Singletons folded in before every manifest build, never pulled over the
+  /// local copy, never a conflict and never deleted.
+  static bool _isMergeOnly(String type) =>
+      type == usageStatsType || type == themeFoldersType;
+
+  /// Folds the cloud theme folders into the local ones before the manifest is
+  /// built, the same way as [_mergeCloudUsageStats].
+  ///
+  /// The file is read whenever its hash is not known to match, and in
+  /// particular when the cloud manifest does not list it: a build without theme
+  /// folders rewrites the manifest without this entry but leaves the file, and
+  /// pushing over it unread would drop another device's edits. Theme rows that
+  /// a build without this entry wrote into `folders` are folded in as well.
+  /// Only a missing file counts as empty; any other failure stops the sync.
+  Future<void> _mergeCloudThemeFolders(SyncManifest? cloudManifest) async {
+    final store = _themeFolderStore;
+    if (store == null) return;
+
+    Map<String, dynamic>? cloud;
+    final listed =
+        cloudManifest?.entries[entryKey(themeFoldersType, themeFoldersType)];
+    final localHash = SyncSerialization.computeSyncHash(await store.payload());
+    if (listed == null || listed.deleted || listed.hash != localHash) {
+      try {
+        cloud = await SyncSerialization.readRequiredCloudEntity(
+          _adapter,
+          SyncManifestEntry(
+            type: themeFoldersType,
+            id: themeFoldersType,
+            path: cloudPath(themeFoldersType, themeFoldersType),
+            updatedAt: 0,
+            hash: '',
+          ),
+        );
+      } on CloudFileNotFoundException {
+        cloud = null;
+      }
+    }
+
+    Map<String, dynamic>? mirror;
+    final folders = cloudManifest?.entries[entryKey('folders', 'folders')];
+    final folderStore = _folderStore;
+    if (folders != null && !folders.deleted && folderStore != null) {
+      final localFolders = SyncSerialization.computeSyncHash(
+        await folderStore.getAll(),
+      );
+      if (folders.hash != localFolders) {
+        try {
+          mirror = await SyncSerialization.readRequiredCloudEntity(
+            _adapter,
+            folders,
+          );
+        } on CloudFileNotFoundException {
+          mirror = null;
+        }
+      }
+    }
+
+    if (cloud == null && mirror == null) return;
+    await store.merge(cloud: cloud, foldersMirror: mirror);
   }
 
   Future<void> _mergeCloudReconciliationState(

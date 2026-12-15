@@ -124,6 +124,28 @@ abstract class SyncFolderStore {
   Future<void> applyAll(Map<String, dynamic> data);
 }
 
+/// Theme folders, synced as the merge-only `theme_folders` singleton.
+///
+/// Builds before theme folders existed rewrite the generic `folders` payload
+/// and drop unknown manifest entries, so theme folders cannot be replaced
+/// wholesale: every sync folds the cloud copy into the local one, item by item,
+/// and uploads the union.
+abstract class SyncThemeFolderStore {
+  /// The local state with versions and deletion tombstones.
+  Future<Map<String, dynamic>> payload();
+
+  /// Folds [cloud] (the `theme_folders` file) and [foldersMirror] (theme rows
+  /// found in the generic `folders` payload) into the local folders.
+  Future<void> merge({
+    Map<String, dynamic>? cloud,
+    Map<String, dynamic>? foldersMirror,
+  });
+
+  /// Every theme folder ID this device knows, deleted ones included. The
+  /// generic folder sync must never write a folder with one of these IDs.
+  Future<Set<String>> knownFolderIds();
+}
+
 abstract class SyncMemoryGraphStore {
   Future<List<String>> getAllSessionIds();
   Future<Map<String, dynamic>?> getBySessionId(String sessionId);

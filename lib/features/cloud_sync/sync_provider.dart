@@ -17,6 +17,7 @@ import '../plugins/providers/plugin_library_provider.dart'
     show pluginStoreProvider;
 import 'adapters/folder_sync_store.dart';
 import 'adapters/plugin_sync_store.dart';
+import 'adapters/theme_folder_sync_store.dart';
 import 'services/sync_conflict.dart';
 import 'services/sync_engine.dart';
 import 'services/sync_service.dart';
@@ -29,6 +30,16 @@ final syncServiceProvider = FutureProvider<SyncService>((ref) async {
   final imageStorage = await ref.watch(imageStorageProvider.future);
   final themeStorage = await ThemePresetStorage.create();
   final pluginStore = await ref.watch(pluginStoreProvider.future);
+  final lorebookRepo = ref.watch(lorebookRepoProvider);
+  final themeFolderStore = ThemeFolderSyncStore(
+    ref.watch(appDbProvider),
+    themeIds: () async => {
+      for (final preset in await themeStorage.getAll()) preset.id,
+    },
+    lorebookIds: () async => {
+      for (final lorebook in await lorebookRepo.getAll()) lorebook.id,
+    },
+  );
 
   final service = SyncService(
     characterRepo: ref.watch(characterRepoProvider),
@@ -37,7 +48,7 @@ final syncServiceProvider = FutureProvider<SyncService>((ref) async {
     presetRepo: ref.watch(presetRepoProvider),
     apiRepo: ref.watch(apiConfigRepoProvider),
     memoryBookRepo: ref.watch(memoryBookRepoProvider),
-    lorebookRepo: ref.watch(lorebookRepoProvider),
+    lorebookRepo: lorebookRepo,
     embeddingRepo: ref.watch(embeddingRepoProvider),
     imageStorage: imageStorage,
     themePresetRepo: themeStorage,
@@ -55,7 +66,9 @@ final syncServiceProvider = FutureProvider<SyncService>((ref) async {
       ref.watch(appDbProvider),
       ref.watch(folderRepoProvider),
       ref.watch(presetFolderRepoProvider),
+      themeFolderStore,
     ),
+    themeFolderStore: themeFolderStore,
     memoryGraphStore: MemoryGraphSyncStore(ref.watch(appDbProvider)),
     characterKnowledgeStore: CharacterKnowledgeSyncStore(
       ref.watch(appDbProvider),
