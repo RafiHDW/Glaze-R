@@ -1,6 +1,47 @@
 # K8 Agent A · combined local candidate
 
-Resume at `C:\Users\rathore\.codex\worktrees\k8-a\Glaze-R` on `codex/k8-integration`. Code checkpoint `8dddeb9d`. Read [verification](VERIFICATION.md) for the final results. Earlier checkpoint notes below are historical.
+## Final integration handoff
+
+Resume at `C:\Users\rathore\.codex\worktrees\k8-a\Glaze-R` on
+`codex/k8-integration`. Code fix commit `ec5eb0c8` on top of `c9b73507`; the
+next commit holds this handoff, the final verification record and the PR
+draft (`git log -1` is the restart HEAD). origin/main is still `fd735b52`.
+Nothing pushed, no PR, no merge, no release, no K9.
+
+- Review: the combined diff against origin/main was checked for data loss,
+  navigation, startup ordering, plugin registry writes, sync threshold,
+  backup restore, theme delete and editor discard paths.
+- Fixed: the desktop sheet window close button only stepped back one inner
+  level after K8 (inspector with a request open, glossary article). It closes
+  from any level again and still asks dirty editors through `confirmDismiss`.
+- Fixed: K8 chat and data `tapText` waits up to 10 s for its target; a loaded
+  full run failed when the plugin library loaded after the settle budget.
+- Inspector "did not complete": the tester process ended mid-test, and
+  Flutter on Windows hides tester exit codes. Not reproducible outside the
+  sandboxed or concurrent runs. No inspector code or test change.
+- Verification on the fix commit: analyze exit 0 (16 nonfatal, none in
+  changed files); full suite 5,212 passed, 94 skipped; 78 migrations; 384
+  Chromium; diff check clean. Details in [verification](VERIFICATION.md).
+- PR text: [PR-DRAFT.md](PR-DRAFT.md). One combined draft PR against
+  `RafiHDW/Glaze-R:main`, only on explicit instruction.
+
+Outstanding risks:
+
+- Mixed versions on one sync account or backup: a build before K8 reads a
+  `theme` folder as a lorebook folder (`FolderDomain.fromWireName` falls back
+  to lorebook) and pushes it back that way, so theme folder grouping can be
+  lost. Themes themselves are untouched.
+- Physical Android, interactive Windows, real logins, cloud sync, live update
+  installation and GitHub CI are untested.
+- Neon's read-only visual audit results are not yet reflected here.
+- Local `build/` logs from this review: `cc-final-analyze.log`,
+  `cc-final-full2.log`, `cc-final-migrations.log`, `cc-final-web.log`,
+  `cc-full-verbose.log`.
+
+Earlier notes below are historical.
+
+## Integrated candidate 8dddeb9d (historical)
+
 
 | Input | Tip | Integrated by |
 | --- | --- | --- |

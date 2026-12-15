@@ -46,3 +46,57 @@ The full command remains red. All cases it flagged completed successfully in the
 The foundation and integrated phone and Windows previews are local Flutter renders, with synthetic accounts and an in-memory database. See `build/k8-foundation` and `build/k8-integrated`. The latter captures More, Appearance, themes, providers, selection, editor and discard states at 320, 412 and 1280 logical pixels. Other tested layouts include Russian, light mode, large text and narrow windows. Rendering with a simulated platform does not establish native font, pointer, screen reader or real permission dialog behavior.
 
 The Android SDK listed no attached device. No interactive Windows app session, real provider login, cloud-account sync, live update installation or restore of personal data was performed. GitHub checks require an authorized publication of the single combined branch. No push, PR, merge to main or release has been made.
+
+## Final integration review
+
+15 December 2026, same Windows host and Flutter 3.44.9, run outside the Codex
+sandbox by the final integration engineer. Base `c9b73507`, origin/main
+`fd735b52`. Each Flutter command ran alone; nothing else used the checkout.
+
+| Check | Local result |
+| --- | --- |
+| `flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings` | Exit 0, 16 nonfatal findings, none in a changed file. |
+| `flutter test --no-pub --exclude-tags db-migration --reporter expanded` | Exit 0. 5,212 passed, 94 skipped, no incomplete tests. |
+| `flutter test --no-pub test/db_migration_test.dart --tags db-migration` | 78 passed. |
+| `npm test` under `test/webview_js` | 384 Chromium tests passed. |
+| `git diff --check origin/main` | Clean. |
+
+The 5,212 count is the 5,209 of the candidate plus the new sheet window test,
+and the two inspector cases that did not complete before.
+
+### The incomplete inspector cases
+
+- The test runner prints "did not complete" only when a test file's process
+  connection closes while a test is still active. A hung test would have run
+  into the 10-minute widget test timeout instead; the inspector case was
+  active for under two minutes before the run ended.
+- On Windows the Flutter tool ignores a `flutter_tester` exit code
+  (`FlutterTesterTestDevice.finished` returns early), so a tester that crashes
+  or is killed leaves no message, only the incomplete tests.
+- Agent A's session log shows only read-only commands during the 12:16–12:20
+  candidate run. The earlier 12:10–12:14 run, whose editor cases did not
+  complete in the same way, overlapped at least seven other Flutter commands
+  in this checkout, including a second `flutter test`.
+- Not reproduced here in three full runs, one parallel and one CPU-loaded K8
+  run, nor by tearing the coverage page down mid-build. A verbose full run
+  logged every tester exit as the normal kill code.
+- Conclusion: the tester process ended under the Codex-sandboxed or concurrent
+  run environment, not a defect in the inspector or its test. Not proven
+  further without a reproduction; watch CI.
+
+### Fixes in this review
+
+- Desktop sheet window close button: K8 had changed it to `maybePop`, so in
+  the prompt inspector with a request open, or in a glossary article, close
+  only stepped back one level. It closes from any level again and still asks
+  a dirty editor first through the sheet's `confirmDismiss`.
+  `test/glaze_sheet_window_test.dart` covers both; the new case fails on the
+  old code.
+- K8 chat and data tests: `tapText` waits up to 10 seconds in real time for
+  its target. One full run failed when the plugin library loaded more slowly
+  than the fixed settle budget and the launch button was not there yet.
+
+### Not run
+
+Physical Android, an interactive Windows session, real provider or
+cloud-account logins, live update installation, GitHub CI.
