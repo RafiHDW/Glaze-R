@@ -124,6 +124,81 @@ abstract class SyncFolderStore {
   Future<void> applyAll(Map<String, dynamic> data);
 }
 
+/// Theme folders, synced as the merge-only `theme_folders` singleton.
+///
+/// Builds before theme folders existed rewrite the generic `folders` payload
+/// and drop unknown manifest entries, so theme folders cannot be replaced
+/// wholesale: every sync folds the cloud copy into the local one, item by item,
+/// and uploads the union.
+abstract class SyncThemeFolderStore {
+  /// The local state with versions and deletion tombstones.
+  Future<Map<String, dynamic>> payload();
+
+  /// Folds [cloud] (the `theme_folders` file) and [foldersMirror] (theme rows
+  /// found in the generic `folders` payload) into the local folders.
+  Future<void> merge({
+    Map<String, dynamic>? cloud,
+    Map<String, dynamic>? foldersMirror,
+  });
+
+  /// Which folder rows belong to theme folder sync, so the generic folder
+  /// sync leaves exactly those alone.
+  Future<ThemeFolderOwnership> ownership();
+}
+
+/// The one ownership rule both folder adapters follow.
+///
+/// Theme rows belong to theme folder sync. So does a lorebook row with the ID
+/// of a known theme folder ([themeFolderIds]): that is what a build without
+/// theme folders makes of one. But only when the lorebook inventory is known
+/// ([lorebookIds]) and none of the row's members is a lorebook: otherwise it
+/// may be a real lorebook folder, and it is left as it is. Rows of every
+/// other domain (persona, image style, regex, unknown) never belong to theme
+/// folder sync, whatever their ID.
+class ThemeFolderOwnership {
+  static const themeDomain = 'theme';
+  static const lorebookDomain = 'lorebook';
+
+  /// Every theme folder ID this device knows, deleted ones included.
+  final Set<String> themeFolderIds;
+
+  /// Lorebook IDs, or null when they could not be looked up.
+  final Set<String>? lorebookIds;
+
+  const ThemeFolderOwnership(this.themeFolderIds, this.lorebookIds);
+
+  bool owns(String folderId, String domain, Iterable<String> memberIds) {
+    if (domain == themeDomain) return true;
+    if (domain != lorebookDomain) return false;
+    if (!themeFolderIds.contains(folderId)) return false;
+    final lorebooks = lorebookIds;
+    if (lorebooks == null) return false;
+    return !memberIds.any(lorebooks.contains);
+  }
+}
+
+/// Theme folder sync stopped instead of guessing. The message says why and
+/// what to do; the next sync can go ahead.
+class ThemeFolderSyncStateException implements Exception {
+  final String message;
+  ThemeFolderSyncStateException(this.message);
+
+  @override
+  String toString() => 'Theme folder sync: $message';
+}
+
+/// The cloud theme folders file was written by a newer version of the app in
+/// a format this build cannot read. The file is left as it is; updating the
+/// app on this device lets theme folders sync again.
+class ThemeFolderUpdateRequiredException extends ThemeFolderSyncStateException {
+  ThemeFolderUpdateRequiredException()
+    : super(
+        'Theme folders in the cloud were saved by a newer version of Glaze-R. '
+        'They were left as they are, and folder changes from this device wait '
+        'until you update the app here. Everything else was synced.',
+      );
+}
+
 abstract class SyncMemoryGraphStore {
   Future<List<String>> getAllSessionIds();
   Future<Map<String, dynamic>?> getBySessionId(String sessionId);
