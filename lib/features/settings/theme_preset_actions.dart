@@ -130,7 +130,8 @@ mixin ThemePresetActions on ConsumerState<ThemeLibrary> {
 
   Future<void> _renamePreset(ThemePreset preset) async {
     var draft = preset.name;
-    while (mounted) {
+    while (true) {
+      if (!mounted) return;
       final name = await GlazeBottomSheet.show<String>(
         context,
         title: 'theme_rename_theme'.tr(),
@@ -139,8 +140,9 @@ mixin ThemePresetActions on ConsumerState<ThemeLibrary> {
           value: draft,
           confirmLabel: 'action_rename'.tr(),
           onConfirm: (value) {
-            if (value.trim().isNotEmpty)
+            if (value.trim().isNotEmpty) {
               Navigator.of(context, rootNavigator: true).pop(value);
+            }
           },
         ),
       );

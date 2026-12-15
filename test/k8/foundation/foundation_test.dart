@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:drift/native.dart';
@@ -165,16 +166,19 @@ void main() {
     ) async {
       final c = await open(tester, size, desktop: desktop);
       final context = tester.element(find.byType(MenuScreen).first);
-      openThirdPartyProvidersScreen(context);
+      unawaited(openThirdPartyProvidersScreen(context));
       await pumpNavigation(tester);
       expect(find.byType(ThirdPartyProvidersScreen), findsOneWidget);
       await capture('providers-$tag');
       expect(tester.takeException(), isNull);
       if (!desktop) {
-        await tester.drag(find.text('JanitorAI').first, const Offset(-235, 0));
+        await Scrollable.ensureVisible(
+          tester.element(find.text('Chub').first),
+          alignment: 0.5,
+        );
         await pumpNavigation(tester);
       }
-      await tester.tap(find.text('Chub').first);
+      await tester.tap(find.text('Chub').first.hitTestable());
       await pumpNavigation(tester);
       expect(find.text('Chub').last.hitTestable(), findsWidgets);
       expect(tester.takeException(), isNull);

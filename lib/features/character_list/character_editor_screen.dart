@@ -104,10 +104,14 @@ class _CharacterEditorScreenState extends ConsumerState<CharacterEditorScreen> {
   List<String> _lorebookNames = [];
   late final String _effectiveId = widget.isNew ? generateId() : widget.charId;
   Future<bool> _saveChain = Future.value(true);
+  // GenericEditor can enqueue its final snapshot during disposal. Resolve
+  // the keep-alive notifier before the widget loses access to ref.
+  late final CharactersNotifier _characters;
 
   @override
   void initState() {
     super.initState();
+    _characters = ref.read(charactersProvider.notifier);
     unawaited(_loadLorebookNames());
     if (widget.isNew) {
       _item = _blankItem();
@@ -304,6 +308,9 @@ class _CharacterEditorScreenState extends ConsumerState<CharacterEditorScreen> {
     return (text == null || text.isEmpty) ? null : text;
   }
 
+  String? _body(Object? value) =>
+      value is String && value.isNotEmpty ? value : null;
+
   Future<bool> _save(Map<String, dynamic> snapshot) {
     final copy = Map<String, dynamic>.from(snapshot);
     final next = _saveChain.then((_) => _performSave(copy));
@@ -340,27 +347,27 @@ class _CharacterEditorScreenState extends ConsumerState<CharacterEditorScreen> {
         name: name,
         displayName: _trimOrNull(item['display_name']),
         avatarPath: item['avatarPath'] as String?,
-        description: _trimOrNull(item['description']),
-        personality: _trimOrNull(item['personality']),
-        scenario: _trimOrNull(item['scenario']),
-        appearance: _trimOrNull(item['appearance']),
-        firstMes: _trimOrNull(item['first_mes']),
-        mesExample: _trimOrNull(item['mes_example']),
-        systemPrompt: _trimOrNull(item['system_prompt']),
-        postHistoryInstructions: _trimOrNull(item['post_history_instructions']),
+        description: _body(item['description']),
+        personality: _body(item['personality']),
+        scenario: _body(item['scenario']),
+        appearance: _body(item['appearance']),
+        firstMes: _body(item['first_mes']),
+        mesExample: _body(item['mes_example']),
+        systemPrompt: _body(item['system_prompt']),
+        postHistoryInstructions: _body(item['post_history_instructions']),
         creator: _trimOrNull(item['creator']),
-        creatorNotes: _trimOrNull(item['creator_notes']),
+        creatorNotes: _body(item['creator_notes']),
         tags: tags,
         alternateGreetings: alternateGreetings,
         updatedAt: now,
         extensions: _extensionsFor(item, _original?.extensions),
-        depthPrompt: _trimOrNull(item['depth_prompt']) ?? '',
+        depthPrompt: _body(item['depth_prompt']) ?? '',
         depthPromptDepth: item['depth_prompt_depth'] as int? ?? 4,
         depthPromptRole: item['depth_prompt_role'] as String? ?? 'system',
         world: item['world'] as String?,
       );
 
-      await ref.read(charactersProvider.notifier).save(updated);
+      await _characters.save(updated);
       _original = updated;
       final avatarPath = item['avatarPath'] as String?;
       if (avatarPath != null && avatarPath.isNotEmpty) {

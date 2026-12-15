@@ -314,26 +314,20 @@ class _CircleButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final filled = this.filled;
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          width: 32,
-          height: 32,
-          decoration: BoxDecoration(
-            color: filled ?? Colors.black.withValues(alpha: 0.5),
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: Colors.white.withValues(alpha: 0.15),
-              width: 1,
-            ),
-          ),
-          child: Icon(
-            icon,
-            size: 18,
-            color: filled != null ? context.cs.onPrimary : Colors.white,
-          ),
+    return Semantics(
+      checked: icon == Icons.more_vert_rounded ? null : filled != null,
+      child: IconButton(
+        tooltip:
+            (icon == Icons.more_vert_rounded
+                    ? 'selection_more'
+                    : 'action_select')
+                .tr(),
+        onPressed: onTap,
+        icon: Icon(icon, size: 20),
+        style: IconButton.styleFrom(
+          minimumSize: const Size.square(44),
+          backgroundColor: filled ?? Colors.black.withValues(alpha: 0.65),
+          foregroundColor: filled == null ? Colors.white : context.cs.onPrimary,
         ),
       ),
     );

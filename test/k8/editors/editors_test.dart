@@ -270,6 +270,21 @@ void main() {
           () => container.read(characterRepoProvider).getById('c-existing'),
         );
         expect(saved?.description, 'Updated starlight cartographer.');
+
+        // Close before the debounce fires. The last draft must still reach
+        // the repository, including significant line breaks.
+        const draft = '  Sky notes.\n\n';
+        await tester.enterText(find.byType(TextField).first, draft);
+        expect(find.text(draft), findsOneWidget);
+        // Remove the subtree immediately. The externally owned container
+        // remains alive, as it does when the editor's route closes.
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+        await pumpNavigation(tester);
+        final flushed = await tester.runAsync(
+          () => container.read(characterRepoProvider).getById('c-existing'),
+        );
+        expect(flushed?.description, draft);
         expect(tester.takeException(), isNull);
         await drainTimers(tester);
       },

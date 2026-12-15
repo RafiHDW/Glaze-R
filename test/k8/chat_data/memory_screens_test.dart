@@ -143,7 +143,7 @@ void main() {
         tester,
         fx.book,
       )).entries.firstWhere((e) => e.id == 'e1').content,
-      'New text.',
+      'New text.  ',
     );
   });
 
