@@ -11,7 +11,7 @@ import 'sync_binary_asset_syncer.dart';
 import 'sync_conflict.dart';
 import 'sync_queue.dart';
 import 'sync_image_stripper.dart';
-import 'sync_payload_digests.dart';
+import 'sync_publication.dart';
 import 'sync_push_plan.dart';
 import 'sync_serialization.dart';
 import 'theme_folder_state.dart';
@@ -159,13 +159,13 @@ class SyncEngine {
     await _adapter.ensureFolder('$cloudBase/character_knowledge');
     await _adapter.ensureFolder('$cloudBase/session_lorebook_overlays');
     await _adapter.ensureFolder('$cloudBase/reconciliation_state');
+    await _adapter.ensureFolder(SyncPublication.folder);
     if (_pluginStore != null) {
       await _adapter.ensureFolder('$cloudBase/plugins');
     }
 
     onProgress(const SyncProgress(message: 'Building sync manifest...'));
-    _newDigests.clear();
-    final previousManifest = await _manifestBuilder.readLocalManifest();
+    var previousManifest = await _manifestBuilder.readLocalManifest();
     SyncManifest? cloudManifest;
     try {
       final raw = await _adapter.download(cloudPath('manifest', 'manifest'));
@@ -178,6 +178,14 @@ class SyncEngine {
       debugPrint('[sync] cloud manifest download failed: $e\n$st');
       rethrow;
     }
+    // What the cloud files really hold, after pushes that stopped before
+    // their manifest. Read strictly: a push must not guess.
+    final publications = await _readPublications(cloudManifest, strict: true);
+    cloudManifest = publications.manifest;
+    previousManifest = await _withOwnPublishedBases(
+      previousManifest,
+      publications,
+    );
     await _mergeCloudReconciliationState(cloudManifest, previousManifest);
     // Fold the other devices' counters in first, so the upload is the union
     // rather than this device's view alone.
@@ -223,8 +231,11 @@ class SyncEngine {
     var apiPresetsPushed = false;
     var needsPull = 0;
 
+    // Changes to announce before any file is touched (see [SyncPublication]).
+    final announced = <SyncManifestEntry>[];
     void addUpload(SyncManifestEntry entry) {
       if (entry.type == 'api_presets') apiPresetsPushed = true;
+      if (_isAnnounced(entry.type)) announced.add(entry);
       tasks.add(() async {
         processed++;
         onProgress(
@@ -270,6 +281,7 @@ class SyncEngine {
         switch (SyncPushPlan.delete(cloud: cloudEntry, base: base)) {
           case SyncDeleteAction.deleteCloud:
             uploadedEntries.remove(entry.key);
+            announced.add(entry);
             tasks.add(() async {
               processed++;
               onProgress(
@@ -333,13 +345,6 @@ class SyncEngine {
         }
       }
 
-      // The manifest calls the cloud copy unchanged, but its file may hold
-      // a push whose manifest never arrived: replacing it would lose that.
-      if (action == SyncPushAction.upload &&
-          !await _cloudFileIsBase(entry, cloudEntry, base)) {
-        action = SyncPushAction.skipDiverged;
-      }
-
       if (action.needsPull) {
         // The cloud holds a version this device has not pulled. Uploading
         // would replace it unseen; the next pull applies it or asks.
@@ -381,6 +386,7 @@ class SyncEngine {
     }
 
     // Cloud entries this device does not have locally at all.
+    var unlisted = false;
     for (final cloudEntry
         in cloudManifest?.entries.values ?? const <SyncManifestEntry>[]) {
       if (localManifest.entries.containsKey(cloudEntry.key)) continue;
@@ -390,6 +396,7 @@ class SyncEngine {
         base: previousManifest.entries[cloudEntry.key],
       )) {
         uploadedEntries.remove(cloudEntry.key);
+        unlisted = true;
       }
     }
 
@@ -403,6 +410,55 @@ class SyncEngine {
       ),
     );
 
+    // Without the notices, the listed manifest may not describe the files:
+    // change nothing. Nothing is lost; the next push tries again.
+    if (!publications.complete && (tasks.isNotEmpty || unlisted)) {
+      throw const SyncPublicationUnknownException();
+    }
+
+    final ownDeviceId = localManifest.deviceId;
+    // This device's notice from a push that stopped earlier, if any.
+    final earlierOwnNotice = (await SharedPreferences.getInstance()).getInt(
+      _ownPublicationKey,
+    );
+    String? noticePath;
+    _announcedFingerprints.clear();
+    _unsent.clear();
+    if (announced.isNotEmpty) {
+      final changes = <String, SyncPublicationChange>{};
+      for (final entry in announced) {
+        if (entry.deleted) {
+          changes[entry.key] = SyncPublicationChange(entry, null);
+          continue;
+        }
+        final data = await _readLocalEntity(entry.type, entry.id);
+        if (data == null) continue;
+        final fingerprint = SyncPublication.fingerprint(data);
+        _announcedFingerprints[entry.key] = fingerprint;
+        changes[entry.key] = SyncPublicationChange(entry, fingerprint);
+      }
+      final createdAt = DateTime.now().millisecondsSinceEpoch;
+      noticePath = SyncPublication.pathFor(ownDeviceId, createdAt);
+      // Recorded before the upload, so a push that stops anywhere after it
+      // still recognises its own notice. Replaces the earlier record: that
+      // notice is still removed below, and its verified changes were read
+      // as this device's bases at the start of this push.
+      await (await SharedPreferences.getInstance()).setInt(
+        _ownPublicationKey,
+        createdAt,
+      );
+      await _adapter.upload(
+        noticePath,
+        jsonEncode(
+          SyncPublication(
+            deviceId: ownDeviceId,
+            createdAt: createdAt,
+            changes: changes,
+          ).toJson(),
+        ),
+      );
+    }
+
     List<Object>? taskErrors;
     if (tasks.isNotEmpty) {
       final result = await _queue.enqueueAll(
@@ -415,6 +471,18 @@ class SyncEngine {
 
     if (taskErrors != null && taskErrors.isNotEmpty) {
       throw SyncQueueAggregateError(taskErrors);
+    }
+    // Changed locally after it was announced: not uploaded, so the cloud
+    // entry and this device's base stay as they were; the next push sends it.
+    for (final key in _unsent) {
+      final cloudEntry = cloudManifest?.entries[key];
+      if (cloudEntry != null) {
+        uploadedEntries[key] = cloudEntry;
+      } else {
+        uploadedEntries.remove(key);
+      }
+      keptEntries.remove(key);
+      keepBase(key);
     }
 
     // The manifest describes what was uploaded, even if theme folders changed
@@ -469,14 +537,11 @@ class SyncEngine {
     );
     await _adapter.upload(cloudPath('manifest', 'manifest'), manifestJson);
     await _manifestBuilder.writeLocalManifest(keptManifest);
-    // Recorded only once the manifest describes the uploaded files.
-    await SyncPayloadDigests.update(
-      await SharedPreferences.getInstance(),
-      records: {
-        for (final r in _newDigests.entries)
-          if (keptEntries[r.key]?.hash == r.value.hash) r.key: r.value,
-      },
-      retain: keptEntries.keys.toSet(),
+    await _removeSettledPublications(
+      publications,
+      written: noticePath,
+      ownDeviceId: ownDeviceId,
+      earlierOwnNotice: earlierOwnNotice,
     );
     await _manifestBuilder.clearDeleted();
     if (_themeCloud?.newerFormat == true) {
@@ -537,9 +602,10 @@ class SyncEngine {
   }) async {
     final cloudManifest = await _downloadCloudManifest();
     if (cloudManifest == null) return;
-    _newDigests.clear();
-    _forgetDigests.clear();
-    final previousManifest = await _manifestBuilder.readLocalManifest();
+    final previousManifest = await _withOwnPublishedBases(
+      await _manifestBuilder.readLocalManifest(),
+      _lastPublications,
+    );
     await _mergeCloudUsageStats(cloudManifest);
     await _mergeCloudThemeFolders(cloudManifest, previousManifest);
     final localManifest = await _manifestBuilder.buildLocalManifest(
@@ -617,15 +683,6 @@ class SyncEngine {
               ) ??
               action;
         }
-      }
-      // "Only local changed" holds only if the cloud file really is the base.
-      if (action == SyncPullAction.keepLocal &&
-          !await _cloudFileIsBase(
-            localEntry!,
-            cloudEntry,
-            previouslyAccepted,
-          )) {
-        action = SyncPullAction.conflict;
       }
       if (action == SyncPullAction.current) continue;
       if (action == SyncPullAction.adoptCloudBase) {
@@ -710,8 +767,6 @@ class SyncEngine {
         await _loadCloudManifestForPendingPull() ??
         await _downloadCloudManifest();
     if (cloudManifest == null) return;
-    _newDigests.clear();
-    _forgetDigests.clear();
     final previousManifest = await _manifestBuilder.readLocalManifest();
     await _mergeCloudUsageStats(cloudManifest);
     await _mergeCloudThemeFolders(cloudManifest, previousManifest);
@@ -770,15 +825,6 @@ class SyncEngine {
               action;
         }
       }
-      // "Only local changed" holds only if the cloud file really is the base.
-      if (action == SyncPullAction.keepLocal &&
-          !await _cloudFileIsBase(
-            localEntry!,
-            cloudEntry,
-            previouslyAccepted,
-          )) {
-        action = SyncPullAction.conflict;
-      }
       if (action == SyncPullAction.current) continue;
       if (action == SyncPullAction.adoptCloudBase) {
         keptBases[cloudEntry.key] = cloudEntry;
@@ -800,9 +846,6 @@ class SyncEngine {
           keptBases[cloudEntry.key] = pushLocalChanges
               ? cloudEntry
               : previouslyAccepted;
-          // The cloud file the user declined may not match any recorded
-          // fingerprint (an unpublished push); the choice stands for it.
-          if (pushLocalChanges) _forgetDigests.add(cloudEntry.key);
         }
         continue;
       }
@@ -989,16 +1032,6 @@ class SyncEngine {
       ),
     );
     await _manifestBuilder.clearDeleted();
-    await SyncPayloadDigests.update(
-      await SharedPreferences.getInstance(),
-      records: {
-        for (final r in _newDigests.entries)
-          if (entries[r.key]?.hash == r.value.hash) r.key: r.value,
-      },
-      forget: _forgetDigests,
-    );
-    _newDigests.clear();
-    _forgetDigests.clear();
   }
 
   bool _isAlreadyCurrentOrAccepted(
@@ -1016,13 +1049,19 @@ class SyncEngine {
         cloudEntry.deleted == previouslyAccepted?.deleted;
   }
 
+  /// The cloud manifest as the files really are (see [SyncPublication]).
+  /// [_ownPublished] is set for the pull's own-base adjustment.
   Future<SyncManifest?> _downloadCloudManifest() async {
+    SyncManifest? listed;
     try {
       final raw = await _adapter.download(cloudPath('manifest', 'manifest'));
-      return SyncManifest.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+      listed = SyncManifest.fromJson(jsonDecode(raw) as Map<String, dynamic>);
     } catch (_) {
-      return null;
+      listed = null;
     }
+    final publications = await _readPublications(listed, strict: false);
+    _lastPublications = publications;
+    return publications.manifest;
   }
 
   static const _pendingManifestKey = 'gz_sync_pending_pull_manifest';
@@ -1051,7 +1090,6 @@ class SyncEngine {
   Future<void> resolveConflict(SyncConflict conflict, String choice) async {
     final deferCloudApply =
         conflict.type == 'session_lorebook_overlays' && choice == 'cloud';
-    _newDigests.clear();
     if (choice == 'cloud' && !deferCloudApply) {
       await _pullEntry(conflict.cloudEntry);
     }
@@ -1089,17 +1127,6 @@ class SyncEngine {
         acceptedLocalHashes: acceptedLocalHashes,
       ),
     );
-    // Kept as cloud: the file just applied. Kept here: the declined file
-    // may be one no fingerprint describes, so none is kept for it.
-    await SyncPayloadDigests.update(
-      await SharedPreferences.getInstance(),
-      records: {
-        for (final r in _newDigests.entries)
-          if (r.key == conflict.key) r.key: r.value,
-      },
-      forget: choice == 'cloud' ? const [] : [conflict.key],
-    );
-    _newDigests.clear();
   }
 
   Future<bool> cloudHasData() async {
@@ -1145,6 +1172,11 @@ class SyncEngine {
   Future<void> _pushEntry(SyncManifestEntry entry) async {
     final data = await _readLocalEntity(entry.type, entry.id);
     if (data == null) return;
+    final announced = _announcedFingerprints[entry.key];
+    if (announced != null && SyncPublication.fingerprint(data) != announced) {
+      _unsent.add(entry.key);
+      return;
+    }
     final json = jsonEncode(data);
     if (json.length > maxSyncPayloadBytes) {
       throw Exception('Payload exceeds limit for ${entry.key}');
@@ -1153,10 +1185,6 @@ class SyncEngine {
     // pulling in between never finds the entry without its files.
     if (entry.type == 'plugins') await _pushPluginFiles(entry, data);
     await _adapter.upload(entry.path, json);
-    _newDigests[entry.key] = (
-      hash: entry.hash,
-      digest: SyncPayloadDigests.of(data),
-    );
     if (entry.type == themeFoldersType) {
       _uploadedThemeFoldersHash = SyncSerialization.computeSyncHash(data);
     }
@@ -1220,10 +1248,6 @@ class SyncEngine {
     if (cloudData == null) return;
 
     await _applyCloudEntity(entry.type, entry.id, cloudData);
-    _newDigests[entry.key] = (
-      hash: entry.hash,
-      digest: SyncPayloadDigests.of(cloudData),
-    );
 
     if (entry.type == 'character') {
       await _binarySyncer.pullCharacterAvatar(entry.id);
@@ -2007,59 +2031,154 @@ class SyncEngine {
     return (hash: hash, scope: scope);
   }
 
-  /// Fingerprints of files uploaded or applied in the current operation,
-  /// stored once its manifest is written ([SyncPayloadDigests]).
-  final _newDigests = <String, ({String hash, String digest})>{};
-  final _forgetDigests = <String>{};
+  /// Fingerprints announced by the current push, and entries it did not
+  /// upload because they changed after the announcement.
+  final _announcedFingerprints = <String, String>{};
+  final _unsent = <String>{};
+  SyncPublicationView? _lastPublications;
+  static const _ownPublicationKey = 'gz_sync_own_publication_at';
 
-  /// Whether the cloud file for [cloud] is the version this device synced
-  /// as [base], when the manifest says it is (same hash). False means the
-  /// file was replaced without its manifest: a push interrupted after its
-  /// uploads. True when nothing can be compared (no recorded fingerprint,
-  /// no file), or when the file already holds this device's own copy (its
-  /// own interrupted push), so publishing it loses nothing.
+  /// Entry types whose files a push announces. Merge-only aggregates,
+  /// reconciliation state and theme folders are folded in from the file
+  /// itself by every reader, so an unlisted version of them loses nothing.
+  bool _isAnnounced(String type) =>
+      !_isMergeOnly(type) &&
+      type != 'reconciliation_state' &&
+      type != themeFoldersType;
+
+  /// Reads the notices of pushes that stopped before their manifest and
+  /// applies the verified ones to [listed]. Costs one listing per sync, and
+  /// while notices exist, one download per notice and per announced file.
   ///
-  /// Costs one download, only when the cloud copy would be replaced or
-  /// passed over as unchanged. Merge-only aggregates are folded in from the
-  /// file itself, so they are never checked.
-  Future<bool> _cloudFileIsBase(
-    SyncManifestEntry local,
-    SyncManifestEntry? cloud,
-    SyncManifestEntry? base,
-  ) async {
-    if (cloud == null || cloud.deleted || base == null || base.deleted) {
-      return true;
-    }
-    if (cloud.hash != base.hash) return true;
-    if (_isMergeOnly(cloud.type) ||
-        cloud.type == 'reconciliation_state' ||
-        cloud.type == themeFoldersType) {
-      return true;
-    }
-    final known = SyncPayloadDigests.recall(
-      await SharedPreferences.getInstance(),
-      cloud.key,
-      cloud.hash,
-    );
-    if (known == null) return true;
-    final String raw;
+  /// [strict] (push): a notice or announced file that cannot be read stops
+  /// the push, since a guess could replace data. Otherwise (pull): it is
+  /// skipped; a pull never changes cloud data. A failed listing returns an
+  /// incomplete view in both cases (see [SyncPublicationView.complete]).
+  Future<SyncPublicationView> _readPublications(
+    SyncManifest? listed, {
+    required bool strict,
+  }) async {
+    List<CloudFileInfo> files;
     try {
-      raw = await _adapter.download(cloud.path);
+      files = await _adapter.listFolder(SyncPublication.folder);
     } on CloudFileNotFoundException {
-      return true;
+      files = const [];
+    } catch (e) {
+      // Unknown: the caller may read but must not change anything.
+      debugPrint('[sync] publication notices unreadable: $e');
+      return SyncPublicationView(listed, const {}, const {}, false);
     }
-    final Map<String, dynamic> data;
-    try {
-      data = jsonDecode(raw) as Map<String, dynamic>;
-    } on Object {
-      // Unreadable: not the file this device synced. Replacing it loses
-      // nothing readable, so it is left to the existing repair paths.
-      return true;
+    final notices = <String, SyncPublication>{};
+    for (final file in files) {
+      if (file.isFolder || !file.name.endsWith('.json')) continue;
+      final path = '${SyncPublication.folder}/${file.name}';
+      try {
+        final notice = SyncPublication.tryParse(
+          jsonDecode(await _adapter.download(path)),
+        );
+        // A notice this build cannot read is ignored (documented limit).
+        if (notice != null) notices[path] = notice;
+      } on CloudFileNotFoundException {
+        continue;
+      } on FormatException {
+        continue;
+      } catch (e) {
+        if (strict) rethrow;
+        debugPrint('[sync] publication notice $path unreadable: $e');
+      }
     }
-    final actual = SyncPayloadDigests.of(data);
-    if (actual == known) return true;
-    final mine = await _readLocalEntity(local.type, local.id);
-    return mine != null && SyncPayloadDigests.of(mine) == actual;
+    return SyncPublicationView.reconcile(listed, notices, (path) async {
+      final String raw;
+      try {
+        raw = await _adapter.download(path);
+      } on CloudFileNotFoundException {
+        return null;
+      } catch (e) {
+        if (strict) rethrow;
+        // Unknown: matches no fingerprint and counts as present, so the
+        // listed entry stands.
+        return '';
+      }
+      try {
+        final decoded = jsonDecode(raw);
+        if (decoded is Map<String, dynamic>) {
+          return SyncPublication.fingerprint(decoded);
+        }
+      } on FormatException {
+        // Present but unreadable: not any announced version.
+      }
+      return '';
+    });
+  }
+
+  /// Entries this device's own stopped push placed in the cloud are
+  /// versions it holds: they become its base, so its retry publishes them
+  /// (or its later edits upload over them) instead of asking about itself.
+  ///
+  /// "Own" needs both this device's ID and the notice time it recorded when
+  /// writing the notice: an ID alone could be shared by a copied app data
+  /// folder, and the other copy's push must never become this device's base.
+  Future<SyncManifest> _withOwnPublishedBases(
+    SyncManifest previous,
+    SyncPublicationView? publications,
+  ) async {
+    final cloud = publications?.manifest;
+    if (cloud == null || previous.deviceId.isEmpty) return previous;
+    final recorded = (await SharedPreferences.getInstance()).getInt(
+      _ownPublicationKey,
+    );
+    if (recorded == null) return previous;
+    final ownNotices = {
+      for (final n in publications!.notices.values)
+        if (n.deviceId == previous.deviceId && n.createdAt == recorded)
+          n.deviceId,
+    };
+    final own = [
+      for (final p in publications.promotedBy.entries)
+        if (ownNotices.contains(p.value)) p.key,
+    ];
+    if (own.isEmpty) return previous;
+    return previous.copyWith(
+      entries: {
+        ...previous.entries,
+        for (final key in own)
+          if (cloud.entries[key] != null) key: cloud.entries[key]!,
+      },
+    );
+  }
+
+  /// After this push's manifest is published: removes the notice it wrote
+  /// ([written]) and this device's earlier one (matched by device ID and the
+  /// recorded time, [earlierOwnNotice]), and any other notice older than
+  /// [SyncPublication.abandonAfter].
+  /// The published manifest lists every verified change they announced, so
+  /// they protect nothing more. Younger ones may belong to a push still
+  /// uploading. Failures are left for the next push.
+  Future<void> _removeSettledPublications(
+    SyncPublicationView publications, {
+    required String? written,
+    required String ownDeviceId,
+    required int? earlierOwnNotice,
+  }) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final paths = <String>{
+      ?written,
+      for (final n in publications.notices.entries)
+        if ((n.value.deviceId == ownDeviceId &&
+                n.value.createdAt == earlierOwnNotice) ||
+            now - n.value.createdAt >
+                SyncPublication.abandonAfter.inMilliseconds)
+          n.key,
+    };
+    for (final path in paths) {
+      try {
+        await _adapter.deleteFile(path);
+      } catch (e) {
+        debugPrint('[sync] publication notice $path not removed: $e');
+      }
+    }
+    // Published: nothing of this device's is unlisted any more.
+    await (await SharedPreferences.getInstance()).remove(_ownPublicationKey);
   }
 
   /// Whether a local entry with no usable base holds data a pull must not
@@ -2315,4 +2434,16 @@ class SyncEngine {
     await prefs.remove(SyncSerialization.studioRegexScriptsKey);
     await AppSettingsPreferences.removeAll(prefs);
   }
+}
+
+/// A push that would change cloud data stopped because the notices of
+/// interrupted pushes could not be listed (see [SyncPublication]). Nothing
+/// in the cloud was changed; the next sync tries again.
+class SyncPublicationUnknownException implements Exception {
+  const SyncPublicationUnknownException();
+
+  @override
+  String toString() =>
+      'The cloud folder could not be listed, so nothing was uploaded. '
+      'Try again in a moment.';
 }

@@ -8,7 +8,7 @@ independent review before publication.
 | Worktree | `C:\Users\rathore\.codex\worktrees\k9b-stale-push\Glaze-R` |
 | Branch | `codex/k9b-stale-push-guard` (local only, not pushed, no PR) |
 | Base | `origin/main` = `1b79d6be3cb23c068ea37fe18a2446440e2f5d2d` (fetched and verified before editing; main had not moved) |
-| Commits | `b9a5c8cf` (PR-1) and a second commit with the review corrections (§ 10); exact SHA in the review note (`git log --oneline -3`) |
+| Commits | `b9a5c8cf` (PR-1), `a423bc07` (review round 1, § 10), and a third commit with review round 2 (§ 11); exact SHA in the review note (`git log --oneline -4`) |
 | Source | investigation `codex/k9b-stale-sync` @ `f582234a` (read, ported selectively, not merged); merged PR #47 handoff `docs/plans/k9/K9B-P1-1-HANDOFF.md` |
 
 Not in this change: PR-2 (durable deletion tombstones), PR-3 (item-level
@@ -269,8 +269,9 @@ change under `assets/chat_webview`), real devices, real cloud accounts, CI.
   decisions, `SyncPushResult`.
 - `lib/features/cloud_sync/services/folder_sync_scope.dart` (new): generic
   folders scope hash and memo; empty-scope hash (§ 10).
-- `lib/features/cloud_sync/services/sync_payload_digests.dart` (new, § 10):
-  local-only fingerprints of synced cloud files.
+- `lib/features/cloud_sync/services/sync_publication.dart` (new, § 11):
+  write-ahead notices of pushes and the reconciled view of the cloud. It
+  replaces `sync_payload_digests.dart` from § 10, which was removed.
 - `lib/features/cloud_sync/services/sync_engine.dart`: push loop and
   manifests, pull loops, `_finalizePull` kept bases, `resolveConflict`
   touches only its entry, folder scope helpers.
@@ -302,8 +303,8 @@ PR-3, item-level merge (base snapshot per collection):
 
 ## 9 · Restart for Codex review
 
-1. `git -C C:\Users\rathore\.codex\worktrees\k9b-stale-push\Glaze-R log --oneline -3`
-   (two commits on `1b79d6be`: PR-1, then the review corrections).
+1. `git -C C:\Users\rathore\.codex\worktrees\k9b-stale-push\Glaze-R log --oneline -4`
+   (three commits on `1b79d6be`: PR-1, review round 1, review round 2).
 2. Generated files exist in the worktree; if regenerating:
    `dart run build_runner build --delete-conflicting-outputs`, then
    `dart run easy_localization:generate -S assets/translations -s en.json -f keys -o locale_keys.g.dart`.
@@ -312,12 +313,13 @@ PR-3, item-level merge (base snapshot per collection):
    `pushEntities` and the two pull loops, `_finalizePull`,
    `resolveConflict`, then `folder_sync_scope.dart` and the scope helpers at
    the end of the engine.
-4. Run `test/k9/stale_sync_pr1_test.dart` (groups 10–12 are the review
-   blockers), then the focused list in § 10.
+4. Run `test/k9/stale_sync_pr1_test.dart` (groups 10–13 are the review
+   blockers), then the focused list in § 11.
 5. Points worth a second opinion: the upgrade guard (§ 2), the folder scope
    memo instead of a manifest field, deletion kept when the cloud copy was
-   edited, `lastSync` rule; from § 10: what counts as "holds data", the
-   fingerprint check's "own copy" exception, and its download cost.
+   edited, `lastSync` rule; from § 10: what counts as "holds data"; from
+   § 11: the notice design, the one-hour cleanup rule, refusing changes when
+   notices cannot be listed, and the "own stopped push" base rule.
 6. Publishing (push, PR) needs the user's OK.
 
 ## 10 · Review corrections (Codex review of `b9a5c8cf`)
@@ -381,6 +383,11 @@ Deleting a version this device synced still deletes it (new control test).
 Durable tombstones remain PR-2.
 
 ### Blocker 3 · Interrupted manifest publication
+
+> **Superseded by § 11.** The per-device fingerprint memo described here
+> protected only devices that happened to hold a record, so it was replaced
+> by write-ahead notices. The root cause and the round-1 tests (group 12)
+> still apply and still pass.
 
 **Root cause.** A push uploads the entry files first and the manifest last.
 If the manifest upload fails, the cloud file holds A's new content (LA), but
@@ -494,3 +501,161 @@ API-key cases and the conflict-resolution groups.
 
 **Not run:** the migration suite (no schema change), the WebView suite,
 real devices, real cloud accounts, CI.
+
+## 11 · Review round 2 (Codex review of `a423bc07`)
+
+Codex's verdict was "fix before merging". All five round-1 reproductions
+passed, and 451 tests passed independently. Five new probes failed
+(`review_round2_test.dart`, `round2.log` in Codex's temp checkout). **All 5
+failed on `a423bc07`.** They were copied into this worktree, run, ported, and
+removed.
+
+### Root cause (shared by all five)
+
+A push that stops after its file uploads, but before its manifest upload,
+leaves files the manifest does not describe. The round-1 guard checked a file
+only when the device held a fingerprint of the base, and only on the plain
+"upload over unchanged" path. Every other path trusted the listed manifest:
+
+| Path | What went wrong |
+| --- | --- |
+| Deletion of a synced entry | removed A's unpublished edit of X |
+| Local removal (`dropAbsent`) | unlisted A's unpublished X |
+| "Equal" reached without any transfer | no fingerprint, so the push overwrote LA |
+| Turning on API keys | the forced re-upload (equal path) overwrote PA |
+| Same-ID new entity | no manifest entry, so the push overwrote A's new file |
+
+A device-local record cannot fix this: a device that has none (fresh,
+upgraded, equal-without-transfer) has no evidence either way. Treating
+"unknown" as "unsafe" would block every upgraded device forever.
+
+### Decision: write-ahead notices
+
+All of this is in `sync_publication.dart` and the engine.
+
+**What a push does now:**
+
+1. Reads the manifest, then lists `pending/` and reads every notice. A notice
+   is a small JSON file per push:
+   `pending/<deviceId>-<createdAt>.json`.
+2. Rebuilds the cloud view (`SyncPublicationView.reconcile`, oldest notice
+   first):
+   - An announced upload whose file's fingerprint matches **replaces the
+     listed entry**.
+   - An announced deletion whose file is gone **unlists it**.
+   - Anything else leaves the listed entry: the change never happened, or was
+     overwritten since.
+3. Runs every existing decision on that view: three-way upload, delete,
+   `dropAbsent`, the forced API-key upload, missing-file repair and held
+   keys. Because all of them read the same view, none needs its own check.
+4. Before touching any file, uploads its own notice. The notice lists every
+   upload and deletion it will make, with the fingerprint of each uploaded
+   payload (SHA-256 of the JSON, 32 hex characters).
+5. Uploads the files. If an entry's content changed after it was announced,
+   it is not uploaded. Its cloud entry and base stay as they were, and the
+   next push sends it.
+6. Uploads the manifest. That manifest starts from the view, so it also
+   publishes other devices' verified changes.
+7. Deletes its own notice and its earlier one, if any. Other devices' notices
+   are deleted only when older than an hour.
+
+**Pulls** read the same view, so they apply what the files really hold.
+
+**Not announced:** merge-only aggregates, reconciliation state and theme
+folders. Every reader folds those in from the file itself, so nothing is
+lost.
+
+### Why this design
+
+- **Every destructive change** (upload, forced upload, deletion, unlisting)
+  reads one view built from facts in the cloud. Nothing depends on what a
+  device remembers.
+- **Recovery needs no particular device.** Any new-build device that pushes
+  publishes the stopped push. The stopped device's own retry also publishes
+  it.
+- **No deadlock.** A notice only adds facts. A notice nobody can verify
+  leaves the listed entry, which is the old behaviour. Old notices are
+  removed after a successful push.
+- **Cloud format.** The `pending/` folder is new and additive. The manifest
+  and entry files are unchanged, and older builds ignore the folder.
+
+### Edge cases and choices
+
+| Case | Behaviour |
+| --- | --- |
+| The `pending/` listing fails (provider error) | A push that would change nothing completes as before (the existing "listFolder throws" test). A push that would change something throws `SyncPublicationUnknownException` before touching anything, and the next sync retries. A pull carries on with the listed manifest (a pull never changes cloud data) |
+| A notice or announced file cannot be downloaded (not "not found") | Push: stops. Pull: that notice or file is skipped |
+| A damaged notice, or one from a newer format | Ignored (no protection from it; documented) |
+| The stopped device itself | Its verified changes become its bases, so its retry or later edits publish without asking about itself. "Own" needs the device ID **and** the notice time it recorded locally before uploading the notice. A copied app data folder shares the ID but cannot hijack the other copy's push (tested) |
+| A copied device ID | One file per push (ID + time), so copies never overwrite or delete each other's notices (tested) |
+| Empty cloud | The first push writes a notice, then files, then the manifest, then removes the notice |
+| API keys | A notice holds a truncated SHA-256 of the payload, never key text |
+| Cleanup age | One hour. A younger notice may belong to a push still uploading. Removing one early would be safe for the cloud data (the published manifest lists every verified change), but it could hide a push still in flight. Notices that are never cleaned cost reads only, never correctness |
+
+**Cost per sync:**
+
+- **Push:**
+  - one folder listing;
+  - when it changes something, one notice upload, one notice delete, and one
+    extra local read per announced entry (for the fingerprint).
+- **Pull:** one folder listing.
+- **Only while notices exist:** one download per notice, plus one per
+  announced file.
+
+There are no per-entry downloads in normal operation, unlike round 1, and no
+per-device records in prefs (the round-1 memo was removed).
+
+### Unavoidable limits
+
+- **Older builds** neither write nor read notices. An older build's stopped
+  push is still undetectable, and an older build can still overwrite. The
+  release note is unchanged: update every device.
+- **Concurrency.** Two pushes at the same moment still race on the manifest
+  (no conditional upload on these providers). Notices make the files
+  recoverable, but a later manifest can still unlist a younger concurrent
+  change until the next push republishes it from the notice.
+- **Binary assets.** Avatars, galleries, preset images and plugin zips go up
+  with their entry but are not fingerprinted.
+- **Interrupted deletion.** An announced deletion whose file is gone is
+  applied like a published deletion. A device holding an unchanged copy may
+  still re-upload it (durable tombstones are PR-2).
+
+### Tests
+
+The five probes are now permanent, extended, and all pass.
+
+| File | Added |
+| --- | --- |
+| `test/k9/stale_sync_pr1_test.dart` group 13 (12 tests) | deletion; local removal; equal without transfer; API keys turned on; same-ID new character (asked about); another device publishes the stopped push, and a manifest-only reader then sees it; the stopped device retries with later edits; copied device ID neither hijacks nor removes the other's notice; notice lifecycle (kept by a failed push, kept while young, removed when old, none after normal pushes); unlistable notices change nothing, then the next push goes ahead; content changed after the announcement is held and sent next time; empty-cloud initialisation leaves no notice |
+| `test/cloud_sync/sync_publication_test.dart` (new, 7) | reconcile rules (match, mismatch, deletion only when gone, entry absent or no manifest, the matching notice wins); round-trip and rejection of damaged or newer notices; fingerprint round-trip |
+| `test/k9/stale_sync_harness.dart` | listing failures and an after-upload hook |
+| removed | `sync_payload_digests.dart` and its test (superseded) |
+
+All round-1 groups (10–12) and every PR #47 test pass unchanged.
+
+Mutation checks were run on `stale_sync_pr1_test`, `test/cloud_sync` and
+`sync_lifecycle_test`. Unmodified: 277 passed. Each fix was disabled in turn,
+and the files were restored and checked with `cmp`.
+
+| Disabled | Failures |
+| --- | --- |
+| notices ignored | 16 |
+| announced-content check | 1 |
+| refusal when notices cannot be listed | 1 |
+| own stopped push as base | 1 |
+| "own" by device ID alone | 1 |
+| one notice file per device instead of per push | 1 |
+| own notice not removed | 4 |
+
+**Commands** (on the corrected tree):
+
+| Command | Result |
+| --- | --- |
+| `flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings` | exit 0, the same 16 baseline findings, none in changed files |
+| focused list (as in § 10) | 444 passed, 3 skipped, 0 failed |
+| `flutter test --no-pub --exclude-tags db-migration` | 5,446 passed, 97 skipped, 0 failed (3 m 39 s) |
+| `git diff --check` | clean |
+
+**Not run:** the migration suite, the WebView suite, real devices, real
+cloud providers (listing and "not found" behaviour of Google Drive and
+Dropbox is assumed from the adapters' existing use), CI.

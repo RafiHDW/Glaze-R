@@ -35,6 +35,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 class SharedFakeCloud implements CloudAdapter {
   final Map<String, String> files = {};
   final Set<String> uploadFailures = {};
+  final Set<String> listFailures = {};
+
+  /// Called after each successful upload, with its path.
+  void Function(String path)? afterUpload;
 
   @override
   Future<bool> isConnected() async => true;
@@ -44,6 +48,7 @@ class SharedFakeCloud implements CloudAdapter {
   Future<void> upload(String path, String data) async {
     if (uploadFailures.contains(path)) throw Exception('upload failed: $path');
     files[path] = data;
+    afterUpload?.call(path);
   }
 
   @override
@@ -71,7 +76,12 @@ class SharedFakeCloud implements CloudAdapter {
   Future<void> deleteFolder(String path) async =>
       files.removeWhere((k, _) => k.startsWith(path));
   @override
-  Future<List<CloudFileInfo>> listFolder(String path) async => files.keys
+  Future<List<CloudFileInfo>> listFolder(String path) async {
+    if (listFailures.contains(path)) throw Exception('listing failed: $path');
+    return _list(path);
+  }
+
+  List<CloudFileInfo> _list(String path) => files.keys
       .where((k) => k.startsWith(path))
       .map(
         (k) => CloudFileInfo(path: k, name: k.split('/').last, isFolder: false),
