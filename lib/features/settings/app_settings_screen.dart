@@ -51,9 +51,9 @@ class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen> {
 
   void _openSearch() {
     setState(() => _searchExpanded = true);
-    WidgetsBinding.instance.addPostFrameCallback(
-      (_) => _searchFocus.requestFocus(),
-    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _searchFocus.requestFocus();
+    });
   }
 
   void _closeSearch() {
@@ -134,7 +134,7 @@ class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen> {
       useShellHeader: true,
       headerBranchIndex: 3,
       extendBodyBehindHeader: true,
-      onBack: () => context.go('/settings'),
+      onBack: _searchExpanded ? _closeSearch : () => context.go('/settings'),
       showBackground: false,
       actions: [
         SizedBox(
@@ -146,6 +146,7 @@ class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen> {
               size: 22,
             ),
             color: context.cs.primary,
+            tooltip: (_searchExpanded ? 'btn_close' : 'menu_search_hint').tr(),
             onPressed: _searchExpanded ? _closeSearch : _openSearch,
           ),
         ),
@@ -171,6 +172,7 @@ class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen> {
           // when it mounts (see SettingsHighlight), and a lazy list never
           // mounts the ones below the fold. Nine groups is cheap to build.
           return SettingsSections(
+            phoneIndex: true,
             padding: padding,
             sections: appSettingsGroups(
               settings: settings,

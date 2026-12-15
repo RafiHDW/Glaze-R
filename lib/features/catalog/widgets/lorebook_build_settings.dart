@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/glaze_bottom_sheet.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../shared/widgets/fullscreen_editor.dart';
@@ -90,8 +91,7 @@ class LorebookBuildSplitGroup extends ConsumerWidget {
                 .toDouble(),
             min: kMinLorebookBuildChunkTokens.toDouble(),
             max: _maxTokens.toDouble(),
-            divisions:
-                (_maxTokens - kMinLorebookBuildChunkTokens) ~/ 1000,
+            divisions: (_maxTokens - kMinLorebookBuildChunkTokens) ~/ 1000,
             editableValue: true,
             decimalPlaces: 0,
             onChanged: (v) => save(v.round()),
@@ -172,8 +172,8 @@ class _LorebookBuildPromptsGroupState
     final notifier = _notifier;
     final settings = _latest;
     if (notifier == null || settings == null) return;
-    final main = _promptController.text.trim();
-    final js = _promptJsController.text.trim();
+    final main = _promptController.text;
+    final js = _promptJsController.text;
     notifier.save(
       settings.copyWith(
         lorebookBuildPrompt: main == kLorebookSystemPrompt ? '' : main,
@@ -199,7 +199,27 @@ class _LorebookBuildPromptsGroupState
     );
   }
 
-  void _resetPrompts() {
+  Future<void> _resetPrompts() async {
+    final reset = await GlazeBottomSheet.show<bool>(
+      context,
+      title: 'catalog_extraction_prompt_reset'.tr(),
+      bigInfo: BottomSheetBigInfo(
+        icon: Icons.restart_alt_rounded,
+        description: 'catalog_extraction_prompt_reset_sub'.tr(),
+      ),
+      items: [
+        BottomSheetItem(
+          label: 'action_cancel'.tr(),
+          onTap: () => Navigator.of(context, rootNavigator: true).pop(false),
+        ),
+        BottomSheetItem(
+          label: 'catalog_extraction_prompt_reset'.tr(),
+          isDestructive: true,
+          onTap: () => Navigator.of(context, rootNavigator: true).pop(true),
+        ),
+      ],
+    );
+    if (!mounted || reset != true) return;
     _promptController.text = kLorebookSystemPrompt;
     _promptJsController.text = kLorebookSystemPromptJs;
     setState(() {});

@@ -1,6 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shared/shell/nav_height_provider.dart';
@@ -50,7 +51,7 @@ class ThemePresetScreen extends ConsumerWidget {
       useShellHeader: true,
       headerBranchIndex: 3,
       extendBodyBehindHeader: true,
-      onBack: () => Navigator.of(context).maybePop(),
+      onBack: () => context.go('/settings'),
       showBackground: false,
       body: SettingsContent(
         child: ListView(
@@ -70,7 +71,7 @@ class ThemePresetScreen extends ConsumerWidget {
                 MenuItem(
                   icon: Icons.folder_open_rounded,
                   label: 'theme_tab_my'.tr(),
-                  value: activePreset.name,
+                  value: activePreset.isBuiltIn ? null : activePreset.name,
                   onTap: () => openThemeLibrary(context),
                 ),
               ],

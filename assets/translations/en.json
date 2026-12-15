@@ -1,4 +1,8 @@
 {
+  "logs_filter_note": "{0} matches · Copy and share include the full file",
+  "logs_problems": "Warnings and errors only",
+  "logs_find": "Find in log",
+  "setup_optional": "Set up later",
   "theme_export_path": "Theme exported to {0}",
   "about_danvitv_until": "until 0.8.0",
   "about_role_pusyagirrrl": "Help with regexes, plugins and CSS rendering",

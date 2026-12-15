@@ -1,4 +1,8 @@
 {
+  "logs_filter_note": "Совпадений: {0} · Копирование и отправка включают весь файл",
+  "logs_problems": "Только предупреждения и ошибки",
+  "logs_find": "Поиск по журналу",
+  "setup_optional": "Настроить позже",
   "theme_export_path": "Тема сохранена в {0}",
   "about_danvitv_until": "до 0.8.0",
   "about_role_pusyagirrrl": "Помощь с регексами, плагинами и рендером CSS",

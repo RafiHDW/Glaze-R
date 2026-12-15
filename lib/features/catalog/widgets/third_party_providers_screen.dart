@@ -9,6 +9,7 @@ import '../../../shared/widgets/menu_group.dart';
 import '../../../core/platform/haptics.dart';
 import '../../../shared/theme/app_colors.dart';
 import '../../settings/app_settings_provider.dart';
+import '../../settings/widgets/settings_content.dart';
 import '../chub_account_provider.dart';
 import '../datacat_account_provider.dart';
 import '../janitor_account_provider.dart';
@@ -60,63 +61,86 @@ class ThirdPartyProvidersScreen extends ConsumerWidget {
 
     return GlazeScaffold(
       title: 'third_party_providers_title'.tr(),
-      showBackground: true,
+      showBackground: false,
       extendBodyBehindHeader: true,
       // Pushed as a raw MaterialPageRoute, so pop this route directly. Using
       // maybePop() here would be blocked by GlazeScaffold's PopScope
       // (canPop == false on non-iOS) and recurse back into onBack → crash.
       onBack: () => Navigator.of(context).pop(),
-      body: ListView(
+      body: SettingsSections(
+        phoneIndex: true,
         padding: EdgeInsets.fromLTRB(0, topPad + 8, 0, bottomPad),
-        children: [
-          // Master switch: turning the catalog off hides the Discover tab
-          // entirely, leaving only "My Characters".
-          MenuGroup(
-            header: 'third_party_catalog_title'.tr(),
-            headerIcon: Icons.public_rounded,
-            description: 'third_party_catalog_desc'.tr(),
-            headerTrailing: _GroupSwitch(
-              value: catalogEnabled,
-              onChanged: (v) =>
-                  ref.read(catalogMasterEnabledProvider.notifier).setEnabled(v),
-            ),
-            items: [
-              MenuItem(
-                icon: Icons.school_outlined,
-                label: 'catalog_onboarding_replay'.tr(),
-                subtitle: 'catalog_onboarding_replay_hint'.tr(),
-                onTap: () => replayCatalogOnboarding(context),
-              ),
-              // One switch for every source: a display choice only, it covers
-              // the main image and the images in the bio of an adult row and
-              // never removes a character from the results.
-              MenuSwitchItem(
-                label: 'catalog_blur_nsfw'.tr(),
-                description: 'catalog_blur_nsfw_desc'.tr(),
-                value: blurNsfw,
-                onChanged: (v) =>
-                    ref.read(blurNsfwImagesProvider.notifier).setBlurring(v),
-              ),
-            ],
+        sections: [
+          (
+            label: 'third_party_catalog_title'.tr(),
+            icon: Icons.public_rounded,
+            child:
+                // Master switch: turning the catalog off hides the Discover tab
+                // entirely, leaving only "My Characters".
+                MenuGroup(
+                  header: 'third_party_catalog_title'.tr(),
+                  headerIcon: Icons.public_rounded,
+                  description: 'third_party_catalog_desc'.tr(),
+                  headerTrailing: _GroupSwitch(
+                    value: catalogEnabled,
+                    onChanged: (v) => ref
+                        .read(catalogMasterEnabledProvider.notifier)
+                        .setEnabled(v),
+                  ),
+                  items: [
+                    MenuItem(
+                      icon: Icons.school_outlined,
+                      label: 'catalog_onboarding_replay'.tr(),
+                      subtitle: 'catalog_onboarding_replay_hint'.tr(),
+                      onTap: () => replayCatalogOnboarding(context),
+                    ),
+                    // One switch for every source: a display choice only, it covers
+                    // the main image and the images in the bio of an adult row and
+                    // never removes a character from the results.
+                    MenuSwitchItem(
+                      label: 'catalog_blur_nsfw'.tr(),
+                      description: 'catalog_blur_nsfw_desc'.tr(),
+                      value: blurNsfw,
+                      onChanged: (v) => ref
+                          .read(blurNsfwImagesProvider.notifier)
+                          .setBlurring(v),
+                    ),
+                  ],
+                ),
           ),
-          for (final p in ThirdPartyProvider.values) ...[
-            _providerGroup(context, ref, p, enabled: !disabled.contains(p)),
-            // Lorebook builds are part of the local JanitorAI flow (closed and
-            // scripted lorebooks), so their connection and prompts follow its
-            // group — the same settings the capture sheet's gear opens. DataCat
-            // rebuilds nothing, so there they would be settings for nothing.
-            if (p == ThirdPartyProvider.janitor &&
-                !disabled.contains(p) &&
-                janitorSource == ExtractionSource.local)
-              MenuCollapsibleSection(
-                label: 'lorebook_build_settings_section'.tr(),
-                helpTerm: 'lorebook-build-prompt',
-                children: const [
-                  LorebookBuildLlmGroup(),
-                  LorebookBuildPromptsGroup(),
+          for (final p in ThirdPartyProvider.values)
+            (
+              label: _label(p),
+              icon: p == ThirdPartyProvider.saucepan
+                  ? Icons.link_rounded
+                  : Icons.language_rounded,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _providerGroup(
+                    context,
+                    ref,
+                    p,
+                    enabled: !disabled.contains(p),
+                  ),
+                  // Lorebook builds are part of the local JanitorAI flow (closed and
+                  // scripted lorebooks), so their connection and prompts follow its
+                  // group — the same settings the capture sheet's gear opens. DataCat
+                  // rebuilds nothing, so there they would be settings for nothing.
+                  if (p == ThirdPartyProvider.janitor &&
+                      !disabled.contains(p) &&
+                      janitorSource == ExtractionSource.local)
+                    MenuCollapsibleSection(
+                      label: 'lorebook_build_settings_section'.tr(),
+                      helpTerm: 'lorebook-build-prompt',
+                      children: const [
+                        LorebookBuildLlmGroup(),
+                        LorebookBuildPromptsGroup(),
+                      ],
+                    ),
                 ],
               ),
-          ],
+            ),
         ],
       ),
     );

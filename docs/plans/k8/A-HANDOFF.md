@@ -13,3 +13,7 @@ Next A action is theme organization (#903). Inspect folder sync and unknown-doma
 ## A checkpoint after ace90052
 
 Resumed k8-a on codex/k8-foundation. B 45ec4189 and C c747bbe8 report complete, clean. Origin main still fd735b52, PRs 1–45 merged. Adapted #903 to a saved library from Appearance and More search, without Studio or the upstream empty catalog. Import does not activate the theme. The folder adapter preserves raw domains. Added #915 credits and upstream portrait. Six foundation tests passed with previews at all three sizes including opening and searching My Themes. PNGs local only. Next finish settings, onboarding and utilities, review both branches and integrate locally. Device and integrated gates pending.
+
+## A checkpoint after b32c9a5f
+
+Phone settings index, provider sections, prompt reset confirmation and exact whitespace, onboarding review, log filters and glossary ranking in place. First focused run 169 passed, 5 skipped, 2 failures (duplicate Material You summary, Logs row no longer last). Fixed both and reran affected files, 38 passed and 3 skipped. Reviewed local B and C diffs by domain and checked both merge bases 0da759a7. C replaces delete-all drafts with select all and confirmed batch delete. Follow up on whitespace draft detection, window close, startup ordering (actual owner app.dart), #913 settlement and localization. Origin refreshed once at fd735b52. Next create codex/k8-integration locally from this checkout and merge B 45ec4189 and C c747bbe8. No publication.

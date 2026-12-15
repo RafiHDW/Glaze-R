@@ -16,6 +16,8 @@ import '../../../shared/widgets/glaze_tab_bar.dart';
 import '../../../shared/widgets/nav_tab_button.dart';
 import '../../catalog/third_party_providers_provider.dart';
 import '../../settings/api_list_provider.dart';
+import '../onboarding_models.dart';
+import '../../../shared/widgets/menu_group.dart';
 import '../../settings/widgets/theme_color_picker.dart';
 
 const Color _kConnectedBadgeGreen = Color(0xFF2E9E5B);
@@ -394,6 +396,47 @@ class OnboardingCharacterStep extends ConsumerWidget {
   }
 }
 
+/// Revisit skipped setup without losing the connection or the imported library.
+class OnboardingReview extends ConsumerWidget {
+  const OnboardingReview({super.key, required this.onRevisit});
+  final ValueChanged<OnboardingSlideType> onRevisit;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final connected = ref.watch(activeApiConfigProvider) != null;
+    final count = ref.watch(
+      charactersProvider.select((v) => v.value?.length ?? 0),
+    );
+    return QuietMenuGroups(
+      child: MenuGroup(
+        items: [
+          MenuItem(
+            icon: Icons.palette_outlined,
+            label: 'section_appearance'.tr(),
+            value: ref.watch(themeProvider.select((t) => t.activePreset.name)),
+            onTap: () => onRevisit(OnboardingSlideType.look),
+          ),
+          MenuItem(
+            icon: connected ? Icons.check_circle_outline : Icons.link_outlined,
+            label: 'onboarding_api_title'.tr(),
+            value:
+                (connected
+                        ? 'onboarding_api_connected_title'
+                        : 'setup_optional')
+                    .tr(),
+            onTap: () => onRevisit(OnboardingSlideType.api),
+          ),
+          MenuItem(
+            icon: count > 0 ? Icons.check_circle_outline : Icons.person_add_alt,
+            label: 'onboarding_character_title'.tr(),
+            value: count > 0 ? '$count' : 'setup_optional'.tr(),
+            onTap: () => onRevisit(OnboardingSlideType.character),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Compact shell summary on the final step.
 class OnboardingDoneStep extends ConsumerWidget {
   const OnboardingDoneStep({super.key});
@@ -513,9 +556,7 @@ class OnboardingActionCard extends StatelessWidget {
             const SizedBox(width: 8),
             Icon(
               Icons.chevron_right_rounded,
-              color: highlighted && !compact
-                  ? cs.primary
-                  : cs.onSurfaceVariant,
+              color: highlighted && !compact ? cs.primary : cs.onSurfaceVariant,
             ),
           ],
         ),

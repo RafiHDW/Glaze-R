@@ -44,6 +44,8 @@ class _LogViewerScreenState extends ConsumerState<LogViewerScreen> {
   static const _maxLines = 5000;
 
   List<(String, String?)>? _lines;
+  String _query = '';
+  bool _problems = false;
 
   @override
   void initState() {
@@ -71,7 +73,13 @@ class _LogViewerScreenState extends ConsumerState<LogViewerScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final lines = _lines;
+    final lines = _lines
+        ?.where(
+          (line) =>
+              (!_problems || line.$2 == 'E' || line.$2 == 'W') &&
+              (_query.isEmpty || line.$1.toLowerCase().contains(_query)),
+        )
+        .toList();
     final topPad = DetachedShellHost.of(context)
         ? 0.0
         : MediaQuery.of(context).padding.top + 74.0;
@@ -98,25 +106,71 @@ class _LogViewerScreenState extends ConsumerState<LogViewerScreen> {
       ],
       body: lines == null
           ? const Center(child: GlazeSpinner(size: 32))
-          : SelectionArea(
-              // Reversed, so it opens on the newest lines without measuring
-              // the whole list to jump there.
-              child: ListView.builder(
-                reverse: true,
-                padding: EdgeInsets.fromLTRB(
-                  16,
-                  topPad + 8,
-                  16,
-                  // A desktop window has no nav bar to clear.
-                  DetachedShellHost.of(context)
-                      ? 16
-                      : ref.watch(navHeightProvider) + 20,
-                ),
-                itemCount: lines.length,
-                itemBuilder: (context, i) {
-                  final (text, level) = lines[lines.length - 1 - i];
-                  return _LogLine(text: text, level: level);
-                },
+          : Padding(
+              padding: EdgeInsets.only(top: topPad + 8),
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            decoration: InputDecoration(
+                              hintText: 'logs_find'.tr(),
+                              prefixIcon: const Icon(Icons.search_rounded),
+                            ),
+                            onChanged: (v) =>
+                                setState(() => _query = v.trim().toLowerCase()),
+                          ),
+                        ),
+                        IconButton(
+                          isSelected: _problems,
+                          tooltip: 'logs_problems'.tr(),
+                          icon: const Icon(Icons.warning_amber_rounded),
+                          selectedIcon: Icon(
+                            Icons.warning_rounded,
+                            color: context.cs.primary,
+                          ),
+                          onPressed: () =>
+                              setState(() => _problems = !_problems),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (_problems || _query.isNotEmpty)
+                    Text(
+                      'logs_filter_note'.tr(args: ['${lines.length}']),
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  Expanded(
+                    child: lines.isEmpty
+                        ? Center(child: Text('search_no_results'.tr()))
+                        : SelectionArea(
+                            // Reversed, so it opens on the newest lines without measuring
+                            // the whole list to jump there.
+                            child: ListView.builder(
+                              reverse: true,
+                              padding: EdgeInsets.fromLTRB(
+                                16,
+                                8,
+                                16,
+                                // A desktop window has no nav bar to clear.
+                                DetachedShellHost.of(context)
+                                    ? 16
+                                    : ref.watch(navHeightProvider) + 20,
+                              ),
+                              itemCount: lines.length,
+                              itemBuilder: (context, i) {
+                                final (text, level) =
+                                    lines[lines.length - 1 - i];
+                                return _LogLine(text: text, level: level);
+                              },
+                            ),
+                          ),
+                  ),
+                ],
               ),
             ),
     );

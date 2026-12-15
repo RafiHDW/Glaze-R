@@ -308,9 +308,7 @@ class _GlossarySheetState extends ConsumerState<GlossarySheet> {
       style: TextStyle(color: context.cs.onSurface, fontSize: 14),
       decoration: InputDecoration(
         hintText: _safeTr('search', fallback: 'Search...'),
-        hintStyle: TextStyle(
-          color: context.cs.onSurfaceVariant.withValues(alpha: 0.5),
-        ),
+        hintStyle: TextStyle(color: context.cs.onSurfaceVariant),
         prefixIcon: Icon(
           Icons.search,
           size: 18,
@@ -332,7 +330,7 @@ class _GlossarySheetState extends ConsumerState<GlossarySheet> {
         isDense: true,
         contentPadding: const EdgeInsets.symmetric(vertical: 10),
         filled: true,
-        fillColor: Colors.white.withValues(alpha: 0.05),
+        fillColor: context.cs.surfaceContainerLow,
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
       ),
     );
@@ -394,16 +392,27 @@ class _GlossarySheetState extends ConsumerState<GlossarySheet> {
     EdgeInsets mediaPad,
   ) {
     final q = _query.trim().toLowerCase();
-    final results = <(GlossaryTerm, String)>[];
+    // Name and alias hits precede mentions buried inside an article.
+    final names = <(GlossaryTerm, String)>[];
+    final mentions = <(GlossaryTerm, String)>[];
+    final exact = <(GlossaryTerm, String)>[];
     for (final c in cats) {
       for (final t in c.terms) {
-        final hit =
-            t.name.toLowerCase().contains(q) ||
-            (t.alt?.toLowerCase().contains(q) ?? false) ||
-            t.desc.toLowerCase().contains(q);
-        if (hit) results.add((t, c.label));
+        final labels = [
+          t.name.toLowerCase(),
+          if (t.alt != null) t.alt!.toLowerCase(),
+        ];
+        if (labels.contains(q)) {
+          exact.add((t, c.label));
+        } else if (labels.any((s) => s.contains(q))) {
+          names.add((t, c.label));
+        } else if (c.label.toLowerCase().contains(q) ||
+            t.desc.toLowerCase().contains(q)) {
+          mentions.add((t, c.label));
+        }
       }
     }
+    final results = [...exact, ...names, ...mentions];
     if (results.isEmpty) {
       return Padding(
         padding: const EdgeInsets.fromLTRB(20, 40, 20, 40).add(mediaPad),
@@ -413,7 +422,7 @@ class _GlossarySheetState extends ConsumerState<GlossarySheet> {
             Icon(
               Icons.search_off,
               size: 32,
-              color: context.cs.onSurfaceVariant.withValues(alpha: 0.5),
+              color: context.cs.onSurfaceVariant,
             ),
             const SizedBox(height: 10),
             Text(
@@ -587,10 +596,7 @@ class _CategoryCard extends StatelessWidget {
                   ],
                 ),
               ),
-              Icon(
-                Icons.chevron_right,
-                color: context.cs.onSurfaceVariant.withValues(alpha: 0.5),
-              ),
+              Icon(Icons.chevron_right, color: context.cs.onSurfaceVariant),
             ],
           ),
         ),
@@ -645,10 +651,7 @@ class _TermTile extends StatelessWidget {
                   ],
                 ),
               ),
-              Icon(
-                Icons.chevron_right,
-                color: context.cs.onSurfaceVariant.withValues(alpha: 0.5),
-              ),
+              Icon(Icons.chevron_right, color: context.cs.onSurfaceVariant),
             ],
           ),
         ),
@@ -804,26 +807,29 @@ class _LinkChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MouseRegion(cursor: SystemMouseCursors.click, child: GestureDetector(
-      onTap: onTap,
-      child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 2),
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-        decoration: BoxDecoration(
-          color: bg,
-          border: Border.all(color: border),
-          borderRadius: BorderRadius.circular(6),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            color: color,
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-            height: 1.5,
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          margin: const EdgeInsets.symmetric(horizontal: 2),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+          decoration: BoxDecoration(
+            color: bg,
+            border: Border.all(color: border),
+            borderRadius: BorderRadius.circular(6),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              color: color,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              height: 1.5,
+            ),
           ),
         ),
-      )),
+      ),
     );
   }
 }

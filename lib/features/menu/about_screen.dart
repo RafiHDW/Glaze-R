@@ -57,8 +57,8 @@ class AboutScreen extends ConsumerWidget {
           children: [
             const _HeroCard(),
             const _UpdatesSection(),
-            _CommunitySection(lang: lang, onLink: _openLink),
             const _AuthorsSection(),
+            _CommunitySection(lang: lang, onLink: _openLink),
             _LicenseSection(onLink: _openLink),
             const _DiagnosticsSection(),
           ],
