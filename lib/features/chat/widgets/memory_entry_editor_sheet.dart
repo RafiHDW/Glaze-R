@@ -41,6 +41,7 @@ class MemoryEntryEditorSheet extends StatefulWidget {
     context: context,
     useRootNavigator: true,
     isScrollControlled: true,
+    enableDrag: false,
     backgroundColor: Colors.transparent,
     builder: (_) => MemoryEntryEditorSheet(entry: entry, title: title),
   );
@@ -71,15 +72,15 @@ class _MemoryEntryEditorSheetState extends State<MemoryEntryEditorSheet> {
       );
 
   void _save() {
-    final content = (_values['content'] as String? ?? '').trim();
-    if (content.isEmpty) {
+    final content = _values['content'] as String? ?? '';
+    if (content.trim().isEmpty) {
       // Was a silent `return` — the button simply did nothing and never said
       // why, which reads as a broken button rather than a validation failure.
       GlazeToast.show(context, 'memory_books_content_required'.tr());
       return;
     }
     final keys = List<String>.from(_values['keys'] as List? ?? const []);
-    final contentChanged = content != widget.entry.content.trim();
+    final contentChanged = content != widget.entry.content;
     final keyLookup = keys.map((key) => key.toLowerCase()).toSet();
     // Paragraph offsets are anchored to the old body, so any edit to it
     // invalidates every one of them; a key-only edit keeps the ones that

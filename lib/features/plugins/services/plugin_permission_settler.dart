@@ -1,4 +1,5 @@
 import '../models/plugin_manifest.dart';
+import '../models/installed_plugin.dart';
 import 'plugin_store.dart';
 
 /// Record fields that say what a plugin may do. They stay with the device:
@@ -9,6 +10,7 @@ const kPluginPermissionFields = {
   'networkHosts',
   'blockedHosts',
   'localNetwork',
+  kPluginReviewKey,
 };
 
 /// What this device allowed one plugin before its files were replaced.
@@ -81,6 +83,20 @@ class PluginPermissionSettler {
     final old = local.record;
     final oldRevoked = old['revoked'];
     final networkAdded = added.contains(PluginPermission.network);
+    final hosts = networkAdded
+        ? const <String>{}
+        : PluginStore.newPluginHosts(local.manifest!, manifest, old);
+    final blocked = old['blockedHosts'];
+    final review = PluginAccessReview.parse(
+      old[kPluginReviewKey],
+    ).merge(PluginAccessReview(permissions: added.toSet(), hosts: hosts));
+    final pending = PluginAccessReview(
+      permissions: review.permissions.intersection(
+        manifest.permissions.toSet(),
+      ),
+      hosts: review.hosts.intersection(manifest.hosts.toSet()),
+    );
+    if (pending.isNotEmpty) out[kPluginReviewKey] = pending.toJson();
     out
       ..['grants'] = old['grants'] ?? const <String>[]
       ..['revoked'] = {
@@ -90,7 +106,10 @@ class PluginPermissionSettler {
       ..['networkHosts'] = networkAdded ? const <String>[] : old['networkHosts']
       ..['blockedHosts'] = networkAdded
           ? const <String>[]
-          : old['blockedHosts'] ?? const <String>[]
+          : {
+              if (blocked is List) ...blocked.whereType<String>(),
+              ...hosts,
+            }.toList()
       ..['localNetwork'] = !networkAdded && old['localNetwork'] == true;
     return out;
   }

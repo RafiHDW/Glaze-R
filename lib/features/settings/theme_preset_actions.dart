@@ -46,7 +46,7 @@ mixin ThemePresetActions on ConsumerState<ThemeLibrary> {
           label: 'action_rename'.tr(),
           onTap: () {
             Navigator.of(context, rootNavigator: true).pop();
-            _renamePreset(preset);
+            unawaited(_renamePreset(preset));
           },
         ),
         BottomSheetItem(
@@ -128,29 +128,50 @@ mixin ThemePresetActions on ConsumerState<ThemeLibrary> {
     );
   }
 
-  void _renamePreset(ThemePreset preset) {
-    GlazeBottomSheet.show<void>(
-      context,
-      title: 'theme_rename_theme'.tr(),
-      input: BottomSheetInput(
-        placeholder: 'theme_name_placeholder'.tr(),
-        value: preset.name,
-        confirmLabel: 'action_rename'.tr(),
-        onConfirm: (val) async {
-          Navigator.of(context, rootNavigator: true).pop();
-          if (val.trim().isNotEmpty) {
-            final renamed = preset.copyWith(name: val.trim());
-            await ref.read(themeProvider.notifier).updatePreset(renamed);
-          }
-        },
-      ),
-    );
+  Future<void> _renamePreset(ThemePreset preset) async {
+    var draft = preset.name;
+    while (mounted) {
+      final name = await GlazeBottomSheet.show<String>(
+        context,
+        title: 'theme_rename_theme'.tr(),
+        input: BottomSheetInput(
+          placeholder: 'theme_name_placeholder'.tr(),
+          value: draft,
+          confirmLabel: 'action_rename'.tr(),
+          onConfirm: (value) {
+            if (value.trim().isNotEmpty)
+              Navigator.of(context, rootNavigator: true).pop(value);
+          },
+        ),
+      );
+      if (!mounted || name == null) return;
+      draft = name;
+      final notifier = ref.read(themeProvider.notifier);
+      final current = ref
+          .read(themeProvider)
+          .presets
+          .where((p) => p.id == preset.id)
+          .firstOrNull;
+      if (current == null) return;
+      try {
+        await notifier.updatePreset(current.copyWith(name: name.trim()));
+        await notifier.flushPersistence();
+        return;
+      } catch (error) {
+        if (!mounted) return;
+        await GlazeErrorDialog.showAndWait(
+          context,
+          error,
+          prefix: 'error_save_failed_prefix'.tr(),
+        );
+      }
+    }
   }
 
   Future<void> _clonePreset(ThemePreset preset) async {
     final clone = preset.copyWith(
       id: 'custom_${DateTime.now().millisecondsSinceEpoch}',
-      name: '${preset.name} (copy)',
+      name: 'theme_copy_name'.tr(args: [preset.name]),
     );
     await ref.read(themeProvider.notifier).importPreset(clone);
     await _fileInCurrentFolder(clone.id);

@@ -60,6 +60,7 @@ class SummarySettingsSheet extends ConsumerStatefulWidget {
       context: context,
       useRootNavigator: true,
       isScrollControlled: true,
+      enableDrag: false,
       backgroundColor: Colors.transparent,
       builder: (_) =>
           SummarySettingsSheet(charId: charId, sessionId: sessionId),

@@ -40,6 +40,7 @@ class SummaryBlockEditorSheet extends StatefulWidget {
     context: context,
     useRootNavigator: true,
     isScrollControlled: true,
+    enableDrag: false,
     backgroundColor: Colors.transparent,
     builder: (_) => SummaryBlockEditorSheet(
       title: title,
@@ -99,8 +100,8 @@ class _SummaryBlockEditorSheetState extends State<SummaryBlockEditorSheet> {
   );
 
   void _save() {
-    final content = _controller.text.trim();
-    if (content.isEmpty) {
+    final content = _controller.text;
+    if (content.trim().isEmpty) {
       GlazeToast.show(context, 'memory_books_content_required'.tr());
       return;
     }

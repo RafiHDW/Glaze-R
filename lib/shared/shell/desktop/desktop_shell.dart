@@ -169,7 +169,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
         return KeyEventResult.handled;
       }
       if (key == LogicalKeyboardKey.keyW && focusedWindow != null) {
-        windows.close(focusedWindow.id);
+        windows.requestClose(focusedWindow.id);
         return KeyEventResult.handled;
       }
     }
@@ -178,7 +178,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
       return KeyEventResult.ignored;
     }
     if (focusedWindow != null) {
-      windows.pop(focusedWindow.id);
+      windows.requestClose(focusedWindow.id, back: true);
       return KeyEventResult.handled;
     }
     if (ref.read(glossaryPopupVisibleProvider)) {

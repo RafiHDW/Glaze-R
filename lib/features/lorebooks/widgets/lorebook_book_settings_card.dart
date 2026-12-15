@@ -27,14 +27,15 @@ class LorebookBookSettingsCard extends ConsumerWidget {
     final global = ref.watch(lorebookSettingsProvider);
     final custom = settings != null;
     final scanDepth = settings?.scanDepth ?? global.scanDepth;
-    final maxEntries = settings?.maxInjectedEntries ?? global.maxInjectedEntries;
+    final maxEntries =
+        settings?.maxInjectedEntries ?? global.maxInjectedEntries;
     final recursive = settings?.recursiveScan ?? global.recursiveScan;
 
     return LorebookSettingsCardFrame(
       title: 'title_lorebook_settings'.tr(),
       hint: custom
-          ? 'section_advanced_settings'.tr()
-          : 'lorebook_global_default_hint'.tr(),
+          ? 'lorebook_book_card_custom'.tr()
+          : 'lorebook_book_card_global'.tr(),
       stats: [
         ('lorebook_stat_depth'.tr(), '$scanDepth'),
         ('lorebook_stat_max'.tr(), '$maxEntries'),

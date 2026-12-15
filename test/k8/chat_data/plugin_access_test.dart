@@ -5,6 +5,7 @@ import 'package:glaze_flutter/features/plugins/compat/tavo/tavo_manifest_convert
 import 'package:glaze_flutter/features/plugins/models/installed_plugin.dart';
 import 'package:glaze_flutter/features/plugins/providers/plugin_library_provider.dart';
 
+import 'package:glaze_flutter/features/plugins/services/plugin_permission_settler.dart';
 import 'plugin_fixture.dart';
 
 /// Upstream hydall/Glaze #913, with one rule on top: nothing newly found is
@@ -16,6 +17,36 @@ void main() {
 
   const id = 'com.example.radio';
   const host = 'api.radio.io';
+
+  test(
+    'sync preserves local denials and queues new hosts without trusting remote consent',
+    () async {
+      final installed = await fx.store.install(PluginFixture.native());
+      await fx.store.save(
+        installed.copyWith(
+          revoked: const {},
+          blockedHosts: const {'api.notes.io'},
+        ),
+      );
+      final settler = PluginPermissionSettler(fx.store);
+      final before = await settler.capture();
+      await fx.store.install(
+        PluginFixture.native(hosts: const ['api.notes.io', 'extra.notes.io']),
+      );
+      final incoming = (await fx.store.readRecords()).single;
+      incoming['networkHosts'] = null;
+      incoming['blockedHosts'] = <String>[];
+      incoming[kPluginReviewKey] = {
+        'hosts': ['foreign.io'],
+      };
+      await settler.writeSettled(Future.value([incoming]), before);
+      final result = (await fx.store.loadAll()).single;
+      expect(result.review.hosts, {'extra.notes.io'});
+      expect(result.allowsHost('extra.notes.io'), isFalse);
+      expect(result.allowsHost('api.notes.io'), isFalse);
+      expect(kPluginPermissionFields, contains(kPluginReviewKey));
+    },
+  );
 
   group('reading hosts off scripts', () {
     test('keeps absolute internet hosts only, once each', () {

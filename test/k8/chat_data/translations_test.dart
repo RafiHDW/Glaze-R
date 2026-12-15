@@ -12,6 +12,14 @@ void main() {
             as Map<String, dynamic>;
     final en = read('en'), ru = read('ru');
     expect(ru.keys.toSet(), en.keys.toSet());
+    for (final l in ['en', 'ru']) {
+      final shipped =
+          jsonDecode(File('assets/translations/$l.json').readAsStringSync())
+              as Map<String, dynamic>;
+      for (final entry in read(l).entries) {
+        expect(shipped[entry.key], entry.value, reason: '$l ${entry.key}');
+      }
+    }
     final slot = RegExp(r'\{\w*\}');
     for (final key in en.keys) {
       Set<String> slots(Object? s) => {

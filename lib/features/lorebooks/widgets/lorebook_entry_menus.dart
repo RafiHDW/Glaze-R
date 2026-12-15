@@ -43,10 +43,11 @@ void showLorebookEntryMenu(
           onTap: () => _run(context, onEdit),
         ),
       BottomSheetItem(
-        label: (entry.enabled
-                ? 'regex_disable_selected'
-                : 'regex_enable_selected')
-            .tr(),
+        label:
+            (entry.enabled
+                    ? 'lorebook_entries_disable'
+                    : 'lorebook_entries_enable')
+                .tr(),
         icon: entry.enabled
             ? Icons.toggle_off_outlined
             : Icons.toggle_on_outlined,
@@ -54,7 +55,7 @@ void showLorebookEntryMenu(
       ),
       if (actions.onMatchGlobal case final onMatchGlobal?)
         BottomSheetItem(
-          label: 'lorebook_reset_to_global'.tr(),
+          label: 'lorebook_entries_match_global'.tr(),
           icon: Icons.undo_rounded,
           onTap: () => _run(context, onMatchGlobal),
         ),
@@ -83,19 +84,19 @@ void showLorebookEntriesSelectionMenu(
     items: [
       if (anyDisabled)
         BottomSheetItem(
-          label: 'regex_enable_selected'.tr(),
+          label: 'lorebook_entries_enable'.tr(),
           icon: Icons.toggle_on_outlined,
           onTap: () => _run(context, () => actions.onSetEnabled(true)),
         ),
       if (anyEnabled)
         BottomSheetItem(
-          label: 'regex_disable_selected'.tr(),
+          label: 'lorebook_entries_disable'.tr(),
           icon: Icons.toggle_off_outlined,
           onTap: () => _run(context, () => actions.onSetEnabled(false)),
         ),
       if (actions.onMatchGlobal case final onMatchGlobal?)
         BottomSheetItem(
-          label: 'lorebook_reset_to_global'.tr(),
+          label: 'lorebook_entries_match_global'.tr(),
           icon: Icons.undo_rounded,
           onTap: () => _run(context, onMatchGlobal),
         ),
@@ -120,7 +121,7 @@ void confirmDeleteLorebookEntries(
     title: 'action_delete'.tr(),
     bigInfo: BottomSheetBigInfo(
       icon: Icons.delete_outline_rounded,
-      description: '${'action_delete'.tr()} ($count)',
+      description: 'lorebook_entries_delete_confirm'.tr(args: ['$count']),
     ),
     items: [
       BottomSheetItem(

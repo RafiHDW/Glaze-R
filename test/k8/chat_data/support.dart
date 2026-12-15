@@ -15,8 +15,7 @@ import '../../helpers/live_chat_fixture.dart' show loadGoldenFonts;
 
 final previewsOn = Platform.environment['K8_PREVIEWS'] == '1';
 
-/// The app's strings with the wording this work package adds on top, until
-/// it is merged into `assets/translations`.
+/// Exercise the shipped translations in the integration suite.
 class _Strings extends AssetLoader {
   const _Strings();
 
@@ -26,7 +25,6 @@ class _Strings extends AssetLoader {
   @override
   Future<Map<String, dynamic>?> load(String path, Locale locale) async => {
     ...read('$path/${locale.languageCode}.json'),
-    ...read('test/k8/chat_data/translations/${locale.languageCode}.json'),
   };
 }
 

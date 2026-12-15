@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:drift/native.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -23,6 +24,12 @@ import 'support.dart';
 /// asked to do and never opens a connection.
 class _FakeSync implements SyncService {
   _FakeSync({this.connected = true, this.provider = SyncProvider.gdrive});
+
+  @override
+  Future<bool> tryAutoPush() async {
+    log.add('auto');
+    return true;
+  }
 
   bool connected;
   final log = <String>[];
@@ -137,6 +144,26 @@ SyncConflict _conflict(String id, String name) {
 }
 
 void main() {
+  test('automatic push uses the chosen message threshold', () async {
+    final sync = _FakeSync()..autoSyncMessageCount = 3;
+    final container = ProviderContainer(
+      overrides: [syncServiceProvider.overrideWith((ref) async => sync)],
+    );
+    addTearDown(container.dispose);
+    await container.read(syncServiceProvider.future);
+    container.read(syncAutoEnabledProvider.notifier).state = true;
+    final send = Provider(
+      (ref) =>
+          () => notifySyncMessageGenerated(ref),
+    );
+    for (var i = 0; i < 2; i++) {
+      container.read(send)();
+    }
+    expect(sync.log, isEmpty);
+    container.read(send)();
+    expect(sync.log, ['auto']);
+    expect(container.read(autoSyncMessageCounterProvider), 0);
+  });
   late AppDatabase db;
 
   setUpAll(() async {

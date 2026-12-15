@@ -67,6 +67,7 @@ class MemoryGenerationSettingsSheet extends ConsumerStatefulWidget {
       context: context,
       useRootNavigator: true,
       isScrollControlled: true,
+      enableDrag: false,
       backgroundColor: Colors.transparent,
       builder: (_) => MemoryGenerationSettingsSheet(
         settings: settings,

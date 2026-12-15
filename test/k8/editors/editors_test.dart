@@ -94,32 +94,34 @@ void main() {
           size,
           desktop: desktop,
           seed: (c) async {
-            await c.read(lorebookRepoProvider).put(
-              const Lorebook(
-                id: 'lb1',
-                name: 'Eldoria world',
-                entries: [
-                  LorebookEntry(
-                    id: 'e1',
-                    comment: 'Capital city',
-                    keys: ['city'],
-                    content: 'A walled port city.',
+            await c
+                .read(lorebookRepoProvider)
+                .put(
+                  const Lorebook(
+                    id: 'lb1',
+                    name: 'Eldoria world',
+                    entries: [
+                      LorebookEntry(
+                        id: 'e1',
+                        comment: 'Capital city',
+                        keys: ['city'],
+                        content: 'A walled port city.',
+                      ),
+                      LorebookEntry(
+                        id: 'e2',
+                        comment: 'Old forest',
+                        keys: ['forest'],
+                        content: 'Ancient pines.',
+                      ),
+                      LorebookEntry(
+                        id: 'e3',
+                        comment: 'Forest shrine',
+                        keys: ['shrine', 'forest'],
+                        content: 'Mossy stone altar.',
+                      ),
+                    ],
                   ),
-                  LorebookEntry(
-                    id: 'e2',
-                    comment: 'Old forest',
-                    keys: ['forest'],
-                    content: 'Ancient pines.',
-                  ),
-                  LorebookEntry(
-                    id: 'e3',
-                    comment: 'Forest shrine',
-                    keys: ['shrine', 'forest'],
-                    content: 'Mossy stone altar.',
-                  ),
-                ],
-              ),
-            );
+                );
           },
         );
 
@@ -174,14 +176,14 @@ void main() {
         // Selection menu has non-vector batch actions and excludes vector actions.
         await tester.tap(find.byIcon(Icons.more_horiz_rounded).last);
         await pumpNavigation(tester);
-        expect(find.text('Disable'), findsOneWidget);
-        expect(find.text('Reset to Global'), findsOneWidget);
+        expect(find.text('Disable entries'), findsOneWidget);
+        expect(find.text('Reset matching to global'), findsOneWidget);
         expect(find.text('Delete'), findsOneWidget);
         expect(find.text('Index vectors'), findsNothing);
         expect(find.text('Delete Vector Indexes'), findsNothing);
 
         // Batch disable affects only the 2 filtered entries.
-        await tester.tap(find.text('Disable'));
+        await tester.tap(find.text('Disable entries'));
         await pumpNavigation(tester);
         final updated = await tester.runAsync(
           () => container.read(lorebookRepoProvider).getById('lb1'),
@@ -204,13 +206,15 @@ void main() {
           size,
           desktop: desktop,
           seed: (c) async {
-            await c.read(characterRepoProvider).put(
-              const Character(
-                id: 'c-existing',
-                name: 'Lyra',
-                description: 'A starlight cartographer.',
-              ),
-            );
+            await c
+                .read(characterRepoProvider)
+                .put(
+                  const Character(
+                    id: 'c-existing',
+                    name: 'Lyra',
+                    description: 'A starlight cartographer.',
+                  ),
+                );
           },
         );
 
@@ -343,17 +347,23 @@ void main() {
         const Size(412, 840),
         desktop: false,
         seed: (c) async {
-          await c.read(presetRepoProvider).put(
-            const Preset(
-              id: 'pr1',
-              name: 'Story Preset',
-              regexes: [
-                PresetRegex(id: 'r1', name: 'Strip OOC', regex: r'\[OOC\]'),
-                PresetRegex(id: 'r2', name: 'Format Thoughts', regex: r'\*'),
-                PresetRegex(id: 'r3', name: 'Strip Tags', regex: r'<tag>'),
-              ],
-            ),
-          );
+          await c
+              .read(presetRepoProvider)
+              .put(
+                const Preset(
+                  id: 'pr1',
+                  name: 'Story Preset',
+                  regexes: [
+                    PresetRegex(id: 'r1', name: 'Strip OOC', regex: r'\[OOC\]'),
+                    PresetRegex(
+                      id: 'r2',
+                      name: 'Format Thoughts',
+                      regex: r'\*',
+                    ),
+                    PresetRegex(id: 'r3', name: 'Strip Tags', regex: r'<tag>'),
+                  ],
+                ),
+              );
         },
       );
 

@@ -418,6 +418,7 @@ Future<void> showQuickReplyEditSheet(
     context: context,
     useRootNavigator: true,
     isScrollControlled: true,
+    enableDrag: false,
     backgroundColor: Colors.transparent,
     builder: (_) => _QuickReplyEditForm(
       initialLabel: reply?.label ?? '',

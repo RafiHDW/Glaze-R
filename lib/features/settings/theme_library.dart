@@ -9,6 +9,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/models/folder.dart';
 import '../../core/state/folder_provider.dart';
 import '../../shared/state/preset_sort.dart';
+import '../../shared/shell/desktop/desktop_floating_provider.dart';
+import '../../shared/shell/shell_header_provider.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../shared/theme/theme_preset.dart';
 import '../../shared/theme/theme_provider.dart';
@@ -24,10 +26,13 @@ import 'theme_preset_actions.dart';
 import 'theme_preset_sort.dart';
 import 'widgets/theme_preset_tile.dart';
 
-Future<void> openThemeLibrary(BuildContext context) => Navigator.of(
-  context,
-  rootNavigator: true,
-).push<void>(MaterialPageRoute<void>(builder: (_) => const ThemeLibrary()));
+Future<void> openThemeLibrary(BuildContext context) async {
+  if (floatOnDesktop(context, 'theme-library', push: true)) return;
+  await Navigator.of(
+    context,
+    rootNavigator: true,
+  ).push<void>(MaterialPageRoute<void>(builder: (_) => const ThemeLibrary()));
+}
 
 /// Manage the themes saved on this device.
 class ThemeLibrary extends ConsumerStatefulWidget {
@@ -121,7 +126,7 @@ class _ThemeLibraryState extends ConsumerState<ThemeLibrary>
       _leaveFolder();
       return;
     }
-    Navigator.pop(context);
+    if (!popDesktopWindow(context)) Navigator.pop(context);
   }
 
   String? _folderName(String id) {
@@ -231,7 +236,9 @@ class _ThemeLibraryState extends ConsumerState<ThemeLibrary>
     final theme = ref.watch(themeProvider);
     final navHeight = MediaQuery.paddingOf(context).bottom;
     final bottomPad = navHeight + 16;
-    final listTop = MediaQuery.paddingOf(context).top + 76;
+    final listTop = DetachedShellHost.drawsChrome(context)
+        ? 8.0
+        : MediaQuery.paddingOf(context).top + 76;
     final folderId = _currentFolderId;
     final selecting = _selected.isNotEmpty;
     final title = folderId != null
@@ -240,9 +247,7 @@ class _ThemeLibraryState extends ConsumerState<ThemeLibrary>
 
     return PopScope(
       canPop: !_hasInnerLevel,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _handleBack();
-      },
+      // GlazeScaffold already routes blocked pops through _handleBack.
       child: GlazeScaffold(
         title: _searchExpanded ? null : title,
         titleWidget: _searchExpanded ? _buildSearchField() : null,
@@ -320,7 +325,7 @@ class _ThemeLibraryState extends ConsumerState<ThemeLibrary>
           _selected.addAll(visible.map((p) => p.id));
         }
       }),
-      onDelete: _deleteSelected,
+      onDelete: _canDelete ? _deleteSelected : null,
     );
   }
 
@@ -484,17 +489,23 @@ class _ThemeLibraryState extends ConsumerState<ThemeLibrary>
       builder: (_) => ThemeFilterSheet(
         filters: _filters,
         onApply: (f) {
-          if (mounted)
+          if (mounted) {
             setState(() {
               _selected.clear();
               _filters = f;
             });
+          }
         },
       ),
     );
   }
 
   // ── Selection actions ──────────────────────────────────────────────────────
+
+  bool get _canDelete => ref
+      .read(themeProvider)
+      .presets
+      .any((p) => !p.isBuiltIn && _selected.contains(p.id));
 
   Future<void> _deleteSelected() async {
     final deleted = await confirmDeleteThemes(_selected.toList());
@@ -536,15 +547,16 @@ class _ThemeLibraryState extends ConsumerState<ThemeLibrary>
               setState(_selected.clear);
             },
           ),
-        BottomSheetItem(
-          icon: Icons.delete_rounded,
-          label: 'action_delete'.tr(),
-          isDestructive: true,
-          onTap: () {
-            Navigator.of(context, rootNavigator: true).pop();
-            unawaited(_deleteSelected());
-          },
-        ),
+        if (_canDelete)
+          BottomSheetItem(
+            icon: Icons.delete_rounded,
+            label: 'action_delete'.tr(),
+            isDestructive: true,
+            onTap: () {
+              Navigator.of(context, rootNavigator: true).pop();
+              unawaited(_deleteSelected());
+            },
+          ),
       ],
     );
   }

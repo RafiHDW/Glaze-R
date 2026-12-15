@@ -10,7 +10,15 @@ import 'glass_surface.dart';
 
 class GlazeErrorDialog {
   static void show(BuildContext context, Object error, {String prefix = ''}) {
-    showGeneralDialog<void>(
+    showAndWait(context, error, prefix: prefix);
+  }
+
+  static Future<void> showAndWait(
+    BuildContext context,
+    Object error, {
+    String prefix = '',
+  }) async {
+    await showGeneralDialog<void>(
       context: context,
       barrierDismissible: true,
       barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
@@ -28,10 +36,7 @@ class GlazeErrorDialog {
         return FadeTransition(
           opacity: curved,
           child: ScaleTransition(
-            scale: Tween<double>(
-              begin: 0.96,
-              end: 1,
-            ).animate(curved),
+            scale: Tween<double>(begin: 0.96, end: 1).animate(curved),
             child: child,
           ),
         );
@@ -161,9 +166,7 @@ class _ErrorDialogContentState extends ConsumerState<_ErrorDialogContent> {
                         ),
                         const SizedBox(width: 6),
                         Text(
-                          _copied
-                              ? 'action_copied'.tr()
-                              : 'action_copy'.tr(),
+                          _copied ? 'action_copied'.tr() : 'action_copy'.tr(),
                           style: TextStyle(
                             fontFamily: uiFont,
                             fontSize: 13,

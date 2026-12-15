@@ -1361,6 +1361,8 @@ feature-local adapters to `SyncService`.
 
 ## 7. Theme System
 
+Appearance and More search open the same saved theme library. Generic folder membership uses the wire domain `theme` and the preset ID. Folder sync transports raw domain strings. Search covers names and authors across folders. Import stores a fresh preset before the user chooses to apply it. Removing a theme clears its memberships and uses the existing slot fallback. Built-in IDs remain protected.
+
 ### Files
 - `shared/theme/theme_preset.dart` — Freezed `ThemePreset` model
 - `shared/theme/theme_preset_storage.dart` — `ThemePresetStorage`: load/save/import presets (SharedPreferences)
@@ -1705,6 +1707,12 @@ the message header.
 ---
 
 ## 9.1 Plugins
+
+### Local access review
+
+On load, version 3 of Tavo inference records newly detected capabilities and hosts before replacing the package manifest. The registry stores pending decisions under `reviewPermissions`. Script-derived hosts require explicit authorization. A pending host narrows a previous any-address grant until the user decides. Closing the review leaves the request pending. Done without approval keeps newly detected access off.
+
+The app awaits onboarding and crash reporting before offering reviews for enabled plugins on the root navigator. Disabled plugins retain their notice in Plugins. Both package updates and `PluginPermissionSettler` compare hosts against the installed manifest and local rules. Snapshots exclude pending reviews along with grants. An incoming record cannot authorize access on this device. The plugin sandbox and bridge checks remain in force.
 
 Glaze plugins are `.glzp` zip packages with a `plugin.json` at the root. They
 run in the chat WebView and talk to the app through the `glaze.*` script API.

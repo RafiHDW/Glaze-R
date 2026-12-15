@@ -160,12 +160,12 @@ class _CharacterEditorScreenState extends ConsumerState<CharacterEditorScreen> {
       'world',
     ]) {
       final value = _item[key];
-      if (value is String && value.trim().isNotEmpty) return true;
+      if (value is String && value.isNotEmpty) return true;
     }
     final tags = _item['tags'];
     if (tags is List && tags.isNotEmpty) return true;
     final alts = _item['alternate_greetings'];
-    if (alts is List && alts.any((e) => e.toString().trim().isNotEmpty)) {
+    if (alts is List && alts.isNotEmpty) {
       return true;
     }
     if ((_item['depth_prompt_depth'] as int? ?? 4) != 4) return true;
@@ -228,6 +228,7 @@ class _CharacterEditorScreenState extends ConsumerState<CharacterEditorScreen> {
   }
 
   Future<bool> _confirmDiscardIfNeeded() async {
+    if (_saving) return false;
     if (!_hasUnsavedNewDraft) return true;
     final draftId = _effectiveId;
     final discard = await confirmEditorDiscard(context);
@@ -248,10 +249,11 @@ class _CharacterEditorScreenState extends ConsumerState<CharacterEditorScreen> {
       return;
     }
     setState(() => _saving = true);
-    final ok = await _save(_item);
+    final snapshot = _item;
+    final ok = await _save(snapshot);
     if (!mounted) return;
     setState(() => _saving = false);
-    if (ok) _goBack();
+    if (ok && identical(snapshot, _item)) _goBack();
   }
 
   Future<void> _pickAvatar() async {
@@ -379,6 +381,7 @@ class _CharacterEditorScreenState extends ConsumerState<CharacterEditorScreen> {
 
   void _mergeTabValues(Set<String> keys, Map<String, dynamic> values) {
     final wasDirty = _hasUnsavedNewDraft;
+    _item = {..._item};
     for (final key in keys) {
       if (values.containsKey(key)) {
         _item[key] = values[key];
@@ -406,10 +409,9 @@ class _CharacterEditorScreenState extends ConsumerState<CharacterEditorScreen> {
     Map<String, dynamic> item,
     Map<String, dynamic>? original,
   ) {
-    final ext = BannerCrop.writeToExtensions(
-      <String, dynamic>{...?original},
-      _bannerCrop,
-    );
+    final ext = BannerCrop.writeToExtensions(<String, dynamic>{
+      ...?original,
+    }, _bannerCrop);
     if ((item['depth_prompt'] as String?)?.trim().isEmpty ?? true) {
       ext.remove('depth_prompt');
     }
@@ -471,14 +473,10 @@ class _CharacterEditorScreenState extends ConsumerState<CharacterEditorScreen> {
     GenericEditorSection(
       title: null,
       fields: [
+        GenericEditorField(key: 'name', label: 'label_name'.tr(), type: 'text'),
         GenericEditorField(
-          key: 'name',
-          label: 'label_name'.tr(),
-          type: 'text',
-        ),
-        const GenericEditorField(
           key: 'display_name',
-          label: 'Display Name',
+          label: 'label_display_name'.tr(),
           type: 'text',
         ),
         GenericEditorField(
@@ -673,6 +671,7 @@ class _CharacterEditorScreenState extends ConsumerState<CharacterEditorScreen> {
         ),
         showBack: true,
         canPop: !_hasUnsavedNewDraft,
+        innerBack: widget.isNew ? _handleBack : null,
         onBack: widget.isNew ? _handleBack : _goBack,
         confirmDismiss: widget.isNew ? _confirmDiscardIfNeeded : null,
         actions: [

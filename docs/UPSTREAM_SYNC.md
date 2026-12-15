@@ -17,8 +17,8 @@ Port means start from the upstream patch. Adapt means retain selected behavior i
 | [#899](https://github.com/hydall/Glaze/pull/899) | f9411c25 | Port | U2a | Clarify update consent after #898 | Merged at `1564c6bd` in [Glaze-R #40](https://github.com/RafiHDW/Glaze-R/pull/40) |
 | [#900](https://github.com/hydall/Glaze/pull/900) | d43f3c3b | Port | U1b | Fit memory to the visible history window | Merged at `d9a1473c` in [Glaze-R #37](https://github.com/RafiHDW/Glaze-R/pull/37) |
 | [#901](https://github.com/hydall/Glaze/pull/901) | 82db7e1d | Port | U1a | Keep the editor full height after #897 | Merged at `3ab9344f` in [Glaze-R #36](https://github.com/RafiHDW/Glaze-R/pull/36) |
-| [#902](https://github.com/hydall/Glaze/pull/902) | d320c68a | Adapt | K8 | Lorebook search, settings and multi-select without vectors | Deferred |
-| [#903](https://github.com/hydall/Glaze/pull/903) | 60dfa63c | Adapt | K8 | Theme folders, filters, search and multi-select | Deferred |
+| [#902](https://github.com/hydall/Glaze/pull/902) | d320c68a | Adapt | K8 | Lorebook search, settings and multi-select without vectors | Adapted locally on codex/k8-integration |
+| [#903](https://github.com/hydall/Glaze/pull/903) | 60dfa63c | Adapt | K8 | Theme folders, filters, search and multi-select | Adapted locally on codex/k8-integration |
 | [#904](https://github.com/hydall/Glaze/pull/904) | 6d8c74f6 | Adapt | U4a | Sync usage totals and add a device picker | Merged at `c51ad52e` in [Glaze-R #45](https://github.com/RafiHDW/Glaze-R/pull/45) |
 | [#905](https://github.com/hydall/Glaze/pull/905) | 5eae0da6 | Port | U1c | Explain Chub access restrictions | Merged at `13f085ae` in [Glaze-R #38](https://github.com/RafiHDW/Glaze-R/pull/38) |
 | [#906](https://github.com/hydall/Glaze/pull/906) | 45ee928c | Port | U1a | Copy stored text before display transformations | Merged at `3ab9344f` in [Glaze-R #36](https://github.com/RafiHDW/Glaze-R/pull/36) |
@@ -28,9 +28,9 @@ Port means start from the upstream patch. Adapt means retain selected behavior i
 | [#910](https://github.com/hydall/Glaze/pull/910) | d84ec427 | Port | U2b | Pass measured safe insets to panels | Merged at `e50ba2cd` in [Glaze-R #41](https://github.com/RafiHDW/Glaze-R/pull/41) |
 | [#911](https://github.com/hydall/Glaze/pull/911) | — | Covered | U3a | Closed, conditional macro support included in #914 | Merged through Glaze-R #42 at `1f5cd5cd` |
 | [#912](https://github.com/hydall/Glaze/pull/912) | 839c0f7f | Adapt | U3b | Allow bounded plugin context after history | Merged at `3600b2f0` in [Glaze-R #43](https://github.com/RafiHDW/Glaze-R/pull/43) |
-| [#913](https://github.com/hydall/Glaze/pull/913) | f0bca7ef | Adapt | K8 | Show detected network hosts and review permissions | Deferred |
+| [#913](https://github.com/hydall/Glaze/pull/913) | f0bca7ef | Adapt | K8 | Show detected network hosts and review permissions | Adapted locally on codex/k8-integration |
 | [#914](https://github.com/hydall/Glaze/pull/914) | 66705786 | Adapt | U3a | SillyTavern variables, operators and conditional whitespace | Merged at `1f5cd5cd` in [Glaze-R #42](https://github.com/RafiHDW/Glaze-R/pull/42) |
-| [#915](https://github.com/hydall/Glaze/pull/915) | 12cb47bd | Adapt | K8 | Update original contributor credits in About | Deferred |
+| [#915](https://github.com/hydall/Glaze/pull/915) | 12cb47bd | Adapt | K8 | Update original contributor credits in About | Adapted locally on codex/k8-integration |
 | [#916](https://github.com/hydall/Glaze/pull/916) | 35a64ffa | Skip | — | Upstream website credits only | — |
 | [#917](https://github.com/hydall/Glaze/pull/917) | cf62ca29 | Port | U2b | Preserve custom Tavo event payloads | Merged at `e50ba2cd` in [Glaze-R #41](https://github.com/RafiHDW/Glaze-R/pull/41) |
 | [#918](https://github.com/hydall/Glaze/pull/918) | — | Covered | U2b | Closed, replaced by #922 | — |

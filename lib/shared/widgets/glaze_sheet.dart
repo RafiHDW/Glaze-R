@@ -482,10 +482,8 @@ class _WindowFrame extends ConsumerWidget {
             // anything else.
             onBack: config != null && config.showBack ? config.onBack : null,
             onToggleMaximize: onToggleMaximize,
-            // pop(), not maybePop(): the close button closes the window even
-            // when the body has an inner level (a PopScope with canPop:false)
-            // that a *back* event would step out of first.
-            onClose: () => Navigator.of(context).pop(),
+            // Give dirty editors the same veto as Escape and system Back.
+            onClose: () => Navigator.of(context).maybePop(),
           ),
         ),
         child: DetachedShellHost(

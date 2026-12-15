@@ -17,6 +17,7 @@ import 'package:glaze_flutter/shared/widgets/glaze_sheet.dart';
 import 'package:glaze_flutter/shared/widgets/glaze_text_field.dart';
 import 'package:glaze_flutter/shared/widgets/selection_bar.dart';
 import 'package:glaze_flutter/features/menu/menu_screen.dart';
+import 'package:glaze_flutter/features/catalog/widgets/third_party_providers_screen.dart';
 import 'package:glaze_flutter/features/menu/search/menu_search_results.dart';
 import 'package:glaze_flutter/features/settings/widgets/palette_preview.dart';
 import 'package:glaze_flutter/shared/shell/desktop/desktop_layout_provider.dart';
@@ -138,7 +139,15 @@ void main() {
       );
       await pumpNavigation(tester);
       expect(c.read(themeProvider).activePreset.accentColor, '#FFB347');
-      await tester.ensureVisible(find.text('My Themes').first);
+      final themes = find.text('My Themes');
+      if (themes.evaluate().isEmpty) {
+        await tester.drag(
+          find.byType(PalettePreview).first,
+          const Offset(0, -220),
+        );
+        await pumpNavigation(tester);
+      }
+      await tester.ensureVisible(themes.first);
       await pumpNavigation(tester);
       await tester.tap(find.text('My Themes').first);
       await pumpNavigation(tester);
@@ -149,6 +158,27 @@ void main() {
       await pumpNavigation(tester);
       expect(find.text('search_no_results'.tr()), findsOneWidget);
       expect(tester.takeException(), isNull);
+    }, variant: platform);
+
+    testWidgets('Provider groups and direct settings navigation $tag', (
+      tester,
+    ) async {
+      final c = await open(tester, size, desktop: desktop);
+      final context = tester.element(find.byType(MenuScreen).first);
+      openThirdPartyProvidersScreen(context);
+      await pumpNavigation(tester);
+      expect(find.byType(ThirdPartyProvidersScreen), findsOneWidget);
+      await capture('providers-$tag');
+      expect(tester.takeException(), isNull);
+      if (!desktop) {
+        await tester.drag(find.text('JanitorAI').first, const Offset(-235, 0));
+        await pumpNavigation(tester);
+      }
+      await tester.tap(find.text('Chub').first);
+      await pumpNavigation(tester);
+      expect(find.text('Chub').last.hitTestable(), findsWidgets);
+      expect(tester.takeException(), isNull);
+      expect(c.read(themeProvider).activePreset.id, 'default');
     }, variant: platform);
 
     testWidgets('List selection, explicit editor and discard $tag', (

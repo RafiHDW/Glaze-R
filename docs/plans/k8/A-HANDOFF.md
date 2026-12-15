@@ -17,3 +17,9 @@ Resumed k8-a on codex/k8-foundation. B 45ec4189 and C c747bbe8 report complete, 
 ## A checkpoint after b32c9a5f
 
 Phone settings index, provider sections, prompt reset confirmation and exact whitespace, onboarding review, log filters and glossary ranking in place. First focused run 169 passed, 5 skipped, 2 failures (duplicate Material You summary, Logs row no longer last). Fixed both and reran affected files, 38 passed and 3 skipped. Reviewed local B and C diffs by domain and checked both merge bases 0da759a7. C replaces delete-all drafts with select all and confirmed batch delete. Follow up on whitespace draft detection, window close, startup ordering (actual owner app.dart), #913 settlement and localization. Origin refreshed once at fd735b52. Next create codex/k8-integration locally from this checkout and merge B 45ec4189 and C c747bbe8. No publication.
+
+## Integrated checkpoint after e51bb55d
+
+A 6aa70dcb, B 45ec4189 and C c747bbe8 are ancestors of the local integration branch in k8-a. No main merge required. B/C worktrees untouched. Merged all 226 C strings and eight B strings per language, changed C fixtures to load production translations and verified key parity. Added local plugin settlement and startup sequencing, sheet guards, automatic sync threshold, theme window, localized editor actions and narrow tab sizing.
+
+Initial combined test/k8 run passed 89 and failed three on localized button names and an offscreen phone row. Updated the finders. The 31-test focused rerun including backup secrets and the sync threshold passed. The Windows lock was a test ZIP stream kept open for deferred reads. Reading the small test fixture into memory closed it before teardown. Production backup code unchanged by that fix. Chromium 384 passed and migrations 78 passed. The Android SDK reports no connected devices. Integrated full test and final analysis follow. No live credentials, publication or K9.

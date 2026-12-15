@@ -15,15 +15,12 @@ import '../../../shared/widgets/glass_surface.dart';
 /// One theme in the theme list: its background image (or accent dot) under
 /// its name, author and the device modes it is set for.
 ///
-/// The row's trailing button is the install "+" for a [catalog] theme, the
-/// actions menu for the user's own ([onMenu]), or a selection check while the
-/// list is [selecting].
+/// A selection check replaces the row menu while picking themes.
 class ThemePresetTile extends ConsumerWidget {
   final ThemePreset preset;
   final ThemePreset activePreset;
   final bool isActive;
   final Uint8List? bgBytes;
-  final bool catalog;
   final bool inLightSlot;
   final bool inDarkSlot;
   final bool selecting;
@@ -31,7 +28,6 @@ class ThemePresetTile extends ConsumerWidget {
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
   final VoidCallback? onMenu;
-  final VoidCallback? onInstall;
 
   const ThemePresetTile({
     super.key,
@@ -39,7 +35,6 @@ class ThemePresetTile extends ConsumerWidget {
     required this.activePreset,
     required this.isActive,
     required this.bgBytes,
-    this.catalog = false,
     this.inLightSlot = false,
     this.inDarkSlot = false,
     this.selecting = false,
@@ -47,7 +42,6 @@ class ThemePresetTile extends ConsumerWidget {
     this.onTap,
     this.onLongPress,
     this.onMenu,
-    this.onInstall,
   });
 
   @override
@@ -124,8 +118,6 @@ class ThemePresetTile extends ConsumerWidget {
         filled: selected ? cs.primary : null,
         onTap: onTap,
       );
-    } else if (catalog) {
-      trailing = _CircleButton(icon: Icons.add_rounded, onTap: onInstall);
     } else if (onMenu != null) {
       trailing = _CircleButton(icon: Icons.more_vert_rounded, onTap: onMenu);
     } else {

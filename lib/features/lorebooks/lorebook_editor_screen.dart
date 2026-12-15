@@ -656,8 +656,9 @@ class LorebookEditorScreenState extends ConsumerState<LorebookEditorScreen> {
         ?.where((l) => l.id == widget.lorebookId)
         .firstOrNull;
     final trimmedName = _name.trim();
-    final effectiveName =
-        trimmedName.isEmpty ? 'new_lorebook'.tr() : trimmedName;
+    final effectiveName = trimmedName.isEmpty
+        ? 'new_lorebook'.tr()
+        : trimmedName;
     final entriesSnapshot = List<LorebookEntry>.of(_entries);
     final current = existing != null
         ? existing.copyWith(
@@ -744,7 +745,8 @@ class LorebookEditorScreenState extends ConsumerState<LorebookEditorScreen> {
     final filtered = _filteredEntries;
     final selecting = isEntries && _selectedIds.isNotEmpty;
     final allSelected =
-        filtered.isNotEmpty && filtered.every((e) => _selectedIds.contains(e.id));
+        filtered.isNotEmpty &&
+        filtered.every((e) => _selectedIds.contains(e.id));
 
     final String? title;
     final Widget? titleWidget;
@@ -771,7 +773,11 @@ class LorebookEditorScreenState extends ConsumerState<LorebookEditorScreen> {
             _searchExpanded ? Icons.close_rounded : Icons.search,
             size: 20,
           ),
-          tooltip: (_searchExpanded ? 'btn_close' : 'search_dialogs').tr(),
+          tooltip:
+              (_searchExpanded
+                      ? 'btn_close'
+                      : 'lorebook_search_entries_tooltip')
+                  .tr(),
           onPressed: _searchExpanded ? _closeSearch : _openSearch,
         ),
         if (desktop && !selecting)
@@ -784,13 +790,8 @@ class LorebookEditorScreenState extends ConsumerState<LorebookEditorScreen> {
       _View.settings => const <SheetViewAction>[],
       _View.editEntry => [
         SheetViewAction(
-          icon: Icon(
-            _eEnabled ? Icons.toggle_on : Icons.toggle_off,
-            size: 28,
-          ),
-          color: _eEnabled
-              ? context.cs.primary
-              : context.cs.onSurfaceVariant,
+          icon: Icon(_eEnabled ? Icons.toggle_on : Icons.toggle_off, size: 28),
+          color: _eEnabled ? context.cs.primary : context.cs.onSurfaceVariant,
           tooltip: 'label_enabled'.tr(),
           onPressed: () {
             setState(() => _eEnabled = !_eEnabled);
@@ -813,7 +814,8 @@ class LorebookEditorScreenState extends ConsumerState<LorebookEditorScreen> {
           onDelete: () => confirmDeleteLorebookEntries(
             context,
             count: _selectedIds.length,
-            onConfirm: () => _deleteEntriesByIds(Set<String>.from(_selectedIds)),
+            onConfirm: () =>
+                _deleteEntriesByIds(Set<String>.from(_selectedIds)),
           ),
           onMore: _showSelectionMenu,
         );
@@ -974,7 +976,8 @@ class LorebookEditorScreenState extends ConsumerState<LorebookEditorScreen> {
               MenuItem(
                 icon: Icons.link,
                 label: 'header_connections'.tr(),
-                onTap: () => showLorebookConnections(context, widget.lorebookId),
+                onTap: () =>
+                    showLorebookConnections(context, widget.lorebookId),
               ),
               MenuItem(
                 icon: Icons.science_outlined,

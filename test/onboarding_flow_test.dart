@@ -116,55 +116,56 @@ void main() {
     );
   });
 
-  testWidgets('API step reflects connection status and Character step reflects count', (
-    tester,
-  ) async {
-    final db = AppDatabase.forTesting(NativeDatabase.memory());
-    addTearDown(db.close);
-    final container = ProviderContainer(
-      overrides: [
-        appDbProvider.overrideWithValue(db),
-        activeApiConfigProvider.overrideWithValue(
-          const ApiConfig(
-            id: 'cfg-1',
-            name: 'OpenRouter',
-            endpoint: 'https://openrouter.ai/api/v1',
-            model: 'deepseek/deepseek-chat',
+  testWidgets(
+    'API step reflects connection status and Character step reflects count',
+    (tester) async {
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(db.close);
+      final container = ProviderContainer(
+        overrides: [
+          appDbProvider.overrideWithValue(db),
+          activeApiConfigProvider.overrideWithValue(
+            const ApiConfig(
+              id: 'cfg-1',
+              name: 'OpenRouter',
+              endpoint: 'https://openrouter.ai/api/v1',
+              model: 'deepseek/deepseek-chat',
+            ),
           ),
-        ),
-        charactersProvider.overrideWith(
-          () => _StaticCharactersNotifier([
-            const Character(id: 'char-1', name: 'Aria'),
-          ]),
-        ),
-      ],
-    );
-    addTearDown(container.dispose);
+          charactersProvider.overrideWith(
+            () => _StaticCharactersNotifier([
+              const Character(id: 'char-1', name: 'Aria'),
+            ]),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
 
-    await pumpPhoneOnboarding(tester, container: container);
+      await pumpPhoneOnboarding(tester, container: container);
 
-    // Welcome -> Look -> Connect API.
-    await tester.tap(find.text('Next'));
-    await settleSlide(tester);
-    await tester.tap(find.text('Next'));
-    await settleSlide(tester);
+      // Welcome -> Look -> Connect API.
+      await tester.tap(find.text('Next'));
+      await settleSlide(tester);
+      await tester.tap(find.text('Next'));
+      await settleSlide(tester);
 
-    expect(find.text('Connect an AI'), findsOneWidget);
-    expect(find.text('Connected'), findsOneWidget);
-    expect(find.text('OpenRouter'), findsOneWidget);
-    // Connected state offers Next instead of Skip for now.
-    expect(find.text('Next'), findsOneWidget);
+      expect(find.text('Connect an AI'), findsOneWidget);
+      expect(find.text('Connected'), findsOneWidget);
+      expect(find.text('OpenRouter'), findsOneWidget);
+      // Connected state offers Next instead of Skip for now.
+      expect(find.text('Next'), findsOneWidget);
 
-    // Connect API -> First Character.
-    await tester.tap(find.text('Next'));
-    await settleSlide(tester);
+      // Connect API -> First Character.
+      await tester.tap(find.text('Next'));
+      await settleSlide(tester);
 
-    expect(find.text('First Character'), findsOneWidget);
-    expect(find.text('Ready: 1'), findsOneWidget);
-    expect(find.text('Explore Our Picks'), findsOneWidget);
-    expect(find.text('Import Character File'), findsOneWidget);
-    expect(find.text('Browse Online Catalogs'), findsOneWidget);
-  });
+      expect(find.text('First Character'), findsOneWidget);
+      expect(find.text('Ready: 1'), findsOneWidget);
+      expect(find.text('Explore Our Picks'), findsOneWidget);
+      expect(find.text('Import Character File'), findsOneWidget);
+      expect(find.text('Browse Online Catalogs'), findsOneWidget);
+    },
+  );
 
   testWidgets('finishing onboarding marks onboarding_complete true', (
     tester,
@@ -195,6 +196,15 @@ void main() {
     expect(find.text("You're All Set"), findsOneWidget);
     expect(find.text('Go to Characters'), findsOneWidget);
 
+    // Review an unfinished step without marking setup complete.
+    await tester.tap(find.text('Connect an AI'));
+    await settleSlide(tester);
+    expect(find.text('Skip for now'), findsOneWidget);
+    expect(await isOnboardingComplete(), isFalse);
+    await tester.tap(find.text('Skip for now'));
+    await settleSlide(tester);
+    await tester.tap(find.text('Skip for now'));
+    await settleSlide(tester);
     await tester.tap(find.text('Go to Characters'));
     await tester.runAsync(() async {
       await Future<void>.delayed(const Duration(milliseconds: 50));
