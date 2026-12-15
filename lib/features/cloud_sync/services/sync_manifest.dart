@@ -26,6 +26,7 @@ class SyncManifestBuilder implements SyncManifestProvider {
   final SyncChatSummaryStore? _chatSummaryStore;
   final SyncCharacterFolderStore? _characterFolderStore;
   final SyncFolderStore? _folderStore;
+  final SyncThemeFolderStore? _themeFolderStore;
   final SyncMemoryGraphStore? _memoryGraphStore;
   final SyncCharacterKnowledgeStore? _characterKnowledgeStore;
   final SyncSessionLorebookOverlayStore? _sessionLorebookOverlayStore;
@@ -59,6 +60,7 @@ class SyncManifestBuilder implements SyncManifestProvider {
     this._reconciliationStateStore,
     this._imageStore,
     this._pluginStore,
+    this._themeFolderStore,
   });
 
   @override
@@ -653,6 +655,28 @@ class SyncManifestBuilder implements SyncManifestProvider {
         id: type,
         path: cloudPath(type, type),
         updatedAt: updatedAt,
+        hash: hash,
+      );
+    }
+
+    // Theme folders — merge-only singleton, like usage statistics. The engine
+    // folds the cloud copy in before building this, so the hash alone decides
+    // whether it is pushed.
+    if (_themeFolderStore != null) {
+      const type = themeFoldersType;
+      final payload = await _themeFolderStore.payload();
+      final hash = SyncSerialization.computeSyncHash(payload);
+      final key = entryKey(type, type);
+      entries[key] = SyncManifestEntry(
+        type: type,
+        id: type,
+        path: cloudPath(type, type),
+        updatedAt: _resolveUpdatedAt(
+          hash: hash,
+          prevEntry: previous.entries[key],
+          cloudEntry: cloudManifest?.entries[key],
+          now: now,
+        ),
         hash: hash,
       );
     }

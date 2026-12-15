@@ -200,6 +200,11 @@ String entryKey(String type, String id) => '$type:$id';
 /// into the local one, and a push uploads the union.
 const String usageStatsType = 'usage_stats';
 
+/// Merge-only singleton with theme folders, their memberships and deletion
+/// tombstones. Never conflicts and is never deleted; see
+/// `SyncThemeFolderStore`.
+const String themeFoldersType = 'theme_folders';
+
 /// Name of the Glaze root folder in the cloud provider.
 ///
 /// Reuses [glazeDataFolderName] so the cloud tree is named exactly like the
@@ -272,6 +277,8 @@ String cloudPath(String type, String id) {
       return '$cloudBase/plugins.json';
     case usageStatsType:
       return '$cloudBase/usage_stats.json';
+    case themeFoldersType:
+      return '$cloudBase/theme_folders.json';
     case 'manifest':
       return '$cloudBase/manifest.json';
     default:

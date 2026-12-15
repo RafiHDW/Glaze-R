@@ -42,6 +42,7 @@ class SyncService {
   final SyncSessionLorebookOverlayStore? _sessionLorebookOverlayStore;
   final SyncReconciliationStateStore? _reconciliationStateStore;
   final SyncPluginStore? _pluginStore;
+  final SyncThemeFolderStore? _themeFolderStore;
   final SessionDeletionStore _sessionDeletionStore;
   final CharacterDeletionStore _characterDeletionStore;
   final Future<void> Function(LorebookActivations) _saveLorebookActivations;
@@ -116,6 +117,7 @@ class SyncService {
     this._sessionLorebookOverlayStore,
     this._reconciliationStateStore,
     this._pluginStore,
+    this._themeFolderStore,
     required SessionDeletionStore sessionDeletionStore,
     required CharacterDeletionStore characterDeletionStore,
     required Future<void> Function(LorebookActivations) saveLorebookActivations,
@@ -156,6 +158,7 @@ class SyncService {
     reconciliationStateStore: _reconciliationStateStore,
     imageStore: _imageStorage,
     pluginStore: _pluginStore,
+    themeFolderStore: _themeFolderStore,
   );
 
   SyncEngine get _engine => SyncEngine(
@@ -189,6 +192,7 @@ class SyncService {
     300,
     const Duration(seconds: 2),
     _pluginStore,
+    _themeFolderStore,
   );
 
   Future<void> init() async {
