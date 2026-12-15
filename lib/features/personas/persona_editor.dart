@@ -13,6 +13,7 @@ import '../../core/utils/id_generator.dart';
 import '../../core/utils/time_helpers.dart';
 import '../../shared/shell/desktop/desktop_floating_provider.dart';
 import '../../shared/widgets/generic_editor.dart';
+import '../../shared/widgets/glaze_error_dialog.dart';
 import '../../shared/widgets/glaze_scaffold.dart';
 import '../../shared/widgets/glaze_spinner.dart';
 import 'persona_list_provider.dart';
@@ -104,6 +105,7 @@ class _PersonaEditorBodyState extends ConsumerState<PersonaEditorBody> {
               "${'tab_personas'.tr()} ${'label_char_prompt'.tr().replaceAll(RegExp(r'Character |Персонажа ', caseSensitive: false), '')}",
           type: 'textarea',
           rows: 12,
+          expandable: true,
           placeholder: 'placeholder_prompt_text'.tr(),
         ),
       ],
@@ -124,32 +126,49 @@ class _PersonaEditorBodyState extends ConsumerState<PersonaEditorBody> {
   }
 
   Future<void> _pickAvatar() async {
-    final result = await FilePicker.pickFiles(
-      type: FileType.image,
-      allowMultiple: false,
-      withData: true,
-    );
-    if (result == null || result.files.isEmpty) return;
+    try {
+      final result = await FilePicker.pickFiles(
+        type: FileType.image,
+        allowMultiple: false,
+        withData: Platform.isAndroid || Platform.isIOS,
+      );
+      if (result == null || result.files.isEmpty) return;
 
-    final filePath = result.files.first.path;
-    if (filePath == null) return;
+      final selected = result.files.first;
+      final bytes =
+          selected.bytes ??
+          (selected.path == null
+              ? null
+              : await File(selected.path!).readAsBytes());
+      if (bytes == null) {
+        throw const FormatException('The selected image could not be read');
+      }
 
-    final imageStorage = await ref.read(imageStorageProvider.future);
-    final bytes = await File(filePath).readAsBytes();
-    // Reusing persona_<id>.png leaves the WebView on its cached image and the
-    // persona roster cannot observe a change because avatarPath stays equal.
-    final savedPath = await imageStorage.saveAvatar(
-      'persona_${_personaId}_${DateTime.now().microsecondsSinceEpoch}',
-      bytes,
-    );
-    await FileImage(File(savedPath)).evict();
-    final thumbPath = imageStorage.thumbnailPath(savedPath);
-    if (thumbPath != null) await FileImage(File(thumbPath)).evict();
+      final imageStorage = await ref.read(imageStorageProvider.future);
+      // Reusing persona_<id>.png leaves the WebView on its cached image and the
+      // persona roster cannot observe a change because avatarPath stays equal.
+      final savedPath = await imageStorage.saveAvatar(
+        'persona_${_personaId}_${DateTime.now().microsecondsSinceEpoch}',
+        bytes,
+      );
+      await FileImage(File(savedPath)).evict();
+      final thumbPath = imageStorage.thumbnailPath(savedPath);
+      if (thumbPath != null) await FileImage(File(thumbPath)).evict();
 
-    setState(() {
-      _item['avatarPath'] = savedPath;
-    });
-    _save(_item);
+      if (!mounted) return;
+      setState(() {
+        _item = {..._item, 'avatarPath': savedPath};
+      });
+      _save(_item);
+    } catch (e) {
+      if (mounted) {
+        GlazeErrorDialog.show(
+          context,
+          e,
+          prefix: 'error_avatar_import_failed_prefix'.tr(),
+        );
+      }
+    }
   }
 
   void _save(Map<String, dynamic> values) {
@@ -178,11 +197,15 @@ class _PersonaEditorBodyState extends ConsumerState<PersonaEditorBody> {
 
   @override
   Widget build(BuildContext context) {
+    final name = (_item['display_name']?.toString().trim().isNotEmpty ?? false)
+        ? _item['display_name'].toString().trim()
+        : (_item['name']?.toString().trim() ?? '');
     return GenericEditor(
       item: _item,
       config: _config,
       showAvatar: true,
       avatarHint: 'hint_change_avatar'.tr(),
+      avatarPlaceholder: name.isNotEmpty ? name[0].toUpperCase() : '?',
       onAvatarTap: _pickAvatar,
       onChanged: (values) {
         _item = values;

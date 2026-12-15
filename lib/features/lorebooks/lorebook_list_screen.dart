@@ -323,6 +323,7 @@ class _LorebookListScreenState extends ConsumerState<LorebookListScreen> {
       editorActions: _editorChrome.actions,
       editorHeaderBottom: _editorChrome.headerBottom,
       editorFab: _editorChrome.fab,
+      editorFloating: _editorChrome.floating,
       innerBack: editing ? _editorChrome.innerBack : null,
       body: editing
           ? LorebookEditorScreen(

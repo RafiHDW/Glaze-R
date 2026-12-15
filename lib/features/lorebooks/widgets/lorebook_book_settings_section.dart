@@ -8,7 +8,8 @@ import '../../../core/state/lorebook_provider.dart';
 import '../../../shared/widgets/menu_group.dart';
 import 'lorebook_option_sheet.dart';
 
-/// One lorebook's own overrides, as a collapsible block above its entries.
+/// One lorebook's own settings and actions, rendered as its own level inside
+/// the lorebook editor (adapted from hydall/Glaze #902 without vectors).
 ///
 /// [settings] null means the book follows the global settings; the rows then
 /// show the global values, and the first change turns them into the book's
@@ -17,10 +18,15 @@ class LorebookBookSettingsSection extends ConsumerStatefulWidget {
   final LorebookSettings? settings;
   final ValueChanged<LorebookSettings?> onChanged;
 
+  /// Book-level actions (rename, connections, test, update from file) rendered
+  /// in the first [MenuGroup].
+  final List<Widget> actions;
+
   const LorebookBookSettingsSection({
     super.key,
     required this.settings,
     required this.onChanged,
+    this.actions = const [],
   });
 
   @override
@@ -86,9 +92,11 @@ class _LorebookBookSettingsSectionState
     final s = _effective;
     final hasCustom = widget.settings != null;
 
-    return MenuCollapsibleSection(
-      label: 'title_lorebook_settings'.tr(),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (widget.actions.isNotEmpty) MenuGroup(items: widget.actions),
         MenuGroup(
           header: 'section_scan_recursion'.tr(),
           helpTerm: 'lorebook-recursion',

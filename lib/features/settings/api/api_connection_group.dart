@@ -31,6 +31,23 @@ class ApiConnectionGroup extends StatefulWidget {
 
 class _ApiConnectionGroupState extends State<ApiConnectionGroup> {
   bool _showApiKey = false;
+  String? _lastConfigId;
+
+  @override
+  void initState() {
+    super.initState();
+    _lastConfigId = widget.form.configId;
+  }
+
+  @override
+  void didUpdateWidget(ApiConnectionGroup oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final currentId = widget.form.configId;
+    if (currentId != _lastConfigId) {
+      _lastConfigId = currentId;
+      _showApiKey = false;
+    }
+  }
 
   void _pickProtocol() => showApiChoiceSheet(
     context,
@@ -108,6 +125,7 @@ class _ApiConnectionGroupState extends State<ApiConnectionGroup> {
               color: context.cs.onSurfaceVariant,
               size: 20,
             ),
+            tooltip: 'onboarding_label_key'.tr(),
             onPressed: () => setState(() => _showApiKey = !_showApiKey),
           ),
         ),
