@@ -21,6 +21,7 @@
   "sync_leave_title": "Leave while it syncs?",
   "sync_result_downloaded": {"one": "Downloaded {} item", "other": "Downloaded {} items"},
   "sync_result_uploaded": {"one": "Uploaded {} item", "other": "Uploaded {} items"},
+  "sync_result_needs_pull": {"one": "{} item changed in the cloud and was not uploaded. Download first.", "other": "{} items changed in the cloud and were not uploaded. Download first."},
   "sync_status_last": "Last synced {}",
   "sync_status_never": "Connected. Nothing has been synced yet.",
   "sync_status_failed": "The last sync failed",

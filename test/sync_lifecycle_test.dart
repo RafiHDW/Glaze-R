@@ -2277,9 +2277,9 @@ void main() {
 
       await world.engine.pushEntities(onProgress: (_) {});
 
+      // Only the engine records what was synced; writing the edited state as
+      // the manifest here would claim c2 was already uploaded.
       await world.characters.put(makeChar('c2', name: 'Beta Updated'));
-      final manifest2 = await world.manifestProvider.buildLocalManifest();
-      await world.manifestProvider.writeLocalManifest(manifest2);
 
       final progressList = <SyncProgress>[];
       await world.engine.pushEntities(onProgress: (p) => progressList.add(p));
@@ -3116,9 +3116,8 @@ void main() {
         reason: 'Keep Local should preserve local data',
       );
 
-      final rebuiltManifest = await world.manifestProvider.buildLocalManifest();
-      await world.manifestProvider.writeLocalManifest(rebuiltManifest);
-
+      // The engine records the cloud version as the base, so the push knows
+      // the local copy is the one to keep (no manual manifest rewrite).
       await world.engine.pushEntities(onProgress: (_) {});
 
       final cloudData = world.cloud.files[cloudPath('character', 'c1')];

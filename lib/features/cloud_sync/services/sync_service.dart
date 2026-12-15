@@ -60,6 +60,7 @@ class SyncService {
   int _autoSyncMessageCount = 5;
   int _messageCounter = 0;
   bool _operationInProgress = false;
+  int _cloudNewerCount = 0;
 
   final DropboxAuth _dropboxAuth = DropboxAuth();
   final GDriveAuth _gdriveAuth = GDriveAuth();
@@ -75,6 +76,10 @@ class SyncService {
   bool get isSyncing => _status == SyncStatus.syncing;
   bool get operationInProgress => _operationInProgress;
   bool get hasConflicts => _conflicts.isNotEmpty;
+
+  /// Entries the last push (manual or automatic) left alone because the
+  /// cloud holds a version this device has not downloaded. Cleared by a pull.
+  int get cloudNewerCount => _cloudNewerCount;
 
   String? get gdriveFolderId {
     if (_provider != SyncProvider.gdrive) return null;
@@ -235,10 +240,11 @@ class SyncService {
 
         try {
           final engine = _engine;
-          await engine.pushEntities(
+          final result = await engine.pushEntities(
             onProgress: onProgress ?? (_) {},
             includeApiKeys: includeApiKeys,
           );
+          _cloudNewerCount = result.needsPull;
           _lastSyncTime = DateTime.now().millisecondsSinceEpoch;
           final prefs = await SharedPreferences.getInstance();
           await prefs.setInt('gz_sync_last', _lastSyncTime!);
@@ -277,6 +283,8 @@ class SyncService {
               }
             },
           );
+          // Whatever the push left is now downloaded or a conflict.
+          _cloudNewerCount = 0;
           if (_conflicts.isNotEmpty) {
             _status = SyncStatus.conflict;
           } else {
@@ -316,6 +324,7 @@ class SyncService {
         final engine = _engine;
         await engine.wipeCloudData(onProgress: onProgress ?? (_) {});
         await _manifestBuilder.clearLocalManifest();
+        _cloudNewerCount = 0;
         _conflicts.clear();
         _resolvedAsCloud.clear();
         _status = SyncStatus.idle;

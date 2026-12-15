@@ -1,14 +1,17 @@
 import 'dart:convert';
+import 'dart:math' show max;
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../cloud_adapter.dart';
 import '../sync_models.dart';
+import 'folder_sync_scope.dart';
 import 'sync_binary_asset_syncer.dart';
 import 'sync_conflict.dart';
 import 'sync_queue.dart';
 import 'sync_image_stripper.dart';
+import 'sync_push_plan.dart';
 import 'sync_serialization.dart';
 import 'theme_folder_state.dart';
 import '../../../core/models/character.dart';
@@ -129,7 +132,10 @@ class SyncEngine {
     );
   }
 
-  Future<void> pushEntities({
+  /// Uploads what changed here since the last sync. An entry whose cloud
+  /// copy moved since then is left alone (see [SyncPushPlan]) and counted in
+  /// [SyncPushResult.needsPull].
+  Future<SyncPushResult> pushEntities({
     required void Function(SyncProgress) onProgress,
     bool? includeApiKeys,
   }) async {
@@ -178,6 +184,7 @@ class SyncEngine {
     final localManifest = await _manifestBuilder.buildLocalManifest(
       cloudManifest: cloudManifest,
     );
+    await _rememberLocalFolderScope();
 
     final entries = localManifest.entries.values.toList();
     final candidatePaths = cloudManifest == null
@@ -211,93 +218,10 @@ class SyncEngine {
 
     final tasks = <Future<void> Function()>[];
     var processed = 0;
-    final hashSkippedKeys = <String>[];
     var apiPresetsPushed = false;
+    var needsPull = 0;
 
-    for (final entry in entries) {
-      // While the theme folders file is blocked, the generic folders payload
-      // (the K8 mirror of theme rows) is held too: this device has not seen
-      // the deletions in that file, so its theme rows must not reach builds
-      // that read only the mirror.
-      if (_themeCloud?.blocked == true && entry.type == 'folders') continue;
-      final cloudEntry = cloudManifest?.entries[entry.key];
-      // The cloud copy was written without keys, but keys are wanted now.
-      // The hashes can still agree (a pull accepted the stripped copy as
-      // equal), so the hash alone must not skip the upload.
-      final apiKeysMissing =
-          entry.type == 'api_presets' &&
-          _includeApiKeys &&
-          cloudManifest?.apiKeysIncluded != true;
-
-      if (entry.deleted) {
-        if (cloudEntry != null && !cloudEntry.deleted) {
-          tasks.add(() async {
-            processed++;
-            onProgress(
-              SyncProgress(
-                current: processed,
-                total: tasks.length,
-                message: 'Deleting ${entry.type}:${entry.id}',
-              ),
-            );
-            await SyncSerialization.deleteCloudFileIfExists(_adapter, entry);
-          });
-        }
-        continue;
-      }
-
-      // Theme folders: the content read this sync decides, not the listed
-      // hash; a file this device may not overwrite is left as it is.
-      final themeCloud = _themeCloud;
-      if (entry.type == themeFoldersType && themeCloud != null) {
-        if (themeCloud.blocked) continue;
-        if (themeCloud.fileHash == entry.hash) {
-          hashSkippedKeys.add(entry.key);
-          continue;
-        }
-        tasks.add(() async {
-          processed++;
-          onProgress(
-            SyncProgress(
-              current: processed,
-              total: tasks.length,
-              message: 'Pushing ${entry.type}:${entry.id}',
-            ),
-          );
-          await _pushEntry(entry);
-        });
-        continue;
-      }
-
-      final cloudFileExists = cloudSyncPathExists(
-        cloudListing.paths,
-        entry.path,
-      );
-
-      // Trust the cloud manifest hash for the skip decision. A fresh folder
-      // listing only serves to repair an entry whose file is genuinely missing.
-      // Previously, when the listing came back empty or errored, every
-      // hash-matching entry was re-uploaded because file existence could not be
-      // confirmed — producing a full-cloud re-push with no duplicates. See the
-      // empty-body fall-through that this replaces.
-      if (!apiKeysMissing &&
-          cloudEntry != null &&
-          !cloudEntry.deleted &&
-          cloudEntry.hash == entry.hash) {
-        final listingVerifiedMissing =
-            cloudListing.foldersWithFiles.contains(
-              _cloudParentFolder(entry.path),
-            ) &&
-            !cloudFileExists;
-        if (listingVerifiedMissing) {
-          // Listing succeeded and the file is actually absent — repair it.
-          // Falls through to the push task below.
-        } else {
-          hashSkippedKeys.add(entry.key);
-          continue;
-        }
-      }
-
+    void addUpload(SyncManifestEntry entry) {
       if (entry.type == 'api_presets') apiPresetsPushed = true;
       tasks.add(() async {
         processed++;
@@ -310,6 +234,154 @@ class SyncEngine {
         );
         await _pushEntry(entry);
       });
+    }
+
+    // The uploaded manifest starts from what the cloud lists, so entries this
+    // push leaves alone (another device's, or newer than this device's copy)
+    // stay listed. This device's own manifest records only what it uploaded
+    // or found equal; for an entry it skipped it keeps its previous base, so
+    // it never claims a version it has not received.
+    final uploadedEntries = <String, SyncManifestEntry>{
+      ...?cloudManifest?.entries,
+    };
+    final keptEntries = <String, SyncManifestEntry>{};
+    void agreed(SyncManifestEntry entry) {
+      uploadedEntries[entry.key] = entry;
+      keptEntries[entry.key] = entry;
+    }
+
+    void keepBase(String key) {
+      final base = previousManifest.entries[key];
+      if (base != null) keptEntries[key] = base;
+    }
+
+    for (var entry in entries) {
+      // While the theme folders file is blocked, the generic folders payload
+      // (the K8 mirror of theme rows) is held too: this device has not seen
+      // the deletions in that file, so its theme rows must not reach builds
+      // that read only the mirror.
+      if (_themeCloud?.blocked == true && entry.type == 'folders') continue;
+      final cloudEntry = cloudManifest?.entries[entry.key];
+      final base = previousManifest.entries[entry.key];
+
+      if (entry.deleted) {
+        switch (SyncPushPlan.delete(cloud: cloudEntry, base: base)) {
+          case SyncDeleteAction.deleteCloud:
+            uploadedEntries.remove(entry.key);
+            tasks.add(() async {
+              processed++;
+              onProgress(
+                SyncProgress(
+                  current: processed,
+                  total: tasks.length,
+                  message: 'Deleting ${entry.type}:${entry.id}',
+                ),
+              );
+              await SyncSerialization.deleteCloudFileIfExists(_adapter, entry);
+            });
+          case SyncDeleteAction.keepCloud:
+            needsPull++;
+            keepBase(entry.key);
+          case SyncDeleteAction.nothing:
+            uploadedEntries.remove(entry.key);
+        }
+        continue;
+      }
+
+      // Theme folders: the content read this sync decides, not the listed
+      // hash; a file this device may not overwrite is left as it is.
+      final themeCloud = _themeCloud;
+      if (entry.type == themeFoldersType && themeCloud != null) {
+        agreed(entry);
+        if (themeCloud.blocked || themeCloud.fileHash == entry.hash) continue;
+        addUpload(entry);
+        continue;
+      }
+
+      // The cloud copy was written without keys, but keys are wanted now.
+      // The hashes can still agree (a pull accepted the stripped copy as
+      // equal), so the hash alone must not skip the upload.
+      final apiKeysMissing =
+          entry.type == 'api_presets' &&
+          _includeApiKeys &&
+          cloudManifest?.apiKeysIncluded != true;
+
+      // Merge-only aggregates already hold the cloud copy (merged above), so
+      // a different hash is this device's addition: two-way, as before.
+      var action =
+          _isMergeOnly(entry.type) || entry.type == 'reconciliation_state'
+          ? (cloudEntry != null &&
+                    !cloudEntry.deleted &&
+                    cloudEntry.hash == entry.hash
+                ? SyncPushAction.equal
+                : SyncPushAction.upload)
+          : SyncPushPlan.push(local: entry, cloud: cloudEntry, base: base);
+      // Generic folders: theme rows in the payload are merged by theme
+      // folder sync, so only the rest decides (see [FolderSyncScope]).
+      if (action.needsPull && entry.type == 'folders' && cloudEntry != null) {
+        final scopes = await _folderScopes(cloudEntry, base);
+        if (scopes != null) {
+          action =
+              SyncPushPlan.pushScoped(
+                local: scopes.local,
+                cloud: scopes.cloud,
+                base: scopes.base,
+              ) ??
+              action;
+        }
+      }
+
+      if (action.needsPull) {
+        // The cloud holds a version this device has not pulled. Uploading
+        // would replace it unseen; the next pull applies it or asks.
+        needsPull++;
+        keepBase(entry.key);
+        continue;
+      }
+      // An upload replaces the cloud version, so it is stamped as newer than
+      // it; a peer without a base then sees it as the newer one.
+      if (action == SyncPushAction.upload &&
+          cloudEntry != null &&
+          !cloudEntry.deleted &&
+          entry.updatedAt <= cloudEntry.updatedAt) {
+        entry = entry.copyWith(
+          updatedAt: max(
+            DateTime.now().millisecondsSinceEpoch,
+            cloudEntry.updatedAt + 1,
+          ),
+        );
+      }
+      agreed(entry);
+
+      // Trust the cloud manifest hash for the skip decision. A fresh folder
+      // listing only serves to repair an entry whose file is genuinely missing.
+      // Previously, when the listing came back empty or errored, every
+      // hash-matching entry was re-uploaded because file existence could not be
+      // confirmed — producing a full-cloud re-push with no duplicates. See the
+      // empty-body fall-through that this replaces.
+      if (action == SyncPushAction.equal && !apiKeysMissing) {
+        final listingVerifiedMissing =
+            cloudListing.foldersWithFiles.contains(
+              _cloudParentFolder(entry.path),
+            ) &&
+            !cloudSyncPathExists(cloudListing.paths, entry.path);
+        // Listing succeeded and the file is actually absent: repair it.
+        if (!listingVerifiedMissing) continue;
+      }
+      addUpload(entry);
+    }
+
+    // Cloud entries this device does not have locally at all.
+    for (final cloudEntry
+        in cloudManifest?.entries.values ?? const <SyncManifestEntry>[]) {
+      if (localManifest.entries.containsKey(cloudEntry.key)) continue;
+      if (_isMergeOnly(cloudEntry.type)) continue;
+      if (SyncPushPlan.dropAbsent(
+        cloud: cloudEntry,
+        base: previousManifest.entries[cloudEntry.key],
+      )) {
+        uploadedEntries.remove(cloudEntry.key);
+      }
     }
 
     onProgress(
@@ -336,24 +408,27 @@ class SyncEngine {
       throw SyncQueueAggregateError(taskErrors);
     }
 
-    final cleanedEntries = Map<String, SyncManifestEntry>.from(
-      localManifest.entries,
-    )..removeWhere((_, e) => e.deleted);
     // The manifest describes what was uploaded, even if theme folders changed
     // after the manifest was built.
     final themeKey = entryKey(themeFoldersType, themeFoldersType);
     final uploadedThemeHash = _uploadedThemeFoldersHash;
-    final themeEntry = cleanedEntries[themeKey];
+    final themeEntry = keptEntries[themeKey];
     if (uploadedThemeHash != null && themeEntry != null) {
-      cleanedEntries[themeKey] = themeEntry.copyWith(hash: uploadedThemeHash);
+      final fixed = themeEntry.copyWith(hash: uploadedThemeHash);
+      uploadedEntries[themeKey] = fixed;
+      keptEntries[themeKey] = fixed;
     }
     final themeBlocked = _themeCloud?.blocked == true;
     final themeBlockedBy = _themeCloud?.blockedBy;
 
+    // A device that has never pulled keeps its first-sync state: a push
+    // alone does not mean it has received the cloud library.
+    final hasPulled = (previousManifest.lastSync ?? 0) != 0;
     final updatedManifest = localManifest.copyWith(
       version: SyncManifest.currentVersion,
-      lastSync: DateTime.now().millisecondsSinceEpoch,
-      entries: cleanedEntries,
+      lastSync: hasPulled || cloudManifest == null
+          ? DateTime.now().millisecondsSinceEpoch
+          : previousManifest.lastSync,
       // The flag describes the presets file in the cloud. A push that left
       // that file alone must not relabel it — a device with the switch off
       // would otherwise mark another device's keys as absent.
@@ -368,8 +443,6 @@ class SyncEngine {
     final heldKeys = !themeBlocked
         ? const <String>[]
         : [themeKey, entryKey('folders', 'folders')];
-    final uploadedEntries = {...cleanedEntries};
-    final keptEntries = {...cleanedEntries};
     for (final key in heldKeys) {
       final cloudEntry = key == themeKey
           ? themeBlockedBy
@@ -400,6 +473,7 @@ class SyncEngine {
         'folders to restore it.',
       );
     }
+    return SyncPushResult(uploaded: tasks.length, needsPull: needsPull);
   }
 
   Future<({Set<String> paths, Set<String> foldersWithFiles})>
@@ -452,11 +526,15 @@ class SyncEngine {
     final localManifest = await _manifestBuilder.buildLocalManifest(
       cloudManifest: cloudManifest,
     );
+    await _rememberLocalFolderScope();
 
     final entries = cloudManifest.entries.values.toList();
     final conflicts = <SyncConflict>[];
     final pullEntries = <SyncManifestEntry>[];
     final acceptedCloudEntries = <SyncManifestEntry>[];
+    // Entries not applied here (local-only edits, conflicts) keep the base
+    // they had, so the next push and pull still see who changed what.
+    final keptBases = <String, SyncManifestEntry?>{};
 
     for (final cloudEntry in entries) {
       // Already merged above; never a conflict, never pulled over local.
@@ -474,8 +552,11 @@ class SyncEngine {
 
       // Before first successful sync, local manifest timestamps are unreliable
       // (no previous entries → updatedAt defaults to now or entity timestamp).
-      // Auto-prefer cloud for everything on first sync.
-      if (isFirstSync && localEntry != null) {
+      // Auto-prefer cloud for everything on first sync, unless this device
+      // already synced the entry (a base exists): then three-way decides.
+      if (isFirstSync &&
+          localEntry != null &&
+          (previouslyAccepted == null || previouslyAccepted.deleted)) {
         pullEntries.add(cloudEntry);
         continue;
       }
@@ -496,7 +577,37 @@ class SyncEngine {
         continue;
       }
 
-      if (SyncConflictDetector.needsConflict(localEntry, cloudEntry)) {
+      var action = SyncPushPlan.pull(
+        local: localEntry,
+        cloud: cloudEntry,
+        base: previouslyAccepted,
+        isFirstSync: isFirstSync,
+      );
+      if (cloudEntry.type == 'folders' &&
+          (action == SyncPullAction.pull ||
+              action == SyncPullAction.conflict)) {
+        final scopes = await _folderScopes(cloudEntry, previouslyAccepted);
+        if (scopes != null) {
+          action =
+              SyncPushPlan.pullScoped(
+                local: scopes.local,
+                cloud: scopes.cloud,
+                base: scopes.base,
+              ) ??
+              action;
+        }
+      }
+      if (action == SyncPullAction.current) continue;
+      if (action == SyncPullAction.adoptCloudBase) {
+        keptBases[cloudEntry.key] = cloudEntry;
+        continue;
+      }
+      if (action == SyncPullAction.keepLocal) {
+        keptBases[cloudEntry.key] = previouslyAccepted;
+        continue;
+      }
+      if (action == SyncPullAction.conflict) {
+        keptBases[cloudEntry.key] = previouslyAccepted;
         final localData = await _readLocalEntity(
           cloudEntry.type,
           cloudEntry.id,
@@ -543,6 +654,7 @@ class SyncEngine {
         cloudManifest,
         onProgress,
         acceptedCloudEntries: acceptedCloudEntries,
+        keptBases: keptBases,
       );
     } else if (conflicts.isEmpty) {
       onProgress(
@@ -552,6 +664,7 @@ class SyncEngine {
         localManifest,
         cloudManifest,
         acceptedCloudEntries: acceptedCloudEntries,
+        keptBases: keptBases,
       );
     } else {
       await _saveCloudManifestForPendingPull(cloudManifest);
@@ -573,9 +686,11 @@ class SyncEngine {
     final localManifest = await _manifestBuilder.buildLocalManifest(
       cloudManifest: cloudManifest,
     );
+    await _rememberLocalFolderScope();
 
     final pullEntries = <SyncManifestEntry>[];
     final acceptedCloudEntries = <SyncManifestEntry>[];
+    final keptBases = <String, SyncManifestEntry?>{};
 
     for (final cloudEntry in cloudManifest.entries.values) {
       if (_isMergeOnly(cloudEntry.type)) continue;
@@ -600,10 +715,47 @@ class SyncEngine {
         acceptedCloudEntries.add(cloudEntry);
         continue;
       }
-      if (SyncConflictDetector.needsConflict(localEntry, cloudEntry)) {
+      var action = SyncPushPlan.pull(
+        local: localEntry,
+        cloud: cloudEntry,
+        base: previouslyAccepted,
+        isFirstSync: false,
+      );
+      if (cloudEntry.type == 'folders' &&
+          (action == SyncPullAction.pull ||
+              action == SyncPullAction.conflict)) {
+        final scopes = await _folderScopes(cloudEntry, previouslyAccepted);
+        if (scopes != null) {
+          action =
+              SyncPushPlan.pullScoped(
+                local: scopes.local,
+                cloud: scopes.cloud,
+                base: scopes.base,
+              ) ??
+              action;
+        }
+      }
+      if (action == SyncPullAction.current) continue;
+      if (action == SyncPullAction.adoptCloudBase) {
+        keptBases[cloudEntry.key] = cloudEntry;
+        continue;
+      }
+      if (action == SyncPullAction.keepLocal) {
+        keptBases[cloudEntry.key] = previouslyAccepted;
+        continue;
+      }
+      if (action == SyncPullAction.conflict) {
         if (resolvedAsCloud != null &&
             resolvedAsCloud.contains(cloudEntry.key)) {
           pullEntries.add(cloudEntry);
+        } else {
+          // Kept here by the user: the base becomes the cloud version they
+          // saw and declined, so the push uploads this device's copy over
+          // exactly that version and the pull stops asking. Unresolved, the
+          // old base stays and the conflict comes back.
+          keptBases[cloudEntry.key] = pushLocalChanges
+              ? cloudEntry
+              : previouslyAccepted;
         }
         continue;
       }
@@ -617,6 +769,7 @@ class SyncEngine {
         cloudManifest,
         onProgress,
         acceptedCloudEntries: acceptedCloudEntries,
+        keptBases: keptBases,
       );
     } else {
       onProgress(
@@ -626,6 +779,7 @@ class SyncEngine {
         localManifest,
         cloudManifest,
         acceptedCloudEntries: acceptedCloudEntries,
+        keptBases: keptBases,
       );
     }
 
@@ -645,6 +799,7 @@ class SyncEngine {
     SyncManifest cloudManifest,
     void Function(SyncProgress) onProgress, {
     List<SyncManifestEntry> acceptedCloudEntries = const [],
+    Map<String, SyncManifestEntry?> keptBases = const {},
   }) async {
     final appliedEntries = <SyncManifestEntry>[];
     var processed = 0;
@@ -724,6 +879,7 @@ class SyncEngine {
       localManifest,
       cloudManifest,
       acceptedCloudEntries: [...acceptedCloudEntries, ...appliedEntries],
+      keptBases: keptBases,
     );
 
     if (taskErrors.isNotEmpty) {
@@ -735,6 +891,7 @@ class SyncEngine {
     SyncManifest localManifest,
     SyncManifest cloudManifest, {
     List<SyncManifestEntry> acceptedCloudEntries = const [],
+    Map<String, SyncManifestEntry?> keptBases = const {},
   }) async {
     final rebuilt = await _manifestBuilder.buildLocalManifest(
       cloudManifest: cloudManifest,
@@ -761,6 +918,17 @@ class SyncEngine {
         acceptedLocalHashes[entry.key] = rebuiltEntry.hash;
       } else {
         acceptedLocalHashes.remove(entry.key);
+      }
+    }
+    // Not applied on this pull: the local copy is not the cloud's, so the
+    // recorded base must stay what both sides last agreed on (or none).
+    for (final kept in keptBases.entries) {
+      acceptedLocalHashes.remove(kept.key);
+      final base = kept.value;
+      if (base == null) {
+        entries.remove(kept.key);
+      } else {
+        entries[kept.key] = base;
       }
     }
     await _manifestBuilder.writeLocalManifest(
@@ -830,23 +998,38 @@ class SyncEngine {
       await _pullEntry(conflict.cloudEntry);
     }
 
-    final rebuiltManifest = await _manifestBuilder.buildLocalManifest();
-    final updatedEntries = Map<String, SyncManifestEntry>.from(
-      rebuiltManifest.entries,
-    );
-    final rebuiltEntry = updatedEntries[conflict.key];
+    if (deferCloudApply) return;
 
-    if (choice == 'cloud' && !deferCloudApply) {
-      // Align manifest with cloud so the same conflict does not reappear.
-      updatedEntries[conflict.key] = conflict.cloudEntry;
-    } else if (choice == 'local' && rebuiltEntry != null) {
-      updatedEntries[conflict.key] = rebuiltEntry.copyWith(
-        updatedAt: conflict.localEntry.updatedAt,
+    // Only this entry's base changes; every other entry keeps the base it
+    // has, or pending local edits elsewhere would look already synced.
+    final previous = await _manifestBuilder.readLocalManifest();
+    final updatedEntries = Map<String, SyncManifestEntry>.from(
+      previous.entries,
+    );
+    final acceptedLocalHashes = Map<String, String>.from(
+      previous.acceptedLocalHashes,
+    )..remove(conflict.key);
+    // Either way the base becomes the cloud version the user saw. Kept as
+    // cloud, local now holds it, so the conflict does not reappear. Kept
+    // here, local differs from that base while the cloud does not, so the
+    // next push uploads this copy and the next pull leaves it alone, unless
+    // the cloud moves again, which is a new conflict.
+    updatedEntries[conflict.key] = conflict.cloudEntry;
+    if (choice == 'cloud') {
+      final rebuilt = await _manifestBuilder.buildLocalManifest(
+        applyAcceptedHashes: false,
       );
+      final localHash = rebuilt.entries[conflict.key]?.hash;
+      if (localHash != null && localHash != conflict.cloudEntry.hash) {
+        acceptedLocalHashes[conflict.key] = localHash;
+      }
     }
 
     await _manifestBuilder.writeLocalManifest(
-      rebuiltManifest.copyWith(entries: updatedEntries),
+      previous.copyWith(
+        entries: updatedEntries,
+        acceptedLocalHashes: acceptedLocalHashes,
+      ),
     );
   }
 
@@ -1728,6 +1911,45 @@ class SyncEngine {
       blockedBy: null,
       newerFormat: false,
     );
+  }
+
+  /// Remembers the scope hash of the local folders payload, so it can serve
+  /// as a base once this version is synced.
+  Future<({String hash, String scope})?> _rememberLocalFolderScope() async {
+    final themes = _themeFolderStore;
+    final folders = _folderStore;
+    if (themes == null || folders == null) return null;
+    final data = await folders.getAll();
+    final scope = FolderSyncScope.hash(data, await themes.ownership());
+    final hash = SyncSerialization.computeSyncHash(data);
+    await FolderSyncScope.remember(
+      await SharedPreferences.getInstance(),
+      hash,
+      scope,
+    );
+    return (hash: hash, scope: scope);
+  }
+
+  /// Scope hashes of the local folders, the cloud copy and the base, for
+  /// [FolderSyncScope] decisions. Null when the cloud copy cannot be read;
+  /// `base` is null when this device never saw the base's scope.
+  Future<({String local, String cloud, String? base})?> _folderScopes(
+    SyncManifestEntry cloudEntry,
+    SyncManifestEntry? base,
+  ) async {
+    final themes = _themeFolderStore;
+    if (themes == null || cloudEntry.deleted) return null;
+    final local = await _rememberLocalFolderScope();
+    if (local == null) return null;
+    final cloudData = (await _readCloudMap(cloudEntry.path)).data;
+    if (cloudData == null) return null;
+    final cloud = FolderSyncScope.hash(cloudData, await themes.ownership());
+    final prefs = await SharedPreferences.getInstance();
+    await FolderSyncScope.remember(prefs, cloudEntry.hash, cloud);
+    final baseScope = base == null || base.deleted
+        ? null
+        : FolderSyncScope.recall(prefs, base.hash);
+    return (local: local.scope, cloud: cloud, base: baseScope);
   }
 
   /// A cloud JSON object: null data when the file does not exist, and
