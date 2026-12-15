@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:ui' show Tristate;
+import 'dart:ui' show SemanticsAction, Tristate;
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/gestures.dart';
@@ -21,6 +21,8 @@ import 'package:glaze_flutter/features/character_list/widgets/library_search_fie
 import 'package:glaze_flutter/features/chat/chat_search_delegate.dart';
 import 'package:glaze_flutter/features/chat/widgets/chat_header.dart';
 import 'package:glaze_flutter/features/chat/widgets/chat_header_search.dart';
+import 'package:glaze_flutter/features/chat/widgets/chat_page_header.dart';
+import 'package:glaze_flutter/features/chat/widgets/chat_quick_switchers.dart';
 import 'package:glaze_flutter/features/chat/widgets/composer_buttons.dart';
 import 'package:glaze_flutter/shared/shell/desktop/desktop_layout_provider.dart';
 import 'package:glaze_flutter/shared/shell/shell_header_pills.dart';
@@ -233,9 +235,132 @@ void main() {
           await tester.pump();
 
           expect(find.byType(InkWell), findsNWidgets(2));
+          // Avatar accessible name must not duplicate the fallback initial.
+          final avatarSemantics = tester.getSemantics(
+            find.byType(InkWell).first,
+          );
+          expect(avatarSemantics.label, isNot(contains('\n')));
+          expect(avatarSemantics.label, startsWith('Lyra Vance, '));
           await tester.tap(find.byType(InkWell).first);
           await tester.pump();
           expect(avatarTaps, 1);
+
+          // Info accessible name must be a single announcement, not duplicated.
+          final infoSemantics = tester.getSemantics(
+            find.byType(InkWell).last,
+          );
+          expect(infoSemantics.label, 'Lyra Vance, Harbour Watch');
+        } finally {
+          handle.dispose();
+        }
+      },
+    );
+
+    testWidgets(
+      'ChatHeader announces one clean label across compact desktop, flat Android, and glass headers',
+      (tester) async {
+        final handle = tester.ensureSemantics();
+        try {
+          // Compact desktop header.
+          var compactInfoTaps = 0;
+          await tester.pumpWidget(
+            _wrap(
+              isDesktop: true,
+              child: ChatHeader(
+                character: _sampleCharacter(),
+                sessionName: 'Harbour Watch',
+                compact: true,
+                onTapInfo: () => compactInfoTaps++,
+                onTapAvatar: () {},
+              ),
+            ),
+          );
+          await tester.pump();
+          final compactInfoNode = tester.getSemantics(
+            find.bySemanticsLabel('Lyra Vance, Harbour Watch'),
+          );
+          expect(compactInfoNode.label, 'Lyra Vance, Harbour Watch');
+          expect(compactInfoNode.flagsCollection.isButton, isTrue);
+          await tester.tap(find.bySemanticsLabel('Lyra Vance, Harbour Watch'));
+          await tester.pump();
+          expect(compactInfoTaps, 1);
+          await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+
+          // Flat Android (flat: true) and imported glass (flat: false) headers.
+          for (final flat in [true, false]) {
+            await tester.binding.setSurfaceSize(const Size(320, 720));
+            addTearDown(() => tester.binding.setSurfaceSize(null));
+            final search = ChatSearchDelegate();
+            addTearDown(search.dispose);
+            var infoTaps = 0;
+            await tester.pumpWidget(
+              _wrap(
+                textScale: 1.5,
+                child: Stack(
+                  children: [
+                    Positioned(
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      child: ChatPageHeader(
+                        desktop: false,
+                        hidden: false,
+                        blurViaWebView: false,
+                        onBack: () {},
+                        flat: flat,
+                        title: ChatHeaderSearch(
+                          search: search,
+                          charId: 'char-1',
+                          mobile: true,
+                          flat: flat,
+                          headerBuilder: (toggle) => ChatHeader(
+                            character: _sampleCharacter(),
+                            sessionName: 'Harbour Watch',
+                            expand: flat,
+                            trailing: toggle,
+                            onTapInfo: () => infoTaps++,
+                          ),
+                        ),
+                        actions: [
+                          for (final icon in [
+                            Icons.description_outlined,
+                            Icons.cloud_outlined,
+                          ])
+                            ChatHeaderSwitchPill(
+                              icon: icon,
+                              label: 'Settings',
+                              tooltip: 'Settings',
+                              iconOnly: true,
+                              flat: flat,
+                              onTap: () {},
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+            await tester.pump();
+
+            final infoNode = tester.getSemantics(
+              find.bySemanticsLabel('Lyra Vance, Harbour Watch'),
+            );
+            expect(infoNode.label, 'Lyra Vance, Harbour Watch');
+            expect(infoNode.flagsCollection.isButton, isTrue);
+            expect(
+              infoNode.getSemanticsData().hasAction(SemanticsAction.focus),
+              isTrue,
+            );
+            expect(
+              infoNode.getSemanticsData().hasAction(SemanticsAction.tap),
+              isTrue,
+            );
+            await tester.tap(find.bySemanticsLabel('Lyra Vance, Harbour Watch'));
+            await tester.pump();
+            expect(infoTaps, 1);
+            await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+          }
         } finally {
           handle.dispose();
         }

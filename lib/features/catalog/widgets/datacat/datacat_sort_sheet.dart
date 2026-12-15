@@ -75,6 +75,7 @@ Future<void> showDatacatSortSheet(
               ? [
                   BottomSheetAction(
                     icon: Icons.check_rounded,
+                    label: 'preset_selected'.tr(),
                     color: context.cs.primary,
                     onTap: () => select(() => onSort(field)),
                   ),
@@ -94,6 +95,7 @@ Future<void> showDatacatSortSheet(
               ? [
                   BottomSheetAction(
                     icon: Icons.check_rounded,
+                    label: 'preset_selected'.tr(),
                     color: context.cs.primary,
                     onTap: () => select(() => onWindow(window)),
                   ),

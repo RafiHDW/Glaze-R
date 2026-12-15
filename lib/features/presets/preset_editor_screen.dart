@@ -639,6 +639,7 @@ class PresetEditorBodyState extends ConsumerState<PresetEditorBody> {
         PresetUtilButton(
           icon: Icons.archive_outlined,
           count: stashedCount,
+          tooltip: 'stash'.tr(),
           onTap: _showStashSheet,
           onCover: onCover,
         ),
@@ -648,6 +649,7 @@ class PresetEditorBodyState extends ConsumerState<PresetEditorBody> {
         PresetUtilButton(
           icon: Icons.code,
           count: _regexes.length,
+          tooltip: 'regex_preset_scripts'.tr(),
           onTap: _showRegexSheet,
           onCover: onCover,
         ),
@@ -1282,6 +1284,7 @@ class PresetEditorBodyState extends ConsumerState<PresetEditorBody> {
                   actions: [
                     BottomSheetAction(
                       icon: Icons.unarchive_outlined,
+                      label: 'action_unstash'.tr(),
                       onTap: () {
                         Navigator.of(context, rootNavigator: true).pop();
                         _unstashBlock(block.id);
@@ -1289,6 +1292,7 @@ class PresetEditorBodyState extends ConsumerState<PresetEditorBody> {
                     ),
                     BottomSheetAction(
                       icon: Icons.delete_outline,
+                      label: 'action_delete'.tr(),
                       color: context.cs.error,
                       onTap: () {
                         Navigator.of(context, rootNavigator: true).pop();

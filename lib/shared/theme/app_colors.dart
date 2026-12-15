@@ -245,11 +245,19 @@ class GlazeSemanticColors {
 
   static Color success(Brightness brightness) => brightness == Brightness.dark
       ? const Color(0xFF4ADE80)
-      : const Color(0xFF16A34A);
+      : const Color(0xFF166534);
+
+  static Color onSuccess(Brightness brightness) => brightness == Brightness.dark
+      ? const Color(0xFF052E16)
+      : const Color(0xFFFFFFFF);
 
   static Color warning(Brightness brightness) => brightness == Brightness.dark
       ? const Color(0xFFFBBF24)
-      : const Color(0xFFB45309);
+      : const Color(0xFF92400E);
+
+  static Color onWarning(Brightness brightness) => brightness == Brightness.dark
+      ? const Color(0xFF291A00)
+      : const Color(0xFFFFFFFF);
 }
 
 extension GlazeColorsX on BuildContext {
@@ -263,6 +271,12 @@ extension GlazeColorsX on BuildContext {
   Color get semanticSuccess =>
       GlazeSemanticColors.success(Theme.of(this).brightness);
 
+  Color get semanticOnSuccess =>
+      GlazeSemanticColors.onSuccess(Theme.of(this).brightness);
+
   Color get semanticWarning =>
       GlazeSemanticColors.warning(Theme.of(this).brightness);
+
+  Color get semanticOnWarning =>
+      GlazeSemanticColors.onWarning(Theme.of(this).brightness);
 }

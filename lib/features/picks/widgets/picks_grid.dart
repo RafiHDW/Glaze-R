@@ -722,10 +722,10 @@ class _PicksCharacterCardState extends ConsumerState<_PicksCharacterCard> {
                           color: context.semanticSuccess.withValues(alpha: 0.9),
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(
+                        child: Icon(
                           Icons.check_rounded,
                           size: 14,
-                          color: Colors.white,
+                          color: context.semanticOnSuccess,
                         ),
                       ),
                     ),
@@ -739,10 +739,10 @@ class _PicksCharacterCardState extends ConsumerState<_PicksCharacterCard> {
                           color: context.semanticWarning.withValues(alpha: 0.9),
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(
+                        child: Icon(
                           Icons.refresh_rounded,
                           size: 14,
-                          color: Colors.white,
+                          color: context.semanticOnWarning,
                         ),
                       ),
                     ),

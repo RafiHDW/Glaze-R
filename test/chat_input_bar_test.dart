@@ -13,6 +13,7 @@ import 'package:glaze_flutter/features/chat/composer_empty_action_provider.dart'
 import 'package:glaze_flutter/features/chat/composer_pins_provider.dart';
 import 'package:glaze_flutter/features/chat/state/chat_drawer_editing_provider.dart';
 import 'package:glaze_flutter/features/chat/widgets/chat_input_bar.dart';
+import 'package:glaze_flutter/features/chat/widgets/composer_buttons.dart';
 import 'package:glaze_flutter/features/chat/widgets/input_bar.dart';
 import 'package:glaze_flutter/shared/shell/desktop/desktop_layout_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -676,7 +677,10 @@ void main() {
       // without tapping it.
       expect(find.byIcon(Icons.account_circle_rounded), findsNothing);
       final sendButton = find.ancestor(
-        of: find.byIcon(ComposerAction.guidance.icon),
+        of: find.descendant(
+          of: find.byType(ComposerSendButton),
+          matching: find.byIcon(ComposerAction.guidance.icon),
+        ),
         matching: find.byType(InkWell),
       );
       expect(sendButton, findsOneWidget);

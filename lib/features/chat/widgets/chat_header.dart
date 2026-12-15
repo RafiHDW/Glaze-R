@@ -98,8 +98,9 @@ class ChatHeader extends ConsumerWidget {
     );
 
     Widget wrapAvatar(Widget child) {
-      if (onTapAvatar == null) return child;
+      if (onTapAvatar == null) return ExcludeSemantics(child: child);
       return Semantics(
+        container: true,
         button: true,
         label: '${character.name}, ${'avatar'.tr()}',
         child: Material(
@@ -108,7 +109,7 @@ class ChatHeader extends ConsumerWidget {
             mouseCursor: SystemMouseCursors.click,
             borderRadius: avatarCorners,
             onTap: onTapAvatar,
-            child: child,
+            child: ExcludeSemantics(child: child),
           ),
         ),
       );
@@ -116,21 +117,27 @@ class ChatHeader extends ConsumerWidget {
 
     Widget wrapInfo(Widget child, {required bool stretch}) {
       if (onTapInfo == null) return child;
+      final infoLabel = sessionName.isNotEmpty
+          ? '${character.name}, $sessionName'
+          : character.name;
       return Semantics(
+        container: true,
         button: true,
-        label: '${character.name}, $sessionName',
+        label: infoLabel,
         child: Material(
           type: MaterialType.transparency,
           child: InkWell(
             mouseCursor: SystemMouseCursors.click,
             borderRadius: BorderRadius.circular(8),
             onTap: onTapInfo,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: compact ? 28 : 44),
-              child: Align(
-                alignment: AlignmentDirectional.centerStart,
-                widthFactor: stretch ? null : 1.0,
-                child: child,
+            child: ExcludeSemantics(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: compact ? 28 : 44),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  widthFactor: stretch ? null : 1.0,
+                  child: child,
+                ),
               ),
             ),
           ),

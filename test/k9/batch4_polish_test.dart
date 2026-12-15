@@ -77,7 +77,9 @@ void main() {
       tester,
     ) async {
       late Color darkSuccess;
+      late Color darkOnSuccess;
       late Color darkWarning;
+      late Color darkOnWarning;
       late CoverageTone darkTone;
       await tester.pumpWidget(
         MaterialApp(
@@ -85,7 +87,9 @@ void main() {
           home: Builder(
             builder: (context) {
               darkSuccess = context.semanticSuccess;
+              darkOnSuccess = context.semanticOnSuccess;
               darkWarning = context.semanticWarning;
+              darkOnWarning = context.semanticOnWarning;
               darkTone = CoverageTone.of(context);
               return const SizedBox.shrink();
             },
@@ -93,12 +97,16 @@ void main() {
         ),
       );
       expect(darkSuccess, const Color(0xFF4ADE80));
+      expect(darkOnSuccess, const Color(0xFF052E16));
       expect(darkWarning, const Color(0xFFFBBF24));
+      expect(darkOnWarning, const Color(0xFF291A00));
       expect(darkTone.injected, darkSuccess);
       expect(darkTone.cutOff, darkWarning);
 
       late Color lightSuccess;
+      late Color lightOnSuccess;
       late Color lightWarning;
+      late Color lightOnWarning;
       late CoverageTone lightTone;
       await tester.pumpWidget(
         MaterialApp(
@@ -107,17 +115,89 @@ void main() {
           home: Builder(
             builder: (context) {
               lightSuccess = context.semanticSuccess;
+              lightOnSuccess = context.semanticOnSuccess;
               lightWarning = context.semanticWarning;
+              lightOnWarning = context.semanticOnWarning;
               lightTone = CoverageTone.of(context);
               return const SizedBox.shrink();
             },
           ),
         ),
       );
-      expect(lightSuccess, const Color(0xFF16A34A));
-      expect(lightWarning, const Color(0xFFB45309));
+      expect(lightSuccess, const Color(0xFF166534));
+      expect(lightOnSuccess, const Color(0xFFFFFFFF));
+      expect(lightWarning, const Color(0xFF92400E));
+      expect(lightOnWarning, const Color(0xFFFFFFFF));
       expect(lightTone.injected, lightSuccess);
       expect(lightTone.cutOff, lightWarning);
+
+      double contrastRatio(Color a, Color b) {
+        final la = a.computeLuminance();
+        final lb = b.computeLuminance();
+        final lighter = la > lb ? la : lb;
+        final darker = la > lb ? lb : la;
+        return (lighter + 0.05) / (darker + 0.05);
+      }
+
+      // Meaningful icons on 90%-alpha semantic badges (e.g. PicksGrid) must
+      // meet >= 3:1 contrast regardless of dark or light underlying art.
+      for (final backdrop in [Colors.black, Colors.white]) {
+        final darkSuccessBg = Color.alphaBlend(
+          darkSuccess.withValues(alpha: 0.9),
+          backdrop,
+        );
+        final darkWarningBg = Color.alphaBlend(
+          darkWarning.withValues(alpha: 0.9),
+          backdrop,
+        );
+        final lightSuccessBg = Color.alphaBlend(
+          lightSuccess.withValues(alpha: 0.9),
+          backdrop,
+        );
+        final lightWarningBg = Color.alphaBlend(
+          lightWarning.withValues(alpha: 0.9),
+          backdrop,
+        );
+        expect(contrastRatio(darkOnSuccess, darkSuccessBg), greaterThanOrEqualTo(3.0));
+        expect(contrastRatio(darkOnWarning, darkWarningBg), greaterThanOrEqualTo(3.0));
+        expect(contrastRatio(lightOnSuccess, lightSuccessBg), greaterThanOrEqualTo(3.0));
+        expect(contrastRatio(lightOnWarning, lightWarningBg), greaterThanOrEqualTo(3.0));
+      }
+
+      // Small text on 12%-alpha tinted badges (e.g. Lorebook _ConnBadge) must
+      // meet >= 4.5:1 contrast in both dark and light surfaces.
+      for (final darkSurface in [const Color(0xFF000000), const Color(0xFF181818)]) {
+        expect(
+          contrastRatio(
+            darkSuccess,
+            Color.alphaBlend(darkSuccess.withValues(alpha: 0.12), darkSurface),
+          ),
+          greaterThanOrEqualTo(4.5),
+        );
+        expect(
+          contrastRatio(
+            darkWarning,
+            Color.alphaBlend(darkWarning.withValues(alpha: 0.12), darkSurface),
+          ),
+          greaterThanOrEqualTo(4.5),
+        );
+      }
+      for (final lightSurface in [const Color(0xFFFFFFFF), const Color(0xFFF6F2EA)]) {
+        expect(
+          contrastRatio(
+            lightSuccess,
+            Color.alphaBlend(lightSuccess.withValues(alpha: 0.12), lightSurface),
+          ),
+          greaterThanOrEqualTo(4.5),
+        );
+        expect(
+          contrastRatio(
+            lightWarning,
+            Color.alphaBlend(lightWarning.withValues(alpha: 0.12), lightSurface),
+          ),
+          greaterThanOrEqualTo(4.5),
+        );
+      }
     });
 
     testWidgets(
@@ -277,12 +357,23 @@ void main() {
         final statDec = statContainer.decoration! as BoxDecoration;
         expect(statDec.color, theme.colorScheme.surfaceContainerHighest);
 
-        // Keyboard focus + Enter activates PresetUtilButton.
-        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-        await tester.pump();
-        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-        await tester.pump();
-        expect(utilTaps, 1);
+        // Keyboard focus + Enter activates PresetUtilButton and satisfies
+        // labeledTapTargetGuideline.
+        final semHandle = tester.ensureSemantics();
+        try {
+          await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+          final utilSemantics = tester.getSemantics(
+            find.byType(PresetUtilButton),
+          );
+          expect(utilSemantics.label, 'Regex scripts (3)');
+          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+          await tester.pump();
+          await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+          await tester.pump();
+          expect(utilTaps, 1);
+        } finally {
+          semHandle.dispose();
+        }
 
         await _capturePreview('batch4-preset-badges-dark');
       },
@@ -369,6 +460,11 @@ void main() {
                 as Map<String, dynamic>;
 
         const expectedKeys = [
+          'stash',
+          'regex_preset_scripts',
+          'action_unstash',
+          'action_delete',
+          'preset_selected',
           'plugins_hub_package_mismatch',
           'preset_block_system_tooltip',
           'saucepan_account_title',

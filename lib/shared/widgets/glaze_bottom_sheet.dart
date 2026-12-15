@@ -23,11 +23,13 @@ import '../theme/ui_scale.dart';
 
 class BottomSheetAction {
   final IconData icon;
+  final String label;
   final Color? color;
   final VoidCallback onTap;
 
   const BottomSheetAction({
     required this.icon,
+    required this.label,
     this.color,
     required this.onTap,
   });
@@ -299,6 +301,7 @@ class GlazeBottomSheet {
                 for (final action in item.actions)
                   DesktopPopupAction(
                     icon: action.icon,
+                    label: action.label,
                     color: action.color,
                     onTap: action.onTap,
                   ),
@@ -1271,7 +1274,9 @@ class _ItemRowState extends State<_ItemRow> {
             color: _pressed
                 ? context.cs.onSurface.withValues(alpha: 0.08)
                 : Colors.transparent,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            padding: item.actions.isNotEmpty
+                ? const EdgeInsets.fromLTRB(16, 4, 8, 4)
+                : const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             child: Row(
               children: [
                 if (item.iconWidget != null) ...[
@@ -1302,29 +1307,7 @@ class _ItemRowState extends State<_ItemRow> {
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: item.actions
-                        .map(
-                          (a) => Semantics(
-                            button: true,
-                            child: Material(
-                              type: MaterialType.transparency,
-                              shape: const CircleBorder(),
-                              child: InkWell(
-                                mouseCursor: SystemMouseCursors.click,
-                                customBorder: const CircleBorder(),
-                                onTap: a.onTap,
-                                child: Padding(
-                                  padding: const EdgeInsets.all(8),
-                                  child: Icon(
-                                    a.icon,
-                                    size: 22,
-                                    color:
-                                        a.color ?? context.cs.onSurfaceVariant,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        )
+                        .map((a) => _SheetActionButton(action: a))
                         .toList(),
                   ),
               ],
@@ -1440,7 +1423,9 @@ class _ItemCardRowState extends State<_ItemCardRow> {
             border: Border.all(color: context.cs.outlineVariant),
             borderRadius: context.glazeBorderRadius(16),
           ),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          padding: item.actions.isNotEmpty
+              ? const EdgeInsets.fromLTRB(16, 4, 8, 4)
+              : const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           child: Row(
             children: [
               if (item.iconWidget != null) ...[
@@ -1471,29 +1456,7 @@ class _ItemCardRowState extends State<_ItemCardRow> {
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: item.actions
-                      .map(
-                        (a) => Semantics(
-                          button: true,
-                          child: Material(
-                            type: MaterialType.transparency,
-                            shape: const CircleBorder(),
-                            child: InkWell(
-                              mouseCursor: SystemMouseCursors.click,
-                              customBorder: const CircleBorder(),
-                              onTap: a.onTap,
-                              child: Padding(
-                                padding: const EdgeInsets.all(8),
-                                child: Icon(
-                                  a.icon,
-                                  size: 22,
-                                  color:
-                                      a.color ?? context.cs.onSurfaceVariant,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      )
+                      .map((a) => _SheetActionButton(action: a))
                       .toList(),
                 ),
             ],
@@ -2086,6 +2049,52 @@ class _CardItemInfo extends StatelessWidget {
   }
 }
 
+class _SheetActionButton extends StatelessWidget {
+  final BottomSheetAction action;
+
+  const _SheetActionButton({required this.action});
+
+  @override
+  Widget build(BuildContext context) {
+    final minTarget = isDesktopLayout(context) ? 40.0 : 48.0;
+    final button = Semantics(
+      container: true,
+      button: true,
+      label: action.label,
+      child: Material(
+        type: MaterialType.transparency,
+        shape: const CircleBorder(),
+        child: InkWell(
+          mouseCursor: SystemMouseCursors.click,
+          customBorder: const CircleBorder(),
+          onTap: action.onTap,
+          child: ExcludeSemantics(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minWidth: minTarget,
+                minHeight: minTarget,
+              ),
+              child: Center(
+                child: Icon(
+                  action.icon,
+                  size: 22,
+                  color: action.color ?? context.cs.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    if (action.label.isEmpty) return button;
+    return Tooltip(
+      message: action.label,
+      excludeFromSemantics: true,
+      child: button,
+    );
+  }
+}
+
 class _CardActions extends StatelessWidget {
   final List<BottomSheetAction> actions;
   final bool hasImage;
@@ -2094,41 +2103,57 @@ class _CardActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final minTarget = isDesktopLayout(context) ? 36.0 : 44.0;
     return Column(
       mainAxisSize: MainAxisSize.min,
-      children: actions
-          .map(
-            (a) => Semantics(
-              button: true,
-              child: Material(
-                type: MaterialType.transparency,
-                shape: const CircleBorder(),
-                child: InkWell(
-                  mouseCursor: SystemMouseCursors.click,
-                  customBorder: const CircleBorder(),
-                  onTap: a.onTap,
-                  child: Container(
-                    margin: const EdgeInsets.only(bottom: 4),
-                    padding: const EdgeInsets.all(6),
-                    decoration: hasImage
-                        ? BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.4),
-                            shape: BoxShape.circle,
-                          )
-                        : null,
-                    child: Icon(
-                      a.icon,
-                      size: 20,
-                      color: hasImage
-                          ? Colors.white
-                          : (a.color ?? context.cs.onSurfaceVariant),
+      children: actions.map((a) {
+        final button = Semantics(
+          container: true,
+          button: true,
+          label: a.label,
+          child: Material(
+            type: MaterialType.transparency,
+            shape: const CircleBorder(),
+            child: InkWell(
+              mouseCursor: SystemMouseCursors.click,
+              customBorder: const CircleBorder(),
+              onTap: a.onTap,
+              child: ExcludeSemantics(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minWidth: minTarget,
+                    minHeight: minTarget,
+                  ),
+                  child: Center(
+                    child: Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: hasImage
+                          ? BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.4),
+                              shape: BoxShape.circle,
+                            )
+                          : null,
+                      child: Icon(
+                        a.icon,
+                        size: 20,
+                        color: hasImage
+                            ? Colors.white
+                            : (a.color ?? context.cs.onSurfaceVariant),
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
-          )
-          .toList(),
+          ),
+        );
+        if (a.label.isEmpty) return button;
+        return Tooltip(
+          message: a.label,
+          excludeFromSemantics: true,
+          child: button,
+        );
+      }).toList(),
     );
   }
 }
