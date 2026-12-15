@@ -91,7 +91,7 @@ class SyncManifestBuilder implements SyncManifestProvider {
     final characters = await _characterRepo.getAll();
     for (final c in characters) {
       final json = c.toJson();
-      final hash = SyncSerialization.computeSyncHash(_normalizeForHash(json));
+      final hash = profileHash(json, _imageStore);
       final key = entryKey('character', c.id);
       final prevEntry = previous.entries[key];
       final cloudEntry = cloudManifest?.entries[key];
@@ -115,7 +115,7 @@ class SyncManifestBuilder implements SyncManifestProvider {
     final personas = await _personaRepo.getAll();
     for (final p in personas) {
       final json = p.toJson();
-      final hash = SyncSerialization.computeSyncHash(_normalizeForHash(json));
+      final hash = profileHash(json, _imageStore);
       final key = entryKey('persona', p.id);
       final prevEntry = previous.entries[key];
       final cloudEntry = cloudManifest?.entries[key];
@@ -516,9 +516,8 @@ class SyncManifestBuilder implements SyncManifestProvider {
   /// Returns the size of the avatar file in bytes, or 0 if the file doesn't
   /// exist or avatarPath is null. The size is platform-neutral (same bytes on
   /// Android and Windows for the same image), unlike the path itself.
-  int _avatarFileSize(String? avatarPath) {
+  static int _avatarFileSize(String? avatarPath, SyncImageStore? store) {
     if (avatarPath == null || avatarPath.isEmpty) return 0;
-    final store = _imageStore;
     if (store == null) return 0;
     try {
       final absPath = store.absolutePath(avatarPath);
@@ -539,7 +538,7 @@ class SyncManifestBuilder implements SyncManifestProvider {
   /// Gallery is excluded entirely: image paths are device-local, and gallery
   /// metadata (ids, labels, order) can drift between devices without
   /// representing a meaningful content change.
-  Map<String, dynamic> _normalizeForHash(Map<String, dynamic> json) {
+  static String profileHash(Map<String, dynamic> json, SyncImageStore? store) {
     final out = Map<String, dynamic>.from(json);
     final avatarPath = out['avatarPath'] as String?;
     out.remove('avatarPath');
@@ -547,11 +546,11 @@ class SyncManifestBuilder implements SyncManifestProvider {
     // Include avatar file size so that uploading/deleting the avatar binary
     // changes the hash and triggers a re-push, even when the JSON is unchanged.
     // Using file size (not path) keeps hashes consistent across platforms.
-    final avatarSize = _avatarFileSize(avatarPath);
+    final avatarSize = _avatarFileSize(avatarPath, store);
     if (avatarSize > 0) {
       out['_avatarFileSize'] = avatarSize;
     }
-    return out;
+    return SyncSerialization.computeSyncHash(out);
   }
 
   Future<void> _addSingletons(

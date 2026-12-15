@@ -240,6 +240,9 @@ class _SyncSheetState extends ConsumerState<SyncSheet> {
     if (status == SyncStatus.error) return 'sync_status_failed'.tr();
     final result = _resultText();
     if (result != null) return result;
+    // An automatic push stays quiet, but its skipped entries show here.
+    final cloudNewer = service?.cloudNewerCount ?? 0;
+    if (cloudNewer > 0) return 'sync_result_needs_pull'.plural(cloudNewer);
     final last = service?.lastSyncTime;
     if (last == null) return 'sync_status_never'.tr();
     final at = DateTime.fromMillisecondsSinceEpoch(last);
@@ -257,6 +260,9 @@ class _SyncSheetState extends ConsumerState<SyncSheet> {
     final result = _ctrl.syncResult;
     int count(String key) => result?[key] as int? ?? 0;
     return switch (result?['type']) {
+      'push' when count('needsPull') > 0 => 'sync_result_needs_pull'.plural(
+        count('needsPull'),
+      ),
       'push' => 'sync_result_uploaded'.plural(count('pushed')),
       'pull' => 'sync_result_downloaded'.plural(count('pulled')),
       'wipe' => 'sync_wipe_done'.tr(),

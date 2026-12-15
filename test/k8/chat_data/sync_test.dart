@@ -47,6 +47,11 @@ class _FakeSync implements SyncService {
   @override
   int autoSyncMessageCount = 5;
   @override
+  int cloudNewerCount = 0;
+
+  /// What the next push leaves for a pull (the cloud moved first).
+  int nextPushNeedsPull = 0;
+  @override
   String? gdriveFolderId = '1AbCdEfG-folder';
   @override
   Map<String, dynamic>? get accountInfo => {'email': 'reader@example.test'};
@@ -82,6 +87,7 @@ class _FakeSync implements SyncService {
       status = SyncStatus.error;
       throw failure;
     }
+    cloudNewerCount = nextPushNeedsPull;
   }
 
   @override
@@ -239,6 +245,34 @@ void main() {
     sync.gate!.complete();
     await settle(tester);
     expect(find.text('Uploaded 12 items'), findsOneWidget);
+    await closeK8(tester);
+  });
+
+  testWidgets('an upload that skipped newer cloud data asks for a download', (
+    tester,
+  ) async {
+    final sync = _FakeSync()..nextPushNeedsPull = 2;
+    await pump(tester, sync);
+    await tapText(tester, 'Upload');
+    await settle(tester);
+    expect(
+      find.text('2 items changed in the cloud and were not uploaded. '
+          'Download first.'),
+      findsOneWidget,
+    );
+    await closeK8(tester);
+  });
+
+  testWidgets('a quiet automatic upload that skipped data still says so', (
+    tester,
+  ) async {
+    final sync = _FakeSync()..cloudNewerCount = 1;
+    await pump(tester, sync);
+    expect(
+      find.text('1 item changed in the cloud and was not uploaded. '
+          'Download first.'),
+      findsOneWidget,
+    );
     await closeK8(tester);
   });
 

@@ -16,6 +16,8 @@ import 'package:glaze_flutter/core/models/folder.dart';
 import 'package:glaze_flutter/features/cloud_sync/adapters/folder_sync_store.dart';
 import 'package:glaze_flutter/features/cloud_sync/adapters/theme_folder_sync_journal.dart';
 import 'package:glaze_flutter/features/cloud_sync/adapters/theme_folder_sync_store.dart';
+import 'package:glaze_flutter/features/cloud_sync/services/folder_sync_scope.dart';
+import 'package:glaze_flutter/features/cloud_sync/services/sync_conflict.dart';
 import 'package:glaze_flutter/features/cloud_sync/services/sync_engine.dart';
 import 'package:glaze_flutter/features/cloud_sync/services/sync_manifest.dart';
 import 'package:glaze_flutter/features/cloud_sync/services/sync_serialization.dart';
@@ -387,6 +389,34 @@ class Device {
       if (m.folderId == folderId) m.memberId,
   };
 
+  /// A pull that reports its conflicts, as the sync sheet lists them.
+  Future<List<SyncConflict>> pull() async {
+    final found = <SyncConflict>[];
+    await engine.pullEntities(onProgress: (_) {}, onConflict: found.add);
+    return found;
+  }
+
+  /// Push alone; returns how many entries waited for a pull.
+  Future<int> push() async => (await engine.pushEntities(
+    onProgress: (_) {},
+    includeApiKeys: false,
+  )).needsPull;
+
+  /// Resolves [conflicts] one by one, then applies the pending pull, as the
+  /// sync sheet does.
+  Future<void> resolve(List<SyncConflict> conflicts, String choice) async {
+    for (final c in conflicts) {
+      await engine.resolveConflict(c, choice);
+    }
+    await engine.applyPendingPull(
+      onProgress: (_) {},
+      resolvedAsCloud: choice == 'cloud'
+          ? [for (final c in conflicts) c.key]
+          : null,
+      pushLocalChanges: choice == 'local',
+    );
+  }
+
   Future<void> close() => db.close();
 }
 
@@ -506,6 +536,17 @@ void main() {
     await a.addMember('x', 't2', at: 2000);
     await a.sync();
     await old.sync();
+    // A real older build rewrites the manifest from its own entries, so the
+    // entry disappears. The old device here runs the current engine, which
+    // keeps other devices' entries (stale-sync PR-1), so drop it the way the
+    // older engine does.
+    final manifestPath = cloudPath('manifest', 'manifest');
+    final rewritten =
+        jsonDecode(cloud.files[manifestPath]!) as Map<String, dynamic>;
+    (rewritten['entries'] as Map).remove(
+      entryKey(themeFoldersType, themeFoldersType),
+    );
+    cloud.files[manifestPath] = jsonEncode(rewritten);
     expect(
       manifestLists(themeFoldersType),
       isFalse,
@@ -1142,5 +1183,153 @@ void main() {
       expect(e.message, contains('newer version'));
       expect(e.message, contains('update'));
     });
+  });
+
+  // Stale-sync PR-1: three-way decisions on the generic folders payload. Its
+  // theme rows are merged by theme folder sync, so only the rest decides.
+  group('stale-sync PR-1, generic folders', () {
+    final themeFile = cloudPath(themeFoldersType, themeFoldersType);
+    final foldersKey = entryKey('folders', 'folders');
+
+    // Mandatory cases deferred from PR #47 (Codex review_limits_test.dart).
+    for (final restored in [false, true]) {
+      test(
+        'a held lorebook folder survives a pull (restored: $restored)',
+        () async {
+          final a = device(Build.fixed);
+          final b = device(Build.fixed);
+          await a.putFolder('x', 'Dark');
+          await a.sync();
+          await b.sync();
+          await a.folders.delete('x');
+          await a.sync();
+          cloud.files.remove(themeFile);
+          await b.putFolder('l', 'Worlds', domain: 'lorebook');
+          await b.addMember('l', 'book');
+          await expectLater(
+            b.sync(pushFirst: true),
+            throwsA(isA<ThemeFolderSyncStateException>()),
+          );
+          if (restored) await a.sync();
+
+          final conflicts = await b.pull();
+          expect(await b.lorebookFolderIds(), contains('l'));
+          expect(await b.members('l'), contains('book'));
+          expect(
+            conflicts,
+            isEmpty,
+            reason: 'A changed theme rows only; the lorebook folder is B\'s',
+          );
+
+          // Recovery: the held change goes out once the file is restored, and
+          // every device converges with the deletion and the new folder.
+          if (!restored) await a.sync();
+          await b.sync();
+          expect(cloudDomainOf('l'), 'lorebook');
+          expect(cloudDomainOf('x'), isNull);
+          expect(await a.pull(), isEmpty);
+          for (final d in [a, b]) {
+            expect(await d.themeFolders(), isEmpty);
+            expect(await d.lorebookFolderIds(), {'l'});
+            expect(await d.members('l'), {'book'});
+          }
+          expect(await b.pull(), isEmpty);
+          expect(await a.push(), 0);
+          expect(await b.push(), 0);
+        },
+      );
+    }
+
+    for (final pushFirst in [false, true]) {
+      test('theme folder edits on two devices raise no folders conflict '
+          '(push first: $pushFirst)', () async {
+        final a = device(Build.fixed);
+        final b = device(Build.fixed);
+        await a.putFolder('x', 'Dark');
+        await a.putFolder('l', 'Worlds', domain: 'lorebook');
+        await a.sync();
+        await b.sync();
+
+        clock.now = 2000;
+        await a.putFolder('x', 'Dark (A)', updatedAt: 2000);
+        await b.putFolder('y', 'Light', updatedAt: 2000);
+        await a.sync(pushFirst: pushFirst);
+        if (pushFirst) {
+          expect(await b.push(), 0, reason: 'only theme rows differ');
+          expect(await b.pull(), isEmpty);
+        } else {
+          expect(await b.pull(), isEmpty);
+          expect(await b.push(), 0);
+        }
+        expect(await a.pull(), isEmpty);
+        for (final d in [a, b]) {
+          expect(await d.themeFolders(), {'x': 'Dark (A)', 'y': 'Light'});
+          expect(await d.lorebookFolderIds(), {'l'});
+        }
+        // The mirror for builds without theme folders carries both too.
+        expect(cloudDomainOf('y'), 'theme');
+      });
+    }
+
+    test('without a remembered base scope the folders change is a conflict, '
+        'never a silent loss', () async {
+      final a = device(Build.fixed);
+      final b = device(Build.fixed);
+      await a.putFolder('x', 'Dark');
+      await a.sync();
+      await b.sync();
+      await a.folders.delete('x');
+      await a.sync();
+      await b.putFolder('l', 'Worlds', domain: 'lorebook');
+      // An upgraded device has not recorded any scope yet.
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(FolderSyncScope.prefsKey);
+
+      final conflicts = await b.pull();
+      expect(conflicts.map((c) => c.key), [foldersKey]);
+      expect(await b.lorebookFolderIds(), {'l'});
+
+      await b.resolve(conflicts, 'local');
+      expect(cloudDomainOf('l'), 'lorebook');
+      expect(await a.pull(), isEmpty);
+      expect(await a.lorebookFolderIds(), {'l'});
+      expect(await b.pull(), isEmpty);
+      for (final d in [a, b]) {
+        expect(await d.themeFolders(), isEmpty);
+      }
+    });
+
+    for (final choice in ['cloud', 'local']) {
+      test('lorebook folders added on two devices: explicit conflict, then '
+          '"$choice" converges', () async {
+        final a = device(Build.fixed);
+        final b = device(Build.fixed);
+        await a.putFolder('base', 'Base', domain: 'lorebook');
+        await a.sync();
+        await b.sync();
+
+        await a.putFolder('la', 'From A', domain: 'lorebook');
+        await b.putFolder('lb', 'From B', domain: 'lorebook');
+        await a.sync();
+        expect(await b.push(), 1, reason: 'B must pull before replacing it');
+        expect(cloudDomainOf('lb'), isNull);
+
+        final conflicts = await b.pull();
+        expect(conflicts.map((c) => c.key), [foldersKey]);
+        expect(await b.lorebookFolderIds(), {'base', 'lb'});
+
+        await b.resolve(conflicts, choice);
+        final winner = choice == 'cloud' ? 'la' : 'lb';
+        expect(await a.pull(), isEmpty);
+        expect(await b.pull(), isEmpty);
+        expect(await a.push(), 0);
+        expect(await b.push(), 0);
+        for (final d in [a, b]) {
+          expect(await d.lorebookFolderIds(), {'base', winner});
+        }
+        expect(await a.pull(), isEmpty);
+        expect(await b.pull(), isEmpty);
+      });
+    }
   });
 }

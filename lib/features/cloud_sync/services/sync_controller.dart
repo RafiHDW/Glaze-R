@@ -210,9 +210,16 @@ class SyncController {
               itemsCount = p.total;
             },
           );
-          _syncResult = {'type': 'push', 'pushed': itemsCount};
+          _syncResult = {
+            'type': 'push',
+            'pushed': itemsCount,
+            'needsPull': service.cloudNewerCount,
+          };
           statusNotifier.state = service.status;
           conflictsNotifier.state = service.conflicts;
+          if (service.cloudNewerCount > 0) {
+            return 'sync_result_needs_pull'.plural(service.cloudNewerCount);
+          }
           return 'Push completed ($itemsCount items)';
 
         case 'pull':

@@ -531,6 +531,7 @@ class InMemoryManifestProvider implements SyncManifestProvider {
   final Map<String, String> _storage = {};
 
   InMemoryManifestProvider({
+    SyncImageStore? imageStore,
     required SyncCharacterStore characterRepo,
     required SyncChatStore chatRepo,
     required SyncPersonaStore personaRepo,
@@ -547,6 +548,7 @@ class InMemoryManifestProvider implements SyncManifestProvider {
     SyncReconciliationStateStore? reconciliationStateStore,
     SyncPluginStore? pluginStore,
   }) : _builder = SyncManifestBuilder(
+         imageStore: imageStore,
          characterRepo: characterRepo,
          chatRepo: chatRepo,
          personaRepo: personaRepo,
@@ -662,6 +664,7 @@ class SyncWorld {
     sessionLorebookOverlays = sessionLorebookOverlayStore;
     _reconcilePulledSessions = reconcilePulledSessions;
     manifestProvider = InMemoryManifestProvider(
+      imageStore: images,
       characterRepo: characters,
       chatRepo: chats,
       personaRepo: personas,
@@ -1602,12 +1605,52 @@ void main() {
     world.cloud.files[cloudPath('manifest', 'manifest')] = jsonEncode(
       cloudManifest.toJson(),
     );
+    // This device synced the chat before another device deleted it: a
+    // tombstone removes only a copy this device synced (K9B stale-sync PR-1).
+    await world.manifestProvider.writeLocalManifest(
+      await world.manifestProvider.buildLocalManifest(),
+    );
 
     await world.engine.pullEntities(onProgress: (_) {}, onConflict: (_) {});
 
     expect(world.chats.data['deleted-session'], isNull);
     expect(world.sessionDeletions.deletedSessionIds, ['deleted-session']);
   });
+
+  test(
+    'A cloud tombstone over a copy this device never synced is asked about',
+    () async {
+      final world = SyncWorld();
+      await world.characters.put(makeChar('own-copy'));
+      final cloudManifest = SyncManifest(
+        deviceId: 'cloud-device',
+        createdAt: 1,
+        entries: {
+          'character:own-copy': SyncManifestEntry(
+            type: 'character',
+            id: 'own-copy',
+            path: cloudPath('character', 'own-copy'),
+            updatedAt: 2,
+            hash: '',
+            deleted: true,
+          ),
+        },
+      );
+      world.cloud.files[cloudPath('manifest', 'manifest')] = jsonEncode(
+        cloudManifest.toJson(),
+      );
+      final conflicts = <SyncConflict>[];
+
+      await world.engine.pullEntities(
+        onProgress: (_) {},
+        onConflict: conflicts.add,
+      );
+
+      expect(conflicts.map((c) => c.key), ['character:own-copy']);
+      expect(world.characters.data['own-copy'], isNotNull);
+      expect(world.characterDeletions.deletedCharacterIds, isEmpty);
+    },
+  );
 
   test(
     'Pull routes a character tombstone through the character cascade',
@@ -1631,6 +1674,10 @@ void main() {
       );
       world.cloud.files[cloudPath('manifest', 'manifest')] = jsonEncode(
         cloudManifest.toJson(),
+      );
+      // Synced here before another device deleted it (K9B stale-sync PR-1).
+      await world.manifestProvider.writeLocalManifest(
+        await world.manifestProvider.buildLocalManifest(),
       );
 
       await world.engine.pullEntities(onProgress: (_) {}, onConflict: (_) {});
@@ -2277,9 +2324,9 @@ void main() {
 
       await world.engine.pushEntities(onProgress: (_) {});
 
+      // Only the engine records what was synced; writing the edited state as
+      // the manifest here would claim c2 was already uploaded.
       await world.characters.put(makeChar('c2', name: 'Beta Updated'));
-      final manifest2 = await world.manifestProvider.buildLocalManifest();
-      await world.manifestProvider.writeLocalManifest(manifest2);
 
       final progressList = <SyncProgress>[];
       await world.engine.pushEntities(onProgress: (p) => progressList.add(p));
@@ -3116,9 +3163,8 @@ void main() {
         reason: 'Keep Local should preserve local data',
       );
 
-      final rebuiltManifest = await world.manifestProvider.buildLocalManifest();
-      await world.manifestProvider.writeLocalManifest(rebuiltManifest);
-
+      // The engine records the cloud version as the base, so the push knows
+      // the local copy is the one to keep (no manual manifest rewrite).
       await world.engine.pushEntities(onProgress: (_) {});
 
       final cloudData = world.cloud.files[cloudPath('character', 'c1')];
@@ -3830,7 +3876,7 @@ void main() {
       const preset = StudioPreset(id: 'doomed', name: 'Doomed Preset');
       await world.studioPresets.put(preset);
 
-      var manifest = await world.manifestProvider.buildLocalManifest();
+      final manifest = await world.manifestProvider.buildLocalManifest();
       await world.manifestProvider.writeLocalManifest(manifest);
       await world.engine.pushEntities(onProgress: (_) {});
 
@@ -3842,8 +3888,8 @@ void main() {
       await world.studioPresets.delete('doomed');
       await SyncDeletionTracker.record('studio_preset', 'doomed');
 
-      manifest = await world.manifestProvider.buildLocalManifest();
-      await world.manifestProvider.writeLocalManifest(manifest);
+      // No manual manifest write here: the push above recorded the synced
+      // version, and a deletion needs that base (K9B stale-sync PR-1).
       await world.engine.pushEntities(onProgress: (_) {});
 
       expect(
