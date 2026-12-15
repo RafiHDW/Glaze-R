@@ -213,7 +213,7 @@ class DeviceManifestProvider implements SyncManifestProvider {
   Future<void> clearLocalManifest() async => stored = null;
 
   @override
-  Future<void> clearDeleted() async {}
+  Future<void> clearDeleted(Set<String> keys) async {}
 
   @override
   Future<bool> isDeleted(String type, String id) async => false;

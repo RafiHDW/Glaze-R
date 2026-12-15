@@ -607,7 +607,7 @@ class InMemoryManifestProvider implements SyncManifestProvider {
   }
 
   @override
-  Future<void> clearDeleted() async {}
+  Future<void> clearDeleted(Set<String> keys) async {}
 
   @override
   Future<bool> isDeleted(String type, String id) async => false;
@@ -3903,9 +3903,8 @@ void main() {
             as Map<String, dynamic>,
       );
       expect(
-        cloudManifest.entries.containsKey(entryKey('studio_preset', 'doomed')),
-        isFalse,
-        reason: 'Cloud manifest should no longer list the deleted preset',
+        cloudManifest.entries[entryKey('studio_preset', 'doomed')]?.deleted,
+        isTrue,
       );
     },
   );

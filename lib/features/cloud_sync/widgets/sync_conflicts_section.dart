@@ -119,12 +119,16 @@ class SyncConflictRow extends StatelessWidget {
       children: [
         GlazeActionButton(
           icon: Icons.devices_rounded,
-          label: 'sync_keep_here'.tr(),
+          label: conflict.localEntry.deleted
+              ? '${'sync_side_here'.tr()} · ${'action_delete'.tr()}'
+              : 'sync_keep_here'.tr(),
           onTap: enabled ? onLocal : null,
         ),
         GlazeActionButton(
           icon: Icons.cloud_outlined,
-          label: 'sync_keep_cloud_version'.tr(),
+          label: conflict.cloudEntry.deleted
+              ? '${'sync_side_cloud'.tr()} · ${'action_delete'.tr()}'
+              : 'sync_keep_cloud_version'.tr(),
           onTap: enabled ? onCloud : null,
         ),
       ],

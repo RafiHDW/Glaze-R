@@ -219,9 +219,17 @@ class DropboxAdapter implements CloudAdapter {
 
   @override
   Future<void> deleteFile(String path) async {
-    await _retryOn401(
-      () => _apiCall<dynamic>('/files/delete_v2', {'path': _stripPrefix(path)}),
-    );
+    try {
+      await _retryOn401(
+        () => _apiCall<dynamic>('/files/delete_v2', {'path': _stripPrefix(path)}),
+      );
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 409 &&
+          e.response?.data.toString().contains('not_found') == true) {
+        throw CloudFileNotFoundException(path);
+      }
+      rethrow;
+    }
   }
 
   @override

@@ -273,7 +273,10 @@ class SyncEngine {
       if (entry.deleted) {
         switch (SyncPushPlan.delete(cloud: cloudEntry, base: base)) {
           case SyncDeleteAction.deleteCloud:
-            uploadedEntries.remove(entry.key);
+            entry = entry.copyWith(
+              updatedAt: max(entry.updatedAt, cloudEntry!.updatedAt + 1),
+            );
+            agreed(entry);
             announced.add(entry);
             tasks.add(() async {
               processed++;
@@ -290,7 +293,11 @@ class SyncEngine {
             needsPull++;
             keepBase(entry.key);
           case SyncDeleteAction.nothing:
-            uploadedEntries.remove(entry.key);
+            if (cloudEntry != null) {
+              agreed(cloudEntry);
+            } else if (base != null && base.deleted && cloudManifest != null) {
+              agreed(base);
+            }
         }
         continue;
       }
@@ -560,7 +567,11 @@ class SyncEngine {
       written: noticePath,
       earlier: earlier,
     );
-    await _manifestBuilder.clearDeleted();
+    await _manifestBuilder.clearDeleted({
+      for (final entry in localManifest.entries.values)
+        if (entry.deleted && uploadedEntries[entry.key]?.deleted != false)
+          entry.key,
+    });
     if (_themeCloud?.newerFormat == true) {
       throw ThemeFolderUpdateRequiredException();
     }
@@ -642,6 +653,11 @@ class SyncEngine {
     // Entries not applied here (local-only edits, conflicts) keep the base
     // they had, so the next push and pull still see who changed what.
     final keptBases = <String, SyncManifestEntry?>{};
+    final protectedParents = await _protectedParents(
+      localManifest,
+      cloudManifest,
+      previousManifest,
+    );
 
     for (final cloudEntry in entries) {
       // Already merged above; never a conflict, never pulled over local.
@@ -654,6 +670,7 @@ class SyncEngine {
         localEntry,
         previouslyAccepted,
       )) {
+        if (cloudEntry.deleted) acceptedCloudEntries.add(cloudEntry);
         continue;
       }
 
@@ -665,7 +682,10 @@ class SyncEngine {
         localEntry,
         previouslyAccepted,
       );
-      if (localEntry != null && !localEntry.deleted && !localHoldsData) {
+      if (localEntry != null &&
+          !localEntry.deleted &&
+          !localHoldsData &&
+          !cloudEntry.deleted) {
         pullEntries.add(cloudEntry);
         continue;
       }
@@ -687,6 +707,7 @@ class SyncEngine {
       }
 
       final action = await _pullAction(
+        protectedParents,
         localEntry,
         cloudEntry,
         previouslyAccepted,
@@ -761,7 +782,8 @@ class SyncEngine {
         acceptedCloudEntries: acceptedCloudEntries,
         keptBases: keptBases,
       );
-    } else {
+    }
+    if (conflicts.isNotEmpty) {
       await _saveCloudManifestForPendingPull(cloudManifest);
     }
   }
@@ -786,6 +808,11 @@ class SyncEngine {
     final pullEntries = <SyncManifestEntry>[];
     final acceptedCloudEntries = <SyncManifestEntry>[];
     final keptBases = <String, SyncManifestEntry?>{};
+    final protectedParents = await _protectedParents(
+      localManifest,
+      cloudManifest,
+      previousManifest,
+    );
 
     for (final cloudEntry in cloudManifest.entries.values) {
       if (_isMergeOnly(cloudEntry.type)) continue;
@@ -796,6 +823,7 @@ class SyncEngine {
         localEntry,
         previouslyAccepted,
       )) {
+        if (cloudEntry.deleted) acceptedCloudEntries.add(cloudEntry);
         continue;
       }
       if (cloudEntry.type == 'reconciliation_state') {
@@ -811,6 +839,7 @@ class SyncEngine {
         continue;
       }
       final action = await _pullAction(
+        protectedParents,
         localEntry,
         cloudEntry,
         previouslyAccepted,
@@ -910,7 +939,10 @@ class SyncEngine {
               message: 'Pulling ${entry.type}:${entry.id}',
             ),
           );
-          await _pullEntry(entry);
+          await _pullEntry(
+            entry,
+            requiredRead: localManifest.entries[entry.key]?.deleted == true,
+          );
           appliedEntries.add(entry);
         });
       }
@@ -979,6 +1011,7 @@ class SyncEngine {
       applyAcceptedHashes: false,
     );
     final entries = Map<String, SyncManifestEntry>.from(rebuilt.entries);
+    final previous = await _manifestBuilder.readLocalManifest();
     final acceptedLocalHashes = <String, String>{};
 
     for (final accepted in localManifest.acceptedLocalHashes.entries) {
@@ -995,7 +1028,9 @@ class SyncEngine {
     for (final entry in acceptedCloudEntries) {
       final rebuiltEntry = rebuilt.entries[entry.key];
       entries[entry.key] = entry;
-      if (rebuiltEntry != null && rebuiltEntry.hash != entry.hash) {
+      if (rebuiltEntry != null &&
+          rebuiltEntry.deleted == entry.deleted &&
+          rebuiltEntry.hash != entry.hash) {
         acceptedLocalHashes[entry.key] = rebuiltEntry.hash;
       } else {
         acceptedLocalHashes.remove(entry.key);
@@ -1005,7 +1040,9 @@ class SyncEngine {
     // could let a later upload from another device replace it without asking.
     entries.removeWhere(
       (key, entry) =>
-          _isAnnounced(entry.type) && !cloudManifest.entries.containsKey(key),
+          _isAnnounced(entry.type) &&
+          !cloudManifest.entries.containsKey(key) &&
+          previous.entries[key]?.deleted != true,
     );
     acceptedLocalHashes.removeWhere((key, _) => !entries.containsKey(key));
 
@@ -1030,7 +1067,13 @@ class SyncEngine {
         acceptedLocalHashes: acceptedLocalHashes,
       ),
     );
-    await _manifestBuilder.clearDeleted();
+    await _manifestBuilder.clearDeleted({
+      for (final entry in localManifest.entries.values)
+        if (entry.deleted &&
+            !keptBases.containsKey(entry.key) &&
+            cloudManifest.entries.containsKey(entry.key))
+          entry.key,
+    });
   }
 
   bool _isAlreadyCurrentOrAccepted(
@@ -1075,7 +1118,10 @@ class SyncEngine {
     final deferCloudApply =
         conflict.type == 'session_lorebook_overlays' && choice == 'cloud';
     if (choice == 'cloud' && !deferCloudApply) {
-      await _pullEntry(conflict.cloudEntry);
+      await _pullEntry(
+        conflict.cloudEntry,
+        requiredRead: conflict.localEntry.deleted,
+      );
     }
 
     if (deferCloudApply) return;
@@ -1100,7 +1146,9 @@ class SyncEngine {
         applyAcceptedHashes: false,
       );
       final localHash = rebuilt.entries[conflict.key]?.hash;
-      if (localHash != null && localHash != conflict.cloudEntry.hash) {
+      if (localHash != null &&
+          !conflict.cloudEntry.deleted &&
+          localHash != conflict.cloudEntry.hash) {
         acceptedLocalHashes[conflict.key] = localHash;
       }
     }
@@ -1241,13 +1289,18 @@ class SyncEngine {
     }
   }
 
-  Future<void> _pullEntry(SyncManifestEntry entry) async {
+  Future<void> _pullEntry(
+    SyncManifestEntry entry, {
+    required bool requiredRead,
+  }) async {
     if (entry.deleted) {
       await _deleteLocalEntity(entry.type, entry.id);
       return;
     }
 
-    final cloudData = await SyncSerialization.readCloudEntity(_adapter, entry);
+    final cloudData = requiredRead
+        ? await SyncSerialization.readRequiredCloudEntity(_adapter, entry)
+        : await SyncSerialization.readCloudEntity(_adapter, entry);
     if (cloudData == null) return;
 
     await _applyCloudEntity(entry.type, entry.id, cloudData);
@@ -1276,7 +1329,9 @@ class SyncEngine {
     SyncManifestEntry? localEntry,
     SyncManifest cloudManifest,
   ) async {
-    if (localEntry == null) return false;
+    if (localEntry == null || localEntry.deleted || cloudEntry.deleted) {
+      return false;
+    }
     if (cloudEntry.hash == localEntry.hash) return true;
 
     switch (cloudEntry.type) {
@@ -1789,87 +1844,85 @@ class SyncEngine {
   }
 
   Future<void> _deleteLocalEntity(String type, String id) async {
-    try {
-      switch (type) {
-        case 'character':
-          await _characterDeletionStore.deleteCharacters({id});
-          break;
-        case 'persona':
-          await _personaRepo.delete(id);
-          break;
-        case 'chat':
-          await _sessionDeletionStore.deleteSession(id);
-          break;
-        case 'memory_book':
-          await _memoryBookRepo.deleteBySessionId(id);
-          break;
-        case 'lorebooks':
-          final all = await _lorebookRepo.getAll();
-          for (final lb in all) {
-            await _lorebookRepo.delete(lb.id);
-            await _embeddingRepo.deleteBySourceId(lb.id);
-          }
-          break;
-        case 'api_presets':
-          final apis = await _apiRepo.getAll();
-          for (final a in apis) {
-            await _apiRepo.delete(a.id);
-          }
-          break;
-        case 'theme_presets':
-          final presets = await _presetRepo.getAll();
-          for (final p in presets) {
-            await _presetRepo.delete(p.id);
-          }
-          break;
-        case 'ui_themes':
-          await _themePresetRepo.putAll([]);
-          break;
-        case 'local_storage':
-          await _deleteLocalStorage();
-          break;
-        case 'tracker_snapshot':
-          await _trackerSnapshotStore.deleteBySessionId(id);
-          break;
-        case 'tracker_value':
-          await _trackerValueStore.deleteBySessionId(id);
-          break;
-        case 'studio_config':
-          await _studioConfigStore.delete(id);
-          break;
-        case 'studio_preset':
-          if (_studioPresetStore != null) {
-            await _studioPresetStore.delete(id);
-          }
-          break;
-        case 'chat_summary':
-          if (_chatSummaryStore != null) {
-            await _chatSummaryStore.deleteBySessionId(id);
-          }
-          break;
-        case 'memory_graph':
-          if (_memoryGraphStore != null) {
-            await _memoryGraphStore.deleteBySessionId(id);
-          }
-          break;
-        case 'character_knowledge':
-          if (_characterKnowledgeStore != null) {
-            await _characterKnowledgeStore.deleteBySessionId(id);
-          }
-          break;
-        case 'session_lorebook_overlays':
-          if (_sessionLorebookOverlayStore != null) {
-            await _sessionLorebookOverlayStore.deleteBySessionId(id);
-          }
-          break;
-        case 'reconciliation_state':
-          if (_reconciliationStateStore != null) {
-            await _reconciliationStateStore.deleteBySessionId(id);
-          }
-          break;
-        // extensions_settings has no meaningful "delete" — it's always present.
-      }
-    } catch (_) {}
+    switch (type) {
+      case 'character':
+        await _characterDeletionStore.deleteCharacters({id});
+        break;
+      case 'persona':
+        await _personaRepo.delete(id);
+        break;
+      case 'chat':
+        await _sessionDeletionStore.deleteSession(id);
+        break;
+      case 'memory_book':
+        await _memoryBookRepo.deleteBySessionId(id);
+        break;
+      case 'lorebooks':
+        final all = await _lorebookRepo.getAll();
+        for (final lb in all) {
+          await _lorebookRepo.delete(lb.id);
+          await _embeddingRepo.deleteBySourceId(lb.id);
+        }
+        break;
+      case 'api_presets':
+        final apis = await _apiRepo.getAll();
+        for (final a in apis) {
+          await _apiRepo.delete(a.id);
+        }
+        break;
+      case 'theme_presets':
+        final presets = await _presetRepo.getAll();
+        for (final p in presets) {
+          await _presetRepo.delete(p.id);
+        }
+        break;
+      case 'ui_themes':
+        await _themePresetRepo.putAll([]);
+        break;
+      case 'local_storage':
+        await _deleteLocalStorage();
+        break;
+      case 'tracker_snapshot':
+        await _trackerSnapshotStore.deleteBySessionId(id);
+        break;
+      case 'tracker_value':
+        await _trackerValueStore.deleteBySessionId(id);
+        break;
+      case 'studio_config':
+        await _studioConfigStore.delete(id);
+        break;
+      case 'studio_preset':
+        if (_studioPresetStore != null) {
+          await _studioPresetStore.delete(id);
+        }
+        break;
+      case 'chat_summary':
+        if (_chatSummaryStore != null) {
+          await _chatSummaryStore.deleteBySessionId(id);
+        }
+        break;
+      case 'memory_graph':
+        if (_memoryGraphStore != null) {
+          await _memoryGraphStore.deleteBySessionId(id);
+        }
+        break;
+      case 'character_knowledge':
+        if (_characterKnowledgeStore != null) {
+          await _characterKnowledgeStore.deleteBySessionId(id);
+        }
+        break;
+      case 'session_lorebook_overlays':
+        if (_sessionLorebookOverlayStore != null) {
+          await _sessionLorebookOverlayStore.deleteBySessionId(id);
+        }
+        break;
+      case 'reconciliation_state':
+        if (_reconciliationStateStore != null) {
+          await _reconciliationStateStore.deleteBySessionId(id);
+        }
+        break;
+      // extensions_settings has no meaningful "delete" — it's always present.
+    }
   }
 
   /// Folds the cloud's usage counters into the local ones. Skipped when the
@@ -2047,7 +2100,29 @@ class SyncEngine {
       type != 'reconciliation_state' &&
       type != themeFoldersType;
 
+  // Database deletions cascade. A parent must not silently discard children
+  // that are still live or need their own conflict decision.
+  Future<Set<String>> _protectedParents(
+    SyncManifest local,
+    SyncManifest cloud,
+    SyncManifest previous,
+  ) async {
+    if (!cloud.entries.values.any(
+      (e) =>
+          e.deleted &&
+          (e.type == 'chat' || e.type == 'character') &&
+          local.entries[e.key]?.deleted == false,
+    )) {
+      return {};
+    }
+    return SyncPushPlan.protectedParents(local, cloud, previous, {
+      for (final session in await _chatRepo.getAllSessionMetadata())
+        session.sessionId: session.characterId,
+    });
+  }
+
   Future<SyncPullAction> _pullAction(
+    Set<String> protectedParents,
     SyncManifestEntry? local,
     SyncManifestEntry cloud,
     SyncManifestEntry? base,
@@ -2059,6 +2134,13 @@ class SyncEngine {
       base: base,
       localHoldsData: localHoldsData,
     );
+    if (cloud.deleted &&
+        local != null &&
+        !local.deleted &&
+        action == SyncPullAction.pull &&
+        protectedParents.contains(cloud.key)) {
+      return SyncPullAction.conflict;
+    }
     if (cloud.type != 'folders' ||
         (action != SyncPullAction.pull && action != SyncPullAction.conflict)) {
       return action;

@@ -418,8 +418,9 @@ void main() {
         expect(result.needsPull, 1);
         expect(cloud.read('character', 'X')!['name'], 'B');
         expect(cloud.manifest!.entries, contains(entryKey('character', 'X')));
-        await a.pull();
-        expect(a.characters.data['X']!.name, 'B', reason: 'the edit wins');
+        expect(await a.pull(), hasLength(1));
+        await a.resolveAll('cloud');
+        expect(a.characters.data['X']!.name, 'B');
       },
     );
 
@@ -430,8 +431,8 @@ void main() {
       await a.push();
       expect(cloud.read('character', 'X'), isNull);
       expect(
-        cloud.manifest!.entries,
-        isNot(contains(entryKey('character', 'X'))),
+        cloud.manifest!.entries[entryKey('character', 'X')]?.deleted,
+        isTrue,
       );
     });
   });
@@ -852,8 +853,8 @@ void main() {
       expect((await b.push()).needsPull, 0);
       expect(cloud.read('character', 'X'), isNull);
       expect(
-        cloud.manifest!.entries,
-        isNot(contains(entryKey('character', 'X'))),
+        cloud.manifest!.entries[entryKey('character', 'X')]?.deleted,
+        isTrue,
       );
     });
   });
@@ -874,6 +875,9 @@ void main() {
       skip: 'PR-3: item-level merge of collection singletons',
     );
 
+  });
+
+  group('durable deletions', () {
     test(
       'PR-2 (5d): a deleted character is removed on a synced peer',
       () async {
@@ -885,7 +889,6 @@ void main() {
         await b.pull();
         expect(b.characterIds, isEmpty);
       },
-      skip: 'PR-2: durable deletion tombstones',
     );
 
     test(
@@ -900,7 +903,6 @@ void main() {
         await a.pull();
         expect(a.characterIds, isEmpty);
       },
-      skip: 'PR-2: durable deletion tombstones',
     );
   });
 }
