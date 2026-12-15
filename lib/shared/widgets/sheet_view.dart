@@ -1108,6 +1108,10 @@ class _SheetViewState extends ConsumerState<SheetView>
     if (_hasHeader) {
       _measureHeader();
     }
+    // The window's close button dismisses the sheet the way a fling does, so
+    // it asks the same question first.
+    GlazeSheetWindowScope.maybeOf(context)?.closeGuard?.confirm =
+        widget.confirmDismiss;
     // pop(), not maybePop(): matches the route branch — a body that blocks the
     // pop handles the back event in [onBack] itself.
     final backHandler = widget.onBack ?? () => Navigator.of(context).pop();

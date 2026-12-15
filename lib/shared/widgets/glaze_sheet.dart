@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -34,9 +36,14 @@ class GlazeSheetWindowScope extends InheritedWidget {
   /// instead of taking a fixed height.
   final bool contentSized;
 
+  /// What the window's close button asks before it closes. The hosted
+  /// [SheetView] puts its `confirmDismiss` here. Null outside a real window.
+  final GlazeSheetCloseGuard? closeGuard;
+
   const GlazeSheetWindowScope({
     super.key,
     required this.contentSized,
+    this.closeGuard,
     required super.child,
   });
 
@@ -47,7 +54,15 @@ class GlazeSheetWindowScope extends InheritedWidget {
 
   @override
   bool updateShouldNotify(GlazeSheetWindowScope oldWidget) =>
-      oldWidget.contentSized != contentSized;
+      oldWidget.contentSized != contentSized ||
+      oldWidget.closeGuard != closeGuard;
+}
+
+/// The close policy of one sheet window. Close is a dismissal, like a fling
+/// down on a phone: it leaves the window from whatever inner level the body is
+/// on, and only an editor's unsaved-changes question can stop it.
+class GlazeSheetCloseGuard {
+  Future<bool> Function()? confirm;
 }
 
 /// Presents [builder] as a modal sheet.
@@ -242,6 +257,8 @@ class _GlazeSheetWindowState extends ConsumerState<GlazeSheetWindow> {
   Offset _offset = Offset.zero;
   Offset _moveStart = Offset.zero;
 
+  final _closeGuard = GlazeSheetCloseGuard();
+
   /// Cached for [dispose], where reading `ref` is unsafe.
   late final DesktopActiveSurfaceNotifier _surfaces;
 
@@ -274,6 +291,7 @@ class _GlazeSheetWindowState extends ConsumerState<GlazeSheetWindow> {
   Widget build(BuildContext context) {
     return GlazeSheetWindowScope(
       contentSized: widget.contentSized,
+      closeGuard: _closeGuard,
       // The route lives on the root navigator, above the shell's [DesktopScope].
       // Re-provide it so a sheet opened from inside this window (a nested
       // GlazeBottomSheet, say) still opens as a window instead of a bottom
@@ -453,6 +471,22 @@ class _WindowFrame extends ConsumerWidget {
     required this.child,
   });
 
+  /// Closes this window, after the hosted editor's unsaved-changes question
+  /// if it has one.
+  static Future<void> _close(BuildContext context) async {
+    final route = ModalRoute.of(context);
+    final confirm = GlazeSheetWindowScope.maybeOf(context)?.closeGuard?.confirm;
+    if (confirm != null && !await confirm()) return;
+    // The editor may have closed the window itself while it asked.
+    final navigator = route?.navigator;
+    if (route == null || navigator == null || !route.isActive) return;
+    if (route.isCurrent) {
+      navigator.pop();
+    } else {
+      navigator.removeRoute(route);
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final entry = ref.watch(
@@ -482,8 +516,11 @@ class _WindowFrame extends ConsumerWidget {
             // anything else.
             onBack: config != null && config.showBack ? config.onBack : null,
             onToggleMaximize: onToggleMaximize,
-            // Give dirty editors the same veto as Escape and system Back.
-            onClose: () => Navigator.of(context).maybePop(),
+            // pop(), not maybePop(): close leaves the window from whichever
+            // inner level the body is on (a PopScope with canPop:false would
+            // only step back out of it). A dirty editor still gets its veto
+            // through the sheet's confirmDismiss, as with a fling.
+            onClose: () => unawaited(_close(context)),
           ),
         ),
         child: DetachedShellHost(

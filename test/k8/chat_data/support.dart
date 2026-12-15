@@ -108,7 +108,27 @@ Future<void> closeK8(WidgetTester tester) => tester.runAsync(() async {
   await settleK8(tester);
 });
 
+/// Waits in real time, up to [timeout], for [finder] to match. [settleK8]
+/// spends a fixed budget; under a loaded full suite real IO (a plugin library
+/// read, a prompt build) can outlast it. A finder that never matches still
+/// fails at the caller.
+Future<void> waitFor(
+  WidgetTester tester,
+  Finder finder, {
+  Duration timeout = const Duration(seconds: 10),
+}) async {
+  if (finder.evaluate().isNotEmpty) return;
+  final clock = Stopwatch()..start();
+  await tester.runAsync(() async {
+    while (finder.evaluate().isEmpty && clock.elapsed < timeout) {
+      await Future<void>.delayed(const Duration(milliseconds: 8));
+      await tester.pump(const Duration(milliseconds: 25));
+    }
+  });
+}
+
 Future<void> tapText(WidgetTester tester, String text) async {
+  await waitFor(tester, find.text(text));
   await tester.ensureVisible(find.text(text).last);
   await tester.pump();
   await tester.tap(find.text(text).last);

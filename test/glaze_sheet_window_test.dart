@@ -155,6 +155,72 @@ void main() {
     expect(find.text('sheet body'), findsNothing);
   });
 
+  // An inner level blocks the pop (the inspector's open request, a glossary
+  // article): close still leaves the window instead of stepping back, and a
+  // dirty editor's question is the only thing that can keep it open.
+  testWidgets('close leaves an inner level and asks a dirty editor first', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1600, 1000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    var backs = 0;
+    var asks = 0;
+    var leave = false;
+    Future<bool> Function()? confirm;
+    await tester.pumpWidget(
+      _desktopApp(
+        builder: (context) => Center(
+          child: ElevatedButton(
+            key: const ValueKey('open'),
+            onPressed: () => showGlazeSheet<void>(
+              context: context,
+              builder: (_) => SheetView(
+                title: 'Inspector',
+                showBack: true,
+                canPop: false,
+                onBack: () => backs++,
+                confirmDismiss: confirm,
+                body: const Text('sheet body'),
+              ),
+            ),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    );
+
+    // No question: close leaves the inner level in one press.
+    await tester.tap(_openButton());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.close_rounded));
+    await _settleTitleBarTap(tester);
+    expect(find.text('sheet body'), findsNothing);
+    expect(backs, 0);
+
+    // A dirty editor that keeps its changes keeps the window open.
+    confirm = () async {
+      asks++;
+      return leave;
+    };
+    await tester.tap(_openButton());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.close_rounded));
+    await _settleTitleBarTap(tester);
+    expect(asks, 1);
+    expect(find.text('sheet body'), findsOneWidget);
+    expect(backs, 0);
+
+    // Discarding closes it.
+    leave = true;
+    await tester.tap(find.byIcon(Icons.close_rounded));
+    await _settleTitleBarTap(tester);
+    expect(asks, 2);
+    expect(find.text('sheet body'), findsNothing);
+  });
+
   testWidgets('a rich GlazeBottomSheet opens as a window on desktop', (
     tester,
   ) async {
