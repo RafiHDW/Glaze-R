@@ -361,19 +361,22 @@ class PresetDotsButton extends StatelessWidget {
               side: BorderSide(color: Colors.white.withValues(alpha: 0.1)),
             )
           : const CircleBorder(),
-      child: InkWell(
-        mouseCursor: SystemMouseCursors.click,
-        onTap: onTap,
-        customBorder: const CircleBorder(),
-        child: SizedBox(
-          width: 32,
-          height: 32,
-          child: Icon(
-            Icons.more_vert,
-            size: 20,
-            color: onCover
-                ? Colors.white.withValues(alpha: 0.9)
-                : context.cs.primary.withValues(alpha: 0.8),
+      child: Tooltip(
+        message: 'selection_more'.tr(),
+        child: InkWell(
+          mouseCursor: SystemMouseCursors.click,
+          onTap: onTap,
+          customBorder: const CircleBorder(),
+          child: SizedBox(
+            width: 40,
+            height: 40,
+            child: Icon(
+              Icons.more_vert,
+              size: 20,
+              color: onCover
+                  ? Colors.white.withValues(alpha: 0.9)
+                  : context.cs.primary.withValues(alpha: 0.8),
+            ),
           ),
         ),
       ),
@@ -391,6 +394,7 @@ class PresetUtilButton extends StatelessWidget {
   final int count;
   final VoidCallback onTap;
   final bool onCover;
+  final String? tooltip;
 
   const PresetUtilButton({
     super.key,
@@ -398,59 +402,88 @@ class PresetUtilButton extends StatelessWidget {
     required this.count,
     required this.onTap,
     this.onCover = false,
+    this.tooltip,
   });
 
   @override
   Widget build(BuildContext context) {
-    return MouseRegion(cursor: SystemMouseCursors.click, child: GestureDetector(
-      onTap: onTap,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(6),
-            decoration: BoxDecoration(
-              color: onCover
-                  ? Colors.white.withValues(alpha: 0.2)
-                  : context.cs.primary.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(20),
-              border: onCover
-                  ? Border.all(color: Colors.white.withValues(alpha: 0.1))
-                  : null,
-            ),
-            child: Icon(
-              icon,
-              size: 14,
-              color: onCover
-                  ? Colors.white.withValues(alpha: 0.9)
-                  : context.cs.primary.withValues(alpha: 0.7),
-            ),
-          ),
-          if (count > 0)
-            Positioned(
-              top: -4,
-              right: -4,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 3),
-                height: 12,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFF4444),
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: context.cs.surface, width: 1),
-                ),
-                child: Text(
-                  '$count',
-                  style: const TextStyle(
-                    fontSize: 9,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
+    final button = Semantics(
+      button: true,
+      label: tooltip != null && count > 0 ? '$tooltip ($count)' : tooltip,
+      child: Material(
+        type: MaterialType.transparency,
+        shape: const CircleBorder(),
+        child: InkWell(
+          mouseCursor: SystemMouseCursors.click,
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+            child: Center(
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: onCover
+                          ? Colors.white.withValues(alpha: 0.2)
+                          : context.cs.primary.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(20),
+                      border: onCover
+                          ? Border.all(
+                              color: Colors.white.withValues(alpha: 0.1),
+                            )
+                          : null,
+                    ),
+                    child: Icon(
+                      icon,
+                      size: 14,
+                      color: onCover
+                          ? Colors.white.withValues(alpha: 0.9)
+                          : context.cs.primary.withValues(alpha: 0.7),
+                    ),
                   ),
-                ),
+                  if (count > 0)
+                    Positioned(
+                      top: -4,
+                      right: -4,
+                      child: ExcludeSemantics(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 3),
+                          height: 12,
+                          decoration: BoxDecoration(
+                            color: context.cs.error,
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(
+                              color: context.cs.surface,
+                              width: 1,
+                            ),
+                          ),
+                          child: Text(
+                            '$count',
+                            style: TextStyle(
+                              fontSize: 9,
+                              fontWeight: FontWeight.w700,
+                              color: context.cs.onError,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
-        ],
+          ),
+        ),
       ),
-    ));
+    );
+    if (tooltip == null || tooltip!.isEmpty) return button;
+    return Tooltip(
+      message: tooltip!,
+      excludeFromSemantics: true,
+      child: button,
+    );
   }
 }
 
@@ -480,7 +513,7 @@ class PresetStatBadge extends StatelessWidget {
       decoration: BoxDecoration(
         color: onCover
             ? Colors.white.withValues(alpha: 0.2)
-            : Colors.black.withValues(alpha: 0.05),
+            : context.cs.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(20),
         border: onCover
             ? Border.all(color: Colors.white.withValues(alpha: 0.1))

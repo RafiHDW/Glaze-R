@@ -31,7 +31,7 @@ class PresetSmallBadge extends StatelessWidget {
       decoration: BoxDecoration(
         color: onCover
             ? Colors.black.withValues(alpha: 0.35)
-            : Colors.black.withValues(alpha: 0.05),
+            : context.cs.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(

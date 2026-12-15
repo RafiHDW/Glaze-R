@@ -719,7 +719,7 @@ class _PicksCharacterCardState extends ConsumerState<_PicksCharacterCard> {
                       child: Container(
                         padding: const EdgeInsets.all(4),
                         decoration: BoxDecoration(
-                          color: Colors.green.withValues(alpha: 0.9),
+                          color: context.semanticSuccess.withValues(alpha: 0.9),
                           shape: BoxShape.circle,
                         ),
                         child: const Icon(
@@ -736,7 +736,7 @@ class _PicksCharacterCardState extends ConsumerState<_PicksCharacterCard> {
                       child: Container(
                         padding: const EdgeInsets.all(4),
                         decoration: BoxDecoration(
-                          color: Colors.orange.withValues(alpha: 0.9),
+                          color: context.semanticWarning.withValues(alpha: 0.9),
                           shape: BoxShape.circle,
                         ),
                         child: const Icon(

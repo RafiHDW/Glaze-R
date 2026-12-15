@@ -22,6 +22,7 @@ import '../../shared/theme/theme_provider.dart';
 import '../../shared/widgets/banner_crop_sheet.dart';
 import '../../shared/widgets/editor_actions.dart';
 import '../../shared/widgets/generic_editor.dart';
+import '../../shared/widgets/glaze_error_block.dart';
 import '../../shared/widgets/glaze_error_dialog.dart';
 import '../../shared/widgets/glaze_spinner.dart';
 import '../../shared/widgets/glaze_tab_bar.dart';
@@ -96,6 +97,7 @@ class _CharacterEditorScreenState extends ConsumerState<CharacterEditorScreen> {
   };
 
   bool _loading = true;
+  bool _notFound = false;
   bool _saving = false;
   int _tabIndex = 0;
   Character? _original;
@@ -217,7 +219,10 @@ class _CharacterEditorScreenState extends ConsumerState<CharacterEditorScreen> {
       };
       setState(() => _loading = false);
     } else if (mounted) {
-      setState(() => _loading = false);
+      setState(() {
+        _loading = false;
+        _notFound = true;
+      });
     }
   }
 
@@ -639,6 +644,20 @@ class _CharacterEditorScreenState extends ConsumerState<CharacterEditorScreen> {
       );
     }
 
+    if (_notFound) {
+      return SheetView(
+        title: "${'action_edit'.tr()} ${'sheet_title_char_options'.tr()}",
+        showBack: true,
+        onBack: _goBack,
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: GlazeErrorBlock(message: 'no_results'.tr()),
+          ),
+        ),
+      );
+    }
+
     final tabs = [
       GlazeTabItem(label: 'section_basic_info'.tr()),
       GlazeTabItem(label: 'sheet_title_char_options'.tr()),
@@ -647,8 +666,9 @@ class _CharacterEditorScreenState extends ConsumerState<CharacterEditorScreen> {
     ];
 
     final hasAvatar = (_item['avatarPath'] as String?)?.isNotEmpty ?? false;
-    final avatarPlaceholder = (_item['name']?.toString().isNotEmpty ?? false)
-        ? _item['name'].toString()[0].toUpperCase()
+    final rawName = _item['name']?.toString() ?? '';
+    final avatarPlaceholder = rawName.isNotEmpty
+        ? rawName.characters.first.toUpperCase()
         : '?';
 
     return CallbackShortcuts(

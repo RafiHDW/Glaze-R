@@ -12,6 +12,7 @@ import '../../shared/shell/shell_header_provider.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../shared/widgets/glaze_scaffold.dart';
 import '../../shared/widgets/glaze_spinner.dart';
+import '../../shared/widgets/glaze_text_field.dart';
 import 'diagnostics_share.dart';
 
 /// Read-only view of one log or crash report, newest lines last.
@@ -43,6 +44,7 @@ class LogViewerScreen extends ConsumerStatefulWidget {
 class _LogViewerScreenState extends ConsumerState<LogViewerScreen> {
   static const _maxLines = 5000;
 
+  final _searchCtrl = TextEditingController();
   List<(String, String?)>? _lines;
   String _query = '';
   bool _problems = false;
@@ -51,6 +53,12 @@ class _LogViewerScreenState extends ConsumerState<LogViewerScreen> {
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -115,11 +123,23 @@ class _LogViewerScreenState extends ConsumerState<LogViewerScreen> {
                     child: Row(
                       children: [
                         Expanded(
-                          child: TextField(
-                            decoration: InputDecoration(
-                              hintText: 'logs_find'.tr(),
-                              prefixIcon: const Icon(Icons.search_rounded),
-                            ),
+                          child: GlazeTextField(
+                            controller: _searchCtrl,
+                            hint: 'logs_find'.tr(),
+                            prefixIcon: const Icon(Icons.search_rounded),
+                            suffixIcon: _query.isEmpty
+                                ? null
+                                : IconButton(
+                                    icon: const Icon(
+                                      Icons.close_rounded,
+                                      size: 18,
+                                    ),
+                                    tooltip: 'chat_clear_btn'.tr(),
+                                    onPressed: () {
+                                      _searchCtrl.clear();
+                                      setState(() => _query = '');
+                                    },
+                                  ),
                             onChanged: (v) =>
                                 setState(() => _query = v.trim().toLowerCase()),
                           ),

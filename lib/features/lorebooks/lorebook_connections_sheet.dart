@@ -53,10 +53,7 @@ class _LorebookConnectionsSheetState
         .map((e) => e.key)
         .toList();
 
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final globalColor = dark
-        ? const Color(0xFF4ADE80)
-        : const Color(0xFF16A34A);
+    final globalColor = context.semanticSuccess;
 
     return Column(
       mainAxisSize: MainAxisSize.min,

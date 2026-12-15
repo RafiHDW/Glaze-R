@@ -1251,69 +1251,88 @@ class _ItemRowState extends State<_ItemRow> {
   @override
   Widget build(BuildContext context) {
     final item = widget.item;
-    return MouseRegion(cursor: SystemMouseCursors.click, child: GestureDetector(
-      onTapDown: (_) => setState(() => _pressed = true),
-      onTapCancel: () => setState(() => _pressed = false),
-      onTap: () {
-        setState(() => _pressed = false);
-        Haptics.selectionClick();
-        item.onTap();
-      },
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 100),
-        color: _pressed
-            ? context.cs.onSurface.withValues(alpha: 0.08)
-            : Colors.transparent,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        child: Row(
-          children: [
-            if (item.iconWidget != null) ...[
-              SizedBox(
-                width: 22,
-                height: 22,
-                child: Center(child: item.iconWidget),
-              ),
-              const SizedBox(width: 16),
-            ] else if (item.icon != null) ...[
-              Icon(
-                item.icon,
-                size: 22,
-                color:
-                    item.iconColor ??
-                    (item.isDestructive
-                        ? context.cs.error
-                        : context.cs.onSurfaceVariant),
-              ),
-              const SizedBox(width: 16),
-            ],
-            Expanded(
-              child: item.centered
-                  ? Center(child: _ItemLabel(item: item))
-                  : _ItemLabel(item: item),
-            ),
-            if (item.actions.isNotEmpty)
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: item.actions
-                    .map(
-                      (a) => MouseRegion(cursor: SystemMouseCursors.click, child: GestureDetector(
-                        onTap: a.onTap,
-                        child: Padding(
-                          padding: const EdgeInsets.all(8),
-                          child: Icon(
-                            a.icon,
-                            size: 22,
-                            color: a.color ?? context.cs.onSurfaceVariant,
+    return Semantics(
+      button: true,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          mouseCursor: SystemMouseCursors.click,
+          onTapDown: (_) => setState(() => _pressed = true),
+          onTapCancel: () => setState(() => _pressed = false),
+          onTap: () {
+            setState(() => _pressed = false);
+            Haptics.selectionClick();
+            item.onTap();
+          },
+          child: AnimatedContainer(
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 100),
+            color: _pressed
+                ? context.cs.onSurface.withValues(alpha: 0.08)
+                : Colors.transparent,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            child: Row(
+              children: [
+                if (item.iconWidget != null) ...[
+                  SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: Center(child: item.iconWidget),
+                  ),
+                  const SizedBox(width: 16),
+                ] else if (item.icon != null) ...[
+                  Icon(
+                    item.icon,
+                    size: 22,
+                    color:
+                        item.iconColor ??
+                        (item.isDestructive
+                            ? context.cs.error
+                            : context.cs.onSurfaceVariant),
+                  ),
+                  const SizedBox(width: 16),
+                ],
+                Expanded(
+                  child: item.centered
+                      ? Center(child: _ItemLabel(item: item))
+                      : _ItemLabel(item: item),
+                ),
+                if (item.actions.isNotEmpty)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: item.actions
+                        .map(
+                          (a) => Semantics(
+                            button: true,
+                            child: Material(
+                              type: MaterialType.transparency,
+                              shape: const CircleBorder(),
+                              child: InkWell(
+                                mouseCursor: SystemMouseCursors.click,
+                                customBorder: const CircleBorder(),
+                                onTap: a.onTap,
+                                child: Padding(
+                                  padding: const EdgeInsets.all(8),
+                                  child: Icon(
+                                    a.icon,
+                                    size: 22,
+                                    color:
+                                        a.color ?? context.cs.onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                            ),
                           ),
-                        ),
-                      )),
-                    )
-                    .toList(),
-              ),
-          ],
+                        )
+                        .toList(),
+                  ),
+              ],
+            ),
+          ),
         ),
       ),
-    ));
+    );
   }
 }
 
@@ -1438,7 +1457,7 @@ class _ItemCardRowState extends State<_ItemCardRow> {
                   color:
                       item.iconColor ??
                       (item.isDestructive
-                          ? const Color(0xFFFF4444)
+                          ? context.cs.error
                           : context.cs.onSurfaceVariant),
                 ),
                 const SizedBox(width: 16),
@@ -1453,17 +1472,27 @@ class _ItemCardRowState extends State<_ItemCardRow> {
                   mainAxisSize: MainAxisSize.min,
                   children: item.actions
                       .map(
-                        (a) => MouseRegion(cursor: SystemMouseCursors.click, child: GestureDetector(
-                          onTap: a.onTap,
-                          child: Padding(
-                            padding: const EdgeInsets.all(8),
-                            child: Icon(
-                              a.icon,
-                              size: 22,
-                              color: a.color ?? context.cs.onSurfaceVariant,
+                        (a) => Semantics(
+                          button: true,
+                          child: Material(
+                            type: MaterialType.transparency,
+                            shape: const CircleBorder(),
+                            child: InkWell(
+                              mouseCursor: SystemMouseCursors.click,
+                              customBorder: const CircleBorder(),
+                              onTap: a.onTap,
+                              child: Padding(
+                                padding: const EdgeInsets.all(8),
+                                child: Icon(
+                                  a.icon,
+                                  size: 22,
+                                  color:
+                                      a.color ?? context.cs.onSurfaceVariant,
+                                ),
+                              ),
                             ),
                           ),
-                        )),
+                        ),
                       )
                       .toList(),
                 ),
@@ -1845,16 +1874,26 @@ class _CardRowState extends State<_CardRow> {
     final item = widget.item;
     final hasImage = item.imageUrl != null;
 
-    return MouseRegion(cursor: SystemMouseCursors.click, child: GestureDetector(
-      onTapDown: (_) => setState(() => _pressed = true),
-      onTapUp: (_) {
-        setState(() => _pressed = false);
-        item.onTap();
-      },
-      onTapCancel: () => setState(() => _pressed = false),
-      onLongPress: item.onLongPress,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 100),
+    return Semantics(
+      button: true,
+      selected: item.isActive ? true : null,
+      child: Material(
+        type: MaterialType.transparency,
+        borderRadius: context.glazeBorderRadius(12),
+        child: InkWell(
+          mouseCursor: SystemMouseCursors.click,
+          borderRadius: context.glazeBorderRadius(12),
+          onTapDown: (_) => setState(() => _pressed = true),
+          onTap: () {
+            setState(() => _pressed = false);
+            item.onTap();
+          },
+          onTapCancel: () => setState(() => _pressed = false),
+          onLongPress: item.onLongPress,
+          child: AnimatedContainer(
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 100),
         constraints: hasImage ? const BoxConstraints(minHeight: 160) : null,
         decoration: BoxDecoration(
           color: _pressed
@@ -1956,7 +1995,9 @@ class _CardRowState extends State<_CardRow> {
           ],
         ),
       ),
-    ));
+        ),
+      ),
+    );
   }
 }
 
@@ -2057,26 +2098,35 @@ class _CardActions extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: actions
           .map(
-            (a) => MouseRegion(cursor: SystemMouseCursors.click, child: GestureDetector(
-              onTap: a.onTap,
-              child: Container(
-                margin: const EdgeInsets.only(bottom: 4),
-                padding: const EdgeInsets.all(6),
-                decoration: hasImage
-                    ? BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.4),
-                        shape: BoxShape.circle,
-                      )
-                    : null,
-                child: Icon(
-                  a.icon,
-                  size: 20,
-                  color: hasImage
-                      ? Colors.white
-                      : (a.color ?? context.cs.onSurfaceVariant),
+            (a) => Semantics(
+              button: true,
+              child: Material(
+                type: MaterialType.transparency,
+                shape: const CircleBorder(),
+                child: InkWell(
+                  mouseCursor: SystemMouseCursors.click,
+                  customBorder: const CircleBorder(),
+                  onTap: a.onTap,
+                  child: Container(
+                    margin: const EdgeInsets.only(bottom: 4),
+                    padding: const EdgeInsets.all(6),
+                    decoration: hasImage
+                        ? BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.4),
+                            shape: BoxShape.circle,
+                          )
+                        : null,
+                    child: Icon(
+                      a.icon,
+                      size: 20,
+                      color: hasImage
+                          ? Colors.white
+                          : (a.color ?? context.cs.onSurfaceVariant),
+                    ),
+                  ),
                 ),
               ),
-            )),
+            ),
           )
           .toList(),
     );

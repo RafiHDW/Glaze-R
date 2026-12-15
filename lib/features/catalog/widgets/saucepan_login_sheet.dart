@@ -20,10 +20,10 @@ Future<void> openSaucepanAccountSheet(
   }
   await GlazeBottomSheet.show<void>(
     context,
-    title: 'Saucepan account',
+    title: 'saucepan_account_title'.tr(),
     items: [
       BottomSheetItem(
-        label: 'Log out',
+        label: 'saucepan_logout'.tr(),
         icon: Icons.logout_rounded,
         isDestructive: true,
         onTap: () async {
@@ -32,7 +32,7 @@ Future<void> openSaucepanAccountSheet(
         },
       ),
       BottomSheetItem(
-        label: 'Cancel',
+        label: 'btn_cancel'.tr(),
         icon: Icons.close_rounded,
         onTap: () => Navigator.of(context, rootNavigator: true).pop(),
       ),
@@ -54,10 +54,8 @@ Future<bool> showSaucepanLoginRequiredSheet(
     title: 'Saucepan',
     bigInfo: BottomSheetBigInfo(
       icon: Icons.ramen_dining_outlined,
-      description:
-          'Importing a Saucepan companion reads its definition with your '
-          'Saucepan account, so you need to sign in first.',
-      buttonText: 'Log in',
+      description: 'saucepan_login_required_desc'.tr(),
+      buttonText: 'saucepan_login_btn'.tr(),
       onButtonTap: () {
         wantsLogin = true;
         Navigator.of(context, rootNavigator: true).pop();
@@ -73,7 +71,7 @@ Future<bool> showSaucepanLoginRequiredSheet(
 Future<void> showSaucepanLoginSheet(BuildContext context) {
   return GlazeBottomSheet.show<void>(
     context,
-    title: 'Log in to Saucepan',
+    title: 'saucepan_login_title'.tr(),
     child: const _SaucepanLoginForm(),
   );
 }
@@ -113,7 +111,7 @@ class _SaucepanLoginFormState extends ConsumerState<_SaucepanLoginForm> {
       await action();
       if (mounted) {
         Navigator.of(context, rootNavigator: true).pop();
-        GlazeToast.show(context, 'Signed in to Saucepan');
+        GlazeToast.show(context, 'saucepan_signed_in_toast'.tr());
       }
     } catch (e) {
       if (mounted) {
@@ -155,32 +153,39 @@ class _SaucepanLoginFormState extends ConsumerState<_SaucepanLoginForm> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Extraction pulls the companion definition under your account and '
-            'reassembles it on-device. A throwaway account is recommended.',
+            'saucepan_login_hint'.tr(),
             style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
           ),
           const SizedBox(height: 16),
           if (!_useToken) ...[
-            _field(_handle, 'Handle', enabled: !_busy),
+            _field(_handle, 'saucepan_field_handle'.tr(), enabled: !_busy),
             const SizedBox(height: 10),
-            _field(_password, 'Password', obscure: true, enabled: !_busy),
+            _field(
+              _password,
+              'saucepan_field_password'.tr(),
+              obscure: true,
+              enabled: !_busy,
+            ),
             const SizedBox(height: 16),
-            _primaryButton('Log in', _busy ? null : _login),
+            _primaryButton('saucepan_login_btn'.tr(), _busy ? null : _login),
             const SizedBox(height: 8),
             GlazeActionButton(
               icon: Icons.key_rounded,
-              label: 'Use a bearer token instead',
+              label: 'saucepan_use_token'.tr(),
               expand: true,
               onTap: _busy ? null : () => setState(() => _useToken = true),
             ),
           ] else ...[
-            _field(_token, 'Bearer token', enabled: !_busy),
+            _field(_token, 'saucepan_field_token'.tr(), enabled: !_busy),
             const SizedBox(height: 16),
-            _primaryButton('Save token', _busy ? null : _saveToken),
+            _primaryButton(
+              'saucepan_save_token'.tr(),
+              _busy ? null : _saveToken,
+            ),
             const SizedBox(height: 8),
             GlazeActionButton(
               icon: Icons.login_rounded,
-              label: 'Log in with handle instead',
+              label: 'saucepan_use_handle'.tr(),
               expand: true,
               onTap: _busy ? null : () => setState(() => _useToken = false),
             ),

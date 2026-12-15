@@ -42,6 +42,7 @@ import '../../shared/theme/theme_preset.dart';
 import '../../shared/theme/theme_provider.dart';
 import '../../shared/theme/theme_settings_schema.dart';
 
+import '../../shared/widgets/glaze_action_button.dart';
 import '../../shared/widgets/glaze_scaffold.dart';
 import '../../shared/widgets/glaze_bottom_sheet.dart';
 import '../../shared/widgets/glaze_error_dialog.dart';
@@ -1380,20 +1381,20 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
                 ),
               ),
               const SizedBox(height: 24),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: () {
-                    Navigator.of(sheetContext, rootNavigator: true).pop();
-                    unawaited(
-                      showApiSettingsSheet(
-                        context,
-                        focusSection: ApiSettingsSection.context,
-                      ),
-                    );
-                  },
-                  child: Text('api_required_select'.tr()),
-                ),
+              GlazeActionButton(
+                icon: Icons.tune_rounded,
+                tone: GlazeActionTone.primary,
+                expand: true,
+                label: 'api_required_select'.tr(),
+                onTap: () {
+                  Navigator.of(sheetContext, rootNavigator: true).pop();
+                  unawaited(
+                    showApiSettingsSheet(
+                      context,
+                      focusSection: ApiSettingsSection.context,
+                    ),
+                  );
+                },
               ),
             ],
           ),

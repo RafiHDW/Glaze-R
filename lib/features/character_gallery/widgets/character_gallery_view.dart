@@ -11,6 +11,7 @@ import '../../../core/state/character_provider.dart';
 import '../../../core/utils/platform_paths.dart';
 import '../../../shared/widgets/glaze_action_button.dart';
 import '../../../shared/widgets/glaze_bottom_sheet.dart';
+import '../../../shared/widgets/glaze_error_block.dart';
 import '../../../shared/widgets/glaze_error_dialog.dart';
 import '../../../shared/widgets/glaze_spinner.dart';
 import '../../../shared/widgets/glaze_toast.dart';
@@ -55,8 +56,22 @@ class CharacterGalleryView extends ConsumerWidget {
             child: Center(child: GlazeSpinner()),
           ),
           error: (e, _) => Padding(
-            padding: const EdgeInsets.all(32),
-            child: Center(child: Text('${'title_error'.tr()}: $e')),
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                GlazeErrorBlock.fromError(e),
+                const SizedBox(height: 12),
+                GlazeActionButton(
+                  icon: Icons.refresh_rounded,
+                  label: 'action_retry'.tr(),
+                  tone: GlazeActionTone.primary,
+                  expand: true,
+                  onTap: () => ref.invalidate(galleryProvider(charId)),
+                ),
+              ],
+            ),
           ),
           data: (data) => _buildContent(context, ref, data),
         );

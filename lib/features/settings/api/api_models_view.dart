@@ -96,31 +96,37 @@ class _ApiModelsViewState extends State<ApiModelsView> {
             listenable: widget.form.model,
             builder: (context, _) {
               final current = widget.form.model.text.trim();
-              return SliverList.builder(
-                itemCount: shown.length,
-                itemBuilder: (context, index) {
-                  final model = shown[index];
-                  final selected = model == current;
-                  return Semantics(
-                    selected: selected,
-                    child: ColoredBox(
-                      color: selected
-                          ? context.cs.primary.withValues(alpha: 0.12)
-                          : Colors.transparent,
-                      child: MenuItem(
-                        label: model,
-                        trailing: selected
-                            ? Icon(
-                                Icons.check_rounded,
-                                size: 20,
-                                color: context.cs.primary,
-                              )
-                            : null,
-                        onTap: () => widget.form.setModel(model),
+              return SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                sliver: SliverList.builder(
+                  itemCount: shown.length,
+                  itemBuilder: (context, index) {
+                    final model = shown[index];
+                    final selected = model == current;
+                    return Semantics(
+                      selected: selected,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: ColoredBox(
+                          color: selected
+                              ? context.cs.primary.withValues(alpha: 0.12)
+                              : Colors.transparent,
+                          child: MenuItem(
+                            label: model,
+                            trailing: selected
+                                ? Icon(
+                                    Icons.check_rounded,
+                                    size: 20,
+                                    color: context.cs.primary,
+                                  )
+                                : null,
+                            onTap: () => widget.form.setModel(model),
+                          ),
+                        ),
                       ),
-                    ),
-                  );
-                },
+                    );
+                  },
+                ),
               );
             },
           ),

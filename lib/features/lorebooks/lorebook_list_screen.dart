@@ -1006,9 +1006,7 @@ class _LorebookRow extends StatelessWidget {
                 if (use.global)
                   _ConnBadge(
                     label: 'label_global'.tr(),
-                    color: Theme.of(context).brightness == Brightness.dark
-                        ? const Color(0xFF4ADE80)
-                        : const Color(0xFF16A34A),
+                    color: context.semanticSuccess,
                   ),
                 if (use.characters > 0)
                   _ConnBadge(

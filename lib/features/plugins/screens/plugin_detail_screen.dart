@@ -7,7 +7,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../shared/shell/desktop/desktop_floating_provider.dart';
 import '../../../shared/shell/shell_header_provider.dart';
 import '../../../shared/theme/app_colors.dart';
+import '../../../shared/widgets/glaze_error_block.dart';
 import '../../../shared/widgets/glaze_scaffold.dart';
+import '../../../shared/widgets/glaze_spinner.dart';
 import '../../../shared/widgets/glaze_tab_bar.dart';
 import '../../../shared/widgets/menu_group.dart';
 import '../../../shared/widgets/swipe_tab_switcher.dart';
@@ -82,14 +84,22 @@ class _PluginDetailScreenState extends ConsumerState<PluginDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final plugin = (ref.watch(pluginLibraryProvider).value ?? const [])
+    final library = ref.watch(pluginLibraryProvider);
+    final plugin = (library.value ?? const [])
         .where((x) => x.id == widget.pluginId)
         .firstOrNull;
     if (plugin == null) {
       return GlazeScaffold(
         title: 'plugins_title'.tr(),
         onBack: () => Navigator.of(context).pop(),
-        body: const SizedBox.shrink(),
+        body: library.isLoading
+            ? Center(child: GlazeSpinner(color: context.cs.primary))
+            : Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: GlazeErrorBlock(message: 'no_results'.tr()),
+                ),
+              ),
       );
     }
     final localizer = plugin.localizer(context.locale.toLanguageTag());

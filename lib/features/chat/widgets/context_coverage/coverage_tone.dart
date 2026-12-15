@@ -28,10 +28,11 @@ class CoverageTone {
   final Color recursion;
 
   static CoverageTone of(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
+    final brightness = Theme.of(context).brightness;
+    final dark = brightness == Brightness.dark;
     return CoverageTone._(
-      injected: dark ? const Color(0xFF4ADE80) : const Color(0xFF16A34A),
-      cutOff: dark ? const Color(0xFFFBBF24) : const Color(0xFFB45309),
+      injected: GlazeSemanticColors.success(brightness),
+      cutOff: GlazeSemanticColors.warning(brightness),
       idle: context.cs.onSurfaceVariant,
       constant: dark ? const Color(0xFFC084FC) : const Color(0xFF7C3AED),
       vector: dark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB),

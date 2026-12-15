@@ -121,7 +121,7 @@ class _PillTabStripState extends State<PillTabStrip> {
                     borderRadius: BorderRadius.circular(18),
                     tint: context.cs.primary,
                     border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.14),
+                      color: context.cs.onPrimary.withValues(alpha: 0.14),
                     ),
                     child: const SizedBox.expand(),
                   ),

@@ -74,9 +74,7 @@ class _PluginHubViewState extends ConsumerState<PluginHubView> {
       final bytes = await ref.read(tavoHubClientProvider).download(plugin);
       final package = readPluginPackage(bytes);
       if (package.manifest.id != plugin.packageId) {
-        throw const TavoHubException(
-          'The package does not match the plugin page',
-        );
+        throw TavoHubException('plugins_hub_package_mismatch'.tr());
       }
       if (!mounted) return;
       final installed = await installPluginPackage(
@@ -160,7 +158,7 @@ class _PluginHubViewState extends ConsumerState<PluginHubView> {
         icon: Icons.check_rounded,
         label: 'plugins_hub_installed'.tr(),
         expand: true,
-        onTap: () {},
+        onTap: null,
       );
     } else {
       action = GlazeActionButton(
@@ -208,7 +206,7 @@ class _PluginHubViewState extends ConsumerState<PluginHubView> {
                 icon: Icons.gpp_maybe_outlined,
                 label: 'plugins_hub_review_warn'.tr(),
                 subtitle: 'plugins_hub_review_warn_hint'.tr(),
-                onTap: () {},
+                onTap: null,
               ),
           ],
         ),
@@ -243,14 +241,14 @@ class _PluginHubViewState extends ConsumerState<PluginHubView> {
                 value: NumberFormat.decimalPattern(
                   locale,
                 ).format(plugin.downloads),
-                onTap: () {},
+                onTap: null,
               ),
             if (updated != null)
               MenuItem(
                 icon: Icons.update_rounded,
                 label: 'plugins_hub_updated'.tr(),
                 value: DateFormat.yMMMd(locale).format(updated.toLocal()),
-                onTap: () {},
+                onTap: null,
               ),
             MenuItem(
               icon: Icons.open_in_new_rounded,

@@ -485,7 +485,7 @@ class MenuItem extends StatefulWidget {
   final String? subtitle;
   final String? value;
   final Widget? trailing;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   /// Shown under [label], above [subtitle], e.g. a chip marking where the
   /// row comes from.
@@ -500,7 +500,7 @@ class MenuItem extends StatefulWidget {
     this.value,
     this.trailing,
     this.badge,
-    required this.onTap,
+    this.onTap,
   });
 
   @override
@@ -513,9 +513,11 @@ class _MenuItemState extends State<MenuItem> {
   @override
   Widget build(BuildContext context) {
     final quiet = QuietMenuGroups.of(context);
+    final onTap = widget.onTap;
     void activate() {
+      if (onTap == null) return;
       Haptics.selectionClick();
-      widget.onTap();
+      onTap();
     }
 
     final row = AnimatedContainer(
@@ -584,6 +586,7 @@ class _MenuItemState extends State<MenuItem> {
         ],
       ),
     );
+    if (onTap == null) return row;
     if (quiet) {
       return InkWell(
         mouseCursor: SystemMouseCursors.click,
