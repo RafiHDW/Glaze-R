@@ -698,6 +698,309 @@ void main() {
     );
   });
 
+  // Codex review of b9a5c8cf: three blockers, each reproduced by a probe
+  // (review_pr1_test.dart, review_older_test.dart) that failed before the
+  // fix. Handoff: "Review corrections".
+  group('10 · review blocker 1: first sync keeps local data', () {
+    /// A device that never synced, holding its own lorebook and its own copy
+    /// of X, against a populated cloud.
+    Future<Device> unsyncedWithData(
+      SharedFakeCloud cloud, {
+      required int xUpdatedAt,
+    }) async {
+      final b = Device('B', cloud);
+      b.lorebooks.data['LB'] = lorebook('LB');
+      b.characters.data['X'] = character(
+        'X',
+        name: 'Local unique',
+        updatedAt: xUpdatedAt,
+      );
+      return b;
+    }
+
+    for (final mode in ['pull', 'fullSync']) {
+      for (final older in [false, true]) {
+        final dated = older ? 'dated an hour earlier' : 'dated now';
+        test('$mode keeps local-only data and a local copy $dated, as '
+            'conflicts', () async {
+          final cloud = SharedFakeCloud();
+          await seededDevice(cloud);
+          final b = await unsyncedWithData(
+            cloud,
+            xUpdatedAt: nowMs() - (older ? 3600000 : 0),
+          );
+          final conflicts = mode == 'pull'
+              ? await b.pull()
+              : await b.fullSync();
+
+          expect(
+            keys(conflicts),
+            containsAll([
+              entryKey('lorebooks', 'lorebooks'),
+              entryKey('character', 'X'),
+            ]),
+          );
+          expect(b.lorebookIds, ['LB']);
+          expect(b.characters.data['X']!.name, 'Local unique');
+          // Nothing was replaced in the cloud either.
+          expect(cloud.singletonIds('lorebooks'), ['L1', 'L2']);
+          expect(cloud.read('character', 'X')!['name'], 'X');
+          // Entries the device did not have still arrive.
+          expect(b.apiIds, ['P1']);
+          expect(b.presetIds, ['R1']);
+        });
+      }
+    }
+
+    test('choosing the cloud copies converges', () async {
+      final cloud = SharedFakeCloud();
+      await seededDevice(cloud);
+      final b = await unsyncedWithData(cloud, xUpdatedAt: nowMs());
+      expect(await b.pull(), isNotEmpty);
+      await b.resolveEach('cloud');
+
+      expect(b.lorebookIds, ['L1', 'L2']);
+      expect(b.characters.data['X']!.name, 'X');
+      expect(await b.pull(), isEmpty);
+      expect((await b.push()).needsPull, 0);
+      expect(cloud.singletonIds('lorebooks'), ['L1', 'L2']);
+    });
+
+    test('choosing the local copies uploads them and peers follow', () async {
+      final cloud = SharedFakeCloud();
+      final a = await seededDevice(cloud);
+      final b = await unsyncedWithData(cloud, xUpdatedAt: nowMs());
+      expect(await b.pull(), isNotEmpty);
+      await b.resolveEach('local');
+
+      // The whole collection is kept as chosen; merging items is PR-3.
+      expect(cloud.singletonIds('lorebooks'), ['LB']);
+      expect(cloud.read('character', 'X')!['name'], 'Local unique');
+      expect(await a.pull(), isEmpty);
+      expect(a.lorebookIds, ['LB']);
+      expect(a.characters.data['X']!.name, 'Local unique');
+      expect(await b.pull(), isEmpty);
+    });
+
+    test('settings of a never-synced device take the cloud\'s, but its own '
+        'regex scripts are asked about', () async {
+      final cloud = SharedFakeCloud();
+      final a = Device('A', cloud)..prefs['gz_global_regex_scripts'] = '[1]';
+      a.prefs['enterToSend'] = false;
+      await a.push();
+
+      final plain = Device('plain', cloud);
+      expect(await plain.pull(), isEmpty);
+      expect(plain.prefs['gz_global_regex_scripts'], '[1]');
+
+      final scripted = Device('scripted', cloud)
+        ..prefs['gz_global_regex_scripts'] = '[2]';
+      expect(keys(await scripted.pull()), [
+        entryKey('local_storage', 'local_storage'),
+      ]);
+      expect(scripted.prefs['gz_global_regex_scripts'], '[2]');
+    });
+
+    test('an empty installation still hydrates without a conflict', () async {
+      final cloud = SharedFakeCloud();
+      await seededDevice(cloud);
+      final c = Device('C', cloud);
+      expect(await c.fullSync(), isEmpty);
+      expect(c.lorebookIds, ['L1', 'L2']);
+      expect(c.characterIds, ['X']);
+      expect(c.apiIds, ['P1']);
+      expect(c.folders.folderIds, contains('F1'));
+      expect((await c.push()).needsPull, 0);
+    });
+
+    test('a never-synced device with its own unrelated entities gets the '
+        'cloud library alongside them', () async {
+      final cloud = SharedFakeCloud();
+      await seededDevice(cloud);
+      final b = Device('B', cloud);
+      b.characters.data['Y'] = character('Y', updatedAt: nowMs());
+      expect(await b.pull(), isEmpty);
+      expect(b.characterIds, ['X', 'Y']);
+      expect(b.lorebookIds, ['L1', 'L2']);
+      expect((await b.push()).needsPull, 0);
+      expect(cloud.manifest!.entries, contains(entryKey('character', 'Y')));
+    });
+  });
+
+  group('11 · review blocker 2: deletion needs a common base', () {
+    test('a device that never synced X cannot delete the cloud copy', () async {
+      final cloud = SharedFakeCloud();
+      await seededDevice(cloud);
+      final b = Device('B', cloud);
+      b.characters.data['X'] = character(
+        'X',
+        name: 'Edited',
+        updatedAt: nowMs(),
+      );
+      await b.deleteCharacter('X');
+      final result = await b.push();
+
+      expect(result.needsPull, greaterThan(0));
+      expect(cloud.read('character', 'X'), isNotNull);
+      expect(cloud.manifest!.entries, contains(entryKey('character', 'X')));
+      // The cloud copy comes back here, and other devices keep it.
+      expect(await b.pull(), isEmpty);
+      expect(b.characters.data['X']!.name, 'X');
+      final c = await syncedPeer('C', cloud);
+      expect(c.characterIds, ['X']);
+    });
+
+    test('a device that synced X still deletes it', () async {
+      final cloud = SharedFakeCloud();
+      await seededDevice(cloud);
+      final b = await syncedPeer('B', cloud);
+      await b.deleteCharacter('X');
+      expect((await b.push()).needsPull, 0);
+      expect(cloud.read('character', 'X'), isNull);
+      expect(
+        cloud.manifest!.entries,
+        isNot(contains(entryKey('character', 'X'))),
+      );
+    });
+  });
+
+  group('12 · review blocker 3: interrupted manifest publication', () {
+    /// A and B synced; A adds LA, and its push uploads the lorebooks file
+    /// but fails to upload the manifest.
+    Future<(Device, Device)> interrupted(SharedFakeCloud cloud) async {
+      final a = await seededDevice(cloud);
+      final b = await syncedPeer('B', cloud);
+      a.lorebooks.data['LA'] = lorebook('LA');
+      final manifestPath = cloudPath('manifest', 'manifest');
+      cloud.uploadFailures.add(manifestPath);
+      await expectLater(a.push(), throwsA(anything));
+      cloud.uploadFailures.remove(manifestPath);
+      expect(cloud.singletonIds('lorebooks'), ['L1', 'L2', 'LA']);
+      expect(
+        cloud.manifest!.entries[entryKey('lorebooks', 'lorebooks')]!.hash,
+        (await b.localManifest())
+            .entries[entryKey('lorebooks', 'lorebooks')]!
+            .hash,
+        reason: 'the manifest still lists the version B synced',
+      );
+      return (a, b);
+    }
+
+    test('another device does not overwrite the unpublished file', () async {
+      final cloud = SharedFakeCloud();
+      final (_, b) = await interrupted(cloud);
+      b.lorebooks.data['LB'] = lorebook('LB');
+      final result = await b.push();
+
+      expect(result.needsPull, greaterThan(0));
+      expect(cloud.singletonIds('lorebooks'), ['L1', 'L2', 'LA']);
+      expect(b.lorebookIds, ['L1', 'L2', 'LB']);
+    });
+
+    test('its pull asks, and choosing the cloud copy converges with the '
+        'retry', () async {
+      final cloud = SharedFakeCloud();
+      final (a, b) = await interrupted(cloud);
+      b.lorebooks.data['LB'] = lorebook('LB');
+      await b.push();
+      expect(keys(await b.pull()), [entryKey('lorebooks', 'lorebooks')]);
+      expect(b.lorebookIds, ['L1', 'L2', 'LB'], reason: 'nothing applied yet');
+      await b.resolveEach('cloud');
+      expect(b.lorebookIds, ['L1', 'L2', 'LA']);
+
+      expect((await a.push()).needsPull, 0, reason: 'the retry publishes');
+      expect(cloud.singletonIds('lorebooks'), ['L1', 'L2', 'LA']);
+      expect(await b.pull(), isEmpty);
+      expect((await b.push()).needsPull, 0);
+      final c = await syncedPeer('C', cloud);
+      expect(c.lorebookIds, ['L1', 'L2', 'LA']);
+    });
+
+    test('choosing the local copy replaces it on purpose, and the retry then '
+        'asks instead of overwriting', () async {
+      final cloud = SharedFakeCloud();
+      final (a, b) = await interrupted(cloud);
+      b.lorebooks.data['LB'] = lorebook('LB');
+      expect(await b.pull(), isNotEmpty);
+      await b.resolveEach('local');
+      expect(cloud.singletonIds('lorebooks'), ['L1', 'L2', 'LB']);
+
+      expect((await a.push()).needsPull, greaterThan(0));
+      expect(cloud.singletonIds('lorebooks'), ['L1', 'L2', 'LB']);
+      expect(keys(await a.pull()), [entryKey('lorebooks', 'lorebooks')]);
+      expect(a.lorebookIds, ['L1', 'L2', 'LA']);
+    });
+
+    test('the retry before anyone else publishes, and the next push from '
+        'another device is a normal conflict', () async {
+      final cloud = SharedFakeCloud();
+      final (a, b) = await interrupted(cloud);
+      expect((await a.push()).needsPull, 0);
+      expect(
+        cloud.manifest!.entries[entryKey('lorebooks', 'lorebooks')]!.hash,
+        (await a.localManifest())
+            .entries[entryKey('lorebooks', 'lorebooks')]!
+            .hash,
+      );
+      b.lorebooks.data['LB'] = lorebook('LB');
+      expect((await b.push()).needsPull, greaterThan(0));
+      expect(cloud.singletonIds('lorebooks'), ['L1', 'L2', 'LA']);
+      expect(keys(await b.pull()), [entryKey('lorebooks', 'lorebooks')]);
+    });
+
+    test('a device with no local edits only pulls, and gets the change once '
+        'it is published', () async {
+      final cloud = SharedFakeCloud();
+      final (a, b) = await interrupted(cloud);
+      expect(await b.pull(), isEmpty);
+      expect((await b.push()).needsPull, 0);
+      expect(cloud.singletonIds('lorebooks'), ['L1', 'L2', 'LA']);
+      await a.push();
+      expect(await b.pull(), isEmpty);
+      expect(b.lorebookIds, ['L1', 'L2', 'LA']);
+    });
+
+    test(
+      'a pull-first device with a local edit asks before its push',
+      () async {
+        final cloud = SharedFakeCloud();
+        final (_, b) = await interrupted(cloud);
+        b.characters.data['X'] = character('X', name: 'B', updatedAt: nowMs());
+        b.lorebooks.data['LB'] = lorebook('LB');
+        final conflicts = await b.fullSync();
+        expect(keys(conflicts), [entryKey('lorebooks', 'lorebooks')]);
+        // The character file was untouched, so B's edit went up as usual.
+        expect(cloud.read('character', 'X')!['name'], 'B');
+        expect(cloud.singletonIds('lorebooks'), ['L1', 'L2', 'LA']);
+      },
+    );
+
+    test('published hashes describe the uploaded files', () async {
+      final cloud = SharedFakeCloud();
+      final a = await seededDevice(cloud);
+      a.lorebooks.data['L9'] = lorebook('L9');
+      a.characters.data['X'] = character('X', name: 'A', updatedAt: nowMs());
+      await a.push();
+
+      // A device that pulls every file gets exactly the listed hashes: it
+      // has nothing to upload and nothing differs from the manifest.
+      final c = await syncedPeer('C', cloud);
+      final listed = cloud.manifest!.entries;
+      final held = (await c.localManifest()).entries;
+      for (final key in [
+        entryKey('lorebooks', 'lorebooks'),
+        entryKey('character', 'X'),
+        entryKey('api_presets', 'api_presets'),
+        entryKey('theme_presets', 'theme_presets'),
+      ]) {
+        expect(held[key]?.hash, listed[key]!.hash, reason: key);
+      }
+      final result = await c.push();
+      expect(result.uploaded, 0);
+      expect(result.needsPull, 0);
+    });
+  });
+
   group('later PRs (documented, not part of PR-1)', () {
     test(
       'PR-3: edits to different lorebooks merge without a conflict',

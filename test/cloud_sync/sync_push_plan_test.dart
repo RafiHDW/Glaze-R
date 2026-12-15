@@ -90,7 +90,7 @@ void main() {
   });
 
   group('delete', () {
-    test('deletes an unchanged cloud copy, keeps an edited one', () {
+    test('deletes only the cloud version this device synced', () {
       expect(
         SyncPushPlan.delete(cloud: e('B'), base: e('B')),
         SyncDeleteAction.deleteCloud,
@@ -99,9 +99,14 @@ void main() {
         SyncPushPlan.delete(cloud: e('C'), base: e('B')),
         SyncDeleteAction.keepCloud,
       );
+      // Never synced here: no common base, so nothing to delete it against.
       expect(
         SyncPushPlan.delete(cloud: e('C'), base: null),
-        SyncDeleteAction.deleteCloud,
+        SyncDeleteAction.keepCloud,
+      );
+      expect(
+        SyncPushPlan.delete(cloud: e('C'), base: e('', deleted: true)),
+        SyncDeleteAction.keepCloud,
       );
       expect(
         SyncPushPlan.delete(cloud: null, base: e('B')),
@@ -129,12 +134,12 @@ void main() {
       String? base, {
       int localAt = 100,
       int cloudAt = 100,
-      bool first = false,
+      bool holdsData = true,
     }) => SyncPushPlan.pull(
       local: local == null ? null : e(local, at: localAt),
       cloud: e(cloud, at: cloudAt),
       base: base == null ? null : e(base),
-      isFirstSync: first,
+      localHoldsData: holdsData,
     );
 
     test('three-way table', () {
@@ -170,16 +175,26 @@ void main() {
       expect(pull('B', 'C', 'B', localAt: 0, cloudAt: 0), SyncPullAction.pull);
     });
 
-    test('without a base: first sync hydrates, otherwise timestamps', () {
-      expect(
-        pull('L', 'C', null, localAt: 9, first: true),
-        SyncPullAction.pull,
-      );
+    test('without a base: local data is asked about whatever the '
+        'timestamps, an empty copy hydrates', () {
       expect(
         pull('L', 'C', null, localAt: 9, cloudAt: 1),
         SyncPullAction.conflict,
       );
-      expect(pull('L', 'C', null, localAt: 0, cloudAt: 1), SyncPullAction.pull);
+      expect(
+        pull('L', 'C', null, localAt: 1, cloudAt: 9),
+        SyncPullAction.conflict,
+      );
+      expect(
+        pull('L', 'C', null, localAt: 0, cloudAt: 0),
+        SyncPullAction.conflict,
+      );
+      expect(
+        pull('E', 'C', null, localAt: 9, cloudAt: 1, holdsData: false),
+        SyncPullAction.pull,
+      );
+      expect(pull(null, 'C', null), SyncPullAction.pull);
+      expect(pull('C', 'C', null), SyncPullAction.current);
     });
 
     test('a pending local deletion is overridden, as before', () {
@@ -188,7 +203,7 @@ void main() {
           local: e('', deleted: true),
           cloud: e('C'),
           base: e('C'),
-          isFirstSync: false,
+          localHoldsData: true,
         ),
         SyncPullAction.pull,
       );
@@ -201,7 +216,7 @@ void main() {
           local: e('B'),
           cloud: e('', deleted: true),
           base: e('B'),
-          isFirstSync: false,
+          localHoldsData: true,
         ),
         SyncPullAction.pull,
       );
@@ -210,7 +225,7 @@ void main() {
           local: e('L'),
           cloud: e('', deleted: true),
           base: e('B'),
-          isFirstSync: false,
+          localHoldsData: true,
         ),
         SyncPullAction.conflict,
       );

@@ -71,6 +71,12 @@ abstract final class FolderSyncScope {
     });
   }
 
+  /// Scope hash of a payload with no generic or preset folders.
+  static final emptyHash = hash(
+    const <String, dynamic>{},
+    const ThemeFolderOwnership(<String>{}, null),
+  );
+
   /// Records that the payload with [fullHash] has [scopeHash].
   static Future<void> remember(
     SharedPreferences prefs,

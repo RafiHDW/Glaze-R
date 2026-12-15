@@ -8,7 +8,7 @@ independent review before publication.
 | Worktree | `C:\Users\rathore\.codex\worktrees\k9b-stale-push\Glaze-R` |
 | Branch | `codex/k9b-stale-push-guard` (local only, not pushed, no PR) |
 | Base | `origin/main` = `1b79d6be3cb23c068ea37fe18a2446440e2f5d2d` (fetched and verified before editing; main had not moved) |
-| Commit | one local commit on top of the base; exact SHA in the review note (`git log --oneline -2`) |
+| Commits | `b9a5c8cf` (PR-1) and a second commit with the review corrections (§ 10); exact SHA in the review note (`git log --oneline -3`) |
 | Source | investigation `codex/k9b-stale-sync` @ `f582234a` (read, ported selectively, not merged); merged PR #47 handoff `docs/plans/k9/K9B-P1-1-HANDOFF.md` |
 
 Not in this change: PR-2 (durable deletion tombstones), PR-3 (item-level
@@ -71,10 +71,11 @@ reconciliation state, not theme folders):
 | present | unchanged | changed | **skip, needs pull** (stale copy) |
 | present | changed | changed differently | **skip, needs pull** (conflict on pull) |
 
-Local deletions (`SyncPushPlan.delete`): delete the cloud file when the cloud
-copy is unchanged since the base (or there is no base, as before); **keep**
-it when it was edited elsewhere since, so the edit comes back on pull instead
-of being deleted unseen. Cloud entries this device lacks entirely are dropped
+Local deletions (`SyncPushPlan.delete`): delete the cloud file only when the
+cloud copy is unchanged since the base; **keep** it when it was edited
+elsewhere since, or when there is no base (this device never synced that
+version; § 10, blocker 2), so it comes back on pull instead of being deleted
+unseen. Cloud entries this device lacks entirely are dropped
 from the uploaded manifest only when this device synced that exact version
 (`dropAbsent`, the old outcome for untracked local removals); everything
 else stays listed.
@@ -86,8 +87,9 @@ else stays listed.
 | absent | any | pull |
 | pending local deletion | any | pull (as before; tombstones are PR-2) |
 | same hash as cloud | any | current |
-| present | none | first sync → pull (hydrate); otherwise the old timestamp rule |
-| changed | cloud unchanged | **keep local**, no conflict, base kept |
+| present, holds no data (empty collections, settings without regex scripts) | none | pull (hydrate) |
+| present, holds data | none | **conflict**, whatever the timestamps (§ 10, blocker 1) |
+| changed | cloud unchanged | **keep local**, no conflict, base kept — unless the cloud file is not the base's file (§ 10, blocker 3), then conflict |
 | unchanged | cloud changed | pull — **unless** the local entry is recorded newer than the cloud entry, then conflict (upgrade safety, below) |
 | changed | cloud changed differently | **conflict**, whatever the timestamps |
 
@@ -186,11 +188,9 @@ the optional hardening from the investigation.
   lorebooks / API presets / prompt presets / folders / plugins / settings
   payload on two devices are an explicit conflict; "keep local" or "keep
   cloud" drops the other side's items (PR-3).
-- **First sync with real local data.** A device with no base and real local
-  singleton content (created before connecting) still takes the cloud copy on
-  its first pull (unchanged hydration rule; the timestamp rule applies when
-  `lastSync` is null). Its push no longer destroys the cloud. PR-3 (union on
-  first sync) fixes this.
+- **First sync with real local data** is now an explicit conflict per
+  differing entry (§ 10). Either choice keeps one whole side of a
+  collection; the union is PR-3.
 - **Deletions** still do not propagate for per-ID entities (5d, 5e), and a
   pending local deletion is overridden by a pull (PR-2). New here: a deletion
   never removes a cloud copy edited elsewhere since the base.
@@ -199,7 +199,8 @@ the optional hardening from the investigation.
   loss.
 - **Edit landing between manifest build and upload** (generic entries): the
   manifest lists the older hash while the file holds the newer content. Self
-  healing (the next push re-uploads; peers converge), unchanged from before.
+  healing (the next push re-uploads; peers converge). Since § 10 a peer's
+  push over such a file is held while it has a fingerprint for the base.
 - **Concurrent pushes** within the same second can still interleave manifest
   writes (no conditional upload). Unchanged.
 - The folder scope memo is per device in the app; in the PR #47 mixed-build
@@ -267,7 +268,9 @@ change under `assets/chat_webview`), real devices, real cloud accounts, CI.
 - `lib/features/cloud_sync/services/sync_push_plan.dart` (new): pure
   decisions, `SyncPushResult`.
 - `lib/features/cloud_sync/services/folder_sync_scope.dart` (new): generic
-  folders scope hash and memo.
+  folders scope hash and memo; empty-scope hash (§ 10).
+- `lib/features/cloud_sync/services/sync_payload_digests.dart` (new, § 10):
+  local-only fingerprints of synced cloud files.
 - `lib/features/cloud_sync/services/sync_engine.dart`: push loop and
   manifests, pull loops, `_finalizePull` kept bases, `resolveConflict`
   touches only its entry, folder scope helpers.
@@ -299,8 +302,8 @@ PR-3, item-level merge (base snapshot per collection):
 
 ## 9 · Restart for Codex review
 
-1. `git -C C:\Users\rathore\.codex\worktrees\k9b-stale-push\Glaze-R log --oneline -2`
-   (one commit on `1b79d6be`).
+1. `git -C C:\Users\rathore\.codex\worktrees\k9b-stale-push\Glaze-R log --oneline -3`
+   (two commits on `1b79d6be`: PR-1, then the review corrections).
 2. Generated files exist in the worktree; if regenerating:
    `dart run build_runner build --delete-conflicting-outputs`, then
    `dart run easy_localization:generate -S assets/translations -s en.json -f keys -o locale_keys.g.dart`.
@@ -309,8 +312,185 @@ PR-3, item-level merge (base snapshot per collection):
    `pushEntities` and the two pull loops, `_finalizePull`,
    `resolveConflict`, then `folder_sync_scope.dart` and the scope helpers at
    the end of the engine.
-4. Run `test/k9/stale_sync_pr1_test.dart`, then the focused list in § 6.
+4. Run `test/k9/stale_sync_pr1_test.dart` (groups 10–12 are the review
+   blockers), then the focused list in § 10.
 5. Points worth a second opinion: the upgrade guard (§ 2), the folder scope
    memo instead of a manifest field, deletion kept when the cloud copy was
-   edited, `lastSync` rule.
+   edited, `lastSync` rule; from § 10: what counts as "holds data", the
+   fingerprint check's "own copy" exception, and its download cost.
 6. Publishing (push, PR) needs the user's OK.
+
+## 10 · Review corrections (Codex review of `b9a5c8cf`)
+
+Codex's verdict was "fix before merging": 371 tests passed, and five new
+probes reproduced three blockers. The probes were
+`review_pr1_test.dart` and `review_older_test.dart`, in Codex's temp
+checkout. **Before the fix, all 5 failed on `b9a5c8cf`.** They were copied
+into this worktree, run, ported, then removed.
+
+### Blocker 1 · First sync discarded local data
+
+**Root cause.** When an entry had no base, the pull fell back to the old
+rules:
+
+- On a first sync (`lastSync` 0), the engine took the cloud copy
+  unconditionally.
+- Otherwise it fell back to the timestamp rule.
+
+So a device that had never synced lost its own lorebook LB (lorebooks are one
+whole-file collection) and its edited character X, with no conflict. This
+happened in both pull and full sync, whether X was dated now or an hour
+earlier.
+
+**Decision.** With no base, nothing can tell which side is newer, and
+timestamps are not trusted for it. So a local copy that **holds data** is
+never replaced unasked: `SyncPushPlan.pull(localHoldsData: true)` returns a
+conflict unless the two copies are equal (hash or semantic). An empty local
+copy still takes the cloud's, so a normal empty installation hydrates as
+before. "Holds data" is decided by `_holdsLocalDataWithoutBase`:
+
+| Entry | Holds data when |
+| --- | --- |
+| collections (lorebooks, API presets, prompt presets, UI themes, plugins, trackers) | any item |
+| `folders` | any generic or preset folder outside theme rows (the empty `FolderSyncScope` hash) |
+| `local_storage` | global or Studio regex scripts present; other device preferences hydrate as before |
+| per-ID entities (character, chat, persona, studio preset or config, …) | the entity exists |
+| `reconciliation_state` | never (it is merged) |
+
+A device's unrelated entities (other IDs) still sync with no conflict.
+
+**On the same rule, a cloud tombstone** over a local copy this device never
+synced is now a conflict instead of a silent deletion. The two lifecycle
+tombstone tests now set up the realistic base: the device synced the entity
+before another device deleted it. A new lifecycle test covers the no-base
+case.
+
+**Cost.** One local read per entry that has no base and exists locally.
+Entries the device lacks are pulled without a read.
+
+### Blocker 2 · Deletion without a common base
+
+**Root cause.** `SyncPushPlan.delete` deleted the cloud file when there was no
+base ("as before"). So a device that had never synced X could delete
+another device's X.
+
+**Decision.** A deletion needs a usable base whose hash equals the cloud
+entry's. With no base, or a changed cloud copy, the cloud copy is kept, the
+push counts it as "needs pull", and the next pull brings X back.
+Deleting a version this device synced still deletes it (new control test).
+Durable tombstones remain PR-2.
+
+### Blocker 3 · Interrupted manifest publication
+
+**Root cause.** A push uploads the entry files first and the manifest last.
+If the manifest upload fails, the cloud file holds A's new content (LA), but
+the manifest still lists the old hash. Device B's base has that old hash, so
+B saw "cloud unchanged" and uploaded its own copy over LA.
+
+**Options considered:**
+
+| Option | Rejected or chosen because |
+| --- | --- |
+| Recompute manifest hashes from the cloud file | Rejected: hashes are type-specific (normalization, singleton wrappers, memory-book hash, `acceptedLocalHashes`), so it is fragile across types and builds |
+| A sync hash inside every payload, or a "push in progress" marker file | Rejected: cloud format change; a stale marker blocks entries until its device returns |
+| Upload the manifest first | Rejected: other devices would then read files that do not exist yet |
+| **Local fingerprints of synced files** | **Chosen:** no cloud format change, works without the interrupted device coming back |
+
+**Decision.** `SyncPayloadDigests` (new, prefs key
+`gz_sync_payload_digests_v1`, local only, never uploaded) records the
+fingerprint of every file this device uploaded or applied. A fingerprint is
+the SHA-256 of the decoded JSON, truncated to 32 hex characters. Each record
+is tied to the manifest hash listed at the time, so a stale record never
+decides anything.
+
+- **When records are written.** A push records them only after its manifest
+  upload succeeds; a pull records them when it finalizes. "Keep cloud"
+  records the applied file. "Keep local" forgets the record, because the
+  declined file may be one no record describes.
+- **When the file is checked.** `_cloudFileIsBase` runs before an upload
+  replaces a cloud copy the manifest calls unchanged (push), and before a
+  pull keeps a local edit over such a copy (pull). It downloads the cloud
+  file and compares it with the recorded fingerprint.
+- **If the file differs:**
+  - Push: the entry is skipped as diverged and counted as "needs pull".
+  - Pull: the entry becomes a conflict.
+- **Exceptions:**
+  - The cloud file already equals this device's own copy (its own interrupted
+    push): the upload goes ahead, and the retry publishes it.
+  - No record (synced by an older build or before this change), no file, or
+    an unreadable file: behaves as before.
+  - Merge-only aggregates, reconciliation state and theme folders are never
+    checked, because they are folded in from the file itself.
+
+**Recovery, retry, published hashes:**
+
+- **A retries first.** The retry publishes. B's later push is then a normal
+  divergence and conflict.
+- **B pushes first.** B holds its lorebooks and LA stays. B's pull asks.
+  - "Keep cloud" applies LA. A's retry then publishes, and all devices
+    converge with no repeat.
+  - "Keep local" replaces LA on purpose. A's retry then holds and asks
+    instead of overwriting.
+- **A device with no local edit** only pulls, and gets LA once it is
+  published.
+- **A pull-first device** with edits elsewhere pushes those as usual. Only the
+  unpublished entry asks.
+- **Published hashes:** a device that pulls everything ends with exactly the
+  hashes in the cloud manifest, and its next push uploads nothing and skips
+  nothing.
+
+**Cost.**
+
+- One extra download per entry whose cloud copy a push would replace, and per
+  locally edited entry a pull keeps, while a fingerprint exists. A full sync
+  of one edited chat downloads that chat twice more.
+- Unchanged entries and newly created ones cost nothing.
+- Storage is about 90 bytes per synced entry in prefs. Records are pruned to
+  the entries the device's manifest holds after each push.
+
+**Remaining limits.**
+
+- Protection starts once a device has synced an entry with this build.
+- A file replaced under an unchanged manifest by an **older** build is not
+  detected unless this device holds a fingerprint for the base.
+- Concurrent pushes at the same moment are still not locked.
+
+### Tests
+
+These were ported from the probes and extended. All are permanent, and they
+pass with the fix.
+
+| File | Added |
+| --- | --- |
+| `test/k9/stale_sync_pr1_test.dart` | group 10 (blocker 1): pull and full sync × local copy dated now or an hour earlier; both choices converge; settings hydrate but own regex scripts ask; empty install hydrates; unrelated local entities sync. Group 11 (blocker 2): unsynced device cannot delete; synced device still deletes. Group 12 (blocker 3): no overwrite; pull asks and "cloud" converges with the retry; "local" then the retry asks; retry first then normal conflict; pull-only device; pull-first device; published hashes match pulled state. 18 tests |
+| `test/cloud_sync/sync_payload_digests_test.dart` (new) | 4: recall tied to the manifest hash; round-trip fingerprint; forget and retain; damaged store |
+| `test/cloud_sync/sync_push_plan_test.dart` | delete without base keeps the cloud copy; no-base pull is a conflict whatever the timestamps, empty hydrates |
+| `test/sync_lifecycle_test.dart` | tombstone over a never-synced copy is a conflict; 2 tombstone tests given a real base; studio preset deletion test no longer rewrites the manifest by hand before the deleting push (the push now needs the real base) |
+
+Mutation checks run on `stale_sync_pr1_test`, `test/cloud_sync` and
+`sync_lifecycle_test`. Each fix was disabled in turn, and the files were
+restored and checked with `cmp`.
+
+| Disabled | Failures |
+| --- | --- |
+| no-base pull hydrates again (decision module) | 9 |
+| holds-data check always "empty" (engine) | 8 |
+| holds-data check always "data" (would break hydration) | 72 |
+| deletion without base allowed | 2 |
+| cloud file check always passes | 4 |
+
+**Commands** (on the corrected tree):
+
+| Command | Result |
+| --- | --- |
+| `flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings` | exit 0, the same 16 baseline findings, none in changed files |
+| `flutter test --no-pub test/k9 test/cloud_sync test/k8 test/sync_lifecycle_test.dart test/sync_conflict_layout_test.dart test/sync_serialization_test.dart test/folder_sync_store_test.dart test/sync_port_architecture_test.dart test/sync_chat_refresh_test.dart test/sync_preset_refresh_test.dart test/sync_preset_images_test.dart test/sync_session_consistency_repo_test.dart` | 429 passed, 3 skipped, 0 failed |
+| `flutter test --no-pub --exclude-tags db-migration` | 5,431 passed, 97 skipped, 0 failed (5 m 10 s) |
+| `git diff --check` | clean |
+
+All PR #47 tests pass unchanged by this correction:
+`theme_folder_mixed_sync_test`, including both held-lorebook cases, the
+API-key cases and the conflict-resolution groups.
+
+**Not run:** the migration suite (no schema change), the WebView suite,
+real devices, real cloud accounts, CI.

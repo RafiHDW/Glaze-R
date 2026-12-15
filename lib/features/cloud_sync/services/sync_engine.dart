@@ -11,6 +11,7 @@ import 'sync_binary_asset_syncer.dart';
 import 'sync_conflict.dart';
 import 'sync_queue.dart';
 import 'sync_image_stripper.dart';
+import 'sync_payload_digests.dart';
 import 'sync_push_plan.dart';
 import 'sync_serialization.dart';
 import 'theme_folder_state.dart';
@@ -163,6 +164,7 @@ class SyncEngine {
     }
 
     onProgress(const SyncProgress(message: 'Building sync manifest...'));
+    _newDigests.clear();
     final previousManifest = await _manifestBuilder.readLocalManifest();
     SyncManifest? cloudManifest;
     try {
@@ -331,6 +333,13 @@ class SyncEngine {
         }
       }
 
+      // The manifest calls the cloud copy unchanged, but its file may hold
+      // a push whose manifest never arrived: replacing it would lose that.
+      if (action == SyncPushAction.upload &&
+          !await _cloudFileIsBase(entry, cloudEntry, base)) {
+        action = SyncPushAction.skipDiverged;
+      }
+
       if (action.needsPull) {
         // The cloud holds a version this device has not pulled. Uploading
         // would replace it unseen; the next pull applies it or asks.
@@ -460,6 +469,15 @@ class SyncEngine {
     );
     await _adapter.upload(cloudPath('manifest', 'manifest'), manifestJson);
     await _manifestBuilder.writeLocalManifest(keptManifest);
+    // Recorded only once the manifest describes the uploaded files.
+    await SyncPayloadDigests.update(
+      await SharedPreferences.getInstance(),
+      records: {
+        for (final r in _newDigests.entries)
+          if (keptEntries[r.key]?.hash == r.value.hash) r.key: r.value,
+      },
+      retain: keptEntries.keys.toSet(),
+    );
     await _manifestBuilder.clearDeleted();
     if (_themeCloud?.newerFormat == true) {
       throw ThemeFolderUpdateRequiredException();
@@ -519,8 +537,9 @@ class SyncEngine {
   }) async {
     final cloudManifest = await _downloadCloudManifest();
     if (cloudManifest == null) return;
+    _newDigests.clear();
+    _forgetDigests.clear();
     final previousManifest = await _manifestBuilder.readLocalManifest();
-    final isFirstSync = previousManifest.lastSync == 0;
     await _mergeCloudUsageStats(cloudManifest);
     await _mergeCloudThemeFolders(cloudManifest, previousManifest);
     final localManifest = await _manifestBuilder.buildLocalManifest(
@@ -550,13 +569,15 @@ class SyncEngine {
         continue;
       }
 
-      // Before first successful sync, local manifest timestamps are unreliable
-      // (no previous entries → updatedAt defaults to now or entity timestamp).
-      // Auto-prefer cloud for everything on first sync, unless this device
-      // already synced the entry (a base exists): then three-way decides.
-      if (isFirstSync &&
-          localEntry != null &&
-          (previouslyAccepted == null || previouslyAccepted.deleted)) {
+      // Never synced here: an empty local copy (a fresh install's empty
+      // collections) takes the cloud copy without asking. One that holds
+      // data is never replaced unasked; [SyncPushPlan.pull] makes it a
+      // conflict unless it equals the cloud copy.
+      final localHoldsData = await _holdsLocalDataWithoutBase(
+        localEntry,
+        previouslyAccepted,
+      );
+      if (localEntry != null && !localEntry.deleted && !localHoldsData) {
         pullEntries.add(cloudEntry);
         continue;
       }
@@ -581,7 +602,7 @@ class SyncEngine {
         local: localEntry,
         cloud: cloudEntry,
         base: previouslyAccepted,
-        isFirstSync: isFirstSync,
+        localHoldsData: localHoldsData,
       );
       if (cloudEntry.type == 'folders' &&
           (action == SyncPullAction.pull ||
@@ -596,6 +617,15 @@ class SyncEngine {
               ) ??
               action;
         }
+      }
+      // "Only local changed" holds only if the cloud file really is the base.
+      if (action == SyncPullAction.keepLocal &&
+          !await _cloudFileIsBase(
+            localEntry!,
+            cloudEntry,
+            previouslyAccepted,
+          )) {
+        action = SyncPullAction.conflict;
       }
       if (action == SyncPullAction.current) continue;
       if (action == SyncPullAction.adoptCloudBase) {
@@ -680,6 +710,8 @@ class SyncEngine {
         await _loadCloudManifestForPendingPull() ??
         await _downloadCloudManifest();
     if (cloudManifest == null) return;
+    _newDigests.clear();
+    _forgetDigests.clear();
     final previousManifest = await _manifestBuilder.readLocalManifest();
     await _mergeCloudUsageStats(cloudManifest);
     await _mergeCloudThemeFolders(cloudManifest, previousManifest);
@@ -719,7 +751,10 @@ class SyncEngine {
         local: localEntry,
         cloud: cloudEntry,
         base: previouslyAccepted,
-        isFirstSync: false,
+        localHoldsData: await _holdsLocalDataWithoutBase(
+          localEntry,
+          previouslyAccepted,
+        ),
       );
       if (cloudEntry.type == 'folders' &&
           (action == SyncPullAction.pull ||
@@ -734,6 +769,15 @@ class SyncEngine {
               ) ??
               action;
         }
+      }
+      // "Only local changed" holds only if the cloud file really is the base.
+      if (action == SyncPullAction.keepLocal &&
+          !await _cloudFileIsBase(
+            localEntry!,
+            cloudEntry,
+            previouslyAccepted,
+          )) {
+        action = SyncPullAction.conflict;
       }
       if (action == SyncPullAction.current) continue;
       if (action == SyncPullAction.adoptCloudBase) {
@@ -756,6 +800,9 @@ class SyncEngine {
           keptBases[cloudEntry.key] = pushLocalChanges
               ? cloudEntry
               : previouslyAccepted;
+          // The cloud file the user declined may not match any recorded
+          // fingerprint (an unpublished push); the choice stands for it.
+          if (pushLocalChanges) _forgetDigests.add(cloudEntry.key);
         }
         continue;
       }
@@ -942,6 +989,16 @@ class SyncEngine {
       ),
     );
     await _manifestBuilder.clearDeleted();
+    await SyncPayloadDigests.update(
+      await SharedPreferences.getInstance(),
+      records: {
+        for (final r in _newDigests.entries)
+          if (entries[r.key]?.hash == r.value.hash) r.key: r.value,
+      },
+      forget: _forgetDigests,
+    );
+    _newDigests.clear();
+    _forgetDigests.clear();
   }
 
   bool _isAlreadyCurrentOrAccepted(
@@ -994,6 +1051,7 @@ class SyncEngine {
   Future<void> resolveConflict(SyncConflict conflict, String choice) async {
     final deferCloudApply =
         conflict.type == 'session_lorebook_overlays' && choice == 'cloud';
+    _newDigests.clear();
     if (choice == 'cloud' && !deferCloudApply) {
       await _pullEntry(conflict.cloudEntry);
     }
@@ -1031,6 +1089,17 @@ class SyncEngine {
         acceptedLocalHashes: acceptedLocalHashes,
       ),
     );
+    // Kept as cloud: the file just applied. Kept here: the declined file
+    // may be one no fingerprint describes, so none is kept for it.
+    await SyncPayloadDigests.update(
+      await SharedPreferences.getInstance(),
+      records: {
+        for (final r in _newDigests.entries)
+          if (r.key == conflict.key) r.key: r.value,
+      },
+      forget: choice == 'cloud' ? const [] : [conflict.key],
+    );
+    _newDigests.clear();
   }
 
   Future<bool> cloudHasData() async {
@@ -1084,6 +1153,10 @@ class SyncEngine {
     // pulling in between never finds the entry without its files.
     if (entry.type == 'plugins') await _pushPluginFiles(entry, data);
     await _adapter.upload(entry.path, json);
+    _newDigests[entry.key] = (
+      hash: entry.hash,
+      digest: SyncPayloadDigests.of(data),
+    );
     if (entry.type == themeFoldersType) {
       _uploadedThemeFoldersHash = SyncSerialization.computeSyncHash(data);
     }
@@ -1147,6 +1220,10 @@ class SyncEngine {
     if (cloudData == null) return;
 
     await _applyCloudEntity(entry.type, entry.id, cloudData);
+    _newDigests[entry.key] = (
+      hash: entry.hash,
+      digest: SyncPayloadDigests.of(cloudData),
+    );
 
     if (entry.type == 'character') {
       await _binarySyncer.pullCharacterAvatar(entry.id);
@@ -1928,6 +2005,127 @@ class SyncEngine {
       scope,
     );
     return (hash: hash, scope: scope);
+  }
+
+  /// Fingerprints of files uploaded or applied in the current operation,
+  /// stored once its manifest is written ([SyncPayloadDigests]).
+  final _newDigests = <String, ({String hash, String digest})>{};
+  final _forgetDigests = <String>{};
+
+  /// Whether the cloud file for [cloud] is the version this device synced
+  /// as [base], when the manifest says it is (same hash). False means the
+  /// file was replaced without its manifest: a push interrupted after its
+  /// uploads. True when nothing can be compared (no recorded fingerprint,
+  /// no file), or when the file already holds this device's own copy (its
+  /// own interrupted push), so publishing it loses nothing.
+  ///
+  /// Costs one download, only when the cloud copy would be replaced or
+  /// passed over as unchanged. Merge-only aggregates are folded in from the
+  /// file itself, so they are never checked.
+  Future<bool> _cloudFileIsBase(
+    SyncManifestEntry local,
+    SyncManifestEntry? cloud,
+    SyncManifestEntry? base,
+  ) async {
+    if (cloud == null || cloud.deleted || base == null || base.deleted) {
+      return true;
+    }
+    if (cloud.hash != base.hash) return true;
+    if (_isMergeOnly(cloud.type) ||
+        cloud.type == 'reconciliation_state' ||
+        cloud.type == themeFoldersType) {
+      return true;
+    }
+    final known = SyncPayloadDigests.recall(
+      await SharedPreferences.getInstance(),
+      cloud.key,
+      cloud.hash,
+    );
+    if (known == null) return true;
+    final String raw;
+    try {
+      raw = await _adapter.download(cloud.path);
+    } on CloudFileNotFoundException {
+      return true;
+    }
+    final Map<String, dynamic> data;
+    try {
+      data = jsonDecode(raw) as Map<String, dynamic>;
+    } on Object {
+      // Unreadable: not the file this device synced. Replacing it loses
+      // nothing readable, so it is left to the existing repair paths.
+      return true;
+    }
+    final actual = SyncPayloadDigests.of(data);
+    if (actual == known) return true;
+    final mine = await _readLocalEntity(local.type, local.id);
+    return mine != null && SyncPayloadDigests.of(mine) == actual;
+  }
+
+  /// Whether a local entry with no usable base holds data a pull must not
+  /// replace unasked. True whenever a base exists (three-way decides then).
+  ///
+  /// Empty collections (a fresh install's lorebooks, presets, folders,
+  /// plugins) hold nothing. Device settings in `local_storage` count only
+  /// for their regex scripts: preferences of a device that never synced
+  /// take the cloud's, as before. Reconciliation state is merged, never
+  /// replaced.
+  Future<bool> _holdsLocalDataWithoutBase(
+    SyncManifestEntry? local,
+    SyncManifestEntry? base,
+  ) async {
+    if (base != null && !base.deleted) return true;
+    if (local == null || local.deleted) return false;
+    switch (local.type) {
+      case 'reconciliation_state':
+        return false;
+      case 'local_storage':
+        final prefs = await SharedPreferences.getInstance();
+        return _holdsRegexScripts(
+              prefs.getString(SyncSerialization.globalRegexScriptsKey),
+            ) ||
+            _holdsRegexScripts(
+              prefs.getString(SyncSerialization.studioRegexScriptsKey),
+            );
+      case 'folders':
+        // Theme rows in the payload belong to theme folder sync, which
+        // merges them; only the rest can be replaced by this pull.
+        final scope = await _rememberLocalFolderScope();
+        if (scope != null) {
+          return scope.scope != FolderSyncScope.emptyHash;
+        }
+    }
+    return !_isEmptyPayload(await _readLocalEntity(local.type, local.id));
+  }
+
+  static bool _holdsRegexScripts(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return false;
+    try {
+      final decoded = jsonDecode(raw);
+      return !(decoded is List && decoded.isEmpty) &&
+          !(decoded is Map && decoded.isEmpty);
+    } on FormatException {
+      return true;
+    }
+  }
+
+  /// No data in [payload]: null, an empty collection, or a map whose values
+  /// are all null, empty strings, empty collections or `__` markers.
+  static bool _isEmptyPayload(Object? payload) {
+    if (payload == null) return true;
+    if (payload is List) return payload.isEmpty;
+    if (payload is Map) {
+      for (final e in payload.entries) {
+        if ('${e.key}'.startsWith('__')) continue;
+        final v = e.value;
+        if (v == null || (v is String && v.isEmpty)) continue;
+        if (v is List && v.isEmpty) continue;
+        if (v is Map && v.isEmpty) continue;
+        return false;
+      }
+      return true;
+    }
+    return false;
   }
 
   /// Scope hashes of the local folders, the cloud copy and the base, for

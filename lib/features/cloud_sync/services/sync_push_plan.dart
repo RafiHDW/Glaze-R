@@ -45,9 +45,11 @@ abstract final class SyncPushPlan {
   }) {
     if (cloud == null || cloud.deleted) return SyncDeleteAction.nothing;
     final known = _usable(base);
-    // Edited elsewhere after this device last saw it: the edit wins and
-    // comes back on the next pull instead of being deleted unseen.
-    if (known != null && cloud.hash != known.hash) {
+    // Only a version this device synced may be deleted. Never synced here
+    // (a local copy made elsewhere, or a device that never pulled it), or
+    // edited elsewhere since: the cloud copy stays and comes back on the
+    // next pull instead of being deleted unseen.
+    if (known == null || cloud.hash != known.hash) {
       return SyncDeleteAction.keepCloud;
     }
     return SyncDeleteAction.deleteCloud;
@@ -69,13 +71,15 @@ abstract final class SyncPushPlan {
 
   /// What a pull does with a cloud entry.
   ///
-  /// [isFirstSync] and the timestamp rule apply only when there is no base,
-  /// as before; with a base the decision is three-way.
+  /// With a base the decision is three-way. Without one (never synced here)
+  /// nothing tells which side is newer: timestamps cannot, so a local copy
+  /// that holds data ([localHoldsData]) is never replaced unasked. Only an
+  /// empty one (a fresh install's empty collections) takes the cloud copy.
   static SyncPullAction pull({
     required SyncManifestEntry? local,
     required SyncManifestEntry cloud,
     required SyncManifestEntry? base,
-    required bool isFirstSync,
+    required bool localHoldsData,
   }) {
     if (local == null) return SyncPullAction.pull;
     // A local deletion not pushed yet is overridden by the cloud copy, as
@@ -86,10 +90,7 @@ abstract final class SyncPushPlan {
     }
     final known = _usable(base);
     if (known == null) {
-      if (isFirstSync) return SyncPullAction.pull;
-      return SyncConflictDetector.needsConflict(local, cloud)
-          ? SyncPullAction.conflict
-          : SyncPullAction.pull;
+      return localHoldsData ? SyncPullAction.conflict : SyncPullAction.pull;
     }
     final cloudChanged = cloud.deleted || cloud.hash != known.hash;
     final localChanged = local.hash != known.hash;
