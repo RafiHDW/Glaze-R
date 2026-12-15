@@ -668,6 +668,26 @@ void main() {
       expect(await themeNames(), {'x': 'Dark'});
     });
 
+    test(
+      'a newer cloud format asks for an update and changes nothing',
+      () async {
+        await insertFolder('x', 'theme', 'Dark');
+        final before = jsonEncode(await store.payload());
+        await expectLater(
+          store.merge(
+            cloud: {
+              '__themeFolders': 2,
+              'folders': <Object>[],
+              'members': <Object>[],
+            },
+          ),
+          throwsA(isA<ThemeFolderUpdateRequiredException>()),
+        );
+        expect(await themeNames(), {'x': 'Dark'});
+        expect(jsonEncode(await store.payload()), before);
+      },
+    );
+
     test('a failed theme lookup keeps a real lorebook folder', () async {
       final store = ThemeFolderSyncStore(
         db,

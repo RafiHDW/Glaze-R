@@ -87,6 +87,10 @@ class ThemeFolderSyncStore implements SyncThemeFolderStore {
     Map<String, dynamic>? cloud,
     Map<String, dynamic>? foldersMirror,
   }) => _serial(() async {
+    // A newer format is not ours to read or replace.
+    if (ThemeFolderState.isNewerFormat(cloud)) {
+      throw ThemeFolderUpdateRequiredException();
+    }
     // A damaged file must not pass for one with fewer deletions.
     final fromCloud = cloud == null
         ? ThemeFolderState.empty

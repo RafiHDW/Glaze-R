@@ -1001,7 +1001,10 @@ void main() {
     for (final (label, bad) in [
       ('an empty object', '{}'),
       ('no members list', '{"__themeFolders":1,"folders":[]}'),
-      ('another format', '{"__themeFolders":2,"folders":[],"members":[]}'),
+      (
+        'a format marker that is not a number',
+        '{"__themeFolders":"2","folders":[],"members":[]}',
+      ),
       (
         'a mistyped record',
         '{"__themeFolders":1,"folders":[{"folderId":"x","version":"300",'
@@ -1061,5 +1064,83 @@ void main() {
         expect(await c.themeFolders(), {'y': 'Light'});
       },
     );
+  });
+  // Third review: a newer build's file is never replaced, whatever the
+  // manifest says. Changing it back to format 1 stands in for updating the
+  // app on this device.
+  group('a newer format', () {
+    final file = cloudPath(themeFoldersType, themeFoldersType);
+    final manifestPath = cloudPath('manifest', 'manifest');
+    final key = entryKey(themeFoldersType, themeFoldersType);
+    final newer = jsonEncode({
+      '__themeFolders': 2,
+      'folders': <Object>[],
+      'members': <Object>[],
+      'newData': 'preserve',
+    });
+
+    String? listedHash() {
+      final entries =
+          (jsonDecode(cloud.files[manifestPath]!) as Map)['entries'] as Map;
+      return (entries[key] as Map?)?['hash'] as String?;
+    }
+
+    for (final unlisted in [true, false]) {
+      final label = unlisted
+          ? 'without a manifest entry'
+          : 'under a hash this device wrote';
+      test('a newer file $label is left alone', () async {
+        final a = device(Build.fixed);
+        await a.putFolder('x', 'Dark');
+        await a.sync();
+        if (unlisted) {
+          final manifest =
+              jsonDecode(cloud.files[manifestPath]!) as Map<String, dynamic>;
+          (manifest['entries'] as Map).remove(key);
+          cloud.files[manifestPath] = jsonEncode(manifest);
+        }
+        final hashBefore = listedHash();
+        cloud.files[file] = newer;
+        // A local change that must wait, mirror included.
+        await a.putFolder('y', 'Light', updatedAt: 200);
+
+        for (final pushFirst in [true, false]) {
+          await expectLater(
+            a.sync(pushFirst: pushFirst),
+            throwsA(isA<ThemeFolderUpdateRequiredException>()),
+          );
+          expect(cloud.files[file], newer);
+          expect(listedHash(), hashBefore);
+          expect(cloudDomainOf('y'), isNull);
+        }
+        // A device that never saw the file does not replace it either.
+        final c = device(Build.fixed);
+        await expectLater(
+          c.sync(),
+          throwsA(isA<ThemeFolderUpdateRequiredException>()),
+        );
+        expect(cloud.files[file], newer);
+        expect(await a.themeFolders(), {'x': 'Dark', 'y': 'Light'});
+
+        // Recoverable: once the file is readable here, the held change goes
+        // out and both devices converge.
+        cloud.files[file] = jsonEncode(
+          (jsonDecode(newer) as Map<String, dynamic>)
+            ..['__themeFolders'] = 1
+            ..remove('newData'),
+        );
+        await a.sync();
+        await c.sync();
+        expect(cloudDomainOf('y'), 'theme');
+        expect(await c.themeFolders(), {'x': 'Dark', 'y': 'Light'});
+      });
+    }
+
+    test('the update-required error says what to do', () {
+      final e = ThemeFolderUpdateRequiredException();
+      expect(e, isA<ThemeFolderSyncStateException>());
+      expect(e.message, contains('newer version'));
+      expect(e.message, contains('update'));
+    });
   });
 }

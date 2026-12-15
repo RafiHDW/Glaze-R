@@ -3,10 +3,11 @@
 15 December 2026. Worktree
 `C:\Users\rathore\.codex\worktrees\k9b-theme-folders\Glaze-R`, branch
 `codex/k9b-theme-folder-sync` (draft PR #47), based on `origin/main`
-`7f02712e`. Three local commits: `887e5bfa` (first version), `1c52e81d`
-(first review fixes) and the second review fixes on top (HEAD: see
-`git log --oneline -4`; the exact SHA is in the re-review note that goes with
-this handoff). Not pushed; draft PR #47 still shows `887e5bfa`. P1-2 (`pureBlack`),
+`7f02712e`. Four local commits: `887e5bfa` (first version), `1c52e81d`
+(first review fixes), `a2d40155` (second review fixes) and the third review
+fix on top (HEAD: see `git log --oneline -5`; the exact SHA is in the
+re-review note that goes with this handoff). Not pushed; draft PR #47 still
+shows `887e5bfa`. P1-2 (`pureBlack`),
 `minReaderFormat` and the general stale-push fix (K9B stale-sync PR-1) are not
 part of this change.
 
@@ -231,8 +232,9 @@ history missing one bad record could be missing a deletion.
 - Store: `merge(cloud: …)` refuses a malformed payload with
   `ThemeFolderSyncStateException` and writes nothing, so no other path
   (pull apply) can read it as empty either.
-- A future format (marker ≠ 1) is treated as damaged by this build: it
-  blocks rather than guesses.
+- A future format (marker ≠ 1) was treated as damaged here. The third
+  review showed that is not enough (damaged files can be repaired or
+  replaced, newer ones must never be); see below.
 
 ### 3 · P1 — generic apply deleted a persona folder the merge had protected
 
@@ -284,6 +286,71 @@ no slot is valid does the existing quarantine-and-report path run. The
 lenient readers (`fromJson`, `fromFoldersMirror`) no longer throw on
 mistyped fields either.
 
+## Third review fix (Codex re-review of `a2d40155`)
+
+Codex: all 13 earlier reproductions and the 241 focused tests pass; one
+correction requested. Its diagnostic file (`review_limits_test.dart`, 4
+tests) was copied in and run against the fix, then removed (not
+committed): the 2 newer-format tests **pass**; the 2 held-lorebook tests
+still fail, as agreed (deferred, below).
+
+### P1 — a newer-format file was overwritten with format 1
+
+Cause: a file with marker `__themeFolders: 2` went down the "damaged"
+path. That path blocks only a listed file under a hash this device does
+not know. So a valid newer file was replaced with format 1 when its
+manifest entry was missing (unlisted → replaced) or when the manifest
+still held this device's previous format 1 hash (known → repaired),
+losing whatever the newer build stored.
+
+Decision: **a newer format is not damage and is never overwritten.**
+
+- `ThemeFolderState.isNewerFormat`: the marker is an integer above
+  `formatVersion` (1). Anything else that fails `tryParse` (no marker, a
+  string marker, wrong types) is still damage, handled as before.
+- Engine (`_mergeCloudThemeFolders`): checked first, before the manifest
+  or any remembered hash is consulted. A newer file blocks the push the
+  same way as a blocked damaged file: `theme_folders.json` is not
+  uploaded, the generic `folders` payload (K8 mirror) is held too, the
+  uploaded manifest keeps the cloud's entry for both (or none, if the
+  file was unlisted) and this device keeps its own previous entries.
+  Nothing from the newer file or the mirror is folded in; the local
+  repair still runs. Applies to push, pull and resolve paths, since all
+  three call the same check.
+- Error: new `ThemeFolderUpdateRequiredException` (a subclass of
+  `ThemeFolderSyncStateException`, so existing handling still applies).
+  The message says the folders were saved by a newer version of Glaze-R,
+  were left as they are, that folder changes from this device wait until
+  the app is updated here, and that everything else synced. Thrown after
+  the rest of the push has completed, as the blocked case does.
+- Store: `merge(cloud: …)` refuses a newer payload with the same
+  exception before reading it, so no other path can treat it as empty or
+  damaged.
+- Recoverable: as soon as the file is readable by this build (after the
+  update), the next sync merges it and sends the held changes.
+
+## Deferred to stale-sync PR-1 — mandatory regression cases
+
+Codex confirmed the disclosed limit and deferred the general fix to
+stale-sync PR-1. Do not fix it here. PR-1 must turn these into passing
+tests (source: `review_limits_test.dart`, tests "held lorebook survives
+pull, restored=false/true"; both fail on this branch):
+
+1. **Held lorebook edit lost on pull, block not cleared.** Devices A and B
+   (fixed) sync a theme folder `x`. A deletes `x` and syncs. The cloud
+   `theme_folders.json` is removed (listed but missing, unknown to B). B
+   creates lorebook folder `l` with member `book`, then `sync(pushFirst:
+   true)` → blocked (expected), `folders` held. B then pulls. Expected:
+   `l` and its member survive on B. Actual: the pull applies the cloud
+   `folders` payload wholesale and `l` is gone.
+2. **Same, after recovery.** As 1, but A syncs (restoring the file) before
+   B pulls. Expected and actual as in 1.
+
+The cause is the wholesale `folders` apply on pull, not theme folder
+sync; it is the same stale-pull problem as any two devices editing
+generic folders. PR-1's three-way guard should keep local-only generic
+changes on pull.
+
 ## Compatibility
 
 | Peer build | Behaviour |
@@ -325,8 +392,13 @@ hash, blocked file). The overlap is in `pushEntities` only.
 - Without the lorebook lookup (failed or absent), a bounced lorebook
   copy of a deleted theme folder stays visible as a lorebook folder until
   a sync with working lookups removes it.
-- A future `theme_folders.json` format (marker other than 1) blocks this
-  build's pushes until it is updated.
+- A newer `theme_folders.json` format (integer marker above 1) blocks
+  this build's theme folder and generic folder pushes until the app is
+  updated here, whether or not the manifest lists the file. It is never
+  overwritten. A device that is never updated keeps reporting the
+  update-required error. Its other generic folder edits (lorebook,
+  persona, …) wait too, and a pull meanwhile can drop them (the deferred
+  PR-1 cases above).
 
 ## Tests
 
@@ -334,9 +406,18 @@ All synthetic, mocked cloud (`FakeCloudAdapter`), in-memory SQLite.
 
 | File | Tests | Covers |
 | --- | --- | --- |
-| `test/cloud_sync/theme_folder_state_test.dart` | 10 (was 8) | + `tryParse` accepts its payload and extra fields; rejects 15 malformed shapes |
-| `test/cloud_sync/theme_folder_sync_store_test.dart` | 35 (was 28; 14 at `887e5bfa`) | second review (7): malformed cloud refused (3 shapes), failed theme lookup keeps real lorebook folder, failed or missing lorebook lookup keeps rows until it works, persona round trip through generic apply, one ownership rule across all domains and lookup states, bad record in primary slot, newer malformed slot loses to older good one (3 shapes). Earlier: + other domains (2), concurrent edits (4), interrupted persistence and corruption (5), memberships and pruning (2), repair every merge and failing lookup (2, replaces "only once") |
-| `test/cloud_sync/theme_folder_mixed_sync_test.dart` | 26 (was 20; 10 at `887e5bfa`) | second review (6): blocked push holds the K8 mirror (K8 device sees no resurrection; held lorebook edit goes out after the block), listed file not trusted when it is `{}`, lacks `members`, has another format marker, or has a mistyped record (block, untouched file, repair, converge), bad primary history slot recovers from the mirror without quarantine. Earlier: lost manifest with K8 mirror, interrupted publication, listed-missing file (block, repair, converge), damaged file repair, damaged history slot, manifest hash = upload, concurrent writer, stale file under current hash, bounced-only upgrade, repair with the app's lookups (`forLibraries`, real `ThemePresetStorage` and `LorebookRepo`) |
+| `test/cloud_sync/theme_folder_state_test.dart` | 11 (was 10; 8 at `887e5bfa`) | third review (1): a newer marker is told apart from damage (`isNewerFormat`, 7 non-newer shapes). Earlier: + `tryParse` accepts its payload and extra fields; rejects 15 malformed shapes |
+| `test/cloud_sync/theme_folder_sync_store_test.dart` | 36 (was 35; 14 at `887e5bfa`) | third review (1): a newer cloud payload throws `ThemeFolderUpdateRequiredException` and changes neither rows nor payload. Second review (7): malformed cloud refused (3 shapes), failed theme lookup keeps real lorebook folder, failed or missing lorebook lookup keeps rows until it works, persona round trip through generic apply, one ownership rule across all domains and lookup states, bad record in primary slot, newer malformed slot loses to older good one (3 shapes). Earlier: + other domains (2), concurrent edits (4), interrupted persistence and corruption (5), memberships and pruning (2), repair every merge and failing lookup (2, replaces "only once") |
+| `test/cloud_sync/theme_folder_mixed_sync_test.dart` | 29 (was 26; 10 at `887e5bfa`) | third review (3): a newer file is left alone when unlisted and when listed under this device's own earlier hash (push-first and pull-first; file, manifest entry and K8 mirror unchanged; a fresh device does not replace it either; recovers and converges once readable), and the update-required message. The listed-file table now uses a string marker for its format case, since a newer integer marker is no longer damage. Second review (6): blocked push holds the K8 mirror (K8 device sees no resurrection; held lorebook edit goes out after the block), listed file not trusted when it is `{}`, lacks `members`, has another format marker, or has a mistyped record (block, untouched file, repair, converge), bad primary history slot recovers from the mirror without quarantine. Earlier: lost manifest with K8 mirror, interrupted publication, listed-missing file (block, repair, converge), damaged file repair, damaged history slot, manifest hash = upload, concurrent writer, stale file under current hash, bounced-only upgrade, repair with the app's lookups (`forLibraries`, real `ThemePresetStorage` and `LorebookRepo`) |
+
+Before/after evidence, third review:
+
+- Codex's `review_limits_test.dart` (copied in, run, removed): the 2
+  newer-format tests pass; the 2 held-lorebook tests fail (deferred to
+  PR-1, above).
+- Mutation check: engine newer-format check disabled → both new
+  mixed-sync newer-file tests fail; restored → all 76 theme sync tests
+  pass.
 
 Before/after evidence, second review:
 
@@ -369,10 +450,10 @@ Commands, one at a time, Windows, Flutter 3.44.9:
 | Command | Result |
 | --- | --- |
 | `flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings` | exit 0, 16 findings = K8 baseline, none in changed files |
-| `flutter test --no-pub test/cloud_sync/review_followup_test.dart` (Codex's file, copied in, then removed) | 5 passed |
-| `flutter test --no-pub test/characterization/shared_prefs_keys_test.dart test/cloud_sync test/folder_repo_test.dart test/folder_sync_store_test.dart test/k8/chat_data/sync_test.dart test/k8/foundation/theme_organization_test.dart test/sync_lifecycle_test.dart test/usage_stats_ledger_test.dart test/backup_importer_test.dart` | 241 passed (226 after the first review + 15 new) |
-| `flutter test --no-pub test/cloud_sync/theme_folder_state_test.dart test/cloud_sync/theme_folder_sync_store_test.dart test/cloud_sync/theme_folder_mixed_sync_test.dart` | 71 passed (56 + 15 new) |
-| `flutter test --no-pub --exclude-tags db-migration` | 5,287 passed, 94 skipped, 0 failed (4 m 19 s; 5,272 + 15 new) |
+| `flutter test --no-pub test/cloud_sync/review_limits_test.dart` (Codex's third-review file, copied in, then removed) | 2 passed (newer format), 2 failed (held lorebook, deferred to PR-1) |
+| `flutter test --no-pub test/characterization/shared_prefs_keys_test.dart test/cloud_sync test/folder_repo_test.dart test/folder_sync_store_test.dart test/k8/chat_data/sync_test.dart test/k8/foundation/theme_organization_test.dart test/sync_lifecycle_test.dart test/usage_stats_ledger_test.dart test/backup_importer_test.dart` | 246 passed (241 after the second review + 5 new) |
+| `flutter test --no-pub test/cloud_sync/theme_folder_state_test.dart test/cloud_sync/theme_folder_sync_store_test.dart test/cloud_sync/theme_folder_mixed_sync_test.dart` | 76 passed (71 + 5 new) |
+| `flutter test --no-pub --exclude-tags db-migration` | 5,292 passed, 94 skipped, 0 failed (4 m 5 s; 5,287 + 5 new) |
 | `git diff --check` | clean |
 
 A first full run had one failure (`agent_ops_localization_contract_test`)
@@ -406,6 +487,6 @@ change), real devices, real cloud accounts, CI.
 2. Generated code and `.env` were copied from the K9A worktree (same
    commit). `pubspec.lock` has the local pub-get drift; it is **not**
    committed.
-3. Next: Codex re-review of the second fix commit. Draft PR #47 has not
-   received `1c52e81d` or this commit; publishing needs your OK.
+3. Next: Codex re-review of the third fix commit. Draft PR #47 has not
+   received `1c52e81d`, `a2d40155` or this commit; publishing needs your OK.
    Stale-sync PR-1 starts only after that review.

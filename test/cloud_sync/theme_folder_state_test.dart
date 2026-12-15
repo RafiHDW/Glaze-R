@@ -231,5 +231,31 @@ void main() {
         expect(ThemeFolderState.tryParse(bad), isNull, reason: '$bad');
       }
     });
+
+    test('a newer format marker is told apart from damage', () {
+      final newer = {
+        '__themeFolders': 2,
+        'folders': <Object>[],
+        'members': <Object>[],
+      };
+      expect(ThemeFolderState.tryParse(newer), isNull);
+      expect(ThemeFolderState.isNewerFormat(newer), isTrue);
+      expect(ThemeFolderState.isNewerFormat({'__themeFolders': 7}), isTrue);
+      for (final other in <Object?>[
+        null,
+        <String, dynamic>{},
+        {'__themeFolders': 1},
+        {'__themeFolders': 0},
+        {'__themeFolders': '2'},
+        {'__themeFolders': 2.0},
+        [2],
+      ]) {
+        expect(
+          ThemeFolderState.isNewerFormat(other),
+          isFalse,
+          reason: '$other',
+        );
+      }
+    });
   });
 }

@@ -187,6 +187,18 @@ class ThemeFolderSyncStateException implements Exception {
   String toString() => 'Theme folder sync: $message';
 }
 
+/// The cloud theme folders file was written by a newer version of the app in
+/// a format this build cannot read. The file is left as it is; updating the
+/// app on this device lets theme folders sync again.
+class ThemeFolderUpdateRequiredException extends ThemeFolderSyncStateException {
+  ThemeFolderUpdateRequiredException()
+    : super(
+        'Theme folders in the cloud were saved by a newer version of Glaze-R. '
+        'They were left as they are, and folder changes from this device wait '
+        'until you update the app here. Everything else was synced.',
+      );
+}
+
 abstract class SyncMemoryGraphStore {
   Future<List<String>> getAllSessionIds();
   Future<Map<String, dynamic>?> getBySessionId(String sessionId);

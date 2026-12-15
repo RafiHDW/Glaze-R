@@ -70,9 +70,17 @@ class SyncEngine {
   final SyncQueue _queue = SyncQueue();
 
   /// What this sync found of the cloud theme folders file: the hash of its
-  /// actual content, or the manifest entry of a file that could not be read
-  /// and that this device must not overwrite.
-  ({String? fileHash, SyncManifestEntry? blockedBy})? _themeCloud;
+  /// actual content, or a block on a file this device must not overwrite —
+  /// one it could not read and has not seen ([blockedBy] is its manifest
+  /// entry), or one in a newer format ([newerFormat]; [blockedBy] is its
+  /// manifest entry if it has one).
+  ({
+    String? fileHash,
+    bool blocked,
+    SyncManifestEntry? blockedBy,
+    bool newerFormat,
+  })?
+  _themeCloud;
 
   /// Hash of the theme folders payload this push uploaded.
   String? _uploadedThemeFoldersHash;
@@ -211,7 +219,7 @@ class SyncEngine {
       // (the K8 mirror of theme rows) is held too: this device has not seen
       // the deletions in that file, so its theme rows must not reach builds
       // that read only the mirror.
-      if (_themeCloud?.blockedBy != null && entry.type == 'folders') continue;
+      if (_themeCloud?.blocked == true && entry.type == 'folders') continue;
       final cloudEntry = cloudManifest?.entries[entry.key];
       // The cloud copy was written without keys, but keys are wanted now.
       // The hashes can still agree (a pull accepted the stripped copy as
@@ -242,7 +250,7 @@ class SyncEngine {
       // hash; a file this device may not overwrite is left as it is.
       final themeCloud = _themeCloud;
       if (entry.type == themeFoldersType && themeCloud != null) {
-        if (themeCloud.blockedBy != null) continue;
+        if (themeCloud.blocked) continue;
         if (themeCloud.fileHash == entry.hash) {
           hashSkippedKeys.add(entry.key);
           continue;
@@ -339,6 +347,7 @@ class SyncEngine {
     if (uploadedThemeHash != null && themeEntry != null) {
       cleanedEntries[themeKey] = themeEntry.copyWith(hash: uploadedThemeHash);
     }
+    final themeBlocked = _themeCloud?.blocked == true;
     final themeBlockedBy = _themeCloud?.blockedBy;
 
     final updatedManifest = localManifest.copyWith(
@@ -356,7 +365,7 @@ class SyncEngine {
     // generic folders payload) keep their cloud entries, so other devices
     // still see what those files hold; this device keeps its own previous
     // entries, so it does not claim to know those files.
-    final heldKeys = themeBlockedBy == null
+    final heldKeys = !themeBlocked
         ? const <String>[]
         : [themeKey, entryKey('folders', 'folders')];
     final uploadedEntries = {...cleanedEntries};
@@ -379,7 +388,10 @@ class SyncEngine {
     await _adapter.upload(cloudPath('manifest', 'manifest'), manifestJson);
     await _manifestBuilder.writeLocalManifest(keptManifest);
     await _manifestBuilder.clearDeleted();
-    if (themeBlockedBy != null) {
+    if (_themeCloud?.newerFormat == true) {
+      throw ThemeFolderUpdateRequiredException();
+    }
+    if (themeBlocked) {
       throw ThemeFolderSyncStateException(
         'The cloud copy of theme folders is missing or damaged, and this '
         'device has not seen its latest version, so it was left alone, and '
@@ -1647,6 +1659,22 @@ class SyncEngine {
     final listed = cloudManifest?.entries[key];
     final path = cloudPath(themeFoldersType, themeFoldersType);
     var (data: cloud, readable: readable) = await _readCloudMap(path);
+    // A newer build's file is left alone whether or not the manifest lists
+    // it and whatever hash this device remembers for it: writing this
+    // format over it would lose what the newer build stored. The generic
+    // `folders` payload is held with it (see [pushEntities]).
+    if (ThemeFolderState.isNewerFormat(cloud)) {
+      debugPrint('[sync] theme folders file is from a newer app version');
+      _themeCloud = (
+        fileHash: null,
+        blocked: true,
+        blockedBy: listed,
+        newerFormat: true,
+      );
+      // Local repair still runs; nothing from the cloud is folded in.
+      await store.merge();
+      return;
+    }
     // A JSON object that is not a theme folders payload (`{}`, wrong types)
     // is as damaged as invalid JSON: read as empty, it would erase deletions.
     if (cloud != null && ThemeFolderState.tryParse(cloud) == null) {
@@ -1663,7 +1691,12 @@ class SyncEngine {
           listed.hash == localHash ||
           listed.hash == previousManifest.entries[key]?.hash;
       if (!known) {
-        _themeCloud = (fileHash: null, blockedBy: listed);
+        _themeCloud = (
+          fileHash: null,
+          blocked: true,
+          blockedBy: listed,
+          newerFormat: false,
+        );
         // Local repair still runs; nothing from the cloud is folded in.
         await store.merge();
         return;
@@ -1691,7 +1724,9 @@ class SyncEngine {
     await store.merge(cloud: cloud, foldersMirror: mirror);
     _themeCloud = (
       fileHash: cloud == null ? null : SyncSerialization.computeSyncHash(cloud),
+      blocked: false,
       blockedBy: null,
+      newerFormat: false,
     );
   }
 

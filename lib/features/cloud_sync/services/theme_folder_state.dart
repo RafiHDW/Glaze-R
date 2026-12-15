@@ -164,8 +164,19 @@ class ThemeFolderState {
   /// Format marker of the payload ([toJson]).
   static const formatVersion = 1;
 
-  /// The state in [json], or null when [json] is not a well-formed payload:
-  /// no format marker, `folders` or `members` not a list, or any record with
+  /// Whether [json] is a payload from a newer build: its format marker is an
+  /// integer above [formatVersion]. Such a file is not damaged, only
+  /// unreadable here, and this build must never replace it, whatever the
+  /// manifest says about it.
+  static bool isNewerFormat(Object? json) {
+    if (json is! Map<String, dynamic>) return false;
+    final marker = json['__themeFolders'];
+    return marker is int && marker > formatVersion;
+  }
+
+  /// The state in [json], or null when [json] is not a well-formed payload of
+  /// this format: no format marker or another one ([isNewerFormat] tells a
+  /// newer one apart), `folders` or `members` not a list, or any record with
   /// a missing ID or a field of the wrong type. Unlike [fromJson], nothing is
   /// skipped: a damaged history must not be read as one with fewer
   /// deletions. Unknown extra fields are allowed.
