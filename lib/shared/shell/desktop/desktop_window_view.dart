@@ -67,7 +67,7 @@ class _DesktopWindowViewState extends ConsumerState<DesktopWindowView> {
     }
     _shown = windows;
     if (windows.isEmpty && _closing.isEmpty) return const SizedBox.shrink();
-    final focusedId = ref.read(desktopWindowsProvider.notifier).focused?.id;
+    final focusedId = ref.watch(activeDesktopWindowProvider)?.id;
     final showDock = windows.length > 1 || windows.any((w) => w.minimized);
 
     return LayoutBuilder(
@@ -78,7 +78,7 @@ class _DesktopWindowViewState extends ConsumerState<DesktopWindowView> {
             // Keyed and kept mounted while minimized, so raising a window or
             // restoring it keeps its screen's state (scroll, search, …).
             for (final window in windows)
-              _buildWindow(window, bounds, closing: false),
+              _buildWindow(window, bounds, active: window.id == focusedId),
             // On top: a window is closed from its own title bar or the dock,
             // so it is almost always the one in front anyway.
             for (final window in _closing)
@@ -101,18 +101,20 @@ class _DesktopWindowViewState extends ConsumerState<DesktopWindowView> {
   Widget _buildWindow(
     DesktopWindow window,
     Size bounds, {
-    required bool closing,
+    bool closing = false,
+    bool active = false,
   }) {
     return Positioned.fill(
       key: ValueKey(window.id),
       child: _WindowPresence(
         visible: !closing && !window.minimized,
+        active: active,
         onHidden: closing
             ? () =>
                   setState(() => _closing.removeWhere((w) => w.id == window.id))
             : null,
         child: IgnorePointer(
-          ignoring: closing,
+          ignoring: closing || window.minimized,
           child: Stack(
             children: [_DesktopWindow(window: window, bounds: bounds)],
           ),
@@ -176,12 +178,7 @@ class _DesktopWindow extends ConsumerWidget {
         // Raise on any press inside, before the press does anything else —
         // a Listener takes no part in the gesture arena, so the tap still
         // reaches whatever it landed on.
-        onPointerDown: (_) {
-          windows.focus(id);
-          ref
-              .read(desktopActiveSurfaceProvider.notifier)
-              .activate(desktopWindowSurface(id));
-        },
+        onPointerDown: (_) => windows.focus(id),
         child: DesktopWindowScope(
           windowId: id,
           child: _WindowFrame(window: window, maximized: window.maximized),
@@ -198,11 +195,13 @@ class _DesktopWindow extends ConsumerWidget {
 /// mounted, so restoring it keeps its screen's state.
 class _WindowPresence extends StatefulWidget {
   final bool visible;
+  final bool active;
   final VoidCallback? onHidden;
   final Widget child;
 
   const _WindowPresence({
     required this.visible,
+    required this.active,
     this.onHidden,
     required this.child,
   });
@@ -213,6 +212,7 @@ class _WindowPresence extends StatefulWidget {
 
 class _WindowPresenceState extends State<_WindowPresence>
     with SingleTickerProviderStateMixin {
+  final _scope = FocusScopeNode();
   late final AnimationController _ctrl = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 200),
@@ -229,11 +229,23 @@ class _WindowPresenceState extends State<_WindowPresence>
   void initState() {
     super.initState();
     if (widget.visible) _ctrl.forward();
+    if (widget.active) _focusWhenMounted();
+  }
+
+  void _focusWhenMounted() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && widget.active && !_scope.hasFocus) _scope.requestFocus();
+    });
   }
 
   @override
   void didUpdateWidget(_WindowPresence oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.active && !oldWidget.active) {
+      _focusWhenMounted();
+    } else if (!widget.active && _scope.hasFocus) {
+      _scope.unfocus();
+    }
     if (widget.visible == oldWidget.visible) return;
     if (widget.visible) {
       _ctrl.forward();
@@ -256,6 +268,7 @@ class _WindowPresenceState extends State<_WindowPresence>
 
   @override
   void dispose() {
+    _scope.dispose();
     _ctrl.dispose();
     super.dispose();
   }
@@ -269,7 +282,13 @@ class _WindowPresenceState extends State<_WindowPresence>
         enabled: !hidden,
         child: AnimatedBuilder(
           animation: _t,
-          child: widget.child,
+          child: FocusScope(
+            node: _scope,
+            skipTraversal: true,
+            descendantsAreFocusable: widget.visible,
+            descendantsAreTraversable: widget.active,
+            child: widget.child,
+          ),
           builder: (context, child) => Opacity(
             opacity: _t.value,
             child: Transform.translate(
@@ -319,7 +338,9 @@ class _WindowFrame extends ConsumerWidget {
           // before stepping the window back.
           onBack:
               entry?.config.innerBack ??
-              (window.canGoBack ? () => windows.pop(id) : null),
+              (window.canGoBack
+                  ? () => windows.requestClose(id, back: true)
+                  : null),
           onDetach: window.canGoBack ? () => windows.detach(id) : null,
           onMinimize: () => windows.minimize(id),
           onToggleMaximize: () => windows.toggleMaximize(id),

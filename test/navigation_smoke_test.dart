@@ -36,6 +36,7 @@ import 'package:glaze_flutter/features/settings/api_settings_screen.dart';
 import 'package:glaze_flutter/shared/widgets/glaze_spinner.dart';
 import 'package:glaze_flutter/shared/widgets/glass_nav_bar.dart';
 import 'package:glaze_flutter/shared/widgets/nav_tab_button.dart';
+import 'package:glaze_flutter/shared/shell/desktop/desktop_floating_provider.dart';
 import 'package:glaze_flutter/shared/shell/desktop/desktop_left_sidebar.dart';
 import 'package:glaze_flutter/shared/shell/desktop/desktop_navigation_bar.dart';
 import 'package:glaze_flutter/shared/shell/desktop/desktop_right_sidebar.dart';
@@ -476,6 +477,37 @@ void main() {
       await pumpNavigation(tester);
       expect(route.routeInformationProvider.value.uri.path, '/');
       expect(recents, findsNothing);
+    },
+    variant: const TargetPlatformVariant({TargetPlatform.windows}),
+  );
+
+  testWidgets(
+    'Windows shortcuts only close the active floating window',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1100, 720));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await pumpGlazeApp(tester, container: container);
+      final windows = container.read(desktopWindowsProvider.notifier);
+      final id = windows.open('backup');
+      await pumpNavigation(tester);
+      expect(container.read(activeDesktopWindowProvider)?.id, id);
+
+      Future<void> shortcut(LogicalKeyboardKey key) async {
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(key);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await pumpNavigation(tester);
+      }
+
+      await tester.tap(find.byType(NavTabButton).first);
+      await pumpNavigation(tester);
+      expect(container.read(activeDesktopWindowProvider), isNull);
+      await shortcut(LogicalKeyboardKey.keyW);
+      expect(windows.isOpen, isTrue);
+      await shortcut(LogicalKeyboardKey.tab);
+      expect(container.read(activeDesktopWindowProvider)?.id, id);
+      await shortcut(LogicalKeyboardKey.keyW);
+      expect(windows.isOpen, isFalse);
     },
     variant: const TargetPlatformVariant({TargetPlatform.windows}),
   );
