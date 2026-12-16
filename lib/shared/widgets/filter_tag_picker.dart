@@ -304,7 +304,7 @@ class _FilterTagPickerState extends State<FilterTagPicker> {
                       ),
                 style: const TextStyle(
                   fontSize: 13,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
             ),

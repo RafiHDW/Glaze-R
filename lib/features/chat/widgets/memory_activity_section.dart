@@ -130,7 +130,7 @@ class _MemoryActivitySectionState extends State<MemoryActivitySection> {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 14,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w500,
                       color: cs.onSurface,
                     ),
                   ),
@@ -146,7 +146,7 @@ class _MemoryActivitySectionState extends State<MemoryActivitySection> {
                             fontSize: 12.5,
                             height: 1.35,
                             fontWeight: line.tone == MemoryDetailTone.verdict
-                                ? FontWeight.w600
+                                ? FontWeight.w500
                                 : null,
                             color: line.tone == MemoryDetailTone.verdict
                                 ? cs.onSurface

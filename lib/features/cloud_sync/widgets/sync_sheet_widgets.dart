@@ -33,7 +33,7 @@ class SyncHeading extends StatelessWidget {
             title,
             style: TextStyle(
               fontSize: 17,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w500,
               color: context.cs.onSurface,
             ),
           ),
@@ -132,7 +132,7 @@ class SyncConnectView extends StatelessWidget {
                         syncProviderName(provider),
                         style: TextStyle(
                           fontSize: 16,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w500,
                           color: context.cs.onSurface,
                         ),
                       ),
@@ -197,7 +197,7 @@ class SyncAccountHeader extends StatelessWidget {
                 syncProviderName(provider),
                 style: TextStyle(
                   fontSize: 17,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w500,
                   color: context.cs.onSurface,
                 ),
               ),

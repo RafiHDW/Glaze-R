@@ -169,7 +169,7 @@ class _MagicCardState extends State<MagicCard> {
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   fontSize: 12,
-                                  fontWeight: FontWeight.w600,
+                                  fontWeight: FontWeight.w500,
                                   color: context.cs.onSurface,
                                   height: 1.1,
                                 ),
@@ -415,7 +415,7 @@ class AddMagicCard extends StatelessWidget {
                     'action_add'.tr(),
                     style: TextStyle(
                       fontSize: 12,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w500,
                       color: context.cs.onSurface,
                       height: 1.1,
                     ),

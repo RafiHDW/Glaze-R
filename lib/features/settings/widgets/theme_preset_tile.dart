@@ -165,7 +165,7 @@ class ThemePresetTile extends ConsumerWidget {
                             preset.name,
                             style: TextStyle(
                               fontSize: hasImage ? 16 : 15,
-                              fontWeight: FontWeight.w600,
+                              fontWeight: FontWeight.w500,
                               color: labelColor,
                               shadows: textShadows,
                             ),
@@ -363,7 +363,7 @@ class _CssThemeChip extends StatelessWidget {
           style: TextStyle(
             fontSize: 10,
             height: 1.2,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w500,
             letterSpacing: 0.6,
             color: fg,
           ),

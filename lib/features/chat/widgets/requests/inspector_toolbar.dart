@@ -39,7 +39,7 @@ class InspectorToolbar extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 17,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w500,
                     color: context.cs.onSurface,
                   ),
                 ),

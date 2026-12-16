@@ -60,7 +60,7 @@ class GlazeErrorBlock extends StatelessWidget {
                     style: const TextStyle(
                       color: _accent,
                       fontSize: 10,
-                      fontWeight: FontWeight.bold,
+                      fontWeight: FontWeight.w500,
                       letterSpacing: 1,
                     ),
                   ),

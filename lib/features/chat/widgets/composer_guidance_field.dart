@@ -53,7 +53,7 @@ class ComposerGuidanceField extends StatelessWidget {
                         : 'guided_generation'.tr(),
                     style: TextStyle(
                       fontSize: 11 * scale,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w500,
                       letterSpacing: 0.8,
                       color: accent,
                     ),

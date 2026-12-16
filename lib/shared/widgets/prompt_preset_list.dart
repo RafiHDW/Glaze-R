@@ -189,7 +189,7 @@ class _PromptPresetListState extends State<PromptPresetList> {
       style: TextStyle(
         color: context.cs.onSurfaceVariant,
         fontSize: 12,
-        fontWeight: FontWeight.w600,
+        fontWeight: FontWeight.w500,
       ),
     ),
   );
@@ -382,7 +382,7 @@ class _Header extends StatelessWidget {
             title,
             style: TextStyle(
               fontSize: 18,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w500,
               color: context.cs.onSurface,
             ),
           ),
@@ -462,7 +462,7 @@ class _PromptEditorState extends State<_PromptEditor> {
             (isEdit ? 'memory_prompt_edit' : 'memory_prompt_create').tr(),
             style: TextStyle(
               fontSize: 18,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w500,
               color: context.cs.onSurface,
             ),
           ),

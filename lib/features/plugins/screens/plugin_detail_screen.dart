@@ -12,6 +12,7 @@ import '../../../shared/widgets/glaze_scaffold.dart';
 import '../../../shared/widgets/glaze_spinner.dart';
 import '../../../shared/widgets/glaze_tab_bar.dart';
 import '../../../shared/widgets/menu_group.dart';
+import '../../../shared/widgets/scroll_storage_boundary.dart';
 import '../../../shared/widgets/swipe_tab_switcher.dart';
 import '../../../shared/widgets/tab_slide_switcher.dart';
 import '../compat/tavo/tavo_hub.dart';
@@ -142,7 +143,15 @@ class _PluginDetailScreenState extends ConsumerState<PluginDetailScreen> {
                       top: 8,
                       bottom: MediaQuery.paddingOf(context).bottom + 24,
                     ),
-                    children: _body(context, plugin, localizer, tabs[index].id),
+                    children: [
+                      for (final row in _body(
+                        context,
+                        plugin,
+                        localizer,
+                        tabs[index].id,
+                      ))
+                        ScrollStorageBoundary(child: row),
+                    ],
                   ),
                 ),
               ),
@@ -360,7 +369,7 @@ class _PluginHero extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 22,
                     height: 1.2,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w500,
                     letterSpacing: -0.3,
                     color: context.cs.onSurface,
                   ),

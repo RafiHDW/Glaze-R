@@ -216,7 +216,7 @@ class _Fact extends StatelessWidget {
               style: TextStyle(
                 fontSize: 14,
                 height: 1.3,
-                fontWeight: onTap == null ? FontWeight.w400 : FontWeight.w600,
+                fontWeight: onTap == null ? FontWeight.w400 : FontWeight.w500,
                 color: onTap == null
                     ? context.cs.onSurfaceVariant
                     : context.cs.primary,

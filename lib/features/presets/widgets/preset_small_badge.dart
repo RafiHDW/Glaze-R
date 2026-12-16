@@ -43,7 +43,7 @@ class PresetSmallBadge extends StatelessWidget {
             label,
             style: TextStyle(
               fontSize: 10,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w500,
               color: color,
             ),
           ),

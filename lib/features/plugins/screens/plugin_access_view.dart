@@ -582,7 +582,7 @@ class PluginFoundInCodeChip extends StatelessWidget {
             'plugins_found_in_code'.tr(),
             style: TextStyle(
               fontSize: 12,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w500,
               color: color,
             ),
           ),

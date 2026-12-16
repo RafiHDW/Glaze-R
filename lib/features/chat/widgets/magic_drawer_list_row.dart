@@ -164,7 +164,7 @@ class _MagicDrawerListRowState extends State<MagicDrawerListRow> {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 14,
-                            fontWeight: FontWeight.w600,
+                            fontWeight: FontWeight.w500,
                             color: context.cs.onSurface,
                             height: 1.2,
                           ),

@@ -926,7 +926,7 @@ class LorebookEditorScreenState extends ConsumerState<LorebookEditorScreen> {
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontSize: 18,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w500,
               color: context.cs.onSurface,
             ),
           ),

@@ -14,8 +14,6 @@ import 'package:glaze_flutter/core/models/chat_message.dart';
 import 'package:glaze_flutter/core/navigation/router.dart';
 import 'package:glaze_flutter/core/state/character_folder_provider.dart';
 import 'package:glaze_flutter/core/state/db_provider.dart';
-import 'package:glaze_flutter/features/picks/picks_models.dart';
-import 'package:glaze_flutter/features/picks/picks_provider.dart';
 
 import 'pump_glaze_app.dart';
 
@@ -35,22 +33,6 @@ const libraryPrefs = <String, Object>{
   'hideBuildWatermark': true,
 };
 
-const _picks = PicksIndex(
-  folders: [
-    PicksFolder(
-      id: 'curator',
-      name: 'Curator',
-      subfolders: [
-        PicksFolder(
-          id: 'inner',
-          name: 'Harbour tales',
-          characters: [PicksCharacter(id: 'p1', name: 'Pick One')],
-        ),
-      ],
-    ),
-  ],
-);
-
 /// A library in an in-memory database, shown in the whole app.
 class LibraryFixture {
   final WidgetTester tester;
@@ -69,7 +51,6 @@ class LibraryFixture {
       overrides: [
         appDbProvider.overrideWithValue(db),
         routerProvider.overrideWithValue(router),
-        picksIndexProvider.overrideWith((ref) => _picks),
         ...overrides,
       ],
     );

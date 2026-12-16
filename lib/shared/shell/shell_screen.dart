@@ -221,12 +221,16 @@ class _PersistentHeader extends ConsumerWidget {
 
     // Only the app-bar row cross-fades on a screen switch; the `below` slot is
     // hoisted out below so it animates on its own (see [AnimatedHeaderBelow]).
+    // Fade-through, in step with [FadeBranchContainer]: the old title is gone
+    // by 35 % of the switch and the new one fades in after it, so two titles
+    // never show at once. (The out curve runs on a reversing animation, hence
+    // the mirrored interval.)
     final appBar = AnimatedSwitcher(
       duration: reduceMotion
           ? Duration.zero
-          : const Duration(milliseconds: 220),
-      switchInCurve: Curves.easeOutCubic,
-      switchOutCurve: Curves.easeOutCubic,
+          : const Duration(milliseconds: 200),
+      switchInCurve: const Interval(0.35, 1, curve: Curves.easeOut),
+      switchOutCurve: const Interval(0.65, 1, curve: Curves.easeIn),
       transitionBuilder: (child, animation) =>
           FadeTransition(opacity: animation, child: child),
       // Default layoutBuilder stacks children with Alignment.center; top-align

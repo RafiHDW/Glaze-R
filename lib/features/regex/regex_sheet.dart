@@ -1868,7 +1868,7 @@ class _PresetChip extends StatelessWidget {
                   presetName,
                   style: TextStyle(
                     fontSize: 13,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w500,
                     color: context.cs.primary,
                   ),
                   overflow: TextOverflow.ellipsis,
@@ -2392,7 +2392,7 @@ class _DepthInput extends StatelessWidget {
               label,
               style: TextStyle(
                 fontSize: 13,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w500,
                 color: context.cs.onSurfaceVariant,
               ),
             ),

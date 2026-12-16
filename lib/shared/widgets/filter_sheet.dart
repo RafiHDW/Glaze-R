@@ -523,7 +523,7 @@ class FilterClearButton extends StatelessWidget {
       // label style wholesale, font family included.
       child: Text(
         'catalog_clear_tags'.tr(namedArgs: {'count': '$count'}),
-        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
       ),
     );
   }

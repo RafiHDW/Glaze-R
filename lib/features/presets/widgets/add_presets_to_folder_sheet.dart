@@ -129,7 +129,7 @@ class _NewFolderTile extends StatelessWidget {
                   'folder_new'.tr(),
                   style: TextStyle(
                     fontSize: 15,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w500,
                     color: cs.primary,
                   ),
                 ),

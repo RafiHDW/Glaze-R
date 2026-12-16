@@ -733,7 +733,7 @@ class _PresetListScreenState extends ConsumerState<PresetListScreen> {
                 style: TextStyle(
                   color: context.cs.onPrimary,
                   fontSize: 15,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
             ],
@@ -1521,7 +1521,7 @@ class _PsCard extends ConsumerWidget {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 15,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w500,
                   color: primaryText,
                 ),
               ),

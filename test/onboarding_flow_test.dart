@@ -161,7 +161,7 @@ void main() {
 
       expect(find.text('First Character'), findsOneWidget);
       expect(find.text('Ready: 1'), findsOneWidget);
-      expect(find.text('Explore Our Picks'), findsOneWidget);
+      expect(find.text('Explore Our Picks'), findsNothing);
       expect(find.text('Import Character File'), findsOneWidget);
       expect(find.text('Browse Online Catalogs'), findsOneWidget);
     },

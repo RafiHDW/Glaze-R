@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shared/widgets/glaze_bottom_sheet.dart';
-import '../settings/app_settings_provider.dart';
 import 'character_detail_launcher.dart';
 import 'filtered_characters_provider.dart';
 import 'library_folder_actions.dart';
@@ -24,7 +23,6 @@ void showLibraryMenu(
   required ValueChanged<String> onFolderCreated,
 }) {
   void close() => Navigator.of(context, rootNavigator: true).pop();
-  final picksShown = ref.read(appSettingsProvider).value?.showOurPicks ?? true;
   GlazeBottomSheet.show<void>(
     context,
     items: [
@@ -47,15 +45,6 @@ void showLibraryMenu(
         },
       ),
       ...libraryTabMenuItems(context, ref, tab),
-      if (!picksShown)
-        BottomSheetItem(
-          icon: Icons.visibility_outlined,
-          label: 'library_show_picks'.tr(),
-          onTap: () {
-            close();
-            setOurPicksVisible(ref, true);
-          },
-        ),
     ],
   );
 }

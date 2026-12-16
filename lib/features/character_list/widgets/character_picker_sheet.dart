@@ -141,11 +141,7 @@ class _CharacterPickerSheetState extends ConsumerState<CharacterPickerSheet> {
 
   @override
   Widget build(BuildContext context) {
-    // Our Picks are not in the library yet, so there is nothing to bind.
-    final tabs = [
-      for (final t in ref.watch(libraryTabsProvider))
-        if (!t.isPicks) t,
-    ];
+    final tabs = ref.watch(libraryTabsProvider);
     final tab = tabs.where((t) => t.id == _tabId).firstOrNull ?? tabs.first;
     return SheetView(
       title: widget.title,

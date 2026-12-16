@@ -195,7 +195,7 @@ class _CommentCard extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 13.5,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w500,
                   color: context.cs.onSurface,
                 ),
               ),
@@ -223,7 +223,7 @@ class _CommentCard extends StatelessWidget {
                     'PLUS',
                     style: TextStyle(
                       fontSize: 8,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w500,
                       letterSpacing: 0.5,
                       color: Theme.of(context).brightness == Brightness.dark
                           ? const Color(0xFFFFC107)
@@ -318,7 +318,7 @@ class _AvatarFallback extends StatelessWidget {
         name.isNotEmpty ? name[0].toUpperCase() : '?',
         style: TextStyle(
           fontSize: 15,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w500,
           color: context.cs.onSurfaceVariant,
         ),
       ),

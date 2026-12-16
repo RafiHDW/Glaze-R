@@ -513,7 +513,7 @@ class _GlossarySheetState extends ConsumerState<GlossarySheet> {
           term.name,
           style: TextStyle(
             fontSize: 26,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w500,
             color: context.cs.onSurface,
             height: 1.15,
             letterSpacing: -0.5,
@@ -531,7 +531,7 @@ class _GlossarySheetState extends ConsumerState<GlossarySheet> {
               term.alt!,
               style: TextStyle(
                 fontSize: 12,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w500,
                 color: context.cs.primary,
               ),
             ),
@@ -599,7 +599,7 @@ class _CategoryCard extends StatelessWidget {
                       label,
                       style: TextStyle(
                         fontSize: 15,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w500,
                         color: context.cs.onSurface,
                       ),
                     ),
@@ -652,7 +652,7 @@ class _TermTile extends StatelessWidget {
                       name,
                       style: TextStyle(
                         fontSize: 15,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w500,
                         color: context.cs.onSurface,
                       ),
                     ),
@@ -849,7 +849,7 @@ class _LinkChip extends StatelessWidget {
             style: TextStyle(
               color: color,
               fontSize: 13,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w500,
               height: 1.5,
             ),
           ),

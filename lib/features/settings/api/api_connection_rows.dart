@@ -6,10 +6,10 @@ import '../../../core/models/api_config.dart';
 import '../../../core/services/api_connection_tester.dart';
 import '../../../core/utils/error_format.dart';
 import '../../../shared/theme/app_colors.dart';
+import '../../../shared/theme/ui_scale.dart';
+import '../../../shared/widgets/glaze_action_button.dart';
 import '../../../shared/widgets/glaze_error_block.dart';
-import '../../../shared/widgets/glaze_spinner.dart';
 import '../../../shared/widgets/glaze_toast.dart';
-import '../../../shared/widgets/menu_group.dart';
 import 'api_connection_probe.dart';
 
 /// What a connection is called where only one line is shown.
@@ -50,63 +50,178 @@ class ApiConnectionRows extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = context.cs;
     final host = Uri.tryParse(config.endpoint)?.host ?? '';
     final error = probe.statusError;
-    return MenuGroup(
-      items: [
-        MenuItem(
-          label: apiConfigLabel(config),
-          subtitle: [
-            LlmProtocol.labels[config.protocol] ?? config.protocol,
-            if (host.isNotEmpty) host,
-          ].join(' · '),
-          trailing: Icon(
-            Icons.unfold_more_rounded,
-            size: 20,
-            color: context.cs.onSurfaceVariant,
+    final radius = BorderRadius.circular(kGlazeCardRadius);
+    // The connection chat runs on, set apart from the settings rows below it:
+    // an accent-outlined, accent-tinted card with its own test action.
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: Color.alphaBlend(
+            cs.primary.withValues(alpha: 0.10),
+            cs.surface,
           ),
-          onTap: onSwitch,
+          borderRadius: radius,
+          border: Border.all(color: cs.primary.withValues(alpha: 0.55)),
         ),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            MenuItem(
-              label: 'btn_test_connection'.tr(),
-              subtitle: switch (probe.status) {
-                ApiConnectionStatus.idle => null,
-                ApiConnectionStatus.connecting => 'conn_status_connecting'.tr(),
-                ApiConnectionStatus.connected => 'conn_status_connected'.tr(),
-                ApiConnectionStatus.failed => 'conn_status_failed'.tr(),
-              },
-              trailing: switch (probe.status) {
-                ApiConnectionStatus.idle => Icon(
-                  Icons.wifi_tethering_rounded,
-                  size: 20,
-                  color: context.cs.onSurfaceVariant,
+        child: Material(
+          type: MaterialType.transparency,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              InkWell(
+                borderRadius: BorderRadius.vertical(top: radius.topLeft),
+                onTap: onSwitch,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: cs.primaryContainer,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          Icons.hub_outlined,
+                          size: 22,
+                          color: cs.primary,
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'label_active'.tr(),
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w500,
+                                letterSpacing: 0.4,
+                                color: cs.primary,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              apiConfigLabel(config),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w500,
+                                color: cs.onSurface,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              [
+                                LlmProtocol.labels[config.protocol] ??
+                                    config.protocol,
+                                if (host.isNotEmpty) host,
+                              ].join(' · '),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: cs.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Icon(
+                        Icons.unfold_more_rounded,
+                        size: 22,
+                        color: cs.onSurfaceVariant,
+                      ),
+                    ],
+                  ),
                 ),
-                ApiConnectionStatus.connecting => const SizedBox.square(
-                  dimension: 20,
-                  child: GlazeSpinner(),
-                ),
-                ApiConnectionStatus.connected => Icon(
-                  Icons.check_rounded,
-                  size: 20,
-                  color: context.cs.primary,
-                ),
-                ApiConnectionStatus.failed => Icon(
-                  Icons.error_outline_rounded,
-                  size: 20,
-                  color: context.cs.error,
-                ),
-              },
-              onTap: () => _test(context),
-            ),
-            if (error != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                child: GlazeErrorBlock(message: formatError(error)),
               ),
-          ],
+              Divider(height: 1, color: cs.primary.withValues(alpha: 0.25)),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                // The button keeps its place on the left whatever the state;
+                // the status takes the right edge. With big text the button
+                // gets the room first and the status ellipsizes.
+                child: Row(
+                  children: [
+                    Flexible(
+                      flex: 3,
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: GlazeActionButton(
+                          icon: Icons.wifi_tethering_rounded,
+                          label: 'btn_test_connection'.tr(),
+                          tone: GlazeActionTone.primary,
+                          busy: probe.status == ApiConnectionStatus.connecting,
+                          onTap: () => _test(context),
+                        ),
+                      ),
+                    ),
+                    if (probe.status != ApiConnectionStatus.idle) ...[
+                      const SizedBox(width: 12),
+                      Flexible(flex: 2, child: _ProbeStatus(probe.status)),
+                    ],
+                  ],
+                ),
+              ),
+              if (error != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                  child: GlazeErrorBlock(message: formatError(error)),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The last connection test's outcome, right-aligned beside the test button.
+class _ProbeStatus extends StatelessWidget {
+  final ApiConnectionStatus status;
+
+  const _ProbeStatus(this.status);
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = context.cs;
+    final (label, icon, color) = switch (status) {
+      ApiConnectionStatus.idle || ApiConnectionStatus.connecting => (
+        'conn_status_connecting'.tr(),
+        Icons.more_horiz_rounded,
+        cs.onSurfaceVariant,
+      ),
+      ApiConnectionStatus.connected => (
+        'conn_status_connected'.tr(),
+        Icons.check_circle_rounded,
+        cs.primary,
+      ),
+      ApiConnectionStatus.failed => (
+        'conn_status_failed'.tr(),
+        Icons.error_outline_rounded,
+        cs.error,
+      ),
+    };
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.end,
+      children: [
+        Icon(icon, size: 18, color: color),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 13, color: color),
+          ),
         ),
       ],
     );

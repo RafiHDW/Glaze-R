@@ -130,7 +130,7 @@ class InspectorNote extends StatelessWidget {
       style: TextStyle(
         fontSize: 13,
         height: 1.4,
-        fontWeight: strong ? FontWeight.w600 : FontWeight.w400,
+        fontWeight: strong ? FontWeight.w500 : FontWeight.w400,
         color: strong ? context.cs.onSurface : context.cs.onSurfaceVariant,
       ),
     ),

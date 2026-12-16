@@ -287,7 +287,7 @@ class _SessionPickerEmptyState extends StatelessWidget {
             'no_dialogs'.tr(),
             style: TextStyle(
               fontSize: 18,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w500,
               color: context.cs.onSurface,
             ),
           ),

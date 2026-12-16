@@ -274,7 +274,7 @@ class _PopupPanel extends StatelessWidget {
                       title!,
                       style: TextStyle(
                         fontSize: 12,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w500,
                         color: context.cs.onSurfaceVariant,
                       ),
                     ),

@@ -320,7 +320,7 @@ class _SectionButton extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
           textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
             fontSize: 13,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w500,
           ),
           foregroundColor: selected
               ? context.cs.onSurface

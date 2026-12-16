@@ -84,7 +84,7 @@ class OnboardingSkipButton extends StatelessWidget {
               'onboarding_btn_skip_onboarding'.tr(),
               style: TextStyle(
                 fontSize: 13,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w500,
                 color: context.cs.onSurfaceVariant,
               ),
             ),
@@ -223,7 +223,7 @@ class OnboardingPrimaryButton extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: 16,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w500,
                 color: foreground,
               ),
             ),
@@ -362,7 +362,7 @@ class _OnboardingGreeterState extends State<OnboardingGreeter>
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 34,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w500,
                             color: cs.onSurface,
                             height: 1.15,
                           ),

@@ -298,7 +298,7 @@ class _HistoryLabels extends StatelessWidget {
                       ? 15
                       : 16,
                   height: 1.25,
-                  fontWeight: unread ? FontWeight.w700 : FontWeight.w600,
+                  fontWeight: FontWeight.w500,
                   color: active ? cs.primary : cs.onSurface,
                 ),
               ),

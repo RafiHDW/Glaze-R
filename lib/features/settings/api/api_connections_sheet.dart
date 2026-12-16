@@ -181,7 +181,7 @@ class ApiConnectionsSheet {
         '${selection.count} ${'selected_count'.tr()}',
         style: TextStyle(
           fontSize: 13,
-          fontWeight: FontWeight.w600,
+          fontWeight: FontWeight.w500,
           color: context.cs.onSurfaceVariant,
         ),
       ),

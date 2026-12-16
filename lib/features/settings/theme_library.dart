@@ -359,7 +359,7 @@ class _ThemeLibraryState extends ConsumerState<ThemeLibrary>
       overflow: TextOverflow.ellipsis,
       style: TextStyle(
         fontSize: 13,
-        fontWeight: FontWeight.w600,
+        fontWeight: FontWeight.w500,
         letterSpacing: 0.2,
         color: context.cs.onSurfaceVariant,
       ),

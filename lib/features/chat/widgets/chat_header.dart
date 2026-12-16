@@ -73,7 +73,7 @@ class ChatHeader extends ConsumerWidget {
         style: TextStyle(
           fontSize: compact ? 12 : 16,
           color: avatarColor,
-          fontWeight: FontWeight.bold,
+          fontWeight: FontWeight.w500,
         ),
       ),
     );
@@ -161,7 +161,7 @@ class ChatHeader extends ConsumerWidget {
                       style: TextStyle(
                         color: textColor,
                         fontSize: 14 * scale,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
                     TextSpan(
@@ -225,7 +225,7 @@ class ChatHeader extends ConsumerWidget {
                       style: TextStyle(
                         color: textColor,
                         fontSize: 16 * scale,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w500,
                         height: 1.1,
                         letterSpacing: letterSpacing,
                       ),

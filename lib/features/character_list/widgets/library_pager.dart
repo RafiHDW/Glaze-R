@@ -77,6 +77,11 @@ class _LibraryPagerState extends State<LibraryPager> {
   @override
   Widget build(BuildContext context) {
     return PageView.builder(
+      // A page added at the end (a new folder) does not relayout the viewport,
+      // so its scroll extent stays one page short and jumping to the new last
+      // page clamps to the one before. Rebuilding on a count change gives it
+      // the right extent; the shared controller keeps the current page.
+      key: ValueKey(widget.ids.length),
       controller: _controller,
       physics: widget.swipeEnabled
           ? null

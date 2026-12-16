@@ -361,7 +361,7 @@ class _ProviderToggleRow extends StatelessWidget {
                   name,
                   style: TextStyle(
                     fontSize: 15,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w500,
                     color: context.cs.onSurface,
                   ),
                 ),
@@ -443,7 +443,7 @@ class _SourceOption extends StatelessWidget {
                     title,
                     style: TextStyle(
                       fontSize: 15,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w500,
                       color: context.cs.onSurface,
                     ),
                   ),
@@ -533,7 +533,7 @@ class _SwitchRow extends StatelessWidget {
                   title,
                   style: TextStyle(
                     fontSize: 15,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w500,
                     color: context.cs.onSurface,
                   ),
                 ),

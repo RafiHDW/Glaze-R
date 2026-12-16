@@ -112,7 +112,7 @@ class _HeroCard extends StatelessWidget {
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 28,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w500,
                       color: cs.onSurface,
                       letterSpacing: -0.8,
                     ),
@@ -284,7 +284,7 @@ class _UpdatesSectionState extends State<_UpdatesSection> {
                           style: TextStyle(
                             color: cs.onSurface,
                             fontSize: 15,
-                            fontWeight: FontWeight.w600,
+                            fontWeight: FontWeight.w500,
                           ),
                         ),
                         const SizedBox(height: 2),
@@ -433,7 +433,7 @@ class _VersionBadgeState extends ConsumerState<_VersionBadge> {
             'v$appVersion',
             style: TextStyle(
               fontSize: 12,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w500,
               color: cs.primary,
               letterSpacing: 0.3,
             ),
@@ -483,7 +483,7 @@ class _LicenseSection extends StatelessWidget {
                           'AGPL-3.0',
                           style: TextStyle(
                             fontSize: 13,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w500,
                             color: cs.primary,
                             letterSpacing: 0.3,
                           ),
@@ -587,7 +587,7 @@ class _LinkTileState extends State<_LinkTile> {
                       style: TextStyle(
                         color: cs.onSurface,
                         fontSize: 15,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -666,7 +666,7 @@ class _AuthorTile extends StatelessWidget {
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 16,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w500,
                     ),
                   ),
           ),
@@ -680,7 +680,7 @@ class _AuthorTile extends StatelessWidget {
                   style: TextStyle(
                     color: cs.onSurface,
                     fontSize: 15,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
                 const SizedBox(height: 2),

@@ -151,7 +151,7 @@ class _DesktopFileDropState extends ConsumerState<DesktopFileDrop> {
                               'action_import'.tr(),
                               style: TextStyle(
                                 fontSize: 16,
-                                fontWeight: FontWeight.w600,
+                                fontWeight: FontWeight.w500,
                                 color: context.cs.onSurface,
                               ),
                             ),

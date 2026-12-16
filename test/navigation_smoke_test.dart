@@ -236,7 +236,7 @@ void main() {
       await tester.binding.setSurfaceSize(const Size(720, 620));
       addTearDown(() => tester.binding.setSurfaceSize(null));
       await pumpGlazeApp(tester, container: container);
-      router().go('/setup?section=models');
+      router().go('/setup?section=api');
       await pumpNavigation(tester);
       router().go('/chat/fixture');
       await pumpNavigation(tester);
@@ -247,7 +247,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       expect(
         router().routerDelegate.currentConfiguration.uri.toString(),
-        '/setup?section=models',
+        '/setup?section=api',
       );
       expect(find.byType(DesktopRecentChats), findsNothing);
       await tester.tap(find.byType(NavTabButton).at(2));
@@ -395,7 +395,7 @@ void main() {
           await pumpNavigation(tester);
           expect(find.byType(screens[index]), findsOneWidget);
           if (screens[index] == SetupScreen) {
-            final label = tester.element(find.text('Models'));
+            final label = tester.element(find.text('Presets').first);
             expect(
               DefaultTextStyle.of(label).style.decoration,
               isNot(TextDecoration.underline),
@@ -613,14 +613,8 @@ void main() {
     );
     expect(tester.widget<NavTabButton>(tabs.at(1)).isActive, isTrue);
     final form = tester.state(find.byType(ApiSettingsScreen));
-    await tester.tap(find.text('Models'));
-    await pumpNavigation(tester);
-    expect(
-      tester
-          .widget<ApiSettingsScreen>(find.byType(ApiSettingsScreen))
-          .modelsOnly,
-      isTrue,
-    );
+    // Models is no longer its own tab: the model picker lives in API.
+    expect(find.text('Models'), findsNothing);
     await tester.tap(tabs.at(4));
     await pumpNavigation(tester);
     expect(find.byType(PersonaListScreen), findsOneWidget);
@@ -631,56 +625,39 @@ void main() {
     await tester.tap(tabs.at(1));
     await pumpNavigation(tester);
     expect(tester.state(find.byType(ApiSettingsScreen)), same(form));
-    expect(
-      tester
-          .widget<ApiSettingsScreen>(find.byType(ApiSettingsScreen))
-          .modelsOnly,
-      isTrue,
-    );
   });
 
-  testWidgets(
-    'Models edits the active API form and keeps the draft across tabs',
-    (tester) async {
-      await tester.runAsync(() async {
-        await container
-            .read(apiConfigRepoProvider)
-            .put(
-              const ApiConfig(id: 'demo', name: 'Fixture', model: 'original'),
-            );
-      });
-      await pumpGlazeApp(tester, container: container);
-      router().go('/setup?section=models');
-      await pumpNavigation(tester);
-      await pumpNavigation(tester);
-      expect(container.read(activeApiConfigProvider)?.id, 'demo');
-      final model = find.widgetWithText(TextField, 'original');
-      expect(model, findsOneWidget);
-      final controller = tester.widget<TextField>(model).controller;
-      await tester.enterText(model, 'edited');
-      await tester.tap(find.text('API').first);
-      await pumpNavigation(tester);
-      expect(
-        tester
-            .widget<TextField>(find.widgetWithText(TextField, 'edited'))
-            .controller,
-        same(controller),
-      );
-      await tester.tap(find.text('Presets').first);
-      await pumpNavigation(tester);
-      expect(find.byType(PresetListScreen), findsOneWidget);
-      await tester.tap(find.text('Models').first);
-      await pumpNavigation(tester);
-      expect(
-        tester
-            .widget<TextField>(find.widgetWithText(TextField, 'edited'))
-            .controller,
-        same(controller),
-      );
-      await tester.pump(const Duration(seconds: 1));
-      await pumpNavigation(tester);
-    },
-  );
+  testWidgets('API edits the model and keeps the draft across tabs', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      await container
+          .read(apiConfigRepoProvider)
+          .put(const ApiConfig(id: 'demo', name: 'Fixture', model: 'original'));
+    });
+    await pumpGlazeApp(tester, container: container);
+    router().go('/setup?section=api');
+    await pumpNavigation(tester);
+    await pumpNavigation(tester);
+    expect(container.read(activeApiConfigProvider)?.id, 'demo');
+    final model = find.widgetWithText(TextField, 'original');
+    expect(model, findsOneWidget);
+    final controller = tester.widget<TextField>(model).controller;
+    await tester.enterText(model, 'edited');
+    await tester.tap(find.text('Presets').first);
+    await pumpNavigation(tester);
+    expect(find.byType(PresetListScreen), findsOneWidget);
+    await tester.tap(find.text('API').first);
+    await pumpNavigation(tester);
+    expect(
+      tester
+          .widget<TextField>(find.widgetWithText(TextField, 'edited'))
+          .controller,
+      same(controller),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    await pumpNavigation(tester);
+  });
 
   testWidgets(
     'Setup reloads a connection changed elsewhere before saving its own edit',
@@ -694,7 +671,7 @@ void main() {
       final repo = container.read(apiConfigRepoProvider);
       await tester.runAsync(() => repo.put(config));
       await pumpGlazeApp(tester, container: container);
-      router().go('/setup?section=models');
+      router().go('/setup?section=api');
       await pumpNavigation(tester);
       await pumpNavigation(tester);
       expect(find.widgetWithText(TextField, 'original'), findsOneWidget);
@@ -711,7 +688,7 @@ void main() {
       );
       await pumpNavigation(tester);
 
-      router().go('/setup?section=models');
+      router().go('/setup?section=api');
       await pumpNavigation(tester);
       await pumpNavigation(tester);
       final model = find.widgetWithText(TextField, 'changed');
@@ -728,6 +705,10 @@ void main() {
       expect(saved!.single.model, 'edited');
       expect(saved.single.endpoint, startsWith('https://two.test'));
       expect(find.widgetWithText(TextField, 'edited'), findsOneWidget);
+      // Let disposed providers finish their deferred cleanup.
+      router().go('/');
+      await pumpNavigation(tester);
+      await tester.pump(const Duration(seconds: 1));
     },
   );
 
@@ -735,7 +716,7 @@ void main() {
     tester,
   ) async {
     await pumpGlazeApp(tester, container: container);
-    router().go('/setup?section=models');
+    router().go('/setup?section=api');
     await pumpNavigation(tester);
     for (final message in ['one', 'two']) {
       unawaited(router().push('/chat/fixture?msg=$message'));

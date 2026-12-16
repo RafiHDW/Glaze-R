@@ -651,7 +651,7 @@ class ThemeColorPickerSheetState extends ConsumerState<ThemeColorPickerSheet> {
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   fontSize: 13,
-                                  fontWeight: FontWeight.w600,
+                                  fontWeight: FontWeight.w500,
                                   color: _isAuto
                                       ? cs.onSurface
                                       : (_gradientMode ? Colors.white : onPreview),
@@ -673,7 +673,7 @@ class ThemeColorPickerSheetState extends ConsumerState<ThemeColorPickerSheet> {
                                   : (_isAuto ? widget.nullLabel : _committedHex),
                               style: TextStyle(
                                 fontSize: 12,
-                                fontWeight: FontWeight.w600,
+                                fontWeight: FontWeight.w500,
                                 fontFeatures: const [FontFeature.tabularFigures()],
                                 color: _isAuto
                                     ? cs.onSurfaceVariant
@@ -1376,7 +1376,7 @@ class _ChannelModeToggle extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: isHsl ? cs.primary : cs.onSurfaceVariant,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w500,
                     fontSize: 12,
                   ),
                 ),
@@ -1409,7 +1409,7 @@ class _ChannelModeToggle extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: !isHsl ? cs.primary : cs.onSurfaceVariant,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w500,
                     fontSize: 12,
                   ),
                 ),
@@ -1460,7 +1460,7 @@ class _ModeToggle extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: !isGradient ? cs.primary : cs.onSurfaceVariant,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w500,
                     fontSize: 13,
                   ),
                 ),
@@ -1493,7 +1493,7 @@ class _ModeToggle extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: isGradient ? cs.primary : cs.onSurfaceVariant,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w500,
                     fontSize: 13,
                   ),
                 ),
@@ -1532,9 +1532,9 @@ class _AngleDialRow extends StatelessWidget {
               '${angle.round()}°',
               style: TextStyle(
                 fontSize: 20,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w500,
                 fontFeatures: const [FontFeature.tabularFigures()],
-                fontVariations: const [FontVariation('wght', 600)],
+                fontVariations: const [FontVariation('wght', 500)],
                 color: cs.onSurface,
               ),
             ),
@@ -1724,7 +1724,7 @@ class _GradientStopToggle extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 12,
                     color: selected ? cs.primary : cs.onSurfaceVariant,
-                    fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                    fontWeight: selected ? FontWeight.w500 : FontWeight.w400,
                   ),
                 ),
               ),

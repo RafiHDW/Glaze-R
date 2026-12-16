@@ -47,7 +47,6 @@ void main() {
       'enter_to_send',
       'battery_saver_ui',
       'language',
-      'show_our_picks',
       'reset_settings',
     };
     expect(

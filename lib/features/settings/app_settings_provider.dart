@@ -179,6 +179,8 @@ abstract class AppSettings with _$AppSettings {
     @Default(true) bool confirmMessageDelete,
     @Default('en') String language,
     @Default(false) bool virtualKeyboardSend,
+    // Retired with Our Picks. Still stored, synced and backed up so older
+    // app versions sharing the same sync data keep their value.
     @Default(true) bool showOurPicks,
 
     /// Widest the chat column is allowed to get, in logical pixels. 0 means

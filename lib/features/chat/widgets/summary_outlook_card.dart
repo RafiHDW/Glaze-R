@@ -191,7 +191,7 @@ class _Caption extends StatelessWidget {
       text,
       style: TextStyle(
         fontSize: 12,
-        fontWeight: FontWeight.w600,
+        fontWeight: FontWeight.w500,
         color: context.cs.primary,
       ),
     ),
@@ -217,7 +217,7 @@ class _Row extends StatelessWidget {
     final style = TextStyle(
       fontSize: 13,
       color: strong ? cs.onSurface : cs.onSurfaceVariant,
-      fontWeight: strong ? FontWeight.w600 : FontWeight.w400,
+      fontWeight: strong ? FontWeight.w500 : FontWeight.w400,
     );
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),

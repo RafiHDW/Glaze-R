@@ -52,7 +52,7 @@ class MessagePreviewText extends StatelessWidget {
             TextSpan(
               text: s.text,
               style: TextStyle(
-                fontWeight: s.bold ? FontWeight.w600 : null,
+                fontWeight: s.bold ? FontWeight.w500 : null,
                 fontStyle: s.italic ? FontStyle.italic : null,
                 decoration: s.strike ? TextDecoration.lineThrough : null,
                 color: s.color != null ? Color(s.color!) : null,

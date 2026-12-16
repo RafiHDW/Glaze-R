@@ -6,6 +6,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:file_picker/src/platform/file_picker_platform_interface.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:glaze_flutter/shared/widgets/glaze_toast.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:glaze_flutter/core/services/backup/backup_cancel.dart';
@@ -157,6 +158,9 @@ void main() {
     expect(backups.exports, [false]);
     expect(backups.imports, 0);
     expect(find.text('my copy.glz'), findsOneWidget);
+    // The "backup saved" toast sits over the sheet's buttons; close it.
+    GlazeToast.hide();
+    await settle(tester);
 
     await tapText(tester, 'Replace and restore');
     expect(backups.imports, 1);

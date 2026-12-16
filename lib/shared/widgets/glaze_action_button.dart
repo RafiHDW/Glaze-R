@@ -93,7 +93,7 @@ class GlazeActionButton extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 13,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w500,
                       color: foreground,
                     ),
                   ),
@@ -115,7 +115,9 @@ class GlazeActionButton extends StatelessWidget {
           onTap: enabled ? onTap : null,
           child: ConstrainedBox(
             constraints: BoxConstraints(
-              minHeight: primary && !_iconOnly ? 48 : 40,
+              // One height for every labelled button, so a primary and a
+              // neutral action side by side line up.
+              minHeight: _iconOnly ? 40 : 48,
             ),
             child: content,
           ),

@@ -56,7 +56,7 @@ class StatsFigures extends StatelessWidget {
                   _number(stats.messages),
                   style: TextStyle(
                     fontSize: 40,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w500,
                     height: 1.1,
                     letterSpacing: -0.5,
                     color: context.cs.onSurface,
@@ -125,7 +125,7 @@ class _Figure extends StatelessWidget {
   Widget build(BuildContext context) {
     final style = TextStyle(
       fontSize: 15,
-      fontWeight: FontWeight.w600,
+      fontWeight: FontWeight.w500,
       color: context.cs.onSurface,
       fontFeatures: const [FontFeature.tabularFigures()],
     );
@@ -221,7 +221,7 @@ class StatsTopModels extends StatelessWidget {
                         _number(model.value),
                         style: TextStyle(
                           fontSize: 14,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w500,
                           color: context.cs.onSurface,
                         ),
                       ),

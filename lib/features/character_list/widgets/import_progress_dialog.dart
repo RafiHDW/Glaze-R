@@ -80,7 +80,7 @@ class _ImportProgressContent extends StatelessWidget {
                             style: TextStyle(
                               color: cs.onSurface,
                               fontSize: 15,
-                              fontWeight: FontWeight.w600,
+                              fontWeight: FontWeight.w500,
                             ),
                           ),
                         ),

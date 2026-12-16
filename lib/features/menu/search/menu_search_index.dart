@@ -217,14 +217,6 @@ List<MenuSearchEntry> buildSettingsSearchIndex() {
         const ['notifications', 'уведомления'],
         groupKey: 'settings_group_general',
       ),
-    row(
-      'show_our_picks',
-      'menu_show_our_picks',
-      'desc_show_our_picks',
-      Icons.star_outline_rounded,
-      const ['picks', 'подборка'],
-      groupKey: 'settings_group_general',
-    ),
     // ── Advanced ────────────────────────────────────────────────────────────
     row(
       'reset_settings',

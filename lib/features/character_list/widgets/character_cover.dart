@@ -93,7 +93,7 @@ class _CoverFallback extends StatelessWidget {
           name.isEmpty ? '?' : name.characters.first.toUpperCase(),
           style: TextStyle(
             fontSize: 56,
-            fontWeight: FontWeight.w600,
+            fontWeight: FontWeight.w500,
             color: (onDark ? Colors.white : Colors.black).withValues(
               alpha: 0.7,
             ),
@@ -144,7 +144,7 @@ class CoverTitle extends StatelessWidget {
       style: const TextStyle(
         fontSize: 13,
         height: 1.35,
-        fontWeight: FontWeight.w600,
+        fontWeight: FontWeight.w500,
         color: Colors.white,
         shadows: _artShadow,
       ),
@@ -173,7 +173,7 @@ class VariationCountBadge extends StatelessWidget {
         style: TextStyle(
           fontSize: 12,
           height: 1.3,
-          fontWeight: FontWeight.w600,
+          fontWeight: FontWeight.w500,
           color: context.cs.onPrimary,
         ),
       ),

@@ -17,7 +17,6 @@ import 'package:glaze_flutter/features/character_list/widgets/character_cover.da
 import 'package:glaze_flutter/features/character_list/widgets/character_picker_sheet.dart';
 import 'package:glaze_flutter/features/character_list/widgets/character_variations_sheet.dart';
 import 'package:glaze_flutter/features/character_list/widgets/library_tab_bar.dart';
-import 'package:glaze_flutter/features/picks/widgets/picks_grid.dart';
 
 import 'helpers/character_library_fixture.dart';
 import 'helpers/pump_glaze_app.dart';
@@ -70,16 +69,14 @@ void main() {
     return l;
   }
 
-  testWidgets('tabs list All, Favorites, folders, then Our Picks', (
-    tester,
-  ) async {
+  testWidgets('tabs list All, Favorites, then folders', (tester) async {
     final l = await library(tester, (l) async {
       await l.character('Ada', fav: true, createdAt: 2);
       await l.character('Ben', createdAt: 1);
       await l.folder('Fantasy', ['Ben']);
     });
     await l.open();
-    expect(_tabs(tester), ['All', 'Favorites', 'Fantasy', 'Our Picks']);
+    expect(_tabs(tester), ['All', 'Favorites', 'Fantasy']);
     expect(_card('Ada'), findsOneWidget);
     expect(_card('Ben'), findsOneWidget);
 
@@ -180,34 +177,23 @@ void main() {
     await l.finish();
   });
 
-  testWidgets('Our Picks steps out of its folder and can be hidden', (
+  testWidgets('the trailing + tab creates a folder and opens it', (
     tester,
   ) async {
     final l = await library(tester, (l) => l.character('Ada'));
     await l.open();
-    await tester.ensureVisible(_tab('Our Picks'));
-    await l.tap(_tab('Our Picks'));
-    expect(find.byType(PicksGrid), findsOneWidget);
-    await l.tap(find.text('Harbour tales'));
-    expect(find.text('Pick One'), findsOneWidget);
-
-    // The open folder survives a look at another tab.
-    await l.tap(_tab('Favorites'));
-    await l.tap(_tab('Our Picks'));
-    expect(find.text('Pick One'), findsOneWidget);
-
-    await l.back();
-    expect(find.text('Harbour tales'), findsOneWidget);
-    expect(_activeTab(tester), 'Our Picks');
-
-    await l.tap(find.byIcon(Icons.more_vert_rounded).first);
-    await l.tap(find.text('Hide Our Picks'));
-    expect(_tabs(tester), ['All', 'Favorites']);
+    final add = find.descendant(
+      of: find.byType(LibraryTabBar),
+      matching: find.byIcon(Icons.add_rounded),
+    );
+    expect(add, findsOneWidget);
+    await l.tap(add);
+    // The + tab is an action, not a destination.
     expect(_activeTab(tester), 'All');
-
-    await l.tap(find.byIcon(Icons.more_vert_rounded).first);
-    await l.tap(find.text('Show Our Picks'));
-    expect(_tabs(tester), ['All', 'Favorites', 'Our Picks']);
+    await tester.enterText(find.byType(TextField).last, 'Fantasy');
+    await l.tap(find.text('Create'));
+    expect(_tabs(tester), ['All', 'Favorites', 'Fantasy']);
+    expect(_activeTab(tester), 'Fantasy');
     await l.finish();
   });
 
@@ -224,7 +210,7 @@ void main() {
     await l.settle();
     await l.tap(find.text('Delete folder'));
     await l.tap(find.text('Delete'));
-    expect(_tabs(tester), ['All', 'Favorites', 'Later', 'Our Picks']);
+    expect(_tabs(tester), ['All', 'Favorites', 'Later']);
     expect(_activeTab(tester), 'All');
     expect(_card('Ada'), findsOneWidget);
     expect(_card('Ben'), findsOneWidget);

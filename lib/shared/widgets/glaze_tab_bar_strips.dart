@@ -21,6 +21,10 @@ import 'swipe_tab_switcher.dart';
 /// so the common case is unchanged.
 const double _kVisibleTabs = 2.35;
 
+/// Up to this many tabs share the width equally instead of scrolling, so a
+/// three-way control (Light / Dark / System) never shows a clipped selector.
+const int _kMaxFixedTabs = 3;
+
 /// Equal-width tabs in a bordered track, the active one filled with the accent.
 class PillTabStrip extends StatefulWidget {
   final List<GlazeTabItem> tabs;
@@ -42,7 +46,7 @@ class _PillTabStripState extends State<PillTabStrip> {
   final ScrollController _scrollController = ScrollController();
 
   /// True once there are more tabs than fit, i.e. the strip scrolls.
-  bool get _scrolls => widget.tabs.length > _kVisibleTabs;
+  bool get _scrolls => widget.tabs.length > _kMaxFixedTabs;
 
   @override
   void didUpdateWidget(covariant PillTabStrip oldWidget) {
@@ -89,12 +93,12 @@ class _PillTabStripState extends State<PillTabStrip> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final viewportWidth = constraints.maxWidth;
-        final visible = tabs.length < _kVisibleTabs
+        final visible = tabs.length <= _kMaxFixedTabs
             ? tabs.length.toDouble()
             : _kVisibleTabs;
         final tabWidth = viewportWidth / visible;
         final stripWidth = tabWidth * tabs.length;
-        final radius = BorderRadius.circular(21);
+        final radius = BorderRadius.circular(999);
 
         final reduceMotion = MediaQuery.disableAnimationsOf(context);
         final stripHeight = math.max(
@@ -118,7 +122,7 @@ class _PillTabStripState extends State<PillTabStrip> {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 3),
                   child: GlassSurface(
-                    borderRadius: BorderRadius.circular(18),
+                    borderRadius: BorderRadius.circular(999),
                     tint: context.cs.primary,
                     border: Border.all(
                       color: context.cs.onPrimary.withValues(alpha: 0.14),
@@ -145,7 +149,7 @@ class _PillTabStripState extends State<PillTabStrip> {
                           type: MaterialType.transparency,
                           child: InkWell(
                             mouseCursor: SystemMouseCursors.click,
-                            borderRadius: BorderRadius.circular(18),
+                            borderRadius: BorderRadius.circular(999),
                             onTap: () => widget.onChanged(index),
                             child: Center(
                               child: Padding(
@@ -168,7 +172,7 @@ class _PillTabStripState extends State<PillTabStrip> {
                                         overflow: TextOverflow.ellipsis,
                                         style: TextStyle(
                                           fontSize: 14,
-                                          fontWeight: FontWeight.w600,
+                                          fontWeight: FontWeight.w500,
                                           color: color,
                                         ),
                                       ),
@@ -188,16 +192,11 @@ class _PillTabStripState extends State<PillTabStrip> {
           ),
         );
 
-        // Swiping the strip flips the tab — but only while the strip does not
-        // scroll, since otherwise the two gestures mean opposite things on the
-        // same drag. Scrolling strips still switch tabs by swiping the body
-        // (SwipeTabSwitcher) or by tapping.
-        return SwipeTabSwitcher(
-          enabled: !_scrolls,
-          behavior: HitTestBehavior.opaque,
-          index: activeIndex,
-          length: tabs.length,
-          onChanged: widget.onChanged,
+        // Tap only. Swiping the strip itself used to flip tabs too, but on a
+        // short segmented control that read as the selector being dragged
+        // around. Body swipe (SwipeTabSwitcher around the content) still works.
+        return Semantics(
+          container: true,
           child: SizedBox(
             height: stripHeight,
             child: GlassSurface(
@@ -383,7 +382,7 @@ class _UnderlineTab extends StatelessWidget {
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
                                       fontSize: 15,
-                                      fontWeight: FontWeight.w600,
+                                      fontWeight: FontWeight.w500,
                                       color: Color.lerp(idle, live, t),
                                     ),
                                   ),
@@ -510,6 +509,7 @@ class _ScrollingUnderlineTabStripState
                 _ScrollingUnderlineTab(
                   key: _keys[index],
                   label: tab.label,
+                  icon: tab.icon,
                   active: index == widget.activeIndex,
                   onTap: () => widget.onChanged(index),
                   onMenu: onTabMenu == null ? null : () => onTabMenu(index),
@@ -524,6 +524,10 @@ class _ScrollingUnderlineTabStripState
 
 class _ScrollingUnderlineTab extends StatelessWidget {
   final String label;
+
+  /// Drawn instead of the label, which then becomes the tooltip and the
+  /// screen-reader name (the library's trailing "+" new-folder tab).
+  final IconData? icon;
   final bool active;
   final VoidCallback onTap;
   final VoidCallback? onMenu;
@@ -531,6 +535,7 @@ class _ScrollingUnderlineTab extends StatelessWidget {
   const _ScrollingUnderlineTab({
     super.key,
     required this.label,
+    this.icon,
     required this.active,
     required this.onTap,
     required this.onMenu,
@@ -539,9 +544,28 @@ class _ScrollingUnderlineTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final accent = context.cs.primary;
+    final icon = this.icon;
+    final foreground = active ? accent : context.cs.onSurface;
+    final content = icon == null
+        ? Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w500,
+              color: foreground,
+            ),
+          )
+        : Tooltip(
+            message: label,
+            excludeFromSemantics: true,
+            child: Icon(icon, size: 22, color: foreground),
+          );
     return Semantics(
       button: true,
       selected: active,
+      label: icon == null ? null : label,
       child: Material(
         type: MaterialType.transparency,
         child: InkWell(
@@ -551,7 +575,10 @@ class _ScrollingUnderlineTab extends StatelessWidget {
           onSecondaryTap: onMenu,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minWidth: 64, maxWidth: 220),
+            constraints: BoxConstraints(
+              minWidth: icon == null ? 64 : 48,
+              maxWidth: 220,
+            ),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14),
               child: DecoratedBox(
@@ -563,19 +590,7 @@ class _ScrollingUnderlineTab extends StatelessWidget {
                     ),
                   ),
                 ),
-                child: Center(
-                  widthFactor: 1,
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: active ? accent : context.cs.onSurface,
-                    ),
-                  ),
-                ),
+                child: Center(widthFactor: 1, child: content),
               ),
             ),
           ),

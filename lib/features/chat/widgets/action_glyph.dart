@@ -39,7 +39,7 @@ class ActionGlyph extends StatelessWidget {
         token,
         style: TextStyle(
           fontSize: size * 0.85,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w500,
           letterSpacing: -1,
           height: 1,
           color: color,

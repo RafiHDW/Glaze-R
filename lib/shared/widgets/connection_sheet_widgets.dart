@@ -39,7 +39,7 @@ class ConnectionSection extends StatelessWidget {
                   title,
                   style: TextStyle(
                     fontSize: 13,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w500,
                     color: context.cs.onSurfaceVariant,
                   ),
                 ),
@@ -174,7 +174,7 @@ class ConnectionScopeChip extends StatelessWidget {
         label,
         style: TextStyle(
           fontSize: 12,
-          fontWeight: FontWeight.w600,
+          fontWeight: FontWeight.w500,
           color: selected ? color : context.cs.onSurfaceVariant,
         ),
       ),

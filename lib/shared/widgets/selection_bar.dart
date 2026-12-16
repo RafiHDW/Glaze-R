@@ -70,7 +70,7 @@ class GlazeSelectionBar extends StatelessWidget {
                 style: TextStyle(
                   color: context.cs.onSurface,
                   fontSize: 14,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w500,
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -119,7 +119,7 @@ class GlazeSelectionBar extends StatelessWidget {
                   style: TextStyle(
                     color: context.cs.onSurface,
                     fontSize: 16,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w500,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
