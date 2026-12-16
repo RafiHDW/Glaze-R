@@ -11,7 +11,7 @@ class SyncConfig {
 
   static Future<void> load() async {
     if (!dotenv.isInitialized) {
-      await dotenv.load(fileName: '.env');
+      await dotenv.load(fileName: '.env', isOptional: true);
     }
     _dropboxAppKey = dotenv.env['DROPBOX_APP_KEY'];
     _dropboxAppSecret = dotenv.env['DROPBOX_APP_SECRET'];

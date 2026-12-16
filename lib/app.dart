@@ -4,7 +4,6 @@ import 'package:dynamic_color/dynamic_color.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -32,6 +31,7 @@ import 'shared/theme/theme_font_provider.dart';
 import 'core/services/onboarding_service.dart';
 import 'features/plugins/screens/plugin_access_review.dart';
 import 'core/services/update_check_coordinator.dart';
+import 'features/cloud_sync/sync_config.dart';
 import 'features/cloud_sync/sync_provider.dart';
 import 'features/cloud_sync/sync_models.dart';
 
@@ -200,7 +200,7 @@ class _GlazeAppState extends ConsumerState<GlazeApp>
         'orphaned reconciliation leases',
         ref.read(ledgerReconciliationLeaseRepoProvider).clearProcessOrphans,
       );
-      await _runStartupStep('dotenv', () => dotenv.load(fileName: '.env'));
+      await _runStartupStep('dotenv', SyncConfig.load);
       await _runStartupStep(
         'tokenizer',
         ref.read(tokenizerStatusProvider.notifier).restore,
