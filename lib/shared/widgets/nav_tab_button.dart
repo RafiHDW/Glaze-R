@@ -6,6 +6,7 @@ import '../../core/platform/haptics.dart';
 import '../../features/catalog/third_party_providers_provider.dart';
 import '../shell/nav_retap_provider.dart';
 import '../theme/app_colors.dart';
+import '../utils/color_utils.dart';
 
 class NavTabItem {
   final int branch;
@@ -110,7 +111,12 @@ class NavTabButton extends StatelessWidget {
     final label = context.tr(item.labelKey);
     const radius = BorderRadius.all(Radius.circular(999));
     final foreground = isActive ? colors.onSurface : colors.onSurfaceVariant;
-    final accent = colors.primary;
+    // Legacy and imported themes leave primaryContainer at its default,
+    // which is primary itself: an accent icon on that pill would vanish.
+    final accent =
+        contrastRatio(colors.primary, colors.primaryContainer) >= 3
+        ? colors.primary
+        : colors.onPrimaryContainer;
     final icon = Icon(
       isActive ? item.selectedIcon : item.icon,
       size: horizontal ? 16 : 24,
