@@ -51,15 +51,24 @@ void main() {
       await pumpGlazeApp(tester, container: container);
       expect(find.byType(CharacterListScreen), findsNothing);
 
-      DropTarget dropTarget() => tester.widget<DropTarget>(
-        find
-            .descendant(
-              of: find.byType(DesktopFileDrop),
-              matching: find.byType(DropTarget),
-            )
-            .first,
+      final dropTargets = find.descendant(
+        of: find.byType(DesktopFileDrop),
+        matching: find.byType(DropTarget),
       );
+      DropTarget dropTarget() => tester.widget<DropTarget>(dropTargets.first);
       const position = Offset(10, 10);
+
+      // The shell that hosts the drop target appears after async startup,
+      // which a loaded full suite can stretch past pumpGlazeApp's fixed
+      // pumps. Wait for it in real time.
+      await tester.runAsync(() async {
+        final deadline = DateTime.now().add(const Duration(seconds: 10));
+        while (dropTargets.evaluate().isEmpty &&
+            DateTime.now().isBefore(deadline)) {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+          await tester.pump(const Duration(milliseconds: 20));
+        }
+      });
 
       void drop(String fileName) {
         dropTarget().onDragDone!(
