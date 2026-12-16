@@ -8,6 +8,9 @@ import 'package.dart';
 import 'system.dart';
 import 'zip.dart';
 
+const _appExe = 'Glaze-R.exe';
+const _profile = '$_appExe.WebView2';
+
 /// The steps a run goes through, in the order the window lists them.
 enum SetupStep { close, files, shortcuts, data, finish }
 
@@ -31,7 +34,6 @@ abstract class SetupListener {
 class InstallPaths {
   final String installDir;
   final String dataDir;
-  final String prefsDir;
   final String programsFolder;
   final String desktopFolder;
   final String appName;
@@ -39,19 +41,18 @@ class InstallPaths {
   const InstallPaths({
     required this.installDir,
     required this.dataDir,
-    required this.prefsDir,
     required this.programsFolder,
     required this.desktopFolder,
     required this.appName,
   });
 
-  String get exe => p.join(installDir, 'Glaze.exe');
+  String get exe => p.join(installDir, _appExe);
   String get uninstallDir => p.join(installDir, 'uninstall');
   String get uninstaller => p.join(uninstallDir, 'GlazeSetup.exe');
 
   /// The WebView2 profile — catalog logins and cookies — which WebView2 keeps
   /// next to the executable. User data, though it sits in the install folder.
-  String get webViewProfile => p.join(installDir, 'Glaze.exe.WebView2');
+  String get webViewProfile => p.join(installDir, _profile);
   String get startMenuLink => p.join(programsFolder, '$appName.lnk');
   String get desktopLink => p.join(desktopFolder, '$appName.lnk');
 }
@@ -93,7 +94,7 @@ class SetupEngine {
     'Programs',
     // Not Programs\Glaze: the legacy Electron app sits there, and its
     // uninstaller deletes that whole folder.
-    'com.glaze',
+    'com.glazer',
     channel.appName,
   );
 
@@ -107,17 +108,15 @@ class SetupEngine {
           ? previous
           : installDir ?? defaultInstallDir,
       dataDir: p.join(system.appData, channel.dataFolder),
-      prefsDir: p.join(system.appData, 'com.glaze', 'Glaze'),
       programsFolder: await system.programsFolder(),
       desktopFolder: await system.desktopFolder(),
       appName: channel.appName,
     );
   }
 
-  /// Whether data may be deleted on uninstall. Not on stable while the legacy
-  /// Electron app is installed: it keeps its data in the same folder.
-  Future<bool> canDeleteData() async =>
-      !(channel.isStable && await system.keyExists(legacyElectronUninstallKey));
+  Future<bool> canDeleteData() async => !await FileSystemEntity.isLink(
+    p.join(system.appData, channel.dataFolder),
+  );
 
   Future<void> closeApp(InstallPaths paths) => system.kill(paths.exe);
 
@@ -136,13 +135,22 @@ class SetupEngine {
   /// behind: a folder made to try writing is removed again.
   Future<FolderProblem?> checkInstallDir(String dir) async {
     if (!p.isAbsolute(dir)) return FolderProblem.notWritable;
-    final folder = Directory(dir);
-    if (await folder.exists() &&
-        !await File(p.join(dir, 'Glaze.exe')).exists() &&
-        !await folder.list().isEmpty) {
-      return FolderProblem.notEmpty;
-    }
+    if (!await _acceptsInstall(dir)) return FolderProblem.notEmpty;
     return await _canWrite(dir) ? null : FolderProblem.notWritable;
+  }
+
+  // The picker, automatic updates and silent uninstall must agree on ownership.
+  Future<bool> _acceptsInstall(String dir) async {
+    if (await FileSystemEntity.isLink(dir) ||
+        await File(p.join(dir, 'Glaze.exe')).exists()) {
+      return false;
+    }
+    final folder = Directory(dir);
+    if (!await folder.exists() || await File(p.join(dir, _appExe)).exists()) {
+      return true;
+    }
+    // A previous uninstall can leave the WebView profile behind.
+    return folder.list().every((e) => p.basename(e.path) == _profile);
   }
 
   Future<bool> _canWrite(String dir) async {
@@ -189,8 +197,12 @@ class SetupEngine {
       for (final e in await zip.entries())
         if (!e.isDirectory && !_isUserData(e.name)) e,
     ];
-    if (!entries.any((e) => e.name == 'Glaze.exe')) {
-      throw const FormatException('the setup file carries no Glaze.exe');
+    if (!await _acceptsInstall(paths.installDir)) {
+      throw FileSystemException('Not a Glaze-R folder', paths.installDir);
+    }
+    if (!entries.any((e) => e.name == _appExe) ||
+        entries.any((e) => e.name.toLowerCase() == 'glaze.exe')) {
+      throw const FormatException('expected a Glaze-R build');
     }
     if (await system.isRunning(paths.exe)) await listener.appRunning();
 
@@ -251,13 +263,13 @@ class SetupEngine {
     await system.writeKey(_uninstallKey, {
       'DisplayName': channel.appName,
       'DisplayVersion': setupVersion,
-      'Publisher': 'Glaze',
+      'Publisher': 'Glaze-R',
       'DisplayIcon': paths.exe,
       'InstallLocation': paths.installDir,
       'UninstallString': '"${paths.uninstaller}" --uninstall',
       'QuietUninstallString': '"${paths.uninstaller}" --uninstall --silent',
-      'URLInfoAbout': 'https://github.com/hydall/Glaze',
-      'HelpLink': 'https://github.com/hydall/Glaze/issues',
+      'URLInfoAbout': 'https://github.com/RafiHDW/Glaze-R',
+      'HelpLink': 'https://github.com/RafiHDW/Glaze-R/issues',
       'NoModify': 1,
       'NoRepair': 1,
       'EstimatedSize': (total ~/ 1024) + 10240,
@@ -280,6 +292,11 @@ class SetupEngine {
   }) async {
     final paths = await this.paths();
     final existing = await existingInstall() ?? const <String, String>{};
+    if (!p.equals(existing['InstallLocation'] ?? '', paths.installDir) ||
+        !await File(paths.exe).exists() ||
+        !await _acceptsInstall(paths.installDir)) {
+      throw FileSystemException('Not a Glaze-R installation', paths.installDir);
+    }
     deleteData = deleteData && await canDeleteData();
 
     listener.onStep(SetupStep.close);
@@ -322,19 +339,7 @@ class SetupEngine {
         final d = Directory(dir);
         if (await d.exists()) await d.delete(recursive: true);
       }
-      final others = [
-        for (final folder in knownDataFolders)
-          if (folder != channel.dataFolder)
-            Directory(p.join(system.appData, folder)),
-      ];
-      var otherLeft = false;
-      for (final d in others) {
-        if (await d.exists()) otherLeft = true;
-      }
-      if (!otherLeft) {
-        final prefs = Directory(paths.prefsDir);
-        if (await prefs.exists()) await prefs.delete(recursive: true);
-      }
+      // Stable, nightly and portable copies share preferences. Keep them.
       listener.onProgress(0.95);
     }
 
@@ -343,7 +348,7 @@ class SetupEngine {
     // The uninstaller runs from uninstall\, so that and the folders around it
     // go once this window has closed. The install folder goes only when it is
     // empty by then: a kept WebView2 profile stays where Glaze will find it.
-    // com.glaze above it goes too, but never the folder around one the
+    // com.glazer above it goes too, but never the folder around one the
     // reader picked: that one was theirs before Glaze came.
     final parent = p.dirname(paths.installDir);
     await system.deleteAfterExit(
@@ -406,7 +411,7 @@ class SetupEngine {
     InstallPaths paths,
     SetupListener listener,
   ) async {
-    final from = Directory(p.join(folder, 'Glaze.exe.WebView2'));
+    final from = Directory(p.join(folder, _profile));
     final to = Directory(paths.webViewProfile);
     if (p.equals(p.normalize(from.path), p.normalize(to.path)) ||
         !await from.exists() ||
@@ -418,7 +423,7 @@ class SetupEngine {
     await for (final entry in from.list(recursive: true, followLinks: false)) {
       if (entry is! File) continue;
       final relative = p.relative(entry.path, from: from.path);
-      listener.onDetail('Glaze.exe.WebView2/$relative');
+      listener.onDetail('$_profile/$relative');
       try {
         final target = File(p.join(partial.path, relative));
         await target.parent.create(recursive: true);
@@ -433,5 +438,6 @@ class SetupEngine {
   /// The WebView2 profile of a Release folder the app was run from: shipping
   /// it would overwrite the user's own on every update.
   static bool _isUserData(String name) =>
-      name.startsWith('Glaze.exe.WebView2/') || name.startsWith('uninstall/');
+      name.toLowerCase().contains('.exe.webview2/') ||
+      name.toLowerCase().startsWith('uninstall/');
 }

@@ -327,32 +327,32 @@ jobs:
 
       # Three separate artifacts, one per build, so each can be downloaded on
       # its own instead of getting a zip with all of them in it. The notify job
-      # still collects them together with the Glaze-release-* glob.
+      # still collects them together with the Glaze-R-release-* glob.
       - name: Upload universal APK
         uses: actions/upload-artifact@v4
         with:
-          name: Glaze-release-APK-universal
+          name: Glaze-R-release-APK-universal
           path: "build/app/outputs/flutter-apk/${{ needs.metadata.outputs.file_slug }}.apk"
 
       - name: Upload arm64-v8a APK
         uses: actions/upload-artifact@v4
         with:
-          name: Glaze-release-APK-arm64-v8a
+          name: Glaze-R-release-APK-arm64-v8a
           path: "build/app/outputs/flutter-apk/${{ needs.metadata.outputs.file_slug }}-arm64-v8a.apk"
 
       - name: Upload armeabi-v7a APK
         uses: actions/upload-artifact@v4
         with:
-          name: Glaze-release-APK-armeabi-v7a
+          name: Glaze-R-release-APK-armeabi-v7a
           path: "build/app/outputs/flutter-apk/${{ needs.metadata.outputs.file_slug }}-armeabi-v7a.apk"
 
       - name: Upload debug symbols
-        # Deliberately not named `Glaze-release-*`: the notify job collects the
+        # Deliberately not named `Glaze-R-release-*`: the notify job collects the
         # artifacts to post by that pattern, and the symbols are for this run's
         # record, not for the chat.
         uses: actions/upload-artifact@v4
         with:
-          name: Glaze-debug-symbols-android
+          name: Glaze-R-debug-symbols-android
           path: build/symbols
           if-no-files-found: warn
 
@@ -437,7 +437,7 @@ jobs:
       - name: Upload Windows
         uses: actions/upload-artifact@v4
         with:
-          name: Glaze-release-Windows
+          name: Glaze-R-release-Windows
           path: "${{ needs.metadata.outputs.file_slug }}-windows.zip"
 
       # The same Release folder as one GlazeSetup.exe (windows/installer). The
@@ -462,16 +462,16 @@ jobs:
         if: ${{ github.event.inputs.build_windows_setup == 'true' }}
         uses: actions/upload-artifact@v4
         with:
-          name: Glaze-release-Windows-setup
+          name: Glaze-R-release-Windows-setup
           path: "setup-out/${{ needs.metadata.outputs.file_slug }}-windows-setup.exe"
 
-      # Apart from the setup, so the Telegram post (every Glaze-release-*
+      # Apart from the setup, so the Telegram post (every Glaze-R-release-*
       # artifact) does not carry a checksum file. The nightly release does.
       - name: Upload Windows setup checksum
         if: ${{ github.event.inputs.build_windows_setup == 'true' }}
         uses: actions/upload-artifact@v4
         with:
-          name: Glaze-setup-checksum
+          name: Glaze-R-setup-checksum
           path: "setup-out/${{ needs.metadata.outputs.file_slug }}-windows-setup.exe.sha256"
 
   # ── ios ────────────────────────────────────────────────────────────────────
@@ -552,8 +552,8 @@ jobs:
         run: |
           set -euo pipefail
           case "$BUILD_CHANNEL" in
-            stable)  SUFFIX="";         NAME="Glaze" ;;
-            *)       SUFFIX=".nightly"; NAME="Glaze Nightly" ;;
+            stable)  SUFFIX="";         NAME="Glaze-R" ;;
+            *)       SUFFIX=".nightly"; NAME="Glaze-R Nightly" ;;
           esac
           printf 'BUNDLE_ID_SUFFIX = %s\nAPP_DISPLAY_NAME = %s\n' \
             "$SUFFIX" "$NAME" > ios/Flutter/Channel.xcconfig
@@ -598,7 +598,7 @@ jobs:
       - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
-          name: Glaze-release-iOS
+          name: Glaze-R-release-iOS
           path: "${{ needs.metadata.outputs.file_slug }}.ipa"
 
   # ── linux ──────────────────────────────────────────────────────────────────
@@ -724,13 +724,13 @@ jobs:
       - name: Upload Pacman artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Glaze-release-Pacman
+          name: Glaze-R-release-Pacman
           path: "build/linux/arch/${{ needs.metadata.outputs.file_slug }}-linux.pkg.tar.zst"
 
       - name: Upload tar.zst artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Glaze-release-TarZst
+          name: Glaze-R-release-TarZst
           path: "build/linux/tarzst/${{ needs.metadata.outputs.file_slug }}-linux.tar.zst"
 
   # ── rolling nightly pre-release ────────────────────────────────────────────
@@ -761,18 +761,18 @@ jobs:
           fetch-depth: 50
 
       # The builds and the setup's checksum; not the debug symbols, which
-      # are artifacts of their own (Glaze-debug-symbols-*).
+      # are artifacts of their own (Glaze-R-debug-symbols-*).
       - name: Download built artifacts
         uses: actions/download-artifact@v4
         with:
-          pattern: Glaze-release-*
+          pattern: Glaze-R-release-*
           merge-multiple: true
           path: artifacts/
 
       - name: Download the setup's checksum
         uses: actions/download-artifact@v4
         with:
-          name: Glaze-setup-checksum
+          name: Glaze-R-setup-checksum
           path: artifacts/
 
       - name: Replace the nightly-build pre-release
@@ -838,7 +838,7 @@ jobs:
         # platform toggles alone decide what gets posted.
         uses: actions/download-artifact@v4
         with:
-          pattern: Glaze-release-*
+          pattern: Glaze-R-release-*
           merge-multiple: true
           path: artifacts/
 

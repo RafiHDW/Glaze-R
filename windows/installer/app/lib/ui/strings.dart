@@ -17,7 +17,7 @@ class S {
 
   String _(String en, String ruText) => ru ? ruText : en;
 
-  String get windowTitle => _('Glaze Setup', 'Установка Glaze');
+  String get windowTitle => _('Glaze-R Setup', 'Установка Glaze-R');
   String get tagline => _(
     'AI roleplay chat client.\nLocal, novice-friendly, open-source.',
     'Клиент для ИИ ролевых чатов.\nЛокальный, дружественный новичкам, с открытым исходным кодом.',
@@ -54,7 +54,7 @@ class S {
   String get reinstall => _('Reinstall', 'Переустановить');
   String get cancel => _('Cancel', 'Отмена');
   String get close => _('Close', 'Закрыть');
-  String get openGlaze => _('Open Glaze', 'Открыть Glaze');
+  String get openGlaze => _('Open Glaze-R', 'Открыть Glaze-R');
   String get tryAgain => _('Try again', 'Попробовать снова');
 
   String installing(String app) => _('Installing $app', 'Устанавливаю $app');
@@ -69,27 +69,27 @@ class S {
   String get stepData => _('Deleting your data', 'Удаление данных');
   String get stepFinish => _('Finishing', 'Завершение');
 
-  String get appStillOpen => _('Glaze is still open', 'Glaze ещё открыт');
+  String get appStillOpen => _('Glaze-R is still open', 'Glaze-R ещё открыт');
   String get appStillOpenHint => _(
     'Close it to go on, or let setup close it.',
     'Закройте его, чтобы продолжить, или дайте установщику закрыть его.',
   );
-  String get closeGlaze => _('Close Glaze', 'Закрыть Glaze');
+  String get closeGlaze => _('Close Glaze-R', 'Закрыть Glaze-R');
 
   String installed(String app) => _('$app is installed', '$app установлен');
   String updated(String app) => _('$app is updated', '$app обновлён');
   String removed(String app) => _('$app is removed', '$app удалён');
-  String get startingGlaze => _('Starting Glaze…', 'Запускаю Glaze…');
+  String get startingGlaze => _('Starting Glaze-R…', 'Запускаю Glaze-R…');
   String get installedHint => _(
     'Find it in the Start menu. It updates itself from inside the app.',
     'Он есть в меню «Пуск» и обновляется прямо из приложения.',
   );
   String get removedKeptData => _(
-    'Your data was kept: installing Glaze again picks it up where you left off.',
+    'Your data was kept: installing Glaze-R again picks it up where you left off.',
     'Данные сохранены: после повторной установки всё будет на месте.',
   );
   String get removedData =>
-      _('Your data was deleted too.', 'Данные тоже удалены.');
+      _('Channel data was deleted. Shared preferences were kept.', 'Данные канала удалены. Общие настройки сохранены.');
 
   String uninstallTitle(String app) => _('Remove $app?', 'Удалить $app?');
   String get uninstallHint => _(
@@ -99,12 +99,12 @@ class S {
   String get remove => _('Remove', 'Удалить');
   String get deleteData => _('Also delete my data', 'Удалить и мои данные');
   String deleteDataHint(String path) => _(
-    'Characters, chats, presets and settings in $path. Leave it off to keep them for the next install.',
-    'Персонажи, чаты, пресеты и настройки в $path. Не отмечайте, чтобы сохранить их для следующей установки.',
+    'Characters, chats and presets in $path. Shared preferences stay.',
+    'Персонажи, чаты и пресеты в $path. Общие настройки сохранятся.',
   );
-  String legacyKeepsData(String path) => _(
-    'Your data in $path stays: the old Glaze app is still installed and keeps its data there too.',
-    'Данные в $path останутся: старое приложение Glaze ещё установлено и хранит данные там же.',
+  String linkedData(String path) => _(
+    'The data folder at $path is a link. Its contents will be kept.',
+    'Папка данных $path является ссылкой. Её содержимое сохранится.',
   );
 
   String get failed => _('Something went wrong', 'Что-то пошло не так');
@@ -113,8 +113,8 @@ class S {
     'Ваши данные не затронуты. Подробности ниже помогут найти причину.',
   );
   String get noPayload => _(
-    'This setup carries no Glaze build. Download the setup file again.',
-    'В этом установщике нет сборки Glaze. Скачайте файл установщика заново.',
+    'This setup carries no Glaze-R build. Download the setup file again.',
+    'В этом установщике нет сборки Glaze-R. Скачайте файл установщика заново.',
   );
 
   String channelLabel(String id) => switch (id) {

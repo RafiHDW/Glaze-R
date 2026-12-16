@@ -661,7 +661,7 @@ class _UninstallPage extends StatelessWidget {
                             const SizedBox(width: 10),
                             Expanded(
                               child: Text(
-                                s.legacyKeepsData(dataDir),
+                                s.linkedData(dataDir),
                                 style: const TextStyle(
                                   fontSize: 12.5,
                                   height: 1.45,

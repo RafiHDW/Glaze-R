@@ -319,23 +319,23 @@ jobs:
 
       # Three separate artifacts, one per build, so each can be downloaded on
       # its own instead of getting a zip with all of them in it. The release and
-      # notify jobs still collect them together with the Glaze-release-* glob.
+      # notify jobs still collect them together with the Glaze-R-release-* glob.
       - name: Upload universal APK
         uses: actions/upload-artifact@v4
         with:
-          name: Glaze-release-APK-universal
+          name: Glaze-R-release-APK-universal
           path: "build/app/outputs/flutter-apk/${{ needs.metadata.outputs.tag_name }}.apk"
 
       - name: Upload arm64-v8a APK
         uses: actions/upload-artifact@v4
         with:
-          name: Glaze-release-APK-arm64-v8a
+          name: Glaze-R-release-APK-arm64-v8a
           path: "build/app/outputs/flutter-apk/${{ needs.metadata.outputs.tag_name }}-arm64-v8a.apk"
 
       - name: Upload armeabi-v7a APK
         uses: actions/upload-artifact@v4
         with:
-          name: Glaze-release-APK-armeabi-v7a
+          name: Glaze-R-release-APK-armeabi-v7a
           path: "build/app/outputs/flutter-apk/${{ needs.metadata.outputs.tag_name }}-armeabi-v7a.apk"
 
   # ── windows ────────────────────────────────────────────────────────────────
@@ -419,7 +419,7 @@ jobs:
       - name: Upload Windows artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Glaze-release-Windows
+          name: Glaze-R-release-Windows
           path: "${{ needs.metadata.outputs.tag_name }}-windows.zip"
 
       # Same Release folder, packed into one GlazeSetup.exe by
@@ -446,7 +446,7 @@ jobs:
         if: ${{ github.event.inputs.build_windows_installer == 'true' }}
         uses: actions/upload-artifact@v4
         with:
-          name: Glaze-release-Windows-installer
+          name: Glaze-R-release-Windows-installer
           path: |
             installer-out/${{ needs.metadata.outputs.tag_name }}-windows-setup.exe
             installer-out/${{ needs.metadata.outputs.tag_name }}-windows-setup.exe.sha256
@@ -529,8 +529,8 @@ jobs:
         run: |
           set -euo pipefail
           case "$BUILD_CHANNEL" in
-            stable)  SUFFIX="";         NAME="Glaze" ;;
-            *)       SUFFIX=".nightly"; NAME="Glaze Nightly" ;;
+            stable)  SUFFIX="";         NAME="Glaze-R" ;;
+            *)       SUFFIX=".nightly"; NAME="Glaze-R Nightly" ;;
           esac
           printf 'BUNDLE_ID_SUFFIX = %s\nAPP_DISPLAY_NAME = %s\n' \
             "$SUFFIX" "$NAME" > ios/Flutter/Channel.xcconfig
@@ -560,7 +560,7 @@ jobs:
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Glaze-release-iOS
+          name: Glaze-R-release-iOS
           path: "${{ needs.metadata.outputs.tag_name }}.ipa"
 
   # ── linux ──────────────────────────────────────────────────────────────────
@@ -686,13 +686,13 @@ jobs:
       - name: Upload Pacman artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Glaze-release-Pacman
+          name: Glaze-R-release-Pacman
           path: "build/linux/arch/${{ needs.metadata.outputs.tag_name }}-linux.pkg.tar.zst"
 
       - name: Upload tar.zst artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Glaze-release-TarZst
+          name: Glaze-R-release-TarZst
           path: "build/linux/tarzst/${{ needs.metadata.outputs.tag_name }}-linux.tar.zst"
 
   # ── github release ─────────────────────────────────────────────────────────
@@ -721,7 +721,7 @@ jobs:
         # platform toggles alone decide which assets the release carries.
         uses: actions/download-artifact@v4
         with:
-          pattern: Glaze-release-*
+          pattern: Glaze-R-release-*
           merge-multiple: true
           path: release-assets/
 
@@ -788,7 +788,7 @@ jobs:
       - name: Download built artifacts
         uses: actions/download-artifact@v4
         with:
-          pattern: Glaze-release-*
+          pattern: Glaze-R-release-*
           merge-multiple: true
           path: artifacts/
 

@@ -3,9 +3,9 @@
 
 // Checks the Visual C++ runtime this process loaded before anything uses it.
 //
-// Glaze ships msvcp140.dll next to Glaze.exe, but a copy missing those files
+// Glaze-R ships msvcp140.dll next to Glaze-R.exe, but a copy missing those files
 // falls back to the one in System32, and below 14.40 that crashes the first
-// time a plugin locks a mutex (for Glaze: when a chat opens). Shows a dialog
+// time a plugin locks a mutex (for Glaze-R: when a chat opens). Shows a dialog
 // offering Microsoft's download page in that case.
 //
 // Returns false when the reader chose to go and get the runtime: the caller

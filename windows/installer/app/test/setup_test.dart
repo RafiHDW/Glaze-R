@@ -90,7 +90,6 @@ class FakeSystem implements SetupSystem {
   final deferred = <String>[];
   final thenIfEmpty = <String>[];
   bool running = false;
-  bool legacy = false;
 
   FakeSystem(this.root);
 
@@ -110,8 +109,7 @@ class FakeSystem implements SetupSystem {
   @override
   Future<void> deleteKey(String key) async => keys.remove(key);
   @override
-  Future<bool> keyExists(String key) async =>
-      legacy && key == legacyElectronUninstallKey;
+  Future<bool> keyExists(String key) async => keys.containsKey(key);
   @override
   Future<void> createShortcut(String link, {required String target}) async {
     shortcuts.add(link);
@@ -180,18 +178,18 @@ void main() {
         final big = List<int>.generate(700000, (i) => (i * 31) % 251);
         await file.writeAsBytes(
           makeZip({
-            'Glaze.exe': big,
+            'Glaze-R.exe': big,
             'data/flutter_assets/ёлка.txt': utf8.encode('привет'),
           }, deflate: deflate),
         );
         final zip = ZipReader(file);
         final entries = await zip.entries();
         expect(entries.map((e) => e.name), [
-          'Glaze.exe',
+          'Glaze-R.exe',
           'data/flutter_assets/ёлка.txt',
         ]);
         var reported = 0;
-        final out = File(p.join(tmp.path, 'out$deflate', 'Glaze.exe'));
+        final out = File(p.join(tmp.path, 'out$deflate', 'Glaze-R.exe'));
         await zip.extract(entries[0], out, onBytes: (n) => reported += n);
         expect(await out.readAsBytes(), big);
         expect(reported, big.length);
@@ -275,10 +273,12 @@ void main() {
       payload = File(p.join(tmp.path, 'glaze.zip'))
         ..writeAsBytesSync(
           makeZip({
-            'Glaze.exe': utf8.encode('exe v2'),
+            'Glaze-R.exe': utf8.encode('exe v2'),
             'data/app.so': utf8.encode('aot'),
             // A Release folder the build was run from: never shipped.
-            'Glaze.exe.WebView2/EBWebView/Cookies': utf8.encode('dev cookies'),
+            'Glaze-R.exe.WebView2/EBWebView/Cookies': utf8.encode(
+              'dev cookies',
+            ),
           }),
         );
       package = File(p.join(tmp.path, 'GlazeSetup.exe'))
@@ -311,14 +311,20 @@ void main() {
         final paths = await install();
         expect(
           paths.installDir,
-          p.join(tmp.path, 'Local', 'Programs', 'com.glaze', 'Glaze Nightly'),
+          p.join(
+            tmp.path,
+            'Local',
+            'Programs',
+            'com.glazer',
+            'Glaze-R Nightly',
+          ),
         );
         expect(File(paths.exe).readAsStringSync(), 'exe v2');
         expect(File(paths.uninstaller).existsSync(), isTrue);
         expect(Directory(paths.webViewProfile).existsSync(), isFalse);
         expect(system.shortcuts, [paths.startMenuLink, paths.desktopLink]);
         final key = (await engine.existingInstall())!;
-        expect(key['DisplayName'], 'Glaze Nightly');
+        expect(key['DisplayName'], 'Glaze-R Nightly');
         expect(key['InstallLocation'], paths.installDir);
         expect(key['UninstallString'], contains('--uninstall'));
 
@@ -363,7 +369,8 @@ void main() {
       () async {
         final paths = await install();
         final data = Directory(paths.dataDir)..createSync(recursive: true);
-        final prefs = Directory(paths.prefsDir)..createSync(recursive: true);
+        final prefs = Directory(p.join(system.appData, 'com.glazer', 'Glaze-R'))
+          ..createSync(recursive: true);
         Directory(
           p.join(paths.webViewProfile, 'x'),
         ).createSync(recursive: true);
@@ -386,9 +393,12 @@ void main() {
         expect(system.deferred, [paths.uninstallDir]);
         expect(system.thenIfEmpty, contains(paths.installDir));
 
+        // Simulate the deferred cleanup after the uninstaller exits.
+        Directory(paths.uninstallDir).deleteSync(recursive: true);
+
         // Stable's data folder exists: shared prefs stay with it.
         await install();
-        final stable = Directory(p.join(system.appData, 'Glaze'))
+        final stable = Directory(p.join(system.appData, 'Glaze-R'))
           ..createSync(recursive: true);
         await engine.uninstall(deleteData: true, listener: RecordingListener());
         expect(data.existsSync(), isFalse);
@@ -398,30 +408,43 @@ void main() {
       },
     );
 
-    test(
-      'stable keeps its data while the old Electron app is installed',
-      () async {
-        system.legacy = true;
-        final stable = SetupEngine(system, channel: const Channel('stable'));
-        expect(await stable.canDeleteData(), isFalse);
-        expect(await engine.canDeleteData(), isTrue);
-        system.legacy = false;
-        expect(await stable.canDeleteData(), isTrue);
-      },
-    );
+    test('upstream folders are refused by install and uninstall', () async {
+      final dir = (await install()).installDir;
+      final upstream = File(p.join(dir, 'Glaze.exe'))
+        ..createSync(recursive: true);
+      expect(await engine.checkInstallDir(dir), FolderProblem.notEmpty);
+      await expectLater(install(), throwsA(isA<FileSystemException>()));
+      await expectLater(
+        engine.uninstall(deleteData: true, listener: RecordingListener()),
+        throwsA(isA<FileSystemException>()),
+      );
+      expect(upstream.existsSync(), isTrue);
+    });
+
+    test('mixed builds are rejected before touching an install', () async {
+      final paths = await install();
+      payload.writeAsBytesSync(
+        makeZip({
+          'Glaze-R.exe': utf8.encode('new'),
+          'Glaze.exe': utf8.encode('upstream'),
+        }),
+      );
+      await expectLater(install(), throwsFormatException);
+      expect(File(paths.exe).readAsStringSync(), 'exe v2');
+    });
 
     test('a picked folder gets a Glaze folder of its own', () {
       final apps = p.join(tmp.path, 'Apps');
-      expect(engine.installDirFor(apps), p.join(apps, 'Glaze Nightly'));
+      expect(engine.installDirFor(apps), p.join(apps, 'Glaze-R Nightly'));
       expect(
-        engine.installDirFor(p.join(apps, 'glaze nightly')),
-        p.join(apps, 'glaze nightly'),
+        engine.installDirFor(p.join(apps, 'glaze-r nightly')),
+        p.join(apps, 'glaze-r nightly'),
       );
     });
 
     test('a folder is checked without leaving anything behind', () async {
       final apps = p.join(tmp.path, 'Apps');
-      final fresh = p.join(apps, 'Glaze Nightly');
+      final fresh = p.join(apps, 'Glaze-R Nightly');
       expect(await engine.checkInstallDir(fresh), isNull);
       expect(Directory(apps).existsSync(), isFalse);
 
@@ -430,7 +453,7 @@ void main() {
 
       // A copy of Glaze is fine to install over.
       final portable = p.join(tmp.path, 'Portable');
-      File(p.join(portable, 'Glaze.exe')).createSync(recursive: true);
+      File(p.join(portable, 'Glaze-R.exe')).createSync(recursive: true);
       File(p.join(portable, 'data', 'app.so')).createSync(recursive: true);
       expect(await engine.checkInstallDir(portable), isNull);
       expect(
@@ -452,7 +475,7 @@ void main() {
           listener: RecordingListener(),
           installDir: dir,
         );
-        expect(File(p.join(dir, 'Glaze.exe')).existsSync(), isTrue);
+        expect(File(p.join(dir, 'Glaze-R.exe')).existsSync(), isTrue);
         expect((await engine.existingInstall())!['InstallLocation'], dir);
 
         // An update stays where the install is, whatever it is handed.
@@ -470,7 +493,7 @@ void main() {
           deleteData: false,
           listener: RecordingListener(),
         );
-        expect(File(p.join(dir, 'Glaze.exe')).existsSync(), isFalse);
+        expect(File(p.join(dir, 'Glaze-R.exe')).existsSync(), isFalse);
         expect(system.thenIfEmpty, [dir]);
         expect(
           File(p.join(apps.path, 'other.txt')).readAsStringSync(),
@@ -480,7 +503,7 @@ void main() {
     );
 
     test(
-      'a build without Glaze.exe is refused before anything changes',
+      'a build without Glaze-R.exe is refused before anything changes',
       () async {
         payload.writeAsBytesSync(makeZip({'readme.txt': utf8.encode('x')}));
         await expectLater(install(), throwsFormatException);
@@ -517,13 +540,12 @@ void main() {
       system = FakeSystem(tmp.path);
       engine = SetupEngine(system, channel: const Channel('stable'));
       payload = File(p.join(tmp.path, 'glaze.zip'))
-        ..writeAsBytesSync(makeZip({'Glaze.exe': utf8.encode('new')}));
+        ..writeAsBytesSync(makeZip({'Glaze-R.exe': utf8.encode('new')}));
       final roaming = p.join(tmp.path, 'Roaming');
       final local = p.join(tmp.path, 'Local');
       // A portable copy, unpacked by hand, with its WebView2 profile.
       final portable = p.join(tmp.path, 'Downloads', 'Glaze');
-      // The legacy Electron app: its folder, its data in the same place as
-      // stable's, its shortcuts with the same name as ours.
+      // Upstream Electron and Flutter installations and shortcuts.
       final electron = p.join(local, 'Programs', 'glaze');
       file(p.join(portable, 'Glaze.exe'), 'old portable');
       file(p.join(portable, 'data', 'app.so'), 'old aot');
@@ -553,7 +575,6 @@ void main() {
         p.join(roaming, 'com.glaze'),
       ];
       before = snapshot(roots);
-      system.legacy = true;
     });
 
     test('install, update and uninstall leave all of it as it was', () async {
@@ -570,7 +591,7 @@ void main() {
       expect(File(paths.exe).readAsStringSync(), 'new');
 
       // The old shortcuts still start the old app; ours sit beside them.
-      final ours = p.join(tmp.path, 'Desktop', 'Glaze (2).lnk');
+      final ours = p.join(tmp.path, 'Desktop', 'Glaze-R.lnk');
       for (final folder in ['Programs', 'Desktop']) {
         expect(
           system.linkTargets[p.join(tmp.path, folder, 'Glaze.lnk')],
@@ -582,16 +603,26 @@ void main() {
         );
       }
       expect(system.linkTargets[ours], paths.exe);
-      // Reinstalling reuses its own shortcut rather than adding a (3).
+      // Reinstalling reuses its own shortcut rather than adding a (2).
       expect(
-        File(p.join(tmp.path, 'Desktop', 'Glaze (3).lnk')).existsSync(),
+        File(p.join(tmp.path, 'Desktop', 'Glaze-R (2).lnk')).existsSync(),
         isFalse,
       );
 
-      // Uninstall with "delete my data" ticked: the legacy app is installed,
-      // so stable's data stays anyway.
+      expect(paths.dataDir, p.join(system.appData, 'Glaze-R'));
+      expect(system.keys.keys.single, endsWith('com.glazer.Glaze-R'));
+      final prefs = file(
+        p.join(
+          system.appData,
+          'com.glazer',
+          'Glaze-R',
+          'shared_preferences.json',
+        ),
+        '{}',
+      );
       await engine.uninstall(deleteData: true, listener: RecordingListener());
       expect(File(ours).existsSync(), isFalse);
+      expect(File(prefs).existsSync(), isTrue);
       expect(
         File(p.join(tmp.path, 'Desktop', 'Glaze.lnk')).existsSync(),
         isTrue,
@@ -604,7 +635,11 @@ void main() {
     });
 
     test('a portable copy\'s logins are copied over, never moved', () async {
-      final portable = p.join(tmp.path, 'Downloads', 'Glaze');
+      final portable = p.join(tmp.path, 'Downloads', 'Glaze-R');
+      file(
+        p.join(portable, 'Glaze-R.exe.WebView2', 'EBWebView', 'Cookies'),
+        'logins',
+      );
       await engine.install(
         payload: payload,
         package: null,
@@ -663,10 +698,10 @@ void main() {
   });
 
   test('channels', () {
-    expect(const Channel('stable').dataFolder, 'Glaze');
-    expect(const Channel('stable').appName, 'Glaze');
-    expect(const Channel('nightly').dataFolder, 'Glaze-nightly');
-    expect(const Channel('nightly').appName, 'Glaze Nightly');
+    expect(const Channel('stable').dataFolder, 'Glaze-R');
+    expect(const Channel('stable').appName, 'Glaze-R');
+    expect(const Channel('nightly').dataFolder, 'Glaze-R-nightly');
+    expect(const Channel('nightly').appName, 'Glaze-R Nightly');
     expect(
       const Channel('stable').uninstallKey,
       isNot(const Channel('nightly').uninstallKey),

@@ -325,7 +325,7 @@ int Pack(int argc, wchar_t** argv) {
 #else  // GLAZE_PACKER
 
 void Fail(const wchar_t* what) {
-  MessageBoxW(nullptr, what, L"Glaze Setup", MB_ICONERROR | MB_OK);
+  MessageBoxW(nullptr, what, L"Glaze-R Setup", MB_ICONERROR | MB_OK);
 }
 
 int Run(int argc, wchar_t** argv) {
@@ -342,7 +342,7 @@ int Run(int argc, wchar_t** argv) {
 
   wchar_t temp[MAX_PATH + 1];
   GetTempPathW(MAX_PATH + 1, temp);
-  const fs::path dir = fs::path(temp) / (L"GlazeSetup-" +
+  const fs::path dir = fs::path(temp) / (L"Glaze-R-Setup-" +
                                          std::to_wstring(GetCurrentProcessId()) +
                                          L"-" + std::to_wstring(GetTickCount()));
   std::error_code ec;
@@ -354,7 +354,7 @@ int Run(int argc, wchar_t** argv) {
   if (!ExtractWindow(self, footer, window_dir) ||
       (footer.payload_size > 0 &&
        !CopyRange(self, footer.payload_offset, footer.payload_size, zip))) {
-    Fail(L"Glaze Setup could not unpack itself. Check that there is free "
+    Fail(L"Glaze-R Setup could not unpack itself. Check that there is free "
          L"space on the system drive and try again.");
   } else {
     std::wstring command = Quote((window_dir / L"GlazeSetup.exe").wstring());
@@ -374,7 +374,7 @@ int Run(int argc, wchar_t** argv) {
       CloseHandle(process.hThread);
       CloseHandle(process.hProcess);
     } else {
-      Fail(L"Glaze Setup could not start.");
+      Fail(L"Glaze-R Setup could not start.");
     }
   }
 

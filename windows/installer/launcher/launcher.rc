@@ -20,10 +20,10 @@ BEGIN
   BEGIN
     BLOCK "040904e4"
     BEGIN
-      VALUE "CompanyName", "com.glaze"
-      VALUE "FileDescription", "Glaze Setup"
+      VALUE "CompanyName", "com.glazer"
+      VALUE "FileDescription", "Glaze-R Setup"
       VALUE "FileVersion", GLAZE_VERSION_STRING
-      VALUE "ProductName", "Glaze"
+      VALUE "ProductName", "Glaze-R"
       VALUE "ProductVersion", GLAZE_VERSION_STRING
       VALUE "OriginalFilename", "GlazeSetup.exe"
     END

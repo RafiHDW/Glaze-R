@@ -62,7 +62,7 @@ class InstallerUpdater {
   final String repo;
   final Dio _dio;
 
-  /// Where the installer is saved; a `Glaze-update` folder in the system
+  /// Where the installer is saved; a `Glaze-R-update` folder in the system
   /// temp directory by default.
   final Directory? downloadDir;
   final String _executablePath;
@@ -94,7 +94,7 @@ class InstallerUpdater {
 
     final dir =
         downloadDir ??
-        Directory(p.join(Directory.systemTemp.path, 'Glaze-update'));
+        Directory(p.join(Directory.systemTemp.path, 'Glaze-R-update'));
     await dir.create(recursive: true);
     // The asset name came from the API; only its last segment is used, so it
     // cannot point the file anywhere outside [dir].
