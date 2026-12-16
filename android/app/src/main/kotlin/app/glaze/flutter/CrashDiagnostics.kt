@@ -49,14 +49,14 @@ object CrashDiagnostics {
         }
     }
 
-    /// The most recent exit of this package — the previous run, since the
-    /// current one is still alive.
+    /// A WebView renderer can exit after the main app process.
     fun lastExit(context: Context): Map<String, Any?>? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
         return try {
             val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-            val info = am.getHistoricalProcessExitReasons(context.packageName, 0, 1)
-                .firstOrNull() ?: return null
+            val info = am.getHistoricalProcessExitReasons(context.packageName, 0, 0)
+                .firstOrNull { it.processName == context.applicationInfo.processName }
+                ?: return null
             mapOf(
                 "reason" to reasonName(info.reason),
                 "description" to info.description,
@@ -131,11 +131,9 @@ object CrashDiagnostics {
         ApplicationExitInfo.REASON_USER_STOPPED -> "USER_STOPPED"
         ApplicationExitInfo.REASON_DEPENDENCY_DIED -> "DEPENDENCY_DIED"
         ApplicationExitInfo.REASON_OTHER -> "OTHER"
-        // Added in Android 14 (34); spelled as literals so compileSdk does not
-        // have to know them.
-        13 -> "FREEZER"
-        14 -> "PACKAGE_STATE_CHANGE"
-        15 -> "PACKAGE_UPDATED"
+        ApplicationExitInfo.REASON_FREEZER -> "FREEZER"
+        ApplicationExitInfo.REASON_PACKAGE_STATE_CHANGE -> "PACKAGE_STATE_CHANGE"
+        ApplicationExitInfo.REASON_PACKAGE_UPDATED -> "PACKAGE_UPDATED"
         else -> "UNKNOWN($reason)"
     }
 }
