@@ -136,6 +136,14 @@ older build of the same channel as an update rather than a fresh app.
   `glazeDataFolderName` in `lib/core/constants/build_channel.dart` drives
   `_desktopDataDir()` in `lib/core/utils/platform_paths.dart`. Without this the
   two installs would share one `glaze.db`.
+  Preferences are still one file for every channel on Windows and Linux (the
+  path comes from the exe's CompanyName/ProductName or the Linux application
+  ID, which all channels share). So the
+  cloud sync history in it is stamped with the data folder that wrote it
+  (`gz_sync_history_owner`), and `BackupSyncHistory.claimForChannel()` clears
+  it at startup when another channel's build opens the file. Switching
+  channels therefore starts sync from a clean history instead of replaying
+  the other channel's acknowledged items and deletions.
 
 ## Cloud sync
 
