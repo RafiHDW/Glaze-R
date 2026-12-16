@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:glaze_flutter/core/models/chat_message.dart';
+import 'package:glaze_flutter/core/services/backup/backup_sync_history.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:glaze_flutter/features/cloud_sync/sync_models.dart';
 
@@ -60,6 +61,15 @@ void main() {
       expect(cloud.read('character', 'X')?['name'], 'changed');
     },
   );
+
+  test('restoring an old copy asks before applying a newer deletion', () async {
+    await a.deleteCharacter('X');
+    await a.push();
+    await b.run(BackupSyncHistory.reset);
+    expect(keys(await b.fullSync()), ['character:X']);
+    expect(b.characterIds, ['X']);
+    expect(cloud.manifest!.entries['character:X']!.deleted, isTrue);
+  });
 
   test('pull before push preserves the queued deletion', () async {
     await a.deleteCharacter('X');

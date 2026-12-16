@@ -74,37 +74,6 @@ class JsPresetImporter extends BackupHelpers {
     }
   }
 
-  Future<void> importDeletedEntries(
-      Map<String, dynamic> ls, Map<String, dynamic> kv) async {
-    final merged = <String, dynamic>{...kv, ...ls};
-    final deletedEntries = <Map<String, dynamic>>[];
-
-    for (final entry in merged.entries) {
-      if (!entry.key.startsWith('gz_deleted_')) continue;
-      final type = entry.key.substring('gz_deleted_'.length);
-      if (entry.value is List) {
-        for (final id in entry.value as List) {
-          deletedEntries.add({'type': type, 'id': id.toString()});
-        }
-      } else if (entry.value is String) {
-        try {
-          final decoded = jsonDecode(entry.value as String);
-          if (decoded is List) {
-            for (final id in decoded) {
-              deletedEntries.add({'type': type, 'id': id.toString()});
-            }
-          }
-        } catch (_) {}
-      }
-    }
-
-    if (deletedEntries.isNotEmpty) {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(
-          'gz_sync_deleted_entries', jsonEncode(deletedEntries));
-    }
-  }
-
   Future<void> importTheme(Map<String, dynamic> ls, Map<String, dynamic> kv) async {
     final prefs = await SharedPreferences.getInstance();
 

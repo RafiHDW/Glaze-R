@@ -7,6 +7,7 @@ import '../../db/app_db.dart';
 import '../../state/global_regex_provider.dart';
 import '../image_storage_service.dart';
 import 'backup_helpers.dart';
+import 'backup_sync_history.dart';
 import 'js_api_config_importer.dart';
 import 'js_character_importer.dart';
 import 'js_chat_importer.dart';
@@ -25,6 +26,7 @@ class JsBackupImporter extends BackupHelpers {
     Map<String, dynamic> data, {
     void Function(String stage)? onProgress,
   }) async {
+    await BackupSyncHistory.reset();
     await _clearAllTables();
 
     final kv = Map<String, dynamic>.from(data['keyvalue'] as Map<dynamic, dynamic>? ?? {});
@@ -55,7 +57,6 @@ class JsBackupImporter extends BackupHelpers {
     await step('importPresets', 'Importing presets...', () => presetImporter.importPresets(kv, ls));
     await step('importJsActiveSelections', 'Importing settings...', () => _importJsActiveSelections(kv, ls));
     await step('importGalleryFromCharacters', 'Importing gallery...', () => characterImporter.importGalleryFromCharacters(data['characters']));
-    await step('importDeletedEntries', 'Importing deleted entries...', () => presetImporter.importDeletedEntries(ls, kv));
     await step('importTheme', 'Importing theme...', () => presetImporter.importTheme(ls, kv));
     onProgress?.call('Finalizing...');
   }
