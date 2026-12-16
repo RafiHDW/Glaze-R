@@ -14,6 +14,7 @@ import '../file_export_service.dart';
 import '../image_storage_service.dart';
 import '../usage_stats_ledger.dart';
 import 'backup_secrets.dart';
+import 'backup_sync_history.dart';
 
 class BackupExporter {
   // Schema version history:
@@ -200,6 +201,7 @@ class BackupExporter {
     await UsageStatsLedger.deviceId(prefs);
     final prefsMap = <String, dynamic>{};
     for (final key in prefs.getKeys()) {
+      if (BackupSyncHistory.deviceLocal(key)) continue;
       final value = prefs.get(key);
       if (value != null) prefsMap[key] = value;
     }

@@ -158,6 +158,26 @@ void main() {
       return jsonDecode(lines.single) as Map<String, dynamic>;
     }
 
+    for (final includeKeys in [false, true]) {
+      test('sync history stays local (keys: $includeKeys)', () async {
+        final prefs = await SharedPreferences.getInstance();
+        const local = [
+          'gz_sync_device_id',
+          'gz_sync_deleted_entries',
+          'gz_sync_manifest_v2',
+        ];
+        for (final key in local) {
+          await prefs.setString(key, 'device state');
+        }
+        final archive = await export(includeApiKeys: includeKeys);
+        final saved = await readJson(archive, 'preferences.json');
+        for (final key in local) {
+          expect(saved.containsKey(key), isFalse);
+          expect(prefs.getString(key), 'device state');
+        }
+      });
+    }
+
     test('without keys the archive carries none', () async {
       final archive = await export(includeApiKeys: false);
 

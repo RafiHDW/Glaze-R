@@ -17,6 +17,7 @@ import 'package:glaze_flutter/core/services/backup/backup_exporter.dart';
 import 'package:glaze_flutter/core/services/backup/flutter_backup_importer.dart';
 import 'package:glaze_flutter/core/services/backup/js_api_config_importer.dart';
 import 'package:glaze_flutter/core/services/backup/js_lorebook_importer.dart';
+import 'package:glaze_flutter/core/services/backup/js_backup_importer.dart';
 import 'package:glaze_flutter/core/services/backup/st_backup_importer.dart';
 import 'package:glaze_flutter/core/services/image_storage_service.dart';
 import 'package:glaze_flutter/core/services/usage_stats_ledger.dart';
@@ -1061,6 +1062,39 @@ void main() {
         } catch (_) {}
       }
     }
+
+    test('JS restore does not enqueue historical cloud deletes', () async {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('gz_sync_deleted_entries', 'stale');
+      await JsBackupImporter(db, imageStorage).import({
+        'localStorage': {
+          'gz_deleted_character': ['X'],
+        },
+      });
+      expect(prefs.containsKey('gz_sync_deleted_entries'), isFalse);
+    });
+
+    test('old archive cannot restore sync decisions or replace device ID', () async {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('gz_sync_device_id', 'here');
+      const keys = [
+        'gz_sync_manifest_v2', 'gz_sync_deleted_entries',
+        'gz_sync_pending_pull_manifest', 'gz_sync_own_publication_paths',
+        'gz_sync_folder_scopes_v1', 'gz_sync_last',
+        'gz_sync_theme_folders_v1', 'gz_sync_theme_folders_v1_mirror',
+      ];
+      for (final key in keys) {
+        await prefs.setString(key, 'here');
+      }
+      await importArchive(buildGlzArchive(preferences: {
+        'gz_sync_device_id': 'there',
+        for (final key in keys) key: 'there',
+        'gz_sync_auto_count': 7,
+      }));
+      expect(prefs.getString('gz_sync_device_id'), 'here');
+      expect(prefs.getInt('gz_sync_auto_count'), 7);
+      expect(keys.where(prefs.containsKey), isEmpty);
+    });
 
     test('restores what it knows from a newer schema version', () async {
       final archive = Archive()

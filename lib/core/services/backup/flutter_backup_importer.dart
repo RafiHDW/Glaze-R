@@ -22,6 +22,7 @@ import 'backup_cancel.dart';
 import 'backup_exporter.dart';
 import 'backup_helpers.dart';
 import 'backup_secrets.dart';
+import 'backup_sync_history.dart';
 
 class FlutterBackupImporter extends BackupHelpers {
   static const int _batchSize = 500;
@@ -212,6 +213,7 @@ class FlutterBackupImporter extends BackupHelpers {
         ? await _readLocalTableSecrets()
         : const <String, List<Map<String, Object?>>>{};
 
+    await BackupSyncHistory.reset();
     onProgress?.call('Importing tables...');
     await db.customStatement('PRAGMA foreign_keys = OFF');
     try {
@@ -383,6 +385,7 @@ class FlutterBackupImporter extends BackupHelpers {
     await UsageStatsLedger.restoreBackup(prefs, map);
     for (final entry in map.entries) {
       final key = entry.key;
+      if (BackupSyncHistory.deviceLocal(key)) continue;
       if (UsageStatsLedger.ownsKey(key)) continue;
       final value = keysStripped
           ? BackupSecrets.refillPref(entry.value, prefs.get(key))
