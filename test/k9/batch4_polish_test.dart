@@ -24,6 +24,7 @@ import 'package:glaze_flutter/shared/theme/app_theme.dart';
 import 'package:glaze_flutter/shared/theme/theme_preset.dart';
 import 'package:glaze_flutter/shared/widgets/glaze_action_button.dart';
 import 'package:glaze_flutter/shared/widgets/glaze_error_block.dart';
+import 'package:glaze_flutter/shared/widgets/glaze_list_screen.dart';
 import 'package:glaze_flutter/shared/widgets/glaze_spinner.dart';
 import 'package:glaze_flutter/shared/widgets/glaze_text_field.dart';
 import 'package:glaze_flutter/shared/widgets/menu_group.dart';
@@ -201,7 +202,7 @@ void main() {
     });
 
     testWidgets(
-      'Plugins show GlazeSpinner while loading and GlazeErrorBlock when detail is missing',
+      'Plugins show GlazeSpinner while loading and an empty note when detail is missing',
       (tester) async {
         final completer = Completer<List<InstalledPlugin>>();
         await tester.pumpWidget(
@@ -258,7 +259,8 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        expect(find.byType(GlazeErrorBlock), findsOneWidget);
+        expect(find.byType(GlazeErrorBlock), findsNothing);
+        expect(find.byType(GlazeListEmptyNote), findsOneWidget);
       },
     );
 

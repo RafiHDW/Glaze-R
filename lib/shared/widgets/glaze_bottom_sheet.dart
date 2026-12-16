@@ -1507,12 +1507,11 @@ class _SheetSectionLabel extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
       child: Text(
-        label.toUpperCase(),
+        label,
         style: TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w500,
-          color: context.cs.onSurfaceVariant,
-          letterSpacing: 0.6,
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+          color: context.cs.primary,
         ),
       ),
     );

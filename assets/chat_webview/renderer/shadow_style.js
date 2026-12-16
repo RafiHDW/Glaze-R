@@ -250,12 +250,12 @@ const BASE_STYLE = `
     border-radius: 8px;
     box-sizing: border-box;
     max-width: 100%;
-    background: rgba(255,59,48,0.1);
-    border: 1px solid rgba(255,59,48,0.28);
+    background: rgba(var(--error-rgb, 255, 69, 58), 0.1);
+    border: 1px solid rgba(var(--error-rgb, 255, 69, 58), 0.28);
     font-family: 'Consolas','Monaco','Courier New',monospace;
     font-size: 11px;
     line-height: 1.5;
-    color: rgba(255,59,48,0.9);
+    color: rgba(var(--error-rgb, 255, 69, 58), 0.9);
     word-break: break-word;
   }
   .glaze-message .glaze-css-error-head {
@@ -278,13 +278,13 @@ const BASE_STYLE = `
     margin: 8px 0;
     padding: 14px 12px;
     box-sizing: border-box;
-    background: rgba(255,59,48,0.13);
-    border: 1px solid rgba(255,59,48,0.32);
+    background: rgba(var(--error-rgb, 255, 69, 58), 0.13);
+    border: 1px solid rgba(var(--error-rgb, 255, 69, 58), 0.32);
   }
   .glaze-message .imggen-error-icon { font-size: 20px; line-height: 1; flex-shrink: 0; }
   .glaze-message .imggen-error-msg {
     font-size: 11px;
-    color: rgba(255,59,48,0.9);
+    color: rgba(var(--error-rgb, 255, 69, 58), 0.9);
     text-align: center;
     word-break: break-word;
     line-height: 1.4;
@@ -298,12 +298,12 @@ const BASE_STYLE = `
     padding: 2px 10px;
     height: 24px;
     font-size: 11px;
-    color: rgba(255,59,48,0.95);
-    background: rgba(255,59,48,0.1);
-    border: 1px solid rgba(255,59,48,0.3);
+    color: rgba(var(--error-rgb, 255, 69, 58), 0.95);
+    background: rgba(var(--error-rgb, 255, 69, 58), 0.1);
+    border: 1px solid rgba(var(--error-rgb, 255, 69, 58), 0.3);
     cursor: pointer;
   }
-  .glaze-message .imggen-error-retry:active { background: rgba(255,59,48,0.2); }
+  .glaze-message .imggen-error-retry:active { background: rgba(var(--error-rgb, 255, 69, 58), 0.2); }
   /* Same actions menu as a finished image, on the block that has no image. */
   .glaze-message .imggen-error-options {
     display: inline-flex;
@@ -313,16 +313,16 @@ const BASE_STYLE = `
     height: 24px;
     padding: 0;
     border-radius: 12px;
-    color: rgba(255,59,48,0.95);
-    background: rgba(255,59,48,0.1);
-    border: 1px solid rgba(255,59,48,0.3);
+    color: rgba(var(--error-rgb, 255, 69, 58), 0.95);
+    background: rgba(var(--error-rgb, 255, 69, 58), 0.1);
+    border: 1px solid rgba(var(--error-rgb, 255, 69, 58), 0.3);
     cursor: pointer;
   }
-  .glaze-message .imggen-error-options:active { background: rgba(255,59,48,0.2); }
+  .glaze-message .imggen-error-options:active { background: rgba(var(--error-rgb, 255, 69, 58), 0.2); }
   .glaze-message .imggen-error-options svg {
     width: 14px;
     height: 14px;
-    fill: rgba(255,59,48,0.95);
+    fill: rgba(var(--error-rgb, 255, 69, 58), 0.95);
     pointer-events: none;
   }
 

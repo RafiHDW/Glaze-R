@@ -10,7 +10,7 @@
 import * as S from './safe.js';
 import { ICON } from './icons.js';
 import {
-  h, css, px, text, setClass, classes, icon, drawIcon, onTap, attachTooltip, clear,
+  h, css, px, text, setClass, classes, icon, drawIcon, onTap, attachTooltip, clear, rgba,
 } from './ui.js';
 import { mount } from './template.js';
 
@@ -179,13 +179,19 @@ export function createDrawer(ctx, composer) {
 
   function badge(parent, kind, onPress) {
     const b = h('button', 'gc-badge', parent);
-    const color = kind === 'hide' ? '#607D8B' : '#FF3B30';
+    // Delete takes the theme's error colour, hide the neutral raised surface.
+    const t = ctx.theme || {};
+    const fill = kind === 'hide'
+      ? (t.surfaceHigh || t.fillHeader || [43, 41, 48, 1])
+      : (t.error || [242, 184, 181, 1]);
     css(b, 'width', '24px');
     css(b, 'height', '24px');
-    css(b, 'background', color);
-    css(b, 'box-shadow', kind === 'hide'
-      ? '0 4px 8px rgba(96,125,139,0.3)'
-      : '0 4px 8px rgba(255,59,48,0.3)');
+    css(b, 'background', rgba(fill, 1));
+    const glyph = kind === 'hide'
+      ? (t.onSurface || [230, 225, 229, 1])
+      : (t.surface || [0, 0, 0, 1]);
+    css(b, 'color', rgba(glyph, 1));
+    css(b, 'box-shadow', `0 2px 6px ${rgba(fill, 0.3)}`);
     icon(kind === 'hide' ? ICON.visibility_off : ICON.close, 24 * 0.58, b);
     attachTooltip(b, ctx, () => (kind === 'hide' ? st.tips.hide : st.tips.delete) || '');
     onTap(b, onPress);

@@ -487,21 +487,34 @@ class GlazeSelectionCheck extends StatelessWidget {
   }
 }
 
-/// The centred note a [GlazeListBody] shows where its rows would be.
+/// The centred note a [GlazeListBody] shows where its rows would be. Also the
+/// empty state of any screen whose subject is missing — calm text, never an
+/// error card. Pass [icon] for a larger, full-screen empty state.
 class GlazeListEmptyNote extends StatelessWidget {
   final String label;
+  final IconData? icon;
 
-  const GlazeListEmptyNote({super.key, required this.label});
+  const GlazeListEmptyNote({super.key, required this.label, this.icon});
 
   @override
   Widget build(BuildContext context) {
+    final muted = context.cs.onSurfaceVariant;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 24),
+      padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 24),
       child: Center(
-        child: Text(
-          label,
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 13, color: context.cs.onSurfaceVariant),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[
+              Icon(icon, size: 48, color: muted.withValues(alpha: 0.6)),
+              const SizedBox(height: 12),
+            ],
+            Text(
+              label,
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: icon == null ? 13 : 15, color: muted),
+            ),
+          ],
         ),
       ),
     );

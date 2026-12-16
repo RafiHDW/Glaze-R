@@ -344,11 +344,10 @@ class _AccordionHeader extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      label.toUpperCase(),
+                      label,
                       style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                        letterSpacing: 0.65,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
                         color: context.cs.primary,
                       ),
                     ),

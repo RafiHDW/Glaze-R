@@ -2603,8 +2603,13 @@ export class Bridge {
     win.className = 'error-window';
     const hdr = document.createElement('div');
     hdr.className = 'error-header';
+    const icon = document.createElement('span');
+    icon.className = 'error-icon';
+    icon.innerHTML = ICON.error;
+    hdr.appendChild(icon);
     const label = document.createElement('span');
-    label.textContent = 'ERROR';
+    label.className = 'error-title';
+    label.textContent = 'Error';
     hdr.appendChild(label);
     win.appendChild(hdr);
     const content = document.createElement('div');

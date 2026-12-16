@@ -23,8 +23,8 @@ import '../../shared/theme/theme_provider.dart';
 import '../../shared/widgets/banner_crop_sheet.dart';
 import '../../shared/widgets/editor_actions.dart';
 import '../../shared/widgets/generic_editor.dart';
-import '../../shared/widgets/glaze_error_block.dart';
 import '../../shared/widgets/glaze_error_dialog.dart';
+import '../../shared/widgets/glaze_list_screen.dart';
 import '../../shared/widgets/glaze_spinner.dart';
 import '../../shared/widgets/glaze_tab_bar.dart';
 import '../../shared/widgets/glaze_toast.dart';
@@ -695,11 +695,9 @@ class _CharacterEditorScreenState extends ConsumerState<CharacterEditorScreen> {
         title: "${'action_edit'.tr()} ${'sheet_title_char_options'.tr()}",
         showBack: true,
         onBack: _goBack,
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: GlazeErrorBlock(message: 'no_results'.tr()),
-          ),
+        body: GlazeListEmptyNote(
+          label: 'no_results'.tr(),
+          icon: Icons.person_off_outlined,
         ),
       );
     }
