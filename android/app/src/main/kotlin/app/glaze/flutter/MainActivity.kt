@@ -31,12 +31,16 @@ class MainActivity : FlutterActivity() {
 
     override fun onResume() {
         super.onResume()
+        HighRefreshRate.apply(this, isPowerSaveMode())
         refreshWindowInsets()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) {
+            // Battery saver is often toggled from the notification shade,
+            // which returns focus without a resume.
+            HighRefreshRate.apply(this, isPowerSaveMode())
             refreshWindowInsets()
         }
     }
