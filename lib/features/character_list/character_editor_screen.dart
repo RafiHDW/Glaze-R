@@ -324,10 +324,9 @@ class _CharacterEditorScreenState extends ConsumerState<CharacterEditorScreen> {
   }
 
   Future<bool> _performSave(Map<String, dynamic> item) async {
-    final name = _trimOrNull(item['name']);
-    if (name == null) {
-      return false; // Do not auto-save if name is invalid
-    }
+    // Resolve inside the queue so a preceding rename has already committed.
+    final name = _trimOrNull(item['name']) ?? _original?.name;
+    if (name == null) return false;
 
     try {
       final tags =
@@ -391,15 +390,20 @@ class _CharacterEditorScreenState extends ConsumerState<CharacterEditorScreen> {
     }
   }
 
+  bool get _showNameError =>
+      !widget.isNew && _trimOrNull(_item['name']) == null;
+
   void _mergeTabValues(Set<String> keys, Map<String, dynamic> values) {
     final wasDirty = _hasUnsavedNewDraft;
+    final hadNameError = _showNameError;
     _item = {..._item};
     for (final key in keys) {
       if (values.containsKey(key)) {
         _item[key] = values[key];
       }
     }
-    if (widget.isNew && wasDirty != _hasUnsavedNewDraft && mounted) {
+    if (mounted &&
+        (wasDirty != _hasUnsavedNewDraft || hadNameError != _showNameError)) {
       setState(() {});
     }
   }
@@ -486,6 +490,13 @@ class _CharacterEditorScreenState extends ConsumerState<CharacterEditorScreen> {
       title: null,
       fields: [
         GenericEditorField(key: 'name', label: 'label_name'.tr(), type: 'text'),
+        if (_showNameError)
+          GenericEditorField(
+            key: 'name_required',
+            label: '',
+            type: 'info',
+            text: 'error_name_required'.tr(),
+          ),
         GenericEditorField(
           key: 'display_name',
           label: 'label_display_name'.tr(),
