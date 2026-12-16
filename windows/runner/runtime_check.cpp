@@ -22,7 +22,7 @@ struct RuntimeInfo {
   std::wstring path;
 };
 
-// The msvcp140.dll this process runs on: the one already loaded by Glaze.exe's
+// The msvcp140.dll this process runs on: the one already loaded by Glaze-R.exe's
 // plugins, or the one Windows would pick now.
 bool LoadedRuntime(RuntimeInfo* out) {
   HMODULE module = ::GetModuleHandleW(L"msvcp140.dll");
@@ -79,29 +79,29 @@ std::wstring Message(const RuntimeInfo& runtime) {
     return L"Библиотека Microsoft Visual C++ на этом компьютере слишком "
            L"старая (версия " +
            version +
-           L"), и Glaze вылетит при открытии чата.\n\n"
+           L"), и Glaze-R вылетит при открытии чата.\n\n"
            L"Установите свежий Microsoft Visual C++ Redistributable (x64) — "
-           L"бесплатный компонент Windows от Microsoft. Если Glaze скачан "
+           L"бесплатный компонент Windows от Microsoft. Если Glaze-R скачан "
            L"архивом, можно также скачать его заново целиком: нужные файлы "
-           L"лежат рядом с Glaze.exe.\n\n"
+           L"лежат рядом с Glaze-R.exe.\n\n"
            L"Файл: " +
            runtime.path +
            L"\n\n"
-           L"Да — открыть страницу загрузки и закрыть Glaze.\n"
+           L"Да — открыть страницу загрузки и закрыть Glaze-R.\n"
            L"Нет — всё равно запустить.";
   }
   return L"The Microsoft Visual C++ runtime on this computer is too old "
          L"(version " +
          version +
-         L"), and Glaze will crash when a chat opens.\n\n"
+         L"), and Glaze-R will crash when a chat opens.\n\n"
          L"Install the latest Microsoft Visual C++ Redistributable (x64), a "
-         L"free Windows component from Microsoft. If you unpacked Glaze from "
+         L"free Windows component from Microsoft. If you unpacked Glaze-R from "
          L"a zip, downloading it again in full also works: the files it needs "
-         L"sit next to Glaze.exe.\n\n"
+         L"sit next to Glaze-R.exe.\n\n"
          L"File: " +
          runtime.path +
          L"\n\n"
-         L"Yes: open the download page and close Glaze.\n"
+         L"Yes: open the download page and close Glaze-R.\n"
          L"No: start anyway.";
 }
 
@@ -116,7 +116,7 @@ bool CheckVisualCppRuntime() {
   }
   const std::wstring text = Message(runtime);
   const int answer =
-      ::MessageBoxW(nullptr, text.c_str(), L"Glaze",
+      ::MessageBoxW(nullptr, text.c_str(), L"Glaze-R",
                     MB_YESNO | MB_ICONWARNING | MB_SETFOREGROUND);
   if (answer != IDYES) return true;
   ::ShellExecuteW(nullptr, L"open", kDownloadUrl, nullptr, nullptr,
