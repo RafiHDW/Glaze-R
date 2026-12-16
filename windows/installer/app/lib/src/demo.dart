@@ -29,7 +29,7 @@ class DemoEngine extends SetupEngine {
   }) : super(_NoSystem());
 
   static const _files = [
-    'Glaze.exe',
+    'Glaze-R.exe',
     'flutter_windows.dll',
     'data/app.so',
     'data/icudtl.dat',
@@ -50,7 +50,7 @@ class DemoEngine extends SetupEngine {
 
   @override
   String get defaultInstallDir =>
-      r'C:\Users\you\AppData\Local\Programs\com.glaze\'
+      r'C:\Users\you\AppData\Local\Programs\com.glazer\'
       '${channel.appName}';
 
   @override
@@ -62,7 +62,6 @@ class DemoEngine extends SetupEngine {
     dataDir:
         r'C:\Users\you\AppData\Roaming\'
         '${channel.dataFolder}',
-    prefsDir: r'C:\Users\you\AppData\Roaming\com.glaze\Glaze',
     programsFolder:
         r'C:\Users\you\AppData\Roaming\Microsoft\Windows\Start Menu\Programs',
     desktopFolder: r'C:\Users\you\Desktop',
@@ -104,7 +103,7 @@ class DemoEngine extends SetupEngine {
       if (fail && i == ticks ~/ 2) {
         throw const FileSystemException(
           'Access is denied',
-          r'C:\Users\you\AppData\Local\Programs\com.glaze\Glaze\flutter_windows.dll',
+          r'C:\Users\you\AppData\Local\Programs\com.glazer\Glaze-R\flutter_windows.dll',
           OSError('Access is denied', 5),
         );
       }
