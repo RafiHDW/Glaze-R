@@ -3,20 +3,23 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/utils/error_format.dart';
+import '../theme/app_colors.dart';
 import '../theme/ui_scale.dart';
 
-/// Inline error box mirroring the chat's `.error-window` (see
-/// `assets/chat_webview/styles.css`): red-bordered card, a header strip with an
-/// `ERROR` label and a copy button, and the message in monospace below.
+/// Inline error card: a tinted surface in the theme's error colour with a
+/// leading icon, a sentence-case title, the message in the UI font and a copy
+/// button. The chat's `.error-window` (`assets/chat_webview/styles.css`)
+/// follows the same layout.
 ///
 /// Use it where a failed action stays on screen — a sheet's action bar, a form
-/// — instead of a toast or dialog that hides the text again.
+/// — instead of a toast or dialog that hides the text again. It is for
+/// failures only: an empty search result is an empty state, not an error.
 class GlazeErrorBlock extends StatelessWidget {
   /// Already-formatted message. Callers holding a raw exception should use
   /// [GlazeErrorBlock.fromError] so the text matches the chat's wording.
   final String message;
 
-  /// Header label. When null, the localized generic `ERROR` label is used.
+  /// Title. When null, the localized generic title is used.
   final String? label;
 
   const GlazeErrorBlock({
@@ -33,64 +36,72 @@ class GlazeErrorBlock extends StatelessWidget {
     this.label,
   }) : message = formatError(error);
 
-  static const _accent = Color(0xFFFF3B30);
-  static const _text = Color(0xFFFFB3B3);
-
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: _accent.withValues(alpha: 0.1),
-        border: Border.all(color: _accent),
-        borderRadius: context.glazeBorderRadius(8),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            color: _accent.withValues(alpha: 0.2),
-            padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    label ?? 'error_source_generic'.tr(),
-                    style: const TextStyle(
-                      color: _accent,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w500,
-                      letterSpacing: 1,
-                    ),
-                  ),
-                ),
-                InkWell(
-                  mouseCursor: SystemMouseCursors.click,
-                  borderRadius: context.glazeBorderRadius(4),
-                  onTap: () =>
-                      Clipboard.setData(ClipboardData(text: message)),
-                  child: const Padding(
-                    padding: EdgeInsets.all(4),
-                    child: Icon(Icons.copy, size: 14, color: _accent),
-                  ),
-                ),
-              ],
-            ),
+    final cs = context.cs;
+    return Semantics(
+      container: true,
+      liveRegion: true,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: Color.alphaBlend(
+            cs.error.withValues(alpha: 0.10),
+            cs.surfaceContainer,
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            child: SelectableText(
-              message,
-              style: const TextStyle(
-                fontFamily: 'monospace',
-                fontSize: 12,
-                height: 1.4,
-                color: _text,
+          border: Border.all(color: cs.error.withValues(alpha: 0.35)),
+          borderRadius: context.glazeBorderRadius(12),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 4, 12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 1),
+                child: Icon(
+                  Icons.error_outline_rounded,
+                  size: 20,
+                  color: cs.error,
+                ),
               ),
-            ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      label ?? 'error_source_generic'.tr(),
+                      style: TextStyle(
+                        color: cs.onSurface,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        height: 1.3,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    SelectableText(
+                      message,
+                      style: TextStyle(
+                        color: cs.onSurfaceVariant,
+                        fontSize: 13,
+                        height: 1.45,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: 'action_copy'.tr(),
+                onPressed: () =>
+                    Clipboard.setData(ClipboardData(text: message)),
+                icon: const Icon(Icons.copy_rounded, size: 18),
+                color: cs.onSurfaceVariant,
+                visualDensity: VisualDensity.compact,
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

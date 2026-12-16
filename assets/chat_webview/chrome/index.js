@@ -168,19 +168,20 @@ const layers = {
 };
 for (const name in layers) css(layers[name], 'display', 'contents');
 
+// Fallback until Flutter's first applyTheme: the Glaze AMOLED Amber default.
 const DEFAULT_THEME = {
-  accent: [196, 42, 74, 1],
-  onAccent: [255, 255, 255, 1],
-  onSurface: [230, 225, 229, 1],
-  onSurfaceVariant: [202, 196, 208, 1],
-  outlineVariant: [73, 69, 79, 1],
-  text: [230, 225, 229, 1],
-  text2: [202, 196, 208, 1],
-  surface: [20, 18, 24, 1],
-  error: [242, 184, 181, 1],
-  uiBorder: { c: [255, 255, 255, 0.1], w: 1 },
-  fillHeader: [43, 41, 48, 0.8],
-  fillSurface: [20, 18, 24, 0.8],
+  accent: [255, 179, 71, 1],
+  onAccent: [26, 18, 6, 1],
+  onSurface: [242, 237, 232, 1],
+  onSurfaceVariant: [189, 182, 172, 1],
+  outlineVariant: [38, 35, 32, 1],
+  text: [242, 237, 232, 1],
+  text2: [189, 182, 172, 1],
+  surface: [0, 0, 0, 1],
+  error: [255, 180, 171, 1],
+  uiBorder: { c: [38, 35, 32, 1], w: 1 },
+  fillHeader: [13, 12, 10, 0.8],
+  fillSurface: [0, 0, 0, 0.8],
   blur: true,
   blurSigma: 20,
   noiseOpacity: 0,
@@ -191,7 +192,7 @@ const DEFAULT_THEME = {
   letterSpacing: 0,
   cornerScale: 1,
   avatarRoundness: 1,
-  disabled: [230, 225, 229, 0.38],
+  disabled: [242, 237, 232, 0.38],
   tipBg: [97, 97, 97, 0.9],
   tipText: [255, 255, 255, 1],
 };

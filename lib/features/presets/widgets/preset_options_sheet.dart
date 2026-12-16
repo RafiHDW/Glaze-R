@@ -82,7 +82,6 @@ void showPresetOptions(
       if (canDelete)
         BottomSheetItem(
           icon: Icons.delete_outlined,
-          iconColor: const Color(0xFFFF4444),
           label: 'action_delete_msg'.tr(),
           isDestructive: true,
           onTap: () => run(onDelete),

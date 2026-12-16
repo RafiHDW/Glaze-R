@@ -7,7 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../shared/shell/desktop/desktop_floating_provider.dart';
 import '../../../shared/shell/shell_header_provider.dart';
 import '../../../shared/theme/app_colors.dart';
-import '../../../shared/widgets/glaze_error_block.dart';
+import '../../../shared/widgets/glaze_list_screen.dart';
 import '../../../shared/widgets/glaze_scaffold.dart';
 import '../../../shared/widgets/glaze_spinner.dart';
 import '../../../shared/widgets/glaze_tab_bar.dart';
@@ -95,11 +95,9 @@ class _PluginDetailScreenState extends ConsumerState<PluginDetailScreen> {
         onBack: () => Navigator.of(context).pop(),
         body: library.isLoading
             ? Center(child: GlazeSpinner(color: context.cs.primary))
-            : Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: GlazeErrorBlock(message: 'no_results'.tr()),
-                ),
+            : GlazeListEmptyNote(
+                label: 'no_results'.tr(),
+                icon: Icons.extension_off_outlined,
               ),
       );
     }

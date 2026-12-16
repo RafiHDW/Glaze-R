@@ -14,6 +14,8 @@ import 'glaze_slider.dart';
 import 'glaze_switch.dart';
 import '../theme/ui_scale.dart';
 
+/// `accentCaps` is the compact accent-coloured section header. It renders in
+/// sentence case; the name is kept for existing callers.
 enum MenuGroupHeaderVariant { standard, accentCaps }
 
 enum MenuGroupStyle { automatic, quiet }
@@ -413,10 +415,11 @@ class MenuGroup extends StatelessWidget {
                     ],
                     Flexible(
                       child: Text(
-                        isAccentCaps ? header!.toUpperCase() : header!,
+                        header!,
                         style: isAccentCaps
-                            ? Theme.of(context).textTheme.labelSmall?.copyWith(
+                            ? Theme.of(context).textTheme.labelLarge?.copyWith(
                                 color: context.cs.primary,
+                                fontWeight: FontWeight.w600,
                               )
                             : const TextStyle(
                                 fontWeight: FontWeight.w500,

@@ -129,6 +129,7 @@ class ChatWebViewThemeBuilder {
       'char-italic-color': _colorHex(glaze.charItalic ?? cs.primary),
       'primary-color': _colorHex(primary),
       'error-color': _colorHex(cs.error),
+      'error-rgb': _colorRgb(cs.error),
       'element-opacity': opacity.toStringAsFixed(2),
       'element-blur': '${input.elementBlur.clamp(0.0, 64.0).round()}px',
       // An empty value restores the stylesheet defaults for imported themes.

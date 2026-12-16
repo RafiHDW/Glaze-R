@@ -465,8 +465,14 @@ if (messageData.isEditing) classes.push('editing');
     const hdr = document.createElement('div');
     hdr.className = 'error-header';
 
+    const icon = document.createElement('span');
+    icon.className = 'error-icon';
+    icon.innerHTML = ICON.error;
+    hdr.appendChild(icon);
+
     const label = document.createElement('span');
-    label.textContent = 'ERROR';
+    label.className = 'error-title';
+    label.textContent = 'Error';
     hdr.appendChild(label);
 
     if (m.providerName) {

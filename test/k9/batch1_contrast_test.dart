@@ -281,7 +281,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
     });
 
-    testWidgets('P1: GlazeErrorDialog uses outlineVariant and cs.error in Light Mode', (
+    testWidgets('P1: GlazeErrorDialog uses outlineVariant and a cs.error icon in Light Mode', (
       tester,
     ) async {
       await tester.binding.setSurfaceSize(const Size(412, 840));
@@ -322,7 +322,11 @@ void main() {
       final errorBody = tester.widget<SelectableText>(
         find.byType(SelectableText),
       );
-      expect(errorBody.style?.color, cs.error);
+      expect(errorBody.style?.color, cs.onSurfaceVariant);
+      final icon = tester.widget<Icon>(
+        find.byIcon(Icons.error_outline_rounded),
+      );
+      expect(icon.color, cs.error);
 
       final dividers = tester.widgetList<Divider>(find.byType(Divider));
       expect(dividers, hasLength(2));

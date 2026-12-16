@@ -1668,15 +1668,19 @@ class _ConnBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Color color;
+    // Scope reads from the icon, not only the colour: a chat binding, a
+    // character binding and the global connection each have their own glyph.
+    final bound = hasChatBinding || hasCharBinding || isActive;
+    final color = bound
+        ? context.cs.primary
+        : context.cs.onSurfaceVariant.withValues(alpha: 0.5);
+    final IconData glyph;
     if (hasChatBinding) {
-      color = const Color(0xFFFF9500); // orange — chat binding
+      glyph = Icons.chat_bubble_outline_rounded;
     } else if (hasCharBinding) {
-      color = const Color(0xFFAF52DE); // purple — character binding
-    } else if (isActive) {
-      color = const Color(0xFF34C759); // green — global active
+      glyph = Icons.person_outline_rounded;
     } else {
-      color = context.cs.onSurfaceVariant.withValues(alpha: 0.5); // grey
+      glyph = Icons.link;
     }
 
     final label = 'header_connections'.tr();
@@ -1700,12 +1704,12 @@ class _ConnBadge extends StatelessWidget {
                   width: 30,
                   height: 30,
                   decoration: BoxDecoration(
-                    color: (hasChatBinding || hasCharBinding || isActive)
+                    color: bound
                         ? color.withValues(alpha: 0.12)
                         : context.cs.surfaceContainerHighest,
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: Icon(Icons.link, size: 16, color: color),
+                  child: Icon(glyph, size: 16, color: color),
                 ),
               ),
             ),

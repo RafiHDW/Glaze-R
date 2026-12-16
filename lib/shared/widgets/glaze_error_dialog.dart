@@ -94,24 +94,26 @@ class _ErrorDialogContentState extends ConsumerState<_ErrorDialogContent> {
                 child: Row(
                   children: [
                     Icon(
-                      Icons.warning_amber_rounded,
-                      color: cs.primary,
-                      size: 17,
+                      Icons.error_outline_rounded,
+                      color: cs.error,
+                      size: 20,
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        'error_oops'.tr().toUpperCase(),
+                        'error_oops'.tr(),
                         style: TextStyle(
                           fontFamily: uiFont,
-                          color: cs.primary,
-                          fontWeight: FontWeight.w500,
-                          fontSize: 13,
-                          letterSpacing: 0.5,
+                          color: cs.onSurface,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 15,
                         ),
                       ),
                     ),
                     IconButton(
+                      tooltip: MaterialLocalizations.of(
+                        context,
+                      ).closeButtonTooltip,
                       onPressed: () => Navigator.of(context).pop(),
                       icon: Icon(
                         Icons.close_rounded,
@@ -136,9 +138,9 @@ class _ErrorDialogContentState extends ConsumerState<_ErrorDialogContent> {
                       widget.message,
                       style: TextStyle(
                         fontFamily: uiFont,
-                        color: cs.error,
-                        fontSize: 12.5,
-                        height: 1.55,
+                        color: cs.onSurfaceVariant,
+                        fontSize: 13,
+                        height: 1.5,
                       ),
                     ),
                   ),
