@@ -18,6 +18,81 @@ void main() {
     b = await syncedPeer('B', cloud);
   });
 
+  Future<void> conflictingChat() async {
+    a.chats.data['S'] = const ChatSession(
+      id: 'S',
+      characterId: 'X',
+      sessionIndex: 1,
+      updatedAt: 100,
+    );
+    await a.push();
+    await b.pull();
+    b.chats.data['S'] = b.chats.data['S']!.copyWith(
+      updatedAt: 200,
+      draft: 'offline edit',
+    );
+    await a.deleteChat('S');
+    await a.deleteCharacter('X');
+    await a.push();
+    expect(keys(await b.pull()), unorderedEquals(['character:X', 'chat:S']));
+  }
+
+  for (final order in [
+    ['character:X', 'chat:S'],
+    ['chat:S', 'character:X'],
+  ]) {
+    test('keep chat and delete character is rejected: $order', () async {
+      await conflictingChat();
+      await expectLater(
+        b.resolveMixed(order, {'character:X'}),
+        throwsStateError,
+      );
+      expect(b.characters.data, contains('X'));
+      expect(b.chats.data['S']?.draft, 'offline edit');
+      expect(keys(await b.pull()), contains('character:X'));
+      await b.resolveAll('local');
+      expect(cloud.read('chat', 'S')?['draft'], 'offline edit');
+    });
+  }
+
+  test('retained tracker edit prevents deleting its chat', () async {
+    a.chats.data['S'] = const ChatSession(
+      id: 'S',
+      characterId: 'X',
+      sessionIndex: 1,
+    );
+    await a.push();
+    await b.pull();
+    await b.trackerValues.insertRaw({'sessionId': 'S', 'value': 'offline'});
+    await a.deleteChat('S');
+    await a.push();
+    expect(
+      keys(await b.pull()),
+      unorderedEquals(['chat:S', 'tracker_value:S']),
+    );
+    await expectLater(
+      b.resolveMixed(['chat:S', 'tracker_value:S'], {'chat:S'}),
+      throwsStateError,
+    );
+    expect(b.chats.data, contains('S'));
+    expect(b.trackerValues.data['S']!.single['value'], 'offline');
+  });
+
+  test('keeping the character and deleting the chat is valid', () async {
+    await conflictingChat();
+    await b.resolveMixed(['character:X', 'chat:S'], {'chat:S'});
+    expect(b.characterIds, ['X']);
+    expect(b.chats.data, isEmpty);
+    expect(cloud.read('character', 'X'), isNotNull);
+  });
+
+  test('choosing both deletions applies the cascade', () async {
+    await conflictingChat();
+    await b.resolveEach('cloud');
+    expect(b.characterIds, isEmpty);
+    expect(b.chats.data, isEmpty);
+  });
+
   test('a new offline chat blocks automatic character cascade', () async {
     b.chats.data['new'] = const ChatSession(
       id: 'new',

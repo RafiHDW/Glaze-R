@@ -304,9 +304,11 @@ class SessionDeletions implements SessionDeletionStore {
 
 class CharacterDeletions implements CharacterDeletionStore {
   final CharacterStore characters;
-  CharacterDeletions(this.characters);
+  final ChatStore chats;
+  CharacterDeletions(this.characters, this.chats);
   @override
   Future<CharacterDeletionResult> deleteCharacters(Set<String> ids) async {
+    chats.data.removeWhere((_, chat) => ids.contains(chat.characterId));
     for (final id in ids) {
       await characters.delete(id);
     }
@@ -413,7 +415,7 @@ class Device {
     null,
     null,
     SessionDeletions(chats),
-    CharacterDeletions(characters),
+    CharacterDeletions(characters, chats),
     (_) async {},
     null,
     null,
@@ -457,6 +459,29 @@ class Device {
     await push();
     return pull();
   }
+
+  Future<void> deleteChat(String id) => run(() async {
+    await chats.delete(id);
+    for (final type in ['chat', 'tracker_snapshot', 'tracker_value']) {
+      await SyncDeletionTracker.record(type, id);
+    }
+  });
+
+  Future<void> resolveMixed(List<String> order, Set<String> cloudKeys) =>
+      run(() async {
+        for (final key in order) {
+          final c = conflicts.singleWhere((c) => c.key == key);
+          await _engine.resolveConflict(
+            c,
+            cloudKeys.contains(key) ? 'cloud' : 'local',
+          );
+        }
+        await _engine.applyPendingPull(
+          onProgress: (_) {},
+          resolvedAsCloud: cloudKeys.toList(),
+          pushLocalChanges: true,
+        );
+      });
 
   /// Resolves the pending conflicts one by one, then applies the pending
   /// pull: the sheet's per-row buttons (`SyncService.resolveConflict`, then

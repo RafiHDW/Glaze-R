@@ -872,6 +872,25 @@ class SyncEngine {
       pullEntries.add(cloudEntry);
     }
 
+    // A per-row choice to keep a child cannot coexist with deleting its
+    // parent. Reject the batch before either cascade starts, in either order.
+    if (keptBases.isNotEmpty && pullEntries.any((entry) => entry.deleted)) {
+      final retainedParents = await _protectedParents(
+        localManifest,
+        cloudManifest,
+        previousManifest,
+        retainedKeys: keptBases.keys.toSet(),
+      );
+      if (pullEntries.any(
+        (entry) => entry.deleted && retainedParents.contains(entry.key),
+      )) {
+        throw StateError(
+          'A deletion would remove data you chose to keep. '
+          'Pull again and keep the parent or delete both.',
+        );
+      }
+    }
+
     if (pullEntries.isNotEmpty) {
       await _applyPullEntries(
         pullEntries,
@@ -1115,16 +1134,18 @@ class SyncEngine {
   }
 
   Future<void> resolveConflict(SyncConflict conflict, String choice) async {
-    final deferCloudApply =
-        conflict.type == 'session_lorebook_overlays' && choice == 'cloud';
-    if (choice == 'cloud' && !deferCloudApply) {
+    if (choice == 'cloud') {
+      // A parent deletion must wait for all dependent conflict decisions.
+      if (conflict.type == 'session_lorebook_overlays' ||
+          (conflict.cloudEntry.deleted &&
+              (conflict.type == 'character' || conflict.type == 'chat'))) {
+        return;
+      }
       await _pullEntry(
         conflict.cloudEntry,
         requiredRead: conflict.localEntry.deleted,
       );
     }
-
-    if (deferCloudApply) return;
 
     // Only this entry's base changes; every other entry keeps the base it
     // has, or pending local edits elsewhere would look already synced.
@@ -2106,8 +2127,9 @@ class SyncEngine {
   Future<Set<String>> _protectedParents(
     SyncManifest local,
     SyncManifest cloud,
-    SyncManifest previous,
-  ) async {
+    SyncManifest previous, {
+    Set<String>? retainedKeys,
+  }) async {
     if (!cloud.entries.values.any(
       (e) =>
           e.deleted &&
@@ -2119,7 +2141,7 @@ class SyncEngine {
     return SyncPushPlan.protectedParents(local, cloud, previous, {
       for (final session in await _chatRepo.getAllSessionMetadata())
         session.sessionId: session.characterId,
-    });
+    }, retainedKeys: retainedKeys);
   }
 
   Future<SyncPullAction> _pullAction(
@@ -2129,6 +2151,13 @@ class SyncEngine {
     SyncManifestEntry? base,
     bool localHoldsData,
   ) async {
+    // The manifest synthesizes empty trackers while their chat is still
+    // present. After accepting their deletion they are not local restores.
+    if (cloud.deleted &&
+        !localHoldsData &&
+        (cloud.type == 'tracker_snapshot' || cloud.type == 'tracker_value')) {
+      return SyncPullAction.pull;
+    }
     final action = SyncPushPlan.pull(
       local: local,
       cloud: cloud,
