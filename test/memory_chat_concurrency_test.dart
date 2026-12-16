@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:dio/dio.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -52,16 +51,6 @@ class _ControlledChatGenerationService extends ChatGenerationService {
     if (!started.isCompleted) started.complete(session);
     return result.future;
   }
-
-  @override
-  Future<void> processImageTags({
-    required ChatState currentState,
-    required String charId,
-    String? targetMessageId,
-    CancelToken? cancelToken,
-    bool Function()? isCurrentOperation,
-    required void Function(ChatState) onStateUpdate,
-  }) async {}
 }
 
 class _Harness {
