@@ -105,7 +105,7 @@ void main() {
         // and its own `-->` does not end that comment early.
         expect(out, isNot(contains('<details>')));
         expect(out, isNot(contains('русский -->')));
-        expect(out, contains('<!-- glaze-notes:ru\n'));
+        expect(out, contains('<!-- glaze-notes:ru${Platform.lineTerminator}'));
         expect(out, isNot(contains('• commit')));
         expect(out, contains('## Android'));
       },
