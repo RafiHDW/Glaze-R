@@ -78,9 +78,11 @@ abstract final class SyncPushPlan {
     SyncManifest local,
     SyncManifest cloud,
     SyncManifest previous,
-    Map<String, String> characterBySession,
-  ) {
+    Map<String, String> characterBySession, {
+    Set<String>? retainedKeys,
+  }) {
     bool survives(SyncManifestEntry entry) {
+      if (retainedKeys != null) return retainedKeys.contains(entry.key);
       final remote = cloud.entries[entry.key];
       // Empty trackers are synthesized for every chat. A missing child
       // with an unchanged base can follow the session cascade.
