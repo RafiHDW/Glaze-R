@@ -29,7 +29,7 @@ import '../../../core/models/studio_preset_codec.dart';
 import '../../../core/services/usage_stats_ledger.dart';
 import '../../../core/application/session_deletion_store.dart';
 import '../../../core/application/character_deletion_store.dart';
-import '../../../shared/theme/theme_preset.dart';
+import '../../../shared/theme/theme_preset_compat.dart';
 import '../sync_repo_interfaces.dart';
 import '../../settings/app_settings_provider.dart';
 
@@ -1839,7 +1839,8 @@ class SyncEngine {
     } else {
       items = [data];
     }
-    final presets = items.map((j) => themePresetFromStoredJson(j)).toList();
+    final compat = ThemePresetCompat(await _themePresetRepo.getAll());
+    final presets = items.map(compat.decode).toList();
     await _themePresetRepo.putAll(presets);
   }
 

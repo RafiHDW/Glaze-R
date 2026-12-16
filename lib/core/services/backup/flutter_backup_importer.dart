@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../features/plugins/services/plugin_snapshot.dart';
 import '../../../features/plugins/services/plugin_store.dart';
+import '../../../shared/theme/theme_preset_storage.dart';
 import '../../db/app_db.dart';
 import '../../db/repositories/session_lorebook_embedding_job_repo.dart';
 import '../../llm/transport/endpoint_normalizer.dart';
@@ -395,7 +396,10 @@ class FlutterBackupImporter extends BackupHelpers {
         } else if (value is double) {
           await prefs.setDouble(key, value);
         } else if (value is String) {
-          await prefs.setString(key, value);
+          final restored = key == 'theme_presets'
+              ? ThemePresetStorage(prefs).savedChoices.restore(value)
+              : value;
+          await prefs.setString(key, restored);
         } else if (value is List) {
           await prefs.setStringList(
             key,
