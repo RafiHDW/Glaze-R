@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/models/character.dart';
+import '../../core/services/image_storage_service.dart';
 import '../../core/state/character_provider.dart';
 import '../../core/state/db_provider.dart';
 import '../../core/state/lorebook_provider.dart';
@@ -96,6 +97,8 @@ class _CharacterEditorScreenState extends ConsumerState<CharacterEditorScreen> {
     'depth_prompt_depth',
   };
 
+  ImageStorageService? _draftStorage;
+  Future<void>? _picking;
   bool _loading = true;
   bool _notFound = false;
   bool _saving = false;
@@ -251,7 +254,8 @@ class _CharacterEditorScreenState extends ConsumerState<CharacterEditorScreen> {
   }
 
   Future<void> _saveAndClose() async {
-    if (_saving) return;
+    if (_picking != null) await _picking;
+    if (!mounted || _saving) return;
     if ((_item['name'] as String?)?.trim().isEmpty ?? true) {
       GlazeToast.show(context, 'error_name_required'.tr());
       if (_tabIndex != 0) setState(() => _tabIndex = 0);
@@ -265,7 +269,35 @@ class _CharacterEditorScreenState extends ConsumerState<CharacterEditorScreen> {
     if (ok && identical(snapshot, _item)) _goBack();
   }
 
+  @override
+  void dispose() {
+    final storage = _draftStorage;
+    if (storage != null) unawaited(_releaseDraftAvatar(storage));
+    super.dispose();
+  }
+
+  Future<void> _releaseDraftAvatar(ImageStorageService storage) async {
+    // A route can disappear while either the image or the card is writing.
+    await _picking;
+    await _saveChain;
+    if (_original?.avatarPath != null) return;
+    try {
+      await storage.deleteAvatar(_effectiveId);
+    } on FileSystemException catch (error) {
+      debugPrint('Could not remove discarded character avatar: $error');
+    }
+  }
+
   Future<void> _pickAvatar() async {
+    if (_saving || _picking != null) return;
+    try {
+      await (_picking = _importAvatar());
+    } finally {
+      _picking = null;
+    }
+  }
+
+  Future<void> _importAvatar() async {
     try {
       final result = await FilePicker.pickFiles(
         type: FileType.image,
@@ -283,13 +315,16 @@ class _CharacterEditorScreenState extends ConsumerState<CharacterEditorScreen> {
         throw const FormatException('The selected image could not be read');
       }
 
+      if (!mounted) return;
       final storage = await ref.read(imageStorageProvider.future);
+      if (!mounted) return;
+      if (widget.isNew) _draftStorage = storage;
       final savedPath = await storage.saveAvatar(_effectiveId, bytes);
       await FileImage(File(savedPath)).evict();
       final thumbPath = storage.thumbnailPath(savedPath);
       if (thumbPath != null) await FileImage(File(thumbPath)).evict();
-      bumpAvatarVersion(ref);
       if (mounted) {
+        bumpAvatarVersion(ref);
         setState(() {
           _item = {..._item, 'avatarPath': savedPath};
         });
