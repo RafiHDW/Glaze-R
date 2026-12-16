@@ -87,7 +87,13 @@ void main() {
     });
 
     test('an update or force stop while on screen is not a crash', () {
-      for (final reason in ['PACKAGE_UPDATED', 'USER_REQUESTED', 'EXIT_SELF']) {
+      for (final reason in [
+        'PACKAGE_UPDATED',
+        'PACKAGE_STATE_CHANGE',
+        'USER_REQUESTED',
+        'USER_STOPPED',
+        'EXIT_SELF',
+      ]) {
         expect(
           CrashDetector.classify(
             previous: _session(SessionState.foreground),
@@ -113,7 +119,11 @@ void main() {
 
     test('a recorded JVM exception is always a crash', () {
       expect(
-        CrashDetector.classify(previous: null, exit: null, hasJavaCrash: true),
+        CrashDetector.classify(
+          previous: null,
+          exit: _exit('USER_REQUESTED'),
+          hasJavaCrash: true,
+        ),
         'CRASH',
       );
     });
@@ -129,6 +139,7 @@ void main() {
       previousLogTail: '12:00:00.000 I last line',
       now: DateTime(2026, 10, 6, 12, 1),
     );
+    expect(report, startsWith('Glaze-R crash report'));
     expect(report, contains('Kind:             ANR'));
     expect(report, contains('Glaze 0.8.0 · nightly · release'));
     expect(report, contains('--- Android exit info ---'));

@@ -104,7 +104,7 @@ abstract final class CrashDetector {
     required DateTime now,
   }) async {
     final b = StringBuffer()
-      ..writeln('Glaze crash report')
+      ..writeln('Glaze-R crash report')
       ..writeln('==================')
       ..writeln('Kind:             $kind')
       ..writeln('Detected at:      ${now.toIso8601String()}');
