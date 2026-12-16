@@ -222,7 +222,9 @@ class SyncSerialization {
   ) async {
     try {
       await adapter.deleteFile(entry.path);
-    } catch (_) {}
+    } on CloudFileNotFoundException {
+      // Already removed by an interrupted push.
+    }
   }
 
   static Future<Map<String, dynamic>?> readCloudEntity(

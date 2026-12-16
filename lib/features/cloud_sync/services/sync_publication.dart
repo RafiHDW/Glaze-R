@@ -204,7 +204,8 @@ class SyncPublicationView {
         final actual = await fingerprintAt(change.entry.path);
         if (change.entry.deleted) {
           if (actual == null) {
-            entries.remove(c.key);
+            entries[c.key] = change.entry;
+            promotedBy[c.key] = n.key;
             if (change.entry.type == 'api_presets') apiKeysIncluded = false;
           }
         } else if (actual == change.fingerprint) {

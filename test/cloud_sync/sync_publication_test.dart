@@ -50,7 +50,7 @@ void main() {
     final applied = await SyncPublicationView.reconcile(listed({x0.key: x0}), {
       'n': notice('A', 1, changes),
     }, (_) async => null);
-    expect(applied.manifest!.entries, isEmpty);
+    expect(applied.manifest!.entries[gone.key], gone);
     final notYet = await SyncPublicationView.reconcile(listed({x0.key: x0}), {
       'n': notice('A', 1, changes),
     }, (_) async => 'f0');

@@ -464,6 +464,14 @@ class SyncManifestBuilder implements SyncManifestProvider {
     await _addSingletons(entries, previous, now, cloudManifest);
     await _addDeletedEntries(entries, now);
 
+    // An accepted deletion remains the base until a restore. Older writers
+    // can omit it from their manifest, so keep it through empty sync cycles.
+    for (final base in previous.entries.values) {
+      if (base.deleted && !entries.containsKey(base.key)) {
+        entries[base.key] = base;
+      }
+    }
+
     final acceptedLocalHashes = <String, String>{};
     if (applyAcceptedHashes) {
       for (final accepted in previous.acceptedLocalHashes.entries) {
@@ -471,6 +479,7 @@ class SyncManifestBuilder implements SyncManifestProvider {
         final previousEntry = previous.entries[accepted.key];
         if (entry == null ||
             previousEntry == null ||
+            entry.deleted != previousEntry.deleted ||
             entry.hash != accepted.value) {
           continue;
         }
@@ -834,9 +843,22 @@ class SyncManifestBuilder implements SyncManifestProvider {
   }
 
   @override
-  Future<void> clearDeleted() async {
+  Future<void> clearDeleted(Set<String> keys) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(_deletedKey);
+    final raw = prefs.getString(_deletedKey);
+    if (raw == null || keys.isEmpty) return;
+    final pending =
+        (jsonDecode(raw) as List).cast<Map<String, dynamic>>().toList()
+          ..removeWhere(
+            (row) => keys.contains(
+              entryKey(row['type'] as String, row['id'] as String),
+            ),
+          );
+    if (pending.isEmpty) {
+      await prefs.remove(_deletedKey);
+    } else {
+      await prefs.setString(_deletedKey, jsonEncode(pending));
+    }
   }
 
   @override

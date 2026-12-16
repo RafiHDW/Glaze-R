@@ -31,7 +31,7 @@ void main() {
       expect(push('L', 'C', null), SyncPushAction.skipNoBase);
     });
 
-    test('a cloud entry that is absent or deleted is uploaded', () {
+    test('absence permits upload but an unseen tombstone blocks it', () {
       expect(push('L', null, 'B'), SyncPushAction.upload);
       expect(push('L', null, null), SyncPushAction.upload);
       expect(
@@ -40,7 +40,7 @@ void main() {
           cloud: e('C', deleted: true),
           base: null,
         ),
-        SyncPushAction.upload,
+        SyncPushAction.skipNoBase,
       );
     });
 
@@ -122,7 +122,7 @@ void main() {
       expect(SyncPushPlan.dropAbsent(cloud: e('C'), base: null), isFalse);
       expect(
         SyncPushPlan.dropAbsent(cloud: e('C', deleted: true), base: null),
-        isTrue,
+        isFalse,
       );
     });
   });
@@ -197,7 +197,7 @@ void main() {
       expect(pull('C', 'C', null), SyncPullAction.current);
     });
 
-    test('a pending local deletion is overridden, as before', () {
+    test('pull preserves a pending deletion against its base', () {
       expect(
         SyncPushPlan.pull(
           local: e('', deleted: true),
@@ -205,7 +205,7 @@ void main() {
           base: e('C'),
           localHoldsData: true,
         ),
-        SyncPullAction.pull,
+        SyncPullAction.keepLocal,
       );
     });
 

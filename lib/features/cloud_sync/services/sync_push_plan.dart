@@ -23,9 +23,17 @@ abstract final class SyncPushPlan {
     required SyncManifestEntry? cloud,
     required SyncManifestEntry? base,
   }) {
-    // Absent or deleted in the cloud: upload, as before. This also
-    // re-announces entries that an older build dropped from the manifest.
-    if (cloud == null || cloud.deleted) return SyncPushAction.upload;
+    if (cloud == null) return SyncPushAction.upload;
+    if (cloud.deleted) {
+      // A restore must follow acceptance of this particular deletion.
+      if (base == null) return SyncPushAction.skipNoBase;
+      if (base.deleted && base.updatedAt == cloud.updatedAt) {
+        return SyncPushAction.upload;
+      }
+      return local.hash == base.hash
+          ? SyncPushAction.skipCloudNewer
+          : SyncPushAction.skipDiverged;
+    }
     if (cloud.hash == local.hash) return SyncPushAction.equal;
     final known = _usable(base);
     // Never synced here, and the cloud has something else: this device has
@@ -45,10 +53,7 @@ abstract final class SyncPushPlan {
   }) {
     if (cloud == null || cloud.deleted) return SyncDeleteAction.nothing;
     final known = _usable(base);
-    // Only a version this device synced may be deleted. Never synced here
-    // (a local copy made elsewhere, or a device that never pulled it), or
-    // edited elsewhere since: the cloud copy stays and comes back on the
-    // next pull instead of being deleted unseen.
+    // Only a version this device synced may be deleted.
     if (known == null || cloud.hash != known.hash) {
       return SyncDeleteAction.keepCloud;
     }
@@ -64,9 +69,59 @@ abstract final class SyncPushPlan {
     required SyncManifestEntry cloud,
     required SyncManifestEntry? base,
   }) {
-    if (cloud.deleted) return true;
+    if (cloud.deleted) return false;
     final known = _usable(base);
     return known != null && known.hash == cloud.hash;
+  }
+
+  static Set<String> protectedParents(
+    SyncManifest local,
+    SyncManifest cloud,
+    SyncManifest previous,
+    Map<String, String> characterBySession,
+  ) {
+    bool survives(SyncManifestEntry entry) {
+      final remote = cloud.entries[entry.key];
+      // Empty trackers are synthesized for every chat. A missing child
+      // with an unchanged base can follow the session cascade.
+      if (remote == null) {
+        return entry.type == 'chat' ||
+            previous.entries[entry.key]?.hash != entry.hash;
+      }
+      return !remote.deleted ||
+          pull(
+                local: entry,
+                cloud: remote,
+                base: previous.entries[entry.key],
+                localHoldsData: true,
+              ) !=
+              SyncPullAction.pull;
+    }
+
+    const children = {
+      'memory_book',
+      'tracker_snapshot',
+      'tracker_value',
+      'studio_config',
+      'chat_summary',
+      'memory_graph',
+      'character_knowledge',
+      'session_lorebook_overlays',
+      'reconciliation_state',
+    };
+    final protected = <String>{
+      for (final entry in local.entries.values)
+        if (!entry.deleted && children.contains(entry.type) && survives(entry))
+          entryKey('chat', entry.id),
+    };
+    for (final session in characterBySession.entries) {
+      final key = entryKey('chat', session.key);
+      final chat = local.entries[key];
+      if (protected.contains(key) || chat == null || survives(chat)) {
+        protected.add(entryKey('character', session.value));
+      }
+    }
+    return protected;
   }
 
   /// What a pull does with a cloud entry.
@@ -82,9 +137,18 @@ abstract final class SyncPushPlan {
     required bool localHoldsData,
   }) {
     if (local == null) return SyncPullAction.pull;
-    // A local deletion not pushed yet is overridden by the cloud copy, as
-    // before (durable deletions are a later change).
-    if (local.deleted) return SyncPullAction.pull;
+    if (local.deleted) {
+      if (cloud.deleted) return SyncPullAction.current;
+      if (base == null || base.deleted) return SyncPullAction.pull;
+      return cloud.hash == base.hash
+          ? SyncPullAction.keepLocal
+          : SyncPullAction.conflict;
+    }
+    if (base?.deleted == true &&
+        cloud.deleted &&
+        base!.updatedAt == cloud.updatedAt) {
+      return SyncPullAction.keepLocal;
+    }
     if (local.hash == cloud.hash && !cloud.deleted) {
       return SyncPullAction.current;
     }

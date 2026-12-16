@@ -341,7 +341,7 @@ class PrefsManifestProvider implements SyncManifestProvider {
   @override
   Future<void> clearLocalManifest() => builder.clearLocalManifest();
   @override
-  Future<void> clearDeleted() => builder.clearDeleted();
+  Future<void> clearDeleted(Set<String> keys) => builder.clearDeleted(keys);
   @override
   Future<String> getDeviceId() => builder.getDeviceId();
   @override
