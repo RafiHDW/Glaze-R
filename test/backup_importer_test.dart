@@ -16,6 +16,7 @@ import 'package:glaze_flutter/core/services/backup/backup_cancel.dart';
 import 'package:glaze_flutter/core/services/backup/backup_exporter.dart';
 import 'package:glaze_flutter/core/services/backup/flutter_backup_importer.dart';
 import 'package:glaze_flutter/core/services/backup/js_api_config_importer.dart';
+import 'package:glaze_flutter/core/services/backup/js_preset_importer.dart';
 import 'package:glaze_flutter/core/services/backup/js_lorebook_importer.dart';
 import 'package:glaze_flutter/core/services/backup/st_backup_importer.dart';
 import 'package:glaze_flutter/core/services/image_storage_service.dart';
@@ -1220,6 +1221,38 @@ void main() {
 
       await importArchive(archive);
     });
+
+    for (final js in [false, true]) {
+      test('old theme backup preserves matching choices (JS: $js)', () async {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('theme_presets', jsonEncode([
+          {'id': 'default', 'name': 'Default', 'pureBlack': false},
+          {'id': 'custom', 'name': 'Custom', 'pureBlack': true},
+          {'id': 'other', 'name': 'Other', 'pureBlack': true},
+        ]));
+        final raw = jsonEncode([
+          {'id': 'custom', 'name': 'Updated', 'future': 42},
+          {'id': 'default', 'name': 'Default'},
+          {'id': 'other', 'name': 'Other', 'pureBlack': false},
+          {'id': 'new', 'name': 'New'},
+        ]);
+        if (js) {
+          await JsPresetImporter(db, imageStorage).importTheme({
+            'gz_theme_presets': raw,
+          }, {});
+        } else {
+          await writeAndImport(
+            buildGlzArchive(preferences: {'theme_presets': raw}),
+            db,
+            imageStorage,
+          );
+        }
+        final rows = jsonDecode(prefs.getString('theme_presets')!) as List;
+        expect(rows.first['name'], 'Updated');
+        expect(rows.map((row) => row['pureBlack']), [true, false, false, null]);
+        if (!js) expect(rows.first['future'], 42);
+      });
+    }
 
     test('restores all supported types from preferences.json', () async {
       final prefs = {

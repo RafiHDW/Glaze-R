@@ -142,12 +142,13 @@ class JsPresetImporter extends BackupHelpers {
 
     final activeId = (ls['gz_theme_active_preset'] ?? kv['gz_theme_active_preset'] ?? 'default').toString();
     final storage = await ThemePresetStorage.create();
+    final compat = storage.savedChoices;
     final imported = <ThemePreset>[];
 
     for (final p in presetsList) {
       if (p is! Map<String, dynamic>) continue;
       try {
-        final preset = themePresetFromStoredJson(p);
+        final preset = compat.decode(p);
         imported.add(preset);
       } catch (_) {
         continue;

@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../application/sync_theme_store.dart';
 import 'theme_preset.dart';
+import 'theme_preset_compat.dart';
 import 'tavo_theme_css.dart';
 import 'theme_settings_schema.dart';
 
@@ -68,6 +69,11 @@ class ThemePresetStorage implements SyncThemePresetStore, ThemePresetStore {
   // replace the preference without recreating this store.
   String? _indexedJson;
   Set<String> _savedIds = {};
+
+  ThemePresetCompat get savedChoices {
+    final raw = _prefs.get(_presetsKey);
+    return ThemePresetCompat(raw is String ? _decodePresets(raw) : const []);
+  }
 
   List<ThemePreset> _decodePresets(String raw) {
     final Object? rows;
