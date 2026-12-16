@@ -971,7 +971,7 @@ class PresetEditorBodyState extends ConsumerState<PresetEditorBody> {
                 'section_advanced_settings'.tr(),
                 style: TextStyle(
                   fontSize: 14,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w500,
                   color: context.cs.onSurfaceVariant,
                 ),
               ),
@@ -2213,7 +2213,7 @@ Widget _linkedSessionContentCard(
                   'section_content'.tr(),
                   style: TextStyle(
                     fontSize: 13,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w500,
                     color: context.cs.onSurface,
                   ),
                 ),
@@ -2273,7 +2273,7 @@ Widget _linkedSessionContentCard(
                           'preset_edit_content'.tr(),
                           style: TextStyle(
                             fontSize: 14,
-                            fontWeight: FontWeight.w600,
+                            fontWeight: FontWeight.w500,
                             color: context.cs.primary,
                           ),
                         ),

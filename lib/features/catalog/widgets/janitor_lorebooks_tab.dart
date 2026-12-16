@@ -170,7 +170,7 @@ class _LorebookRow extends StatelessWidget {
                   book.title.isEmpty ? 'Lorebook' : book.title,
                   style: TextStyle(
                     fontSize: 13,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w500,
                     color: cs.onSurface,
                   ),
                 ),
@@ -243,7 +243,7 @@ class _Title extends StatelessWidget {
         text,
         style: TextStyle(
           fontSize: 13,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w500,
           color: cs.onSurface,
         ),
       );

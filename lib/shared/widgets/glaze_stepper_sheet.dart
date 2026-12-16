@@ -243,7 +243,7 @@ class _NavRow extends StatelessWidget {
 /// conditional page reads as an addition.
 TextStyle _titleStyle(BuildContext context, {bool accent = false}) => TextStyle(
   fontSize: 22,
-  fontWeight: FontWeight.w700,
+  fontWeight: FontWeight.w500,
   color: accent ? _lighterAccent(context) : context.cs.onSurface,
   height: 1.2,
 );

@@ -125,7 +125,7 @@ class _Heading extends StatelessWidget {
             title,
             style: TextStyle(
               fontSize: 17,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w500,
               color: context.cs.onSurface,
             ),
           ),
@@ -162,7 +162,7 @@ class _FormatLine extends StatelessWidget {
               TextSpan(
                 text: '${match.group(1)} ',
                 style: TextStyle(
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w500,
                   color: context.cs.onSurface,
                 ),
               ),
@@ -351,7 +351,7 @@ class _StatusPage extends StatelessWidget {
           title,
           style: TextStyle(
             fontSize: 20,
-            fontWeight: FontWeight.w600,
+            fontWeight: FontWeight.w500,
             color: context.cs.onSurface,
           ),
         ),

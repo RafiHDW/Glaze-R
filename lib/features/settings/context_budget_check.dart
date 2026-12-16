@@ -61,7 +61,7 @@ class PresetFitWarningText extends ConsumerWidget {
                 child: Text(
                   '"${'label_context_size'.tr()}"',
                   style: style.copyWith(
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w500,
                     decoration: TextDecoration.underline,
                     decorationColor: style.color,
                   ),

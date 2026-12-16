@@ -6,8 +6,6 @@ import '../../core/models/character_folder.dart';
 import '../../core/state/character_folder_provider.dart';
 import '../../shared/widgets/folder_name_dialog.dart';
 import '../../shared/widgets/glaze_bottom_sheet.dart';
-import '../../shared/widgets/glaze_toast.dart';
-import '../settings/app_settings_provider.dart';
 import 'library_tabs_provider.dart';
 
 /// Asks for a name and creates a folder, handing its id to [onCreated].
@@ -31,7 +29,7 @@ void promptCreateFolder(
   );
 }
 
-/// What can be done to [tab] itself: rename or delete a folder, hide Our Picks.
+/// What can be done to [tab] itself: rename or delete a folder.
 /// Empty for All and Favorites.
 List<BottomSheetItem> libraryTabMenuItems(
   BuildContext context,
@@ -60,25 +58,7 @@ List<BottomSheetItem> libraryTabMenuItems(
         },
       ),
     ],
-    if (tab.isPicks)
-      BottomSheetItem(
-        icon: Icons.visibility_off_rounded,
-        label: 'library_hide_picks'.tr(),
-        onTap: () {
-          close();
-          setOurPicksVisible(ref, false);
-          GlazeToast.show(context, 'our_picks_hidden_toast'.tr());
-        },
-      ),
   ];
-}
-
-void setOurPicksVisible(WidgetRef ref, bool visible) {
-  final settings = ref.read(appSettingsProvider).value;
-  if (settings == null) return;
-  ref
-      .read(appSettingsProvider.notifier)
-      .save(settings.copyWith(showOurPicks: visible));
 }
 
 void _promptRename(

@@ -123,7 +123,7 @@ class _InputBarState extends State<InputBar> {
                           widget.isGenerating ? 'btn_stop'.tr() : 'btn_send'.tr(),
                           style: const TextStyle(
                             color: Colors.black,
-                            fontWeight: FontWeight.w600,
+                            fontWeight: FontWeight.w500,
                           ),
                         ),
                         const SizedBox(width: 6),

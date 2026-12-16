@@ -30,7 +30,7 @@ class ToolsWorkspace extends StatelessWidget {
             'tab_tools'.tr(),
             style: const TextStyle(
               fontSize: 20,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w500,
               letterSpacing: -0.6,
             ),
           ),
@@ -108,7 +108,7 @@ class ToolTile extends StatelessWidget {
                       label,
                       style: const TextStyle(
                         fontSize: 14,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
                     Text(

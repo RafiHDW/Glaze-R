@@ -237,7 +237,7 @@ class InspectorBudget extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 30,
                   height: 1.1,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w500,
                   fontFeatures: const [FontFeature.tabularFigures()],
                   color: cs.onSurface,
                 ),

@@ -74,7 +74,7 @@ class SummaryNothingToCompactNote extends StatelessWidget {
                     'summary_nothing_title'.tr(),
                     style: TextStyle(
                       fontSize: 14,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w500,
                       color: cs.onSurface,
                     ),
                   ),

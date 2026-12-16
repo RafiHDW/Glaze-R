@@ -24,7 +24,7 @@ import '../settings/api_settings_screen.dart';
 import 'onboarding_models.dart';
 import 'widgets/onboarding_chrome.dart';
 import 'widgets/onboarding_desktop_wizard.dart';
-import 'widgets/onboarding_picks_sheet.dart';
+import 'widgets/onboarding_catalog_page.dart';
 import 'widgets/onboarding_steps.dart';
 
 /// First-run setup flow, pushed on the root navigator above the shell.
@@ -212,11 +212,6 @@ class _OnboardingFlowState extends ConsumerState<_OnboardingFlow> {
 
   void _openApiSettings() =>
       _openSheet(const ApiSettingsScreen(startExpanded: true));
-
-  void _openPicks() => _openSheet(
-    const OnboardingPicksSheet(),
-    windowSize: const Size(760, 720),
-  );
 
   Future<void> _importCharacterFile() async {
     await pickAndImportCharacterFiles(context, ref);
@@ -466,7 +461,7 @@ class _OnboardingFlowState extends ConsumerState<_OnboardingFlow> {
         overflow: TextOverflow.ellipsis,
         style: TextStyle(
           fontSize: 20,
-          fontWeight: FontWeight.w800,
+          fontWeight: FontWeight.w500,
           color: context.cs.onSurface,
         ),
       ),
@@ -489,7 +484,7 @@ class _OnboardingFlowState extends ConsumerState<_OnboardingFlow> {
               'onboarding_action_restore'.tr(),
               style: TextStyle(
                 fontSize: 13.5,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w500,
                 color: cs.onSurfaceVariant,
               ),
             ),
@@ -554,9 +549,8 @@ class _OnboardingFlowState extends ConsumerState<_OnboardingFlow> {
         onOpenApiSettings: _openApiSettings,
       ),
       OnboardingSlideType.character => OnboardingCharacterStep(
-        onOpenPicks: _openPicks,
         onImportFile: _importCharacterFile,
-        onBrowseCatalog: () => unawaited(_finish(targetRoute: '/browse')),
+        onBrowseCatalog: () => unawaited(OnboardingCatalogPage.open(context)),
       ),
       OnboardingSlideType.notifications => OnboardingActionCard(
         icon: Icons.notifications_active_outlined,

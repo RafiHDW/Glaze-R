@@ -243,7 +243,7 @@ class _PersonaListScreenState extends ConsumerState<PersonaListScreen> {
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
             fontSize: 18,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w500,
             color: context.cs.onSurface,
           ),
         ),
@@ -742,7 +742,7 @@ class _PersonaRow extends StatelessWidget {
                 displayName.isNotEmpty ? displayName[0].toUpperCase() : '?',
                 style: TextStyle(
                   fontSize: 16,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w500,
                   color: isActive
                       ? context.cs.onPrimaryContainer
                       : context.cs.onSurface,

@@ -556,7 +556,7 @@ class _DockEntry extends ConsumerWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 13,
-                      fontWeight: focused ? FontWeight.w600 : FontWeight.w500,
+                      fontWeight: FontWeight.w500,
                       color: color,
                       fontStyle: window.minimized ? FontStyle.italic : null,
                     ),

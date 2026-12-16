@@ -24,8 +24,8 @@ enum GlazeTabBarStyle {
   underline,
 }
 
-/// The Glaze segmented control. Tap, swipe-on-the-strip and (for [pill]) a
-/// scrolling track once there are more tabs than fit.
+/// The Glaze segmented control. Tap to switch and (for [pill]) a scrolling
+/// track once there are more tabs than fit.
 class GlazeTabBar extends StatelessWidget {
   final List<GlazeTabItem> tabs;
   final int activeIndex;

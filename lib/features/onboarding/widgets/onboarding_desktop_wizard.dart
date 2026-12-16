@@ -148,7 +148,7 @@ class OnboardingDesktopWizard extends StatelessWidget {
                   title.tr(),
                   style: TextStyle(
                     fontSize: 34,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w500,
                     color: cs.onSurface,
                     height: 1.14,
                   ),

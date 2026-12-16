@@ -253,7 +253,7 @@ class _PluginRow extends ConsumerWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 15,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w500,
                       color: plugin.enabled
                           ? context.cs.onSurface
                           : context.cs.onSurfaceVariant,

@@ -734,7 +734,7 @@ class _CharacterEditorScreenState extends ConsumerState<CharacterEditorScreen> {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 18,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w500,
                   color: context.cs.onSurface,
                 ),
               ),

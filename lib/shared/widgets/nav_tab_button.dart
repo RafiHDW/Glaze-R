@@ -117,10 +117,21 @@ class NavTabButton extends StatelessWidget {
         contrastRatio(colors.primary, colors.primaryContainer) >= 3
         ? colors.primary
         : colors.onPrimaryContainer;
-    final icon = Icon(
-      isActive ? item.selectedIcon : item.icon,
-      size: horizontal ? 16 : 24,
-      color: isActive ? accent : foreground,
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final motion = reduceMotion
+        ? Duration.zero
+        : const Duration(milliseconds: 200);
+    // Outlined <-> filled glyph swap cross-fades instead of snapping.
+    final icon = AnimatedSwitcher(
+      duration: motion,
+      switchInCurve: Curves.easeOut,
+      switchOutCurve: Curves.easeIn,
+      child: Icon(
+        isActive ? item.selectedIcon : item.icon,
+        key: ValueKey(isActive),
+        size: horizontal ? 16 : 24,
+        color: isActive ? accent : foreground,
+      ),
     );
     final text = Text(
       label,
@@ -148,6 +159,11 @@ class NavTabButton extends StatelessWidget {
           onTap: onTap,
           excludeFromSemantics: true,
           borderRadius: radius,
+          // No ripple or press wash: the capsule behind the icon is the only
+          // feedback, as in Komikku's bar. Keyboard focus stays visible.
+          splashFactory: NoSplash.splashFactory,
+          highlightColor: Colors.transparent,
+          hoverColor: horizontal ? null : Colors.transparent,
           focusColor: colors.primary.withValues(alpha: 0.18),
           child: ExcludeSemantics(
             child: ConstrainedBox(
@@ -179,12 +195,35 @@ class NavTabButton extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Container(
+                          SizedBox(
                             width: 64,
                             height: 32,
-                            decoration: selection,
-                            alignment: Alignment.center,
-                            child: icon,
+                            child: Stack(
+                              alignment: Alignment.center,
+                              children: [
+                                // The capsule grows out from the icon's centre
+                                // when the tab becomes active (Material 3
+                                // indicator motion) and shrinks back on leave.
+                                AnimatedScale(
+                                  scale: isActive ? 1 : 0.4,
+                                  duration: motion,
+                                  curve: Curves.easeOutCubic,
+                                  child: AnimatedOpacity(
+                                    opacity: isActive ? 1 : 0,
+                                    duration: motion,
+                                    curve: Curves.easeOut,
+                                    child: DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        borderRadius: radius,
+                                        color: colors.primaryContainer,
+                                      ),
+                                      child: const SizedBox.expand(),
+                                    ),
+                                  ),
+                                ),
+                                icon,
+                              ],
+                            ),
                           ),
                           const SizedBox(height: 4),
                           MediaQuery.withClampedTextScaling(

@@ -148,14 +148,6 @@ class _GeneralGroup extends SettingsGroup {
               onTap: SystemSettings.openNotificationSettings,
             ),
           ),
-        toggle(
-          id: 'show_our_picks',
-          label: 'menu_show_our_picks'.tr(),
-          description: 'desc_show_our_picks'.tr(),
-          value: settings.showOurPicks,
-          onChanged: (v) =>
-              notifierOf(ref).save(settings.copyWith(showOurPicks: v)),
-        ),
       ],
     );
   }

@@ -23,7 +23,6 @@ void main() {
       'lib/features/character_list/character_list_screen.dart',
       'lib/features/tools/tools_screen.dart',
       'lib/features/presets/preset_editor_screen.dart',
-      'lib/features/picks/widgets/picks_detail_launcher.dart',
     ];
 
     test('all widget files exist on disk', () {
@@ -75,8 +74,8 @@ void main() {
       }
     });
 
-    test('total widget files count is 15', () {
-      expect(widgetFiles.length, 15);
+    test('total widget files count is 14', () {
+      expect(widgetFiles.length, 14);
     });
 
     test('no .put() calls on repos in widget code', () async {

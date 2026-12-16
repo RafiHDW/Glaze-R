@@ -451,6 +451,10 @@ class _GlazeAppState extends ConsumerState<GlazeApp>
         dynamicScheme: darkScheme,
       ),
       themeMode: mode,
+      // Swap themes in one frame. The default 200 ms ThemeData lerp rebuilds
+      // every mounted shell branch (glass surfaces, blur) on each frame of the
+      // fade, which stutters badly on phones when toggling light/dark.
+      themeAnimationDuration: Duration.zero,
       routerConfig: router,
       debugShowCheckedModeBanner: false,
       localizationsDelegates: context.localizationDelegates,

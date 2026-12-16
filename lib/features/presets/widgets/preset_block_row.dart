@@ -240,7 +240,7 @@ InlineSpan _macroBadge(String label, Color color) {
         label.toUpperCase(),
         style: TextStyle(
           fontSize: 9,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w500,
           color: ThemeData.estimateBrightnessForColor(color) == Brightness.dark
               ? Colors.white
               : Colors.black,
@@ -265,7 +265,7 @@ Widget _systemBadge(BuildContext context) {
         'block_role_system'.tr(),
         style: TextStyle(
           fontSize: 10,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w500,
           color: cs.onSurfaceVariant,
           letterSpacing: 0.2,
         ),
@@ -287,7 +287,7 @@ Widget _appendBadge(BuildContext context) {
         'block_append_badge'.tr(),
         style: TextStyle(
           fontSize: 10,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w500,
           color: context.cs.primary,
           letterSpacing: 0.2,
         ),

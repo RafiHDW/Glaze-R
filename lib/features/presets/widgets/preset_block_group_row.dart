@@ -149,7 +149,7 @@ class _PresetBlockGroupRowState extends State<PresetBlockGroupRow> {
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontSize: 15,
-                                fontWeight: FontWeight.w600,
+                                fontWeight: FontWeight.w500,
                                 color: context.cs.onSurface,
                               ),
                             ),
@@ -257,7 +257,7 @@ class _PresetBlockGroupRowState extends State<PresetBlockGroupRow> {
       'studio_badge_pick_one'.tr(),
       style: TextStyle(
         fontSize: 10,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w500,
         color: context.cs.primary,
         letterSpacing: 0.2,
       ),

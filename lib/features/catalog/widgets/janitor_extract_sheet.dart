@@ -153,7 +153,7 @@ class _JanitorExtractSheetState extends ConsumerState<_JanitorExtractSheet> {
                 'JanitorAI — Extract card + closed lorebook',
                 style: TextStyle(
                   fontSize: 16,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w500,
                   color: cs.onSurface,
                 ),
               ),
@@ -244,7 +244,7 @@ class _Preview extends StatelessWidget {
     final card = result.character.charData;
     TextStyle label() => TextStyle(
       fontSize: 12,
-      fontWeight: FontWeight.w600,
+      fontWeight: FontWeight.w500,
       color: cs.onSurface,
     );
     TextStyle value() => TextStyle(fontSize: 12, color: cs.onSurfaceVariant);

@@ -12,6 +12,7 @@ import '../../../shared/widgets/glaze_spinner.dart';
 import '../../../shared/widgets/glaze_toast.dart';
 import '../../character_list/widgets/library_message.dart';
 import '../../settings/app_settings_provider.dart';
+import '../catalog_embed_scope.dart';
 import '../catalog_models.dart';
 import '../catalog_provider.dart';
 import '../services/cf_challenge_service.dart';
@@ -276,6 +277,9 @@ class _CatalogGridState extends ConsumerState<CatalogGrid> {
       context,
       'catalog_imported'.tr(namedArgs: {'name': item.name}),
     );
+
+    // Opened from onboarding: stay on the catalog; Back returns to setup.
+    if (CatalogEmbedScope.of(context)) return;
 
     // Only navigate to the freshly imported character card when the user has
     // opted in (default on). Otherwise stay on the catalog so they can keep

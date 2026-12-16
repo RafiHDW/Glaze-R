@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
@@ -12,6 +14,7 @@ import '../../shared/widgets/glaze_error_block.dart';
 import '../../shared/widgets/glaze_sheet.dart';
 import '../../shared/widgets/glaze_spinner.dart';
 import '../../shared/widgets/glaze_tab_bar.dart';
+import '../../shared/widgets/scroll_storage_boundary.dart';
 import '../../shared/widgets/sheet_view.dart';
 import '../../shared/widgets/swipe_tab_switcher.dart';
 import '../../shared/widgets/tab_slide_switcher.dart';
@@ -23,7 +26,6 @@ import 'api/api_connection_rows.dart';
 import 'api/api_connections_sheet.dart';
 import 'api/api_context_group.dart';
 import 'api/api_generation_group.dart';
-import 'api/api_models_view.dart';
 import 'api/api_reasoning_group.dart';
 import 'api/api_settings_form.dart';
 import 'api_list_provider.dart';
@@ -43,7 +45,6 @@ enum ApiSettingsSection {
 class ApiSettingsScreen extends ConsumerStatefulWidget {
   final bool startExpanded;
   final bool inSetup;
-  final bool modelsOnly;
 
   /// Scrolls to this section once the first frame is laid out. The Prompt
   /// Inspector's cutoff notice uses it to land on the context window rather
@@ -54,7 +55,6 @@ class ApiSettingsScreen extends ConsumerStatefulWidget {
     super.key,
     this.startExpanded = false,
     this.inSetup = false,
-    this.modelsOnly = false,
     this.focusSection,
   });
 
@@ -187,11 +187,7 @@ class _ApiSettingsScreenState extends ConsumerState<ApiSettingsScreen> {
       title: widget.inSetup ? null : 'menu_api_settings'.tr(),
       showBack: !widget.inSetup,
       onBack: _goBack,
-      scrollController: widget.modelsOnly
-          ? null
-          : _tab == 0
-          ? _llmScroll
-          : _agentsScroll,
+      scrollController: _tab == 0 ? _llmScroll : _agentsScroll,
       actions: [
         if (hasConfigs)
           SheetViewAction(
@@ -201,9 +197,6 @@ class _ApiSettingsScreenState extends ConsumerState<ApiSettingsScreen> {
             onPressed: _connections.create,
           ),
       ],
-      // The switcher stays fixed in the header so it never slides with the tab
-      // bodies, and goes away while there is nothing to configure.
-      headerBottom: hasConfigs && !widget.modelsOnly ? _buildTabBar() : null,
       body: !_revealed
           ? const Center(child: GlazeSpinner())
           : configs.when(
@@ -218,13 +211,10 @@ class _ApiSettingsScreenState extends ConsumerState<ApiSettingsScreen> {
     );
   }
 
-  /// As wide as the rows below it, also in a wide window.
-  Widget _buildTabBar() => Center(
-    child: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 900),
-      child: _buildTabs(),
-    ),
-  );
+  /// Height of the band the LLM / Agents pill sits in: the pill strip's own
+  /// height (it grows with the text scale) plus its vertical margins.
+  static double _tabBandHeight(BuildContext context) =>
+      math.max(44.0, MediaQuery.textScalerOf(context).scale(14) + 28) + 16;
 
   Widget _buildTabs() => GlazeTabBar(
     tabs: [
@@ -274,10 +264,7 @@ class _ApiSettingsScreenState extends ConsumerState<ApiSettingsScreen> {
       probe: _probe,
       onSwitch: _connections.show,
     );
-    if (widget.modelsOnly) {
-      return ApiModelsView(form: _form, probe: _probe, connection: connection);
-    }
-    return SwipeTabSwitcher(
+    final tabs = SwipeTabSwitcher(
       index: _tab,
       length: 2,
       onChanged: (i) => setState(() => _tab = i),
@@ -290,6 +277,64 @@ class _ApiSettingsScreenState extends ConsumerState<ApiSettingsScreen> {
                 memoryBookSlotKey: _memoryBookSlotKey,
               ),
       ),
+    );
+    // The LLM / Agents pill heads the content and scrolls away with it: the
+    // bodies get extra top padding for it, and it slides up by however far
+    // the active body has scrolled, clipped to its own band so it never
+    // drifts over the header.
+    return Builder(
+      builder: (context) {
+        final media = MediaQuery.of(context);
+        final top = media.padding.top;
+        final band = _tabBandHeight(context);
+        final scroll = _tab == 0 ? _llmScroll : _agentsScroll;
+        return Stack(
+          children: [
+            Positioned.fill(
+              child: MediaQuery(
+                data: media.copyWith(
+                  padding: media.padding.copyWith(top: top + band),
+                ),
+                child: tabs,
+              ),
+            ),
+            Positioned(
+              top: top,
+              left: 0,
+              right: 0,
+              height: band,
+              child: ClipRect(
+                child: ListenableBuilder(
+                  listenable: scroll,
+                  builder: (context, child) {
+                    // During the tab slide an outgoing and an incoming list
+                    // can share the controller; follow the newest one.
+                    final offset = scroll.hasClients
+                        ? scroll.positions.last.pixels.clamp(0.0, band)
+                        : 0.0;
+                    return Transform.translate(
+                      offset: Offset(0, -offset),
+                      child: IgnorePointer(
+                        ignoring: offset >= band,
+                        child: child,
+                      ),
+                    );
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 900),
+                        child: _buildTabs(),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -307,12 +352,15 @@ class _ApiSettingsScreenState extends ConsumerState<ApiSettingsScreen> {
         bottom: MediaQuery.paddingOf(context).bottom + 16,
       ),
       children: [
-        connection,
-        ApiConnectionGroup(form: _form, probe: _probe),
-        ApiContextGroup(key: _contextGroupKey, form: _form),
-        ApiGenerationGroup(form: _form),
-        ApiReasoningGroup(form: _form),
-        ApiAdvancedSection(form: _form),
+        for (final group in [
+          connection,
+          ApiConnectionGroup(form: _form, probe: _probe),
+          ApiContextGroup(key: _contextGroupKey, form: _form),
+          ApiGenerationGroup(form: _form),
+          ApiReasoningGroup(form: _form),
+          ApiAdvancedSection(form: _form),
+        ])
+          ScrollStorageBoundary(child: group),
       ],
     ),
   );

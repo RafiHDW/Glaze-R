@@ -46,7 +46,7 @@ class _GalleryImagePicker extends ConsumerWidget {
                 const Expanded(
                   child: Text(
                     'Card gallery',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w500),
                   ),
                 ),
                 IconButton(

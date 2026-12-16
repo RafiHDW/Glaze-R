@@ -132,7 +132,7 @@ class PresetDashboardCard extends StatelessWidget {
                           title,
                           style: TextStyle(
                             fontSize: 18,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w500,
                             color: onCover
                                 ? Colors.white
                                 : context.cs.onSurface,
@@ -323,7 +323,7 @@ class PresetAddBlockRow extends StatelessWidget {
                 label ?? 'add_block'.tr(),
                 style: TextStyle(
                   fontSize: 15,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w500,
                   color: context.cs.primary,
                 ),
               ),
@@ -462,7 +462,7 @@ class PresetUtilButton extends StatelessWidget {
                           '$count',
                           style: TextStyle(
                             fontSize: 9,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w500,
                             color: context.cs.onError,
                           ),
                         ),
@@ -531,7 +531,7 @@ class PresetStatBadge extends StatelessWidget {
             label,
             style: TextStyle(
               fontSize: 12,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w500,
               color: foreground,
             ),
           ),

@@ -780,7 +780,7 @@ class _GenericEditorState extends State<GenericEditor> {
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 96,
-                            fontWeight: FontWeight.bold,
+                            fontWeight: FontWeight.w500,
                           ),
                         ),
                       ),
@@ -804,7 +804,7 @@ class _GenericEditorState extends State<GenericEditor> {
                   style: TextStyle(
                     color: Color(0xE6FFFFFF),
                     fontSize: 14,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w500,
                     letterSpacing: 0.5,
                   ),
                 ),

@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/platform/desktop_window.dart';
 import '../theme/app_colors.dart';
-import '../theme/surface_colors.dart';
 import '../theme/theme_preset.dart';
 import '../theme/theme_provider.dart';
 import '../theme/ui_scale.dart';
@@ -756,15 +755,11 @@ class _SheetViewState extends ConsumerState<SheetView>
           widget.showBack ||
           widget.actions.isNotEmpty);
 
-  Color _sheetFill(BuildContext context) => context.surfaces.usesGlazePalette
-      ? context.cs.surfaceContainerLow
-      : context.cs.surface;
-
   /// Colour of the scrim the body fades under the pinned header. In a window
   /// it is the glass's own, so the strip reads as part of the window rather
   /// than as a band of the app surface across it.
   Color _headerScrimColor(BuildContext context) =>
-      _inWindow ? context.cs.surfaceContainerHighest : _sheetFill(context);
+      _inWindow ? context.cs.surfaceContainerHighest : glazeSheetFill(context);
 
   bool get _hasHeader =>
       _hasAppBarRow ||
@@ -1149,7 +1144,7 @@ class _SheetViewState extends ConsumerState<SheetView>
     // deliberately left out — it is painted over the scrolling body, and its
     // blur is real (and is [TopEdgeBlur]'s, not a surface's).
     final body = FlatBackdrop(
-      color: opaque ? _sheetFill(context) : null,
+      color: opaque ? glazeSheetFill(context) : null,
       child: _buildBodyChild(
         context,
         bottomInset,
@@ -1160,7 +1155,7 @@ class _SheetViewState extends ConsumerState<SheetView>
     return ColoredBox(
       color: _inWindow
           ? Colors.transparent
-          : _sheetFill(context).withValues(alpha: opaque ? 1.0 : 0.8),
+          : glazeSheetFill(context).withValues(alpha: opaque ? 1.0 : 0.8),
       // This fill is what the sheet's content sits on, not the app background,
       // so nothing inside may sample a baked app backdrop — it would paint the
       // background straight over this surface. See [CardBackdrop].
@@ -1187,7 +1182,7 @@ class _SheetViewState extends ConsumerState<SheetView>
                 // Solid is the trade: the control reads as a panel on the
                 // header rather than as a window onto the list.
                 child: FlatBackdrop(
-                  color: opaque ? _sheetFill(context) : null,
+                  color: opaque ? glazeSheetFill(context) : null,
                   child: KeyedSubtree(
                     key: _headerKey,
                     child: ValueListenableBuilder<double>(
@@ -1470,7 +1465,7 @@ class _SheetViewHeader extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontSize: 18,
-                                fontWeight: FontWeight.w700,
+                                fontWeight: FontWeight.w500,
                                 color: context.cs.onSurface,
                               ),
                             )
@@ -1643,39 +1638,39 @@ class _SheetTabButton extends StatelessWidget {
               : SystemMouseCursors.basic,
           borderRadius: context.glazeBorderRadius(12),
           onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-          decoration: BoxDecoration(
-            borderRadius: context.glazeBorderRadius(12),
-            border: Border.all(
-              color: active
-                  ? context.cs.primary.withValues(alpha: 0.28)
-                  : Colors.transparent,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+            decoration: BoxDecoration(
+              borderRadius: context.glazeBorderRadius(12),
+              border: Border.all(
+                color: active
+                    ? context.cs.primary.withValues(alpha: 0.28)
+                    : Colors.transparent,
+              ),
             ),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              if (tab.icon != null) ...[
-                Icon(tab.icon, size: 18, color: foreground),
-                const SizedBox(width: 6),
-              ],
-              Flexible(
-                child: Text(
-                  tab.label,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: foreground,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (tab.icon != null) ...[
+                  Icon(tab.icon, size: 18, color: foreground),
+                  const SizedBox(width: 6),
+                ],
+                Flexible(
+                  child: Text(
+                    tab.label,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      color: foreground,
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
-    ),
     );
   }
 }

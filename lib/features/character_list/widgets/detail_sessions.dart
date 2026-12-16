@@ -170,7 +170,7 @@ class _SessionRow extends StatelessWidget {
             style: TextStyle(
               fontSize: 15,
               height: 1.35,
-              fontWeight: showUnread ? FontWeight.w700 : FontWeight.w500,
+              fontWeight: FontWeight.w500,
               color: context.cs.onSurface,
             ),
           ),

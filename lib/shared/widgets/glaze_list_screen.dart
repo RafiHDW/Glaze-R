@@ -12,6 +12,7 @@ import 'glaze_fab.dart';
 import 'glaze_list_item.dart';
 import 'glaze_toast.dart';
 import 'list_controls.dart';
+import 'scroll_storage_boundary.dart';
 import 'selection_bar.dart';
 import 'sheet_view.dart';
 
@@ -347,7 +348,7 @@ class GlazeListBody extends StatelessWidget {
 
     Widget row(BuildContext context, int i) => Padding(
       padding: EdgeInsets.only(bottom: flat ? 0 : rowGap),
-      child: itemBuilder(context, i),
+      child: ScrollStorageBoundary(child: itemBuilder(context, i)),
     );
 
     final keyIndex = <String, int>{
@@ -391,7 +392,10 @@ class GlazeListBody extends StatelessWidget {
             0,
           ),
           sliver: SliverList.list(
-            children: flat ? [for (final w in header) inset(w)] : header,
+            children: [
+              for (final w in header)
+                ScrollStorageBoundary(child: flat ? inset(w) : w),
+            ],
           ),
         ),
         SliverPadding(

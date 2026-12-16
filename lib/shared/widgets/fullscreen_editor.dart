@@ -174,7 +174,7 @@ class _FormatButton extends StatelessWidget {
             glyph,
             style: TextStyle(
               fontSize: 17,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w500,
               letterSpacing: -1,
               color: context.cs.primary,
             ),

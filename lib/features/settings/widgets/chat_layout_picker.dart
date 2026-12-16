@@ -103,7 +103,7 @@ class LayoutPreviewCard extends StatelessWidget {
                 title,
                 style: TextStyle(
                   fontSize: 14,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w500,
                   color: context.cs.onSurface,
                 ),
               ),

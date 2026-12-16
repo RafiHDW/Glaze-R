@@ -236,7 +236,7 @@ class _LorebookListScreenState extends ConsumerState<LorebookListScreen> {
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
             fontSize: 18,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w500,
             color: context.cs.onSurface,
           ),
         ),
@@ -355,7 +355,7 @@ class _LorebookListScreenState extends ConsumerState<LorebookListScreen> {
       overflow: TextOverflow.ellipsis,
       style: TextStyle(
         fontSize: 13,
-        fontWeight: FontWeight.w600,
+        fontWeight: FontWeight.w500,
         letterSpacing: 0.2,
         color: context.cs.onSurfaceVariant,
       ),
@@ -886,7 +886,7 @@ class _EmptyState extends StatelessWidget {
             'no_lorebooks'.tr(),
             style: TextStyle(
               fontSize: 18,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w500,
               color: context.cs.onSurface,
             ),
           ),
@@ -985,7 +985,7 @@ class _LorebookRow extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontSize: 14,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w500,
               color: context.cs.onSurface,
             ),
           ),
@@ -1045,7 +1045,7 @@ class _ConnBadge extends StatelessWidget {
         label,
         style: TextStyle(
           fontSize: 11,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w500,
           color: color,
         ),
       ),

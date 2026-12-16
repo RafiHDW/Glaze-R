@@ -164,7 +164,7 @@ class _MenuCollapsibleSectionState extends State<MenuCollapsibleSection> {
                     ? context.cs.onSurface
                     : context.cs.onSurfaceVariant,
                 fontSize: 16,
-                fontWeight: _expanded ? FontWeight.w600 : FontWeight.normal,
+                fontWeight: _expanded ? FontWeight.w500 : FontWeight.normal,
               ),
             ),
           ),
@@ -419,7 +419,7 @@ class MenuGroup extends StatelessWidget {
                                 color: context.cs.primary,
                               )
                             : const TextStyle(
-                                fontWeight: FontWeight.w700,
+                                fontWeight: FontWeight.w500,
                                 fontSize: 18,
                                 letterSpacing: -0.45,
                               ),
@@ -467,7 +467,7 @@ class MenuSubHeader extends StatelessWidget {
         label,
         style: TextStyle(
           color: context.cs.onSurface,
-          fontWeight: FontWeight.w600,
+          fontWeight: FontWeight.w500,
           fontSize: 13,
           letterSpacing: 0.3,
         ),
@@ -676,7 +676,7 @@ class MenuSwitchItem extends StatelessWidget {
                                 : context.cs.onSurfaceVariant,
                             fontSize: quiet ? 13 : 16,
                             fontWeight: quiet
-                                ? FontWeight.w700
+                                ? FontWeight.w500
                                 : FontWeight.w400,
                           ),
                         ),
@@ -1378,7 +1378,7 @@ class MenuSelectorItem extends StatelessWidget {
                                 : context.cs.onSurfaceVariant)
                           : context.cs.onSurfaceVariant.withValues(alpha: 0.4),
                       fontSize: 13,
-                      fontWeight: quiet ? FontWeight.w700 : null,
+                      fontWeight: quiet ? FontWeight.w500 : null,
                     ),
                   ),
                 ),

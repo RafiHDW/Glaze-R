@@ -325,11 +325,14 @@ class _JanitorLorebookCaptureState
     final pending = widget.pendingCharacter;
     if (pending != null) {
       pending.phase.addListener(_onCharacterPhase);
-      pending.result.then(_onCharacterImported, onError: (_) {
-        // The caller owns the import and reports the failure; the sheet only
-        // gets out of its way.
-        if (mounted) Navigator.of(context).pop();
-      });
+      pending.result.then(
+        _onCharacterImported,
+        onError: (_) {
+          // The caller owns the import and reports the failure; the sheet only
+          // gets out of its way.
+          if (mounted) Navigator.of(context).pop();
+        },
+      );
     }
   }
 
@@ -685,8 +688,9 @@ class _JanitorLorebookCaptureState
   /// into one — a single action covers them all, no per-row button.
   Future<void> _extractAll() async {
     if (_extracting) return;
-    final extra =
-        _extractSources.extra ? _extractExtraController.text.trim() : '';
+    final extra = _extractSources.extra
+        ? _extractExtraController.text.trim()
+        : '';
     setState(() {
       _extracting = true;
       _extractError = null;
@@ -857,8 +861,7 @@ class _JanitorLorebookCaptureState
       catalog: _buildSources.catalog ? ex.catalogContext : '',
       scenario: _buildSources.scenario ? ex.scenarioContext : '',
       greetings: _buildSources.greetings ? ex.greetingsContext : '',
-      lorebookDescs:
-          _buildSources.lorebookDescs ? ex.lorebookDescsContext : '',
+      lorebookDescs: _buildSources.lorebookDescs ? ex.lorebookDescsContext : '',
       extra: _buildSources.extra ? _buildExtraController.text.trim() : '',
     );
     showJanitorPromptPreviewSheet(
@@ -994,7 +997,7 @@ class _JanitorLorebookCaptureState
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: 18,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w500,
                 color: cs.onSurface,
               ),
             ),
@@ -1197,9 +1200,11 @@ class _JanitorLorebookCaptureState
                     // A whole style, not a merge: carry the theme's font over
                     // or the labels fall back to the platform default.
                     style: TextStyle(
-                      fontFamily: Theme.of(context).textTheme.bodyMedium?.fontFamily,
+                      fontFamily: Theme.of(
+                        context,
+                      ).textTheme.bodyMedium?.fontFamily,
                       fontSize: 13,
-                      fontWeight: p == phase ? FontWeight.w700 : FontWeight.w500,
+                      fontWeight: FontWeight.w500,
                       color: p == phase
                           ? cs.primary
                           : cs.onSurfaceVariant.withValues(
@@ -1269,14 +1274,18 @@ class _JanitorLorebookCaptureState
         ),
       ),
       _buildExtractStatus(cs),
-      if (_importCapture != null) ..._importCaptureShortcut(cs, _importCapture!),
+      if (_importCapture != null)
+        ..._importCaptureShortcut(cs, _importCapture!),
     ];
   }
 
   /// The entries the character import already triggered, offered as a way
   /// past a second capture. They were triggered with the default context, so
   /// collecting again is still the way to reach entries that context missed.
-  List<Widget> _importCaptureShortcut(ColorScheme cs, ExtractionResult capture) {
+  List<Widget> _importCaptureShortcut(
+    ColorScheme cs,
+    ExtractionResult capture,
+  ) {
     final tokens = estimateTokens(_withoutPublicScripts(capture.lorebookText));
     return [
       Padding(
@@ -1800,7 +1809,7 @@ class _CharacterImporting extends StatelessWidget {
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 16,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w500,
                 color: cs.onSurface,
               ),
             ),
@@ -1843,7 +1852,11 @@ class _SheetLoading extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          SizedBox(width: 44, height: 44, child: GlazeSpinner(color: cs.primary)),
+          SizedBox(
+            width: 44,
+            height: 44,
+            child: GlazeSpinner(color: cs.primary),
+          ),
           const SizedBox(height: 18),
           Text(
             'catalog_lorebooks_loading'.tr(),
@@ -1919,7 +1932,7 @@ class _AllDownloadedState extends State<_AllDownloaded>
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 17,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w500,
                   color: cs.onSurface,
                 ),
               ),
@@ -2236,9 +2249,7 @@ class _PromptPreviewSheet extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
                 child: _GroupNote(
-                  'catalog_lorebooks_preview_parts'.tr(
-                    args: ['$requestCount'],
-                  ),
+                  'catalog_lorebooks_preview_parts'.tr(args: ['$requestCount']),
                   top: 0,
                 ),
               ),
@@ -2335,7 +2346,7 @@ class _LlmDebugPanel extends StatelessWidget {
                         '$label · ${'catalog_ctx_tokens'.tr(args: ['${estimateTokens(body)}'])}',
                         style: TextStyle(
                           fontSize: 11,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w500,
                           color: cs.onSurfaceVariant,
                         ),
                       ),
@@ -2382,4 +2393,3 @@ class _Hint extends StatelessWidget {
     ),
   );
 }
-

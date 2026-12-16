@@ -18,7 +18,6 @@ import '../../shared/theme/app_colors.dart';
 import '../../shared/widgets/glaze_action_button.dart';
 import '../../shared/widgets/glaze_bottom_sheet.dart';
 import '../catalog/third_party_providers_provider.dart';
-import '../picks/widgets/picks_grid.dart';
 import 'character_actions.dart';
 import 'character_add_sheet.dart';
 import 'character_detail_launcher.dart';
@@ -33,7 +32,7 @@ import 'library_tabs_provider.dart';
 import 'widgets/widgets.dart';
 
 /// The character library: covers under swipeable tabs for the whole library,
-/// favorites, the user's folders and Our Picks.
+/// favorites and the user's folders.
 class CharacterListScreen extends ConsumerStatefulWidget {
   final String? initialCharacterId;
 
@@ -51,7 +50,7 @@ class _CharacterListScreenState extends ConsumerState<CharacterListScreen>
   LibraryView _view = const LibraryView();
 
   /// The tab the user picked. It can be missing from the tabs on screen (a
-  /// deleted folder, Our Picks during a search); [_activeTab] resolves that.
+  /// deleted folder); [_activeTab] resolves that.
   String _tabId = kAllCharactersTabId;
 
   final _searchCtrl = TextEditingController();
@@ -63,11 +62,6 @@ class _CharacterListScreenState extends ConsumerState<CharacterListScreen>
   /// the header but a strip that always leads the column. Kept up to date by
   /// [didChangeDependencies].
   bool _searchInStrip = false;
-
-  String _picksTitle = '';
-
-  /// Steps out of the open Our Picks folder; null at its top level.
-  VoidCallback? _picksBack;
 
   /// One per tab, so a re-tap scrolls the open tab and no other.
   final _scrolls = <String, ScrollController>{};
@@ -153,17 +147,10 @@ class _CharacterListScreenState extends ConsumerState<CharacterListScreen>
 
   // ── Tabs ──
 
-  /// Our Picks is not part of the library, so a search leaves it out.
-  List<LibraryTab> _visibleTabs(List<LibraryTab> tabs) => [
-    for (final tab in tabs)
-      if (!tab.isPicks || _search.isEmpty) tab,
-  ];
-
   LibraryTab _activeTab(List<LibraryTab> tabs) =>
       tabs.where((t) => t.id == _tabId).firstOrNull ?? tabs.first;
 
-  LibraryTab get _currentTab =>
-      _activeTab(_visibleTabs(ref.read(libraryTabsProvider)));
+  LibraryTab get _currentTab => _activeTab(ref.read(libraryTabsProvider));
 
   ScrollController _scrollFor(String tabId) =>
       _scrolls.putIfAbsent(tabId, ScrollController.new);
@@ -178,7 +165,7 @@ class _CharacterListScreenState extends ConsumerState<CharacterListScreen>
     _showHeader();
   }
 
-  /// Falls back to All when the open folder is deleted or Our Picks is hidden,
+  /// Falls back to All when the open folder is deleted,
   /// rather than jumping back should the same tab return.
   void _onTabsChanged(List<LibraryTab>? previous, List<LibraryTab> tabs) {
     bool has(List<LibraryTab>? list) =>
@@ -211,12 +198,10 @@ class _CharacterListScreenState extends ConsumerState<CharacterListScreen>
 
   @override
   ShellHeaderConfig buildShellHeader() {
-    final tab = _currentTab;
     final searchInTitle = _searchOpen && !_searchInStrip;
-    final insidePicks = tab.isPicks && _picksBack != null;
     return ShellHeaderConfig(
       flat: true,
-      title: insidePicks ? _picksTitle : 'header_characters'.tr(),
+      title: 'header_characters'.tr(),
       titleWidget: searchInTitle
           ? LibrarySearchField(
               controller: _searchCtrl,
@@ -224,8 +209,8 @@ class _CharacterListScreenState extends ConsumerState<CharacterListScreen>
               onChanged: _onSearchChanged,
             )
           : null,
-      showBack: searchInTitle || insidePicks,
-      onBack: searchInTitle ? _closeSearch : _picksBack,
+      showBack: searchInTitle,
+      onBack: searchInTitle ? _closeSearch : null,
       actions: [
         if (searchInTitle)
           IconButton(
@@ -233,25 +218,24 @@ class _CharacterListScreenState extends ConsumerState<CharacterListScreen>
             onPressed: _clearSearch,
             icon: const Icon(Icons.close_rounded),
           )
-        else if (!_searchInStrip && !insidePicks)
+        else if (!_searchInStrip)
           IconButton(
             tooltip: MaterialLocalizations.of(context).searchFieldLabel,
             onPressed: _openSearch,
             icon: const Icon(Icons.search_rounded),
           ),
-        if (!tab.isPicks)
-          IconButton(
-            tooltip: 'library_sort_filter'.tr(),
-            // Tinted while it hides part of the library.
-            color: _view.favOnly ? context.cs.primary : null,
-            onPressed: () => showLibrarySortSheet(
-              context,
-              view: _view,
-              showFavoritesFilter: !_currentTab.isFavorites,
-              onChanged: _onViewChanged,
-            ),
-            icon: const Icon(Icons.filter_list_rounded),
+        IconButton(
+          tooltip: 'library_sort_filter'.tr(),
+          // Tinted while it hides part of the library.
+          color: _view.favOnly ? context.cs.primary : null,
+          onPressed: () => showLibrarySortSheet(
+            context,
+            view: _view,
+            showFavoritesFilter: !_currentTab.isFavorites,
+            onChanged: _onViewChanged,
           ),
+          icon: const Icon(Icons.filter_list_rounded),
+        ),
         IconButton(
           tooltip: MaterialLocalizations.of(context).showMenuTooltip,
           onPressed: _showMenu,
@@ -272,12 +256,7 @@ class _CharacterListScreenState extends ConsumerState<CharacterListScreen>
       context,
       ref,
       tab: tab,
-      randomFrom: tab.isPicks
-          ? libraryQuery(
-              const LibraryTab(kAllCharactersTabId),
-              const LibraryView(),
-            )
-          : libraryQuery(tab, _view, search: _search),
+      randomFrom: libraryQuery(tab, _view, search: _search),
       onFolderCreated: _selectTab,
     );
   }
@@ -364,8 +343,6 @@ class _CharacterListScreenState extends ConsumerState<CharacterListScreen>
       ref.read(characterSelectionProvider.notifier).clear();
     } else if (_searchOpen || _search.isNotEmpty) {
       _closeSearch();
-    } else if (_currentTab.isPicks && _picksBack != null) {
-      _picksBack!();
     } else {
       _selectTab(kAllCharactersTabId);
     }
@@ -427,7 +404,7 @@ class _CharacterListScreenState extends ConsumerState<CharacterListScreen>
 
   @override
   Widget build(BuildContext context) {
-    final tabs = _visibleTabs(ref.watch(libraryTabsProvider));
+    final tabs = ref.watch(libraryTabsProvider);
     final tab = _activeTab(tabs);
     final selecting = ref.watch(
       characterSelectionProvider.select((s) => s.active),
@@ -533,6 +510,8 @@ class _CharacterListScreenState extends ConsumerState<CharacterListScreen>
       activeIndex: tabs.indexOf(tab),
       onSelected: (t) => _selectTab(t.id),
       onMenu: _showTabMenu,
+      onNewFolder: () =>
+          promptCreateFolder(context, ref, onCreated: _selectTab),
     );
     if (!isDesktopLayout(context)) return tabBar;
     return Row(
@@ -556,33 +535,25 @@ class _CharacterListScreenState extends ConsumerState<CharacterListScreen>
     return PrimaryScrollController(
       controller: controller,
       automaticallyInheritForPlatforms: TargetPlatform.values.toSet(),
-      child: tab.isPicks
-          ? PicksGrid(
-              bottomPadding: bottom,
-              onFolderChanged: (title, _, canGoBack, goBack) => _update(() {
-                _picksTitle = title;
-                _picksBack = canGoBack ? goBack : null;
-              }),
-            )
-          : LibraryPage(
-              tab: tab,
-              view: _view,
-              search: _search,
-              bottomPadding: bottom,
-              controller: controller,
-              onAdd: _addCharacter,
-              onBrowse: ref.watch(catalogVisibleProvider)
-                  ? () => context.go('/browse')
-                  : null,
-              onShowAll: () => _onViewChanged(_view.copyWith(favOnly: false)),
-            ),
+      child: LibraryPage(
+        tab: tab,
+        view: _view,
+        search: _search,
+        bottomPadding: bottom,
+        controller: controller,
+        onAdd: _addCharacter,
+        onBrowse: ref.watch(catalogVisibleProvider)
+            ? () => context.go('/browse')
+            : null,
+        onShowAll: () => _onViewChanged(_view.copyWith(favOnly: false)),
+      ),
     );
   }
 
   Widget _buildActionSlot(BuildContext context, LibraryTab tab) {
     final selection = ref.watch(characterSelectionProvider);
     // The list to select from is only worked out while selecting.
-    final allIds = !selection.active || tab.isPicks
+    final allIds = !selection.active
         ? const <String>{}
         : {
             for (final c in ref.watch(
@@ -602,7 +573,7 @@ class _CharacterListScreenState extends ConsumerState<CharacterListScreen>
       onSelectAll: () => notifier.replace(allSelected ? const {} : allIds),
       onMore: () =>
           showSelectionActions(context, ref, folderId: tab.folder?.id),
-      onAdd: isDesktopLayout(context) || tab.isPicks ? null : _addCharacter,
+      onAdd: isDesktopLayout(context) ? null : _addCharacter,
     );
   }
 }

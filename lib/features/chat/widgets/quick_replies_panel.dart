@@ -621,7 +621,7 @@ class _IconPicker extends StatelessWidget {
           'quick_reply_icon'.tr(),
           style: TextStyle(
             fontSize: 13,
-            fontWeight: FontWeight.w600,
+            fontWeight: FontWeight.w500,
             color: cs.onSurfaceVariant,
           ),
         ),

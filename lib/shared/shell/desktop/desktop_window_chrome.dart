@@ -134,7 +134,7 @@ class DesktopWindowTitleBar extends StatelessWidget {
                   style: DefaultTextStyle.of(context).style.merge(
                     TextStyle(
                       fontSize: 17,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w500,
                       color: active
                           ? context.cs.onSurface
                           : context.cs.onSurface.withValues(alpha: 0.55),

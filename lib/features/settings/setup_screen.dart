@@ -13,14 +13,17 @@ import 'api_settings_screen.dart';
 
 enum SetupSection {
   presets('tab_presets'),
-  api('tab_api'),
-  models('tab_models');
+  api('tab_api');
 
   const SetupSection(this.labelKey);
   final String labelKey;
 
-  static SetupSection fromUri(Uri uri) =>
-      values.asNameMap()[uri.queryParameters['section']] ?? presets;
+  /// `section=models` is the retired Models tab; its model picker lives in API.
+  static SetupSection fromUri(Uri uri) {
+    final name = uri.queryParameters['section'];
+    if (name == 'models') return api;
+    return values.asNameMap()[name] ?? presets;
+  }
 
   String location([Uri? source]) => (source ?? Uri())
       .replace(
@@ -37,7 +40,7 @@ const int _presetsHeaderBranch = -801;
 const int _apiHeaderBranch = -802;
 
 /// The section is part of the branch URL, so a restored branch and a legacy
-/// link both select the correct view. API and Models share one form state.
+/// link both select the correct view.
 class SetupScreen extends ConsumerStatefulWidget {
   const SetupScreen({super.key, required this.section});
   final SetupSection section;
@@ -157,11 +160,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen>
                     hasChrome: true,
                     headerBranch: _apiHeaderBranch,
                     child: _visitedApi
-                        ? ApiSettingsScreen(
-                            startExpanded: true,
-                            inSetup: true,
-                            modelsOnly: widget.section == SetupSection.models,
-                          )
+                        ? ApiSettingsScreen(startExpanded: true, inSetup: true)
                         : const SizedBox.shrink(),
                   ),
                 ],

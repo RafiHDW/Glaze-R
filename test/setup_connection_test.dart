@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:glaze_flutter/features/settings/api/api_connection_rows.dart';
 
 import 'package:glaze_flutter/core/models/api_config.dart';
 import 'package:glaze_flutter/core/navigation/router.dart';
@@ -17,11 +18,16 @@ import 'package:glaze_flutter/features/settings/widgets/auxiliary_slots_tab.dart
 import 'package:glaze_flutter/shared/widgets/glaze_error_block.dart';
 import 'package:glaze_flutter/shared/widgets/glaze_list_item.dart';
 import 'package:glaze_flutter/shared/widgets/glaze_spinner.dart';
-import 'package:glaze_flutter/shared/widgets/menu_group.dart';
 
 import 'helpers/character_library_fixture.dart';
 import 'helpers/pump_glaze_app.dart';
 import 'helpers/setup_fixture.dart';
+
+/// The active connection's name in Setup's connection card.
+Finder _connection(String name) => find.descendant(
+  of: find.byType(ApiConnectionRows),
+  matching: find.text(name),
+);
 
 void main() {
   setUpAll(initLocalizationOnce);
@@ -106,9 +112,11 @@ void main() {
   testWidgets('a model picked in Setup is the one chat uses, and back', (
     tester,
   ) async {
-    final app = await open(tester, section: 'models');
-    await app.tap(find.text('Fetch models'));
-    await app.tap(find.widgetWithText(MenuItem, 'harbour-large'));
+    final app = await open(tester);
+    await tester.ensureVisible(find.byTooltip('Fetch models'));
+    await app.settle();
+    await app.tap(find.byTooltip('Fetch models'));
+    await app.tap(find.text('harbour-large').last);
     expect(active(app)?.model, 'harbour-large');
 
     // Chat's own switcher.
@@ -119,11 +127,24 @@ void main() {
     await app.tap(find.widgetWithText(GlazeListItem, 'Quill'));
     expect(active(app)?.id, 'quill');
 
-    await go(app, '/setup?section=models');
+    await go(app, '/setup?section=api');
     expect(find.widgetWithText(TextField, 'quill-2'), findsOneWidget);
-    expect(find.widgetWithText(MenuItem, 'Quill'), findsOneWidget);
-    // The other provider's models are gone with it.
-    expect(find.widgetWithText(MenuItem, 'harbour-large'), findsNothing);
+    // The form is still scrolled down to the model field; back to the top.
+    tester
+        .state<ScrollableState>(
+          find
+              .ancestor(
+                of: find.widgetWithText(TextField, 'quill-2'),
+                matching: find.byType(Scrollable),
+              )
+              .last,
+        )
+        .position
+        .jumpTo(0);
+    await app.settle();
+    expect(_connection('Quill'), findsOneWidget);
+    // The other provider's models are gone with it: the picker fetches anew.
+    expect(find.byTooltip('Fetch models'), findsOneWidget);
     await app.finish();
   });
 
@@ -159,7 +180,7 @@ void main() {
     final app = await open(tester, configs: const []);
     expect(find.byType(LibraryMessage), findsOneWidget);
     expect(find.byType(TextField), findsNothing);
-    await go(app, '/setup?section=models');
+    await go(app, '/setup?section=api');
     expect(find.text('No API configs yet'), findsOneWidget);
 
     await app.tap(find.text('Add API Config'));
@@ -171,7 +192,7 @@ void main() {
     await tester.enterText(find.byType(TextField), 'First');
     await app.tap(find.text('Create'));
     expect(active(app)?.name, 'First');
-    expect(find.widgetWithText(MenuItem, 'First'), findsOneWidget);
+    expect(_connection('First'), findsOneWidget);
     // Nothing to ask a provider about yet.
     expect(transport.endpoints, isEmpty);
     await app.finish();
@@ -209,51 +230,20 @@ void main() {
     await app.finish();
   });
 
-  testWidgets('the model list loads, fails and retries in place', (
-    tester,
-  ) async {
-    final app = await open(tester, section: 'models');
-    expect(transport.endpoints, isEmpty, reason: 'fetched only on request');
-
-    transport
-      ..gate = Completer()
-      ..error = StateError('offline');
-    await app.tap(find.text('Fetch models'));
-    expect(find.byType(GlazeSpinner), findsOneWidget);
-    transport.gate!.complete();
-    await app.settle();
-    expect(find.byType(GlazeErrorBlock), findsOneWidget);
-    expect(active(app)?.model, 'harbour-mini');
-
-    transport
-      ..gate = null
-      ..error = null;
-    await app.tap(find.text('Retry'));
-    expect(find.byType(GlazeErrorBlock), findsNothing);
-    expect(find.widgetWithText(MenuItem, 'quill-2'), findsOneWidget);
-
-    await tester.enterText(find.byType(TextField).last, 'large');
-    await app.settle();
-    expect(find.widgetWithText(MenuItem, 'harbour-large'), findsOneWidget);
-    expect(find.widgetWithText(MenuItem, 'harbour-mini'), findsNothing);
-    await tester.enterText(find.byType(TextField).last, 'zzz');
-    await app.settle();
-    expect(find.text('No results'), findsOneWidget);
-    await app.finish();
-  });
-
   testWidgets('an answer for the connection left behind is dropped', (
     tester,
   ) async {
-    final app = await open(tester, section: 'models');
+    final app = await open(tester);
     transport.gate = Completer();
-    await app.tap(find.text('Fetch models'));
+    await tester.ensureVisible(find.byTooltip('Fetch models'));
+    await app.settle();
+    await app.tap(find.byTooltip('Fetch models'));
     await activate(app, 'quill');
     expect(find.byType(GlazeSpinner), findsNothing);
     transport.gate!.complete();
     await app.settle();
-    expect(find.widgetWithText(MenuItem, 'harbour-large'), findsNothing);
-    expect(find.text('Fetch models'), findsOneWidget);
+    expect(find.text('harbour-large'), findsNothing);
+    expect(find.byTooltip('Fetch models'), findsOneWidget);
     await app.finish();
   });
 

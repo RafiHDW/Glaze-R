@@ -8,6 +8,7 @@ import '../shell/desktop/desktop_layout_provider.dart';
 import '../shell/desktop/desktop_window_chrome.dart';
 import '../shell/desktop/desktop_window_geometry.dart';
 import '../shell/shell_header_provider.dart';
+import '../theme/surface_colors.dart';
 import '../theme/ui_scale.dart';
 
 /// Width cap of a desktop sheet window. Matches the modal-sheet cap the theme
@@ -22,8 +23,21 @@ const double kGlazeSheetWindowHeightFactor = 0.85;
 /// rounded corners. Paint it over the content — the sheet's pinned header scrim
 /// would cover a background border.
 Border glazeSheetBorder(BuildContext context) => Border(
-  top: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
+  // Accent rule along the top edge, so a sheet over a black screen still
+  // reads as its own layer.
+  top: BorderSide(
+    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.55),
+  ),
 );
+
+/// Fill for a bottom sheet. Dark Glaze palettes stay on the page colour
+/// (black, or charcoal with pure black off) instead of the warm elevated
+/// brown; the accent top edge from [glazeSheetBorder] separates the layers.
+Color glazeSheetFill(BuildContext context) {
+  final cs = Theme.of(context).colorScheme;
+  if (!context.surfaces.usesGlazePalette) return cs.surface;
+  return cs.brightness == Brightness.dark ? cs.surface : cs.surfaceContainerLow;
+}
 
 /// Marks content hosted inside a [showGlazeSheet] desktop window.
 ///

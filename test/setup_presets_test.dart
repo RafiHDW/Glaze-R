@@ -71,7 +71,7 @@ void main() {
     tester.platformDispatcher.textScaleFactorTestValue = 2;
     addTearDown(tester.platformDispatcher.clearAllTestValues);
     await app.open(size: const Size(320, 640), location: '/setup');
-    for (final section in ['presets', 'api', 'models']) {
+    for (final section in ['presets', 'api']) {
       app.container.read(routerProvider).go('/setup?section=$section');
       await app.settle();
       final scrollable = find.byType(Scrollable).last;

@@ -98,7 +98,7 @@ class _AppTitleBar extends ConsumerWidget {
       'Glaze-R',
       style: TextStyle(
         fontSize: 13,
-        fontWeight: FontWeight.w600,
+        fontWeight: FontWeight.w500,
         color: foreground,
       ),
     );

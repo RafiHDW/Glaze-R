@@ -160,7 +160,7 @@ class OnboardingLookStep extends ConsumerWidget {
                     'theme_accent_color'.tr(),
                     style: TextStyle(
                       fontSize: 13,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w500,
                       color: context.cs.onSurfaceVariant,
                     ),
                   ),
@@ -283,7 +283,7 @@ class _ConnectedApiCard extends StatelessWidget {
                         'onboarding_api_connected_title'.tr(),
                         style: const TextStyle(
                           fontSize: 13,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w500,
                           color: _kConnectedBadgeGreen,
                         ),
                       ),
@@ -294,7 +294,7 @@ class _ConnectedApiCard extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 16,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w500,
                             color: cs.onSurface,
                           ),
                         ),
@@ -328,15 +328,13 @@ class _ConnectedApiCard extends StatelessWidget {
   }
 }
 
-/// First-character step offering Picks, file import, and online catalogs.
+/// First-character step offering file import and online catalogs.
 class OnboardingCharacterStep extends ConsumerWidget {
-  final VoidCallback onOpenPicks;
   final VoidCallback onImportFile;
   final VoidCallback onBrowseCatalog;
 
   const OnboardingCharacterStep({
     super.key,
-    required this.onOpenPicks,
     required this.onImportFile,
     required this.onBrowseCatalog,
   });
@@ -365,18 +363,9 @@ class OnboardingCharacterStep extends ConsumerWidget {
           const SizedBox(height: 12),
         ],
         OnboardingActionCard(
-          icon: Icons.auto_awesome_outlined,
-          title: 'onboarding_character_picks_title'.tr(),
-          subtitle: 'onboarding_character_picks_sub'.tr(),
-          compact: true,
-          onTap: onOpenPicks,
-        ),
-        const SizedBox(height: 10),
-        OnboardingActionCard(
           icon: Icons.file_upload_outlined,
           title: 'onboarding_character_import_title'.tr(),
           subtitle: 'onboarding_character_import_sub'.tr(),
-          highlighted: false,
           compact: true,
           onTap: onImportFile,
         ),
@@ -466,7 +455,7 @@ class OnboardingDoneStep extends ConsumerWidget {
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 12,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w500,
                           color: cs.onSurface,
                         ),
                       ),
@@ -537,7 +526,7 @@ class OnboardingActionCard extends StatelessWidget {
                     title,
                     style: TextStyle(
                       fontSize: compact ? 15 : 16,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w500,
                       color: cs.onSurface,
                     ),
                   ),
@@ -595,7 +584,7 @@ class _StatusPill extends StatelessWidget {
               label,
               style: TextStyle(
                 fontSize: 13,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w500,
                 color: color,
               ),
             ),

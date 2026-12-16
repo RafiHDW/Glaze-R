@@ -532,7 +532,7 @@ class _ToastChipState extends ConsumerState<_ToastChip> {
                         _copied ? 'action_copied'.tr() : 'action_copy'.tr(),
                         style: TextStyle(
                           fontSize: 11,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w500,
                           color: textColor,
                           decoration: TextDecoration.none,
                         ),

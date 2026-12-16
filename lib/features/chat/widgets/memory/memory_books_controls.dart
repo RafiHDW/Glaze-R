@@ -106,7 +106,7 @@ class MemoryRowTitle extends StatelessWidget {
           style: TextStyle(
             fontSize: 15,
             height: 1.3,
-            fontWeight: FontWeight.w600,
+            fontWeight: FontWeight.w500,
             color: context.cs.onSurface,
           ),
         ),
@@ -242,7 +242,7 @@ class MemoryListHeading extends StatelessWidget {
                 title,
                 style: TextStyle(
                   fontSize: 17,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w500,
                   color: context.cs.onSurface,
                 ),
               ),

@@ -99,7 +99,7 @@ class _ReviewBody extends StatelessWidget {
             review.fileName,
             style: TextStyle(
               fontSize: 16,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w500,
               color: cs.onSurface,
             ),
           ),
@@ -128,7 +128,7 @@ class _ReviewBody extends StatelessWidget {
               'backup_tavo_skipped_title'.tr(),
               style: body.copyWith(
                 color: cs.onSurface,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w500,
               ),
             ),
             const SizedBox(height: 4),

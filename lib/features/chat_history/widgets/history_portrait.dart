@@ -36,7 +36,7 @@ class HistoryPortrait extends ConsumerWidget {
             initial.isEmpty ? '?' : initial.first.toUpperCase(),
             style: TextStyle(
               fontSize: width * .52,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w500,
               color: cs.onSurfaceVariant,
             ),
           ),

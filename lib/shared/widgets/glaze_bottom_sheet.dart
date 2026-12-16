@@ -386,7 +386,7 @@ class GlazeBottomSheetFrame extends ConsumerWidget {
         color: context.cs.surface,
         child: GlassSurface(
           tint: context.surfaces.usesGlazePalette
-              ? context.cs.surfaceContainerLow
+              ? glazeSheetFill(context)
               : null,
           borderRadius: inWindow
               ? BorderRadius.circular(16)
@@ -655,7 +655,7 @@ class _GlazeBottomSheetContentState
         color: context.cs.surface,
         child: GlassSurface(
           tint: context.surfaces.usesGlazePalette
-              ? context.cs.surfaceContainerLow
+              ? glazeSheetFill(context)
               : null,
           borderRadius: inWindow
               ? BorderRadius.circular(16)
@@ -1067,7 +1067,7 @@ class _Header extends StatelessWidget {
       this.title ?? '',
       style: TextStyle(
         fontSize: 18,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w500,
         color: context.cs.onSurface,
       ),
     );
@@ -1510,7 +1510,7 @@ class _SheetSectionLabel extends StatelessWidget {
         label.toUpperCase(),
         style: TextStyle(
           fontSize: 12,
-          fontWeight: FontWeight.w600,
+          fontWeight: FontWeight.w500,
           color: context.cs.onSurfaceVariant,
           letterSpacing: 0.6,
         ),
@@ -1628,8 +1628,8 @@ class GlazeSessionRow extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 15,
                         fontWeight: item.unread
-                            ? FontWeight.w700
-                            : FontWeight.w600,
+                            ? FontWeight.w500
+                            : FontWeight.w500,
                         color: context.cs.onSurface,
                       ),
                       overflow: TextOverflow.ellipsis,
@@ -1658,7 +1658,7 @@ class GlazeSessionRow extends StatelessWidget {
                             '·',
                             style: TextStyle(
                               fontSize: 14,
-                              fontWeight: FontWeight.bold,
+                              fontWeight: FontWeight.w500,
                               color: context.cs.onSurfaceVariant.withValues(
                                 alpha: 0.5,
                               ),
@@ -1903,7 +1903,7 @@ class _CardRowState extends State<_CardRow> {
                   'label_featured_preset'.tr(),
                   style: TextStyle(
                     fontSize: 9,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w500,
                     letterSpacing: 0.08 * 9,
                     color: hasImage
                         ? Colors.white.withValues(alpha: 0.7)
@@ -1982,7 +1982,7 @@ class _CardItemInfo extends StatelessWidget {
                 item.label,
                 style: TextStyle(
                   fontSize: hasImage ? 16 : 15,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w500,
                   color: hasImage ? Colors.white : context.cs.onSurface,
                   shadows: hasImage
                       ? [const Shadow(color: Colors.black87, blurRadius: 3)]
@@ -2017,7 +2017,7 @@ class _CardItemInfo extends StatelessWidget {
                       item.badge!,
                       style: TextStyle(
                         fontSize: 10,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w500,
                         color: hasImage
                             ? Colors.white
                             : context.cs.onSurfaceVariant,

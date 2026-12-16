@@ -140,7 +140,7 @@ class GlazeDropdownChip extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 13,
-                              fontWeight: FontWeight.w600,
+                              fontWeight: FontWeight.w500,
                               color: context.cs.primary,
                             ),
                           ),
@@ -301,7 +301,7 @@ class GlazeActionChip extends StatelessWidget {
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   color: context.cs.primary,
-                                  fontWeight: FontWeight.w600,
+                                  fontWeight: FontWeight.w500,
                                   fontSize: 13,
                                 ),
                               ),
@@ -553,7 +553,7 @@ class GlazeFilterIconButton extends StatelessWidget {
                                   '$count',
                                   style: TextStyle(
                                     fontSize: 10,
-                                    fontWeight: FontWeight.w700,
+                                    fontWeight: FontWeight.w500,
                                     color: context.cs.onPrimary,
                                     height: 1.0,
                                   ),

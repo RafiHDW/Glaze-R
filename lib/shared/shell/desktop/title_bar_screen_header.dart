@@ -99,7 +99,7 @@ class _HeaderRow extends StatelessWidget {
       style: TextStyle(
         color: context.cs.onSurface,
         fontSize: 15,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w500,
       ),
     );
     if (onTap == null) return IgnorePointer(child: text);

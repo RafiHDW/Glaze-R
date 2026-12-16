@@ -204,7 +204,7 @@ class _FirstMessageRow extends StatelessWidget {
               title,
               style: TextStyle(
                 fontSize: 12,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w500,
                 letterSpacing: 0.5,
                 color: context.cs.onSurfaceVariant,
               ),
@@ -347,7 +347,7 @@ class _AccordionHeader extends StatelessWidget {
                       label.toUpperCase(),
                       style: TextStyle(
                         fontSize: 13,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w500,
                         letterSpacing: 0.65,
                         color: context.cs.primary,
                       ),
@@ -370,7 +370,7 @@ class _AccordionHeader extends StatelessWidget {
                         badge!,
                         style: TextStyle(
                           fontSize: 11,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w500,
                           color: context.cs.primary,
                         ),
                       ),

@@ -86,7 +86,7 @@ class _GlazeExpansionTileState extends State<GlazeExpansionTile> {
                       DefaultTextStyle.merge(
                         style: TextStyle(
                           fontSize: 14,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w500,
                           color: context.cs.onSurface,
                         ),
                         child: widget.title,

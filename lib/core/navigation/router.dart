@@ -52,16 +52,29 @@ CustomTransitionPage<void> _overlayPage({
         MediaQuery.disableAnimationsOf(context)
         ? child
         : FadeTransition(
-            opacity: Tween<double>(
-              begin: 1.0,
-              end: 0.0,
-            ).animate(secondaryAnimation),
+            opacity: _fadeThroughOut(secondaryAnimation),
             child: child,
           ),
   );
 }
 
-/// Transparent cross-fade page for overlay sub-routes (e.g. `/settings/app`).
+/// Fade-through timing shared by sub-screen pushes and the tab switch
+/// ([FadeBranchContainer]): the outgoing screen is gone by 35 % of the
+/// transition, then the incoming one fades in over the black page, so two
+/// screens' titles never overlap.
+const _kFadeThroughDuration = Duration(milliseconds: 200);
+const _kFadeOut = Interval(0, 0.35, curve: Curves.easeIn);
+const _kFadeIn = Interval(0.35, 1, curve: Curves.easeOut);
+
+Animation<double> _fadeThroughOut(Animation<double> secondary) => Tween<double>(
+  begin: 1,
+  end: 0,
+).animate(CurvedAnimation(parent: secondary, curve: _kFadeOut));
+
+Animation<double> _fadeThroughIn(Animation<double> primary) =>
+    CurvedAnimation(parent: primary, curve: _kFadeIn);
+
+/// Transparent fade-through page for overlay sub-routes (e.g. `/settings/app`).
 ///
 /// The parent overlay (`_overlayPage`, e.g. `/settings`) fades itself out via
 /// `secondaryAnimation` while a child is pushed on top. That fade-out only
@@ -77,19 +90,25 @@ CustomTransitionPage<void> _fadePage({
   required GoRouterState state,
   required Widget child,
 }) {
-  const duration = Duration(milliseconds: 220);
+  const duration = _kFadeThroughDuration;
   return CustomTransitionPage<void>(
     key: state.pageKey,
     transitionDuration: duration,
     reverseTransitionDuration: duration,
     child: child,
-    // Drive the incoming page's own fade off `animation`; the parent overlay's
-    // fade-out is driven off its `secondaryAnimation` (see `_overlayPage`), and
-    // both run over this same duration, producing a symmetric cross-fade.
-    transitionsBuilder: (context, animation, _, child) =>
+    // Fade-through: the page underneath fades out off its
+    // `secondaryAnimation` first (see `_overlayPage`, and this page's own outer
+    // fade when something is pushed over it), then this page fades in.
+    transitionsBuilder: (context, animation, secondaryAnimation, child) =>
         MediaQuery.disableAnimationsOf(context)
         ? child
-        : FadeTransition(opacity: animation, child: child),
+        : FadeTransition(
+            opacity: _fadeThroughOut(secondaryAnimation),
+            child: FadeTransition(
+              opacity: _fadeThroughIn(animation),
+              child: child,
+            ),
+          ),
   );
 }
 

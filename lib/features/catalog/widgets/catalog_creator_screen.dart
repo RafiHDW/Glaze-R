@@ -301,7 +301,7 @@ class _ProfileHeader extends StatelessWidget {
             textAlign: vertical ? TextAlign.center : TextAlign.start,
             style: TextStyle(
               fontSize: vertical ? 19 : 17,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w500,
               color: context.cs.onSurface,
             ),
           ),
@@ -428,7 +428,7 @@ class _Avatar extends StatelessWidget {
         initial,
         style: TextStyle(
           fontSize: size * 0.375,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w500,
           color: context.cs.onSurfaceVariant,
         ),
       ),
