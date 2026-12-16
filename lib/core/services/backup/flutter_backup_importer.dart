@@ -216,33 +216,42 @@ class FlutterBackupImporter extends BackupHelpers {
 
     await BackupSyncHistory.reset();
     onProgress?.call('Importing tables...');
+    // foreign_keys cannot change inside a transaction, so it is set outside.
     await db.customStatement('PRAGMA foreign_keys = OFF');
     try {
-      if (schemaVersion < 12) {
-        await _clearAgentOpsStateMissingFromLegacyBackup();
-      }
-      for (final f in tableFiles) {
+      // Every table is replaced in one transaction: a cancel or a row the
+      // database rejects part-way leaves the library as it was, rather than
+      // some tables restored and the rest still the device's.
+      await db.transaction(() async {
+        if (schemaVersion < 12) {
+          await _clearAgentOpsStateMissingFromLegacyBackup();
+        }
+        for (final f in tableFiles) {
+          _cancel.check();
+          // e.g. tables/characters.jsonl → characters
+          final tableName = f.name
+              .substring('tables/'.length)
+              .replaceAll(RegExp(r'\.jsonl$'), '');
+          final knownCols = existingColumns[tableName];
+          if (knownCols == null) continue;
+          onProgress?.call('Importing $tableName...');
+          await _importTableFromJsonl(f, tableName, knownCols);
+        }
+        if (schemaVersion < 13) {
+          await _clearLegacyCollectorCadence();
+        }
+        await _refillTableSecrets(localSecrets);
+        await db.applyLegacyStudioRuntimePayloads(_legacyStudioRuntimeRows);
+        if (schemaVersion >= 11) await _rebuildSessionLorebookEmbeddingQueue();
+        // A cancel during the last table still undoes them all.
         _cancel.check();
-        // e.g. tables/characters.jsonl → characters
-        final tableName = f.name
-            .substring('tables/'.length)
-            .replaceAll(RegExp(r'\.jsonl$'), '');
-        final knownCols = existingColumns[tableName];
-        if (knownCols == null) continue;
-        onProgress?.call('Importing $tableName...');
-        await _importTableFromJsonl(f, tableName, knownCols);
-        // Truncate WAL between tables to keep heap small.
-        await db.customStatement('PRAGMA wal_checkpoint(TRUNCATE)');
-      }
-      if (schemaVersion < 13) {
-        await _clearLegacyCollectorCadence();
-      }
-      await _refillTableSecrets(localSecrets);
-      await db.applyLegacyStudioRuntimePayloads(_legacyStudioRuntimeRows);
-      if (schemaVersion >= 11) await _rebuildSessionLorebookEmbeddingQueue();
+      });
     } finally {
       await db.customStatement('PRAGMA foreign_keys = ON');
     }
+    // SQLite spills the open transaction to the WAL rather than the heap, so
+    // one checkpoint after the commit replaces the old per-table ones.
+    await db.customStatement('PRAGMA wal_checkpoint(TRUNCATE)');
 
     onProgress?.call('Restoring avatars...');
     _cancel.check();
