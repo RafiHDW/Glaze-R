@@ -7,7 +7,6 @@ import 'package:glaze_flutter/core/state/active_selection_provider.dart';
 import 'package:glaze_flutter/core/state/db_provider.dart';
 import 'package:glaze_flutter/features/character_list/widgets/library_message.dart';
 
-import 'helpers/character_library_fixture.dart';
 import 'helpers/pump_glaze_app.dart';
 import 'helpers/setup_fixture.dart';
 

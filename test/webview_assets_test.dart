@@ -283,6 +283,7 @@ void main() {
 
   group('window.glaze SDK', () {
     test('index.html loads glaze_sdk before bridge/index.js', () {
+      expect(glazeSdkJs.trim(), isNotEmpty);
       final sdkIdx = indexHtml.indexOf('glaze_sdk.js');
       final bridgeIdx = indexHtml.indexOf('bridge/index.js');
       expect(sdkIdx, isNonNegative);
