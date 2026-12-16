@@ -155,6 +155,9 @@ void main() {
         size: size,
         overrides: [...fx.overrides, ...overrides],
       );
+      // The review banner waits on a real plugin library read, which can
+      // outlast pumpK8's fixed settle under a loaded suite.
+      await waitFor(tester, find.text('Review Radio'));
       expect(find.text('Review Radio'), findsOneWidget);
       await preview('plugins-$tag');
       await tester.tap(find.byTooltip('Add a plugin'));
