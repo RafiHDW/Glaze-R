@@ -1,4 +1,8 @@
+import 'dart:io';
+
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../constants/build_channel.dart';
 
 /// A restore replaces local data, not the cloud versions this installation
 /// has acknowledged. Reusing either history can authorize a silent overwrite.
@@ -14,8 +18,13 @@ abstract final class BackupSyncHistory {
     'gz_sync_theme_folders_v1_mirror',
   };
 
+  /// The data folder whose database and cloud tree the history describes.
+  static const ownerKey = 'gz_sync_history_owner';
+
   static bool deviceLocal(String key) =>
-      key == 'gz_sync_device_id' || _history.contains(key);
+      key == 'gz_sync_device_id' ||
+      key == ownerKey ||
+      _history.contains(key);
 
   // Run before the first database change so a partial restore is safe too.
   // Retain this installation's ID and the separate credential policy.
@@ -25,6 +34,31 @@ abstract final class BackupSyncHistory {
       if (prefs.containsKey(key) && !await prefs.remove(key)) {
         throw StateError('Could not reset sync history before restore');
       }
+    }
+  }
+
+  /// Drops history another build channel wrote, before this one syncs.
+  ///
+  /// Desktop channels keep their own database and cloud folder (both named
+  /// [glazeDataFolderName]) but read one preferences file, so stable's
+  /// history would otherwise describe items nightly's database does not
+  /// have. Phones keep a sandbox per channel, so the owner never changes
+  /// there. Without a recorded owner, stable keeps the history it has always
+  /// had; another channel on desktop cannot tell whose it is.
+  static Future<void> claimForChannel({
+    String owner = glazeDataFolderName,
+    bool stable = isStableChannel,
+    bool? sharedAcrossChannels,
+  }) async {
+    final prefs = await SharedPreferences.getInstance();
+    final previous = prefs.getString(ownerKey);
+    if (previous == owner) return;
+    final shared =
+        sharedAcrossChannels ??
+        (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
+    if (previous != null || (shared && !stable)) await reset();
+    if (!await prefs.setString(ownerKey, owner)) {
+      throw StateError('Could not record the sync history owner');
     }
   }
 }
