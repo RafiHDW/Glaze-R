@@ -1,4 +1,4 @@
-`plugin.json` sits at the root of the package and describes the plugin: what it is called, what it asks for and where it shows up. Glaze checks it on import and refuses a package with an invalid manifest or a missing file it refers to.
+`plugin.json` sits at the root of the package and describes the plugin: what it is called, what it asks for and where it shows up. Gokko checks it on import and refuses a package with an invalid manifest or a missing file it refers to.
 
 ## Top-level fields
 
@@ -13,10 +13,10 @@
 | `releaseNotes` | no | What changed in this version; shown on the plugin's page. |
 | `icon` | no | Path to an image in the package: the cover of the Info tab on the plugin's page, filling the screen behind the name and description. |
 | `main` | no | Path to the main script. Required if the plugin has actions. |
-| `permissions` | no | What the plugin asks for. See [Permissions and network](#info/plugins-permissions). |
-| `hosts` | no | Internet hosts the plugin needs: `api.example.com` or `*.example.com`, each a string or `{ "host", "description" }`. See [Network](#info/plugins-permissions/network). |
+| `permissions` | no | What the plugin asks for. See [Permissions and network](#plugins-permissions). |
+| `hosts` | no | Internet hosts the plugin needs: `api.example.com` or `*.example.com`, each a string or `{ "host", "description" }`. See [Network](#plugins-permissions/network). |
 | `locales` | no | Translation files, see below. |
-| `minGlazeVersion` | no | Lowest Glaze version the plugin is written for. Glaze does not check it yet. |
+| `minGlazeVersion` | no | Lowest Gokko version the plugin is written for. Gokko does not check it yet. |
 | `contributes` | no | What the plugin adds to the interface: actions, panels, file handlers, settings and their tabs. |
 
 ## Translatable text
@@ -49,7 +49,7 @@ A translation file is a flat object of keys and strings:
 }
 ```
 
-Glaze picks the user's interface language, then another variant of the same language, then English, then `default`. If a key is missing everywhere, the key itself is shown. The same files are available in code through `glaze.plugin.i18n` (see the [API reference](#info/plugins-api/glaze-plugin)).
+Gokko picks the user's interface language, then another variant of the same language, then English, then `default`. If a key is missing everywhere, the key itself is shown. The same files are available in code through `glaze.plugin.i18n` (see the [API reference](#plugins-api/glaze-plugin)).
 
 ## Actions
 
@@ -71,7 +71,7 @@ Actions are buttons the plugin adds to the chat. Each has an `id` (unique within
 
 In the chat drawer an SVG icon is tinted like the app's own icons; other images keep their colours. Without an icon the card shows a standard one. Under the label every plugin card has a puzzle piece and the plugin's name.
 
-A tap runs the handler the main script registered for that `id`; see [Hooks, actions and panels](#info/plugins-runtime/actions).
+A tap runs the handler the main script registered for that `id`; see [Hooks, actions and panels](#plugins-runtime/actions).
 
 ## Panels
 
@@ -93,7 +93,7 @@ A panel is an HTML page of the plugin shown in the chat.
 | `role` | Message panels: only in `user` or only in `character` messages. |
 | `position` | Message panels: only in the `first` or only in the `last` message. |
 
-How panels are laid out and how they load package files: [Hooks, actions and panels](#info/plugins-runtime/panels).
+How panels are laid out and how they load package files: [Hooks, actions and panels](#plugins-runtime/panels).
 
 ## File handlers
 
@@ -105,11 +105,11 @@ A file handler turns an attached file into text for the message. For example, it
 ]
 ```
 
-`extensions` (without the dot) and `mimeTypes` say which files it takes; at least one is required. `scripts` are loaded only to run this handler; if the list is empty, the handler is registered by the main script. Registering in code: [Hooks, actions and panels](#info/plugins-runtime/file-handlers).
+`extensions` (without the dot) and `mimeTypes` say which files it takes; at least one is required. `scripts` are loaded only to run this handler; if the list is empty, the handler is registered by the main script. Registering in code: [Hooks, actions and panels](#plugins-runtime/file-handlers).
 
 ## Settings
 
-`settings` describes a form on the plugin's page in **Tools → Plugins**. Glaze draws it, stores the values and passes them to the plugin. Fields are shown in the order they are listed, all on one **Settings** tab, unless the plugin splits them into [tabs](#info/plugins-manifest/tabs).
+`settings` describes a form on the plugin's page in **Tools → Plugins**. Gokko draws it, stores the values and passes them to the plugin. Fields are shown in the order they are listed, all on one **Settings** tab, unless the plugin splits them into [tabs](#plugins-manifest/tabs).
 
 ```json
 "settings": [
@@ -150,14 +150,14 @@ await glaze.generate(prompt, { preset: 'summary' });
 await glaze.images.generate(prompt, { preset: 'photos' });
 ```
 
-Each preset is drawn on the plugin's page as its own group, headed by its `label` and `description`, with the same rows as the other API slots in Glaze:
+Each preset is drawn on the plugin's page as its own group, headed by its `label` and `description`, with the same rows as the other API slots in Gokko:
 
 - `apiPreset`: **API connection** and **Model**;
 - `imagePreset`: **Image service** and **Image style**. The service can follow the image generation settings or be any of the services set up there (NovelAI, Naistera and the others); it draws with that service's own key, model and options from the image settings. Services that draw through the LLM endpoint use the open chat's connection. The style can follow the image generation settings, be "No style", or be one from the style library.
 
-Until the user picks something, and for calls without `preset`, Glaze uses the open chat's connection and the image settings, as before. If the chosen connection is deleted, the call falls back to the chat's. A `preset` that the manifest doesn't declare, or declares for the other kind of call, fails with `unknown_preset`. Glaze stores the pick with the plugin's other settings; the plugin doesn't need to read it.
+Until the user picks something, and for calls without `preset`, Gokko uses the open chat's connection and the image settings, as before. If the chosen connection is deleted, the call falls back to the chat's. A `preset` that the manifest doesn't declare, or declares for the other kind of call, fails with `unknown_preset`. Gokko stores the pick with the plugin's other settings; the plugin doesn't need to read it.
 
-Preset settings appeared in Glaze 0.9.0 (Nightly). Older versions don't know these types and won't install the plugin, so set `minGlazeVersion` to `0.9.0`.
+Preset settings appeared in version 0.9.0. Older versions don't know these types and won't install the plugin, so set `minGlazeVersion` to `0.9.0`.
 
 ### Tabs
 
@@ -184,7 +184,7 @@ The plugin's page has the tabs **Info**, **Permissions** and **Data**; a plugin 
 
 A field without `tab` goes on the first tab. A `tab` that names no tab in the list, a repeated `id` or more than 10 tabs make the manifest invalid. A tab no field is on is not shown. The user switches tabs from the menu under the page's header.
 
-Tabs appeared in Glaze 0.9.0 (Nightly); older versions ignore `settingsTabs` and `tab` and show every field on one page.
+Tabs appeared in version 0.9.0; older versions ignore `settingsTabs` and `tab` and show every field on one page.
 
 ## A full example
 

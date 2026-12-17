@@ -16,7 +16,7 @@ A failed call rejects with an `Error` with a `code` and a `message`:
 | `timeout` | The call took too long. |
 | `too_large`, `quota_exceeded` | Over a size limit. |
 | `network_error` | The request failed. |
-| `no_connection` | No API connection is set up in Glaze. |
+| `no_connection` | No API connection is set up in Gokko. |
 | `generation_failed` | Generation failed. |
 | `unknown_preset` | `preset` names no `apiPreset`/`imagePreset` setting of the right kind in the manifest. |
 | `unavailable` | Not available here (for example, no message box). |
@@ -31,7 +31,7 @@ Always available.
 | `id` | The plugin's id. |
 | `kind` | The frame: `main`, `panel`, `message` or `file`. |
 | `panelId`, `messageId` | The panel's id; the message of a message panel. Otherwise `null`. |
-| `on(name, handler)` | Subscribe to a hook, an event or a message from the plugin's other frames. Returns a function that unsubscribes. See [Hooks, actions and panels](#info/plugins-runtime). |
+| `on(name, handler)` | Subscribe to a hook, an event or a message from the plugin's other frames. Returns a function that unsubscribes. See [Hooks, actions and panels](#plugins-runtime). |
 | `emit(name, detail)` | Send a message to the plugin's other frames. |
 | `onComposerAction(id, fn)`, `onToolsAction(id, fn)`, `onMessageAction(id, fn)` | Handle the manifest's actions. Main script only. |
 | `registerFileHandler(id, { extract })` | Register a file handler. |
@@ -243,7 +243,7 @@ Limits: 32 MB per file, 256 MB for all the plugin's files.
 
 | Option | What it does |
 |---|---|
-| `preset` | The `key` of an `apiPreset` setting: runs on the connection and model the user picked for that feature ([API presets](#info/plugins-manifest/api-presets)). Unset, the chat's connection. |
+| `preset` | The `key` of an `apiPreset` setting: runs on the connection and model the user picked for that feature ([API presets](#plugins-manifest/api-presets)). Unset, the chat's connection. |
 | `system` | A system prompt. |
 | `context: true` | Puts the chat's last 40 visible messages before the prompt. Also needs `messages`. |
 | `settings: { temperature?, maxTokens? }` | Overrides the connection's settings. |
@@ -264,7 +264,7 @@ The request is not streamed and doesn't appear in the chat; it is in the Prompt 
 
 | Option | What it does |
 |---|---|
-| `preset` | The `key` of an `imagePreset` setting: the image service and style the user picked for these images ([API presets](#info/plugins-manifest/api-presets)). |
+| `preset` | The `key` of an `imagePreset` setting: the image service and style the user picked for these images ([API presets](#plugins-manifest/api-presets)). |
 | `character`, `persona` | `false` leaves that person's avatar and appearance out of the request. By default both go along as references, so pass `false` for a picture the character or the user is not in. |
 | `aspectRatio`, `size` | Passed to the generator, if it supports them. |
 | `timeout` | In milliseconds. |
@@ -274,7 +274,7 @@ Returns a `data:` URL of the image, or its path with `saveAs`. A failed generati
 
 ## glaze.net
 
-`glaze.net.fetch(input, init?)` works like `fetch`, but the request is sent by the app. Needs `network`; follows the plugin's [internet rules](#info/plugins-permissions/network).
+`glaze.net.fetch(input, init?)` works like `fetch`, but the request is sent by the app. Needs `network`; follows the plugin's [internet rules](#plugins-permissions/network).
 
 ```js
 const res = await glaze.net.fetch('https://api.example.com/v1/items', {
@@ -379,6 +379,6 @@ A character:
 }
 ```
 
-An entry with a `probability` below 100% is reported as if it were 100%, so the answer doesn't change between calls. Needs Glaze 0.9.0 (Nightly).
+An entry with a `probability` below 100% is reported as if it were 100%, so the answer doesn't change between calls. Needs version 0.9.0.
 
-A persona: `{ id, name, displayName, description, avatar, active }`. Presets, lorebooks, regex scripts and themes come in the form Glaze stores them in; `import` also takes SillyTavern's presets, lorebooks and regex scripts.
+A persona: `{ id, name, displayName, description, avatar, active }`. Presets, lorebooks, regex scripts and themes come in the form Gokko stores them in; `import` also takes SillyTavern's presets, lorebooks and regex scripts.

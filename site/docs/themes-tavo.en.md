@@ -1,13 +1,13 @@
 ## Importing a .thm
 
-A Tavo theme is a ZIP with `theme.json` and an `assets/` folder. Glaze accepts
+A Tavo theme is a ZIP with `theme.json` and an `assets/` folder. Gokko accepts
 it through the same **Import Theme** dialog as its own presets. The result is
-an ordinary Glaze preset: it appears in the list, can be edited, exported and
+an ordinary Gokko preset: it appears in the list, can be edited, exported and
 shared like any other theme.
 
-The import maps the parts Tavo and Glaze have in common:
+The import maps the parts Tavo and Gokko have in common:
 
-| Tavo | Glaze |
+| Tavo | Gokko |
 |------|-------|
 | Background, console and status colours | App palette and background |
 | User and character bubble colours, radii and fonts | Chat bubble and font settings |
@@ -18,7 +18,7 @@ The import maps the parts Tavo and Glaze have in common:
 
 ## What happens to custom CSS
 
-Tavo themes style a different DOM. Glaze adds Tavo's public `.tavo-*` class
+Tavo themes style a different DOM. Gokko adds Tavo's public `.tavo-*` class
 names as aliases next to its own, then sorts the rules by what they can reach:
 
 - Rules for the page, message sections, bubbles, avatars, speaker names,
@@ -29,9 +29,9 @@ names as aliases next to its own, then sorts the rules by what they can reach:
 - Composer rules go to the chrome stylesheet, where the input surface, field
   and send button carry the matching `.tavo-composer-*` aliases.
 
-A few Tavo constructs have a direct Glaze equivalent:
+A few Tavo constructs have a direct Gokko equivalent:
 
-| Tavo | Glaze |
+| Tavo | Gokko |
 |------|-------|
 | `<q>` and `a[href="#speech"]` | The quote and speech styling, `.chat-quote` and `.chat-quote-text` |
 | Reasoning `<summary>` | The reasoning header |
@@ -45,10 +45,10 @@ archive as a `data:` image. External URLs and fonts are not fetched.
 Only Tavo's documented public selectors are translated. Private classes may
 match by accident, but they are not covered and can change.
 
-Tavo's visual-novel display mode has no Glaze equivalent. Such a theme imports
+Tavo's visual-novel display mode has no Gokko equivalent. Such a theme imports
 as a normal chat with the colours, fonts and CSS it carries.
 
 A converted theme will not always be pixel-identical: the two apps arrange
 avatars, headers and message parts differently. The CSS is kept as a starting
-point: colours and chat settings can be adjusted in the Glaze editor, while the
+point: colours and chat settings can be adjusted in the Gokko editor, while the
 layout and CSS are edited in the exported JSON and imported again.
