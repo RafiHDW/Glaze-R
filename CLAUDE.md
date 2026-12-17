@@ -235,6 +235,7 @@ When editing files matching a pattern below, READ the corresponding rule file FI
 - **Do not open PRs against upstream `hydall/Glaze`** unless explicitly requested — this is a standalone fork (`origin: RafiHDW/Gokko`).
 - PR title and body are **in English**, and the body lists the changes as bullets (one bullet per change, `##` headings when a PR carries several independent fixes) plus how it was verified. Full rules: `docs/WORKFLOW.md` § PR title and body.
 - PRs are squash-merged and gated on CI (`.github/workflows/ci.yml` — `flutter analyze` + `flutter test` + the WebView render suite in `test/webview_js`); a red check blocks the merge.
+- **Turn on auto-merge for every PR you open** (`gh pr merge <n> --auto --squash`, or the app's auto-merge) and move on to the next task without waiting for CI. `main` requires the `CI passed` check, so the PR merges itself only once every job is green. Do it under the user's own login, never from a workflow: a merge made with `GITHUB_TOKEN` does not trigger push workflows, so `pages.yml` would not redeploy the site.
 - Upstream auto-release, Telegram/Discord announcement and bug-triage workflows are disabled (`*.yml.disabled`) in this fork. `pages.yml` deploys `site/` to https://rafihdw.github.io/Gokko/ on every push to `main` that touches `site/`.
 - Run `dart run build_runner build` after changing any freezed/drift model.
 - Single responsibility: split a class before it grows past ~200-250 lines (thin orchestrators, fat specialists, constructor injection). Details: `docs/CODE_STYLE.md`.
