@@ -21,9 +21,21 @@ concurrency:
 
 jobs:
   analyze-and-test:
-    name: Analyze + test
+    # The Dart suite runs in parallel shards: on one runner it took ~11 min of
+    # a ~15 min run. Every shard repeats the ~3 min setup and code generation,
+    # which is cheaper in wall time than generating once and handing the files
+    # over. The analyzer runs on the first shard only.
+    name: Analyze + test (shard ${{ matrix.shard }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      # One red shard must not cancel the others, or the log hides which tests
+      # in the rest would also have failed.
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    env:
+      TOTAL_SHARDS: 4
     steps:
       - uses: actions/checkout@v4
 
@@ -71,10 +83,13 @@ jobs:
           -S assets/translations -s en.json -f keys -o locale_keys.g.dart
 
       - name: Analyze
+        if: matrix.shard == 0
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
       - name: Test
-        run: flutter test --exclude-tags db-migration --reporter expanded
+        run: >-
+          flutter test --exclude-tags db-migration --reporter expanded
+          --total-shards ${{ env.TOTAL_SHARDS }} --shard-index ${{ matrix.shard }}
 
   windows-setup:
     # The setup window (windows/installer/app) is a project of its own, out of
@@ -200,3 +215,29 @@ jobs:
       - name: Test
         working-directory: tools/bug_triage
         run: python -m unittest discover -p 'test_*.py' -v
+
+  ci-passed:
+    # The one check the `main` merge rule requires. Requiring this instead of
+    # each job by name means adding, renaming or re-sharding a job never needs
+    # a settings change. `always()` matters: a skipped required check counts
+    # as passing, so this job must run and fail whenever any job above did not
+    # succeed.
+    name: CI passed
+    if: always()
+    needs:
+      - analyze-and-test
+      - windows-setup
+      - database-migrations
+      - webview-render
+      - bug-triage
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check every job succeeded
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Job results: $RESULTS"
+          for r in $RESULTS; do
+            [ "$r" = success ] || { echo "A required job ended as: $r"; exit 1; }
+          done

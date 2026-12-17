@@ -15,6 +15,7 @@ upstream `hydall/Glaze:main`.
   exception is the release article, which `release-article.yml` commits itself.
 - **Squash-merge every PR** — one feature = one commit on `main`, so a regression found later is a single `git revert <sha>` instead of untangling a range.
 - **CI must be green before merge** — see below.
+- **Auto-merge every PR** — right after opening it, run `gh pr merge <n> --auto --squash` and start the next task; don't wait on CI. The `main` rule requires the `CI passed` check, so nothing merges red. Enable it under your own login, not from a workflow: merges made with `GITHUB_TOKEN` don't trigger push workflows, so the Pages deploy would never run.
 - **Stack while catching up** — if a feature depends on another not-yet-merged branch, branch off that branch instead of `main`.
 - **Run `dart run build_runner build`** after changing any freezed/drift model.
 
@@ -53,7 +54,9 @@ Open the PR against `hydall/Glaze:main`, not a fork's branch. Use whatever is at
 `.github/workflows/ci.yml` runs on every PR into `main`:
 `flutter analyze`, `flutter test`, and the WebView render suite
 (`test/webview_js` — Node + Playwright, no Flutter). A red check means the PR
-is not merged — no exceptions, no "it works on my machine".
+is not merged — no exceptions, no "it works on my machine". Branch protection
+on `main` requires the `CI passed` job, which fails unless every other job
+succeeded; add new jobs to its `needs` list.
 
 Only analyzer **errors** fail the run (`--no-fatal-infos --no-fatal-warnings`);
 infos and hints from the strict lint set are not build-breaking and must not be
