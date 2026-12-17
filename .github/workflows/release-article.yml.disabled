@@ -14,8 +14,8 @@ name: Release article (site, Discord, Telegram)
 #   (only for releases made by auto-release.yml)
 #
 # - The article (Russian + English), the roadmap entry and the link-preview
-#   cover are written by .github/scripts/release_article.py, which asks the
-#   same DeepSeek model the bug-triage bot uses, from the PRs in the release.
+#   cover are written by .github/scripts/release_article.py, which asks
+#   a DeepSeek model, from the PRs in the release.
 # - The article also replaces the commit list in the GitHub Release's notes
 #   (.github/scripts/release_notes_body.py), which is where the app's update
 #   sheet reads it from.

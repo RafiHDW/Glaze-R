@@ -203,8 +203,8 @@ announces it (started by `auto-release.yml` for its releases, by its own
 `workflow_run` trigger for one built by hand):
 
 - `.github/scripts/release_article.py` collects the PRs since the previous
-  stable release (with their descriptions) and has the DeepSeek model the
-  bug-triage bot uses write the article in Russian and English, in the style of
+  stable release (with their descriptions) and has a DeepSeek model
+  write the article in Russian and English, in the style of
   the previous one. It writes `site/articles/<version>.{ru,en}.md`, the
   link-preview page with its cover (`og.png`, rendered by headless Chrome from
   `.github/scripts/release_cover.html`), the roadmap entry and the download

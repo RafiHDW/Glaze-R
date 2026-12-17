@@ -207,10 +207,6 @@ opencode.jsonc
 # Local deepwork progress state
 .slim/deepwork/
 
-# Python bytecode (tools/bug_triage)
-__pycache__/
-*.pyc
-
 # WebView asset browser tests (test/webview_js)
 # No trailing slash: a symlinked node_modules is a file, not a directory.
 test/webview_js/node_modules

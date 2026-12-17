@@ -202,26 +202,6 @@ jobs:
         working-directory: test/webview_js
         run: npm test
 
-  bug-triage:
-    name: Bug-triage agent (unit tests)
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-
-      - name: Install deps
-        run: pip install -r tools/bug_triage/requirements.txt
-
-      # Pure logic: which card gets audited, what the model is shown, what the
-      # comment records. Nothing here touches Discord, Trello or DeepSeek.
-      - name: Test
-        working-directory: tools/bug_triage
-        run: python -m unittest discover -p 'test_*.py' -v
-
   ci-passed:
     # The one check the `main` merge rule requires. Requiring this instead of
     # each job by name means adding, renaming or re-sharding a job never needs
@@ -235,7 +215,6 @@ jobs:
       - windows-setup
       - database-migrations
       - webview-render
-      - bug-triage
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
