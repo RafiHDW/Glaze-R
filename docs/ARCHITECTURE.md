@@ -310,7 +310,7 @@ lib/
 │   │   │   ├── image_gen_processor.dart
 │   │   │   ├── magic_drawer_layout_service.dart
 │   │   │   ├── magic_drawer_stats_service.dart
-│   │   │   └── drawer_item_launcher.dart # Opens a Tools card's sheet by id (drawer + pinned row)
+│   │   │   └── drawer_item_launcher.dart # Opens a Tools card's sheet by id (drawer)
 │   │   ├── bridge/                       # WebView ↔ Flutter bridge
 │   │   │   ├── chat_bridge_controller.dart  # Host: shared state + iterates bridgeHandlers
 │   │   │   ├── bridge_handlers.dart         # Single source of truth: 40 JS handler names
@@ -326,7 +326,7 @@ lib/
 │   │   │   └── message_dto.dart
 │   │   ├── state/
 │   │   │   ├── chat_body_selectors.dart # batteryAware dual-read helper
-│   │   │   ├── chat_drawer_editing_provider.dart # Drawer edit mode; also drives the composer row
+│   │   │   ├── chat_drawer_editing_provider.dart # Drawer edit mode; also arms the send button as a drop target
 │   │   │   └── cached_token_breakdown.dart
 │   │   ├── utils/
 │   │   │   └── message_preview.dart   # Notification preview text helper

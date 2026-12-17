@@ -3026,10 +3026,10 @@ void main() {
   test('Cloud round-trip carries the chat layout', () async {
     final source = SyncWorld();
     final sourcePrefs = await SharedPreferences.getInstance();
-    await sourcePrefs.setStringList('composer_pins_v1', [
-      'action:drawer',
+    await sourcePrefs.setString(
+      'composer_empty_action_v1',
       'reply:look-around',
-    ]);
+    );
     await sourcePrefs.setString('quick_replies_list_v1', '[]');
     await source.engine.pushEntities(onProgress: (_) {});
 
@@ -3041,10 +3041,10 @@ void main() {
     await target.engine.pullEntities(onProgress: (_) {}, onConflict: (_) {});
 
     final targetPrefs = await SharedPreferences.getInstance();
-    expect(targetPrefs.getStringList('composer_pins_v1'), [
-      'action:drawer',
+    expect(
+      targetPrefs.getString('composer_empty_action_v1'),
       'reply:look-around',
-    ]);
+    );
     expect(targetPrefs.getString('quick_replies_list_v1'), '[]');
     expect(targetPrefs.getStringList('magic_drawer_items'), isNull);
   });

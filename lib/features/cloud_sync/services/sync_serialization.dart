@@ -7,7 +7,6 @@ import '../../../core/models/chat_message.dart';
 import '../../../core/models/memory_book.dart';
 import '../../../core/utils/image_tag_markup.dart';
 import '../../chat/composer_empty_action_provider.dart';
-import '../../chat/composer_pins_provider.dart';
 import '../../chat/hidden_composer_actions_provider.dart';
 import '../../chat/quick_replies_provider.dart';
 import '../../chat/services/magic_drawer_layout_service.dart';
@@ -24,11 +23,9 @@ class SyncSerialization {
   static const includeApiKeysPrefKey = 'gz_sync_include_api_keys';
 
   /// Preferences that make up the chat layout the user arranges by hand: the
-  /// buttons under the composer, the quick replies, and the order of the chat
-  /// drawer. Each holds either a string or a string list.
+  /// composer's empty-send action, the quick replies, and the order of the
+  /// chat drawer. Each holds either a string or a string list.
   static const chatLayoutPrefKeys = [
-    ComposerPinsNotifier.storageKey,
-    ComposerPinsNotifier.legacyStorageKey,
     HiddenComposerActionsNotifier.storageKey,
     ComposerEmptyActionNotifier.storageKey,
     QuickRepliesNotifier.storageKey,

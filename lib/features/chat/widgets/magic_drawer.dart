@@ -238,17 +238,8 @@ class _MagicDrawerPanelState extends ConsumerState<MagicDrawerPanel> {
   }
 
   /// The cards this tab paints, in saved order.
-  ///
-  /// A card pinned to the composer's row is dropped here rather than removed
-  /// from [_itemIds]: the row and the grid must never offer the same thing
-  /// twice, and keeping the id in the saved order is what lets the down-arrow
-  /// put the card back exactly where it was.
-  List<MagicDrawerCardItem> _displayItems(
-    List<MagicDrawerItemDef> defs,
-    Set<String> pinnedIds,
-  ) {
+  List<MagicDrawerCardItem> _displayItems(List<MagicDrawerItemDef> defs) {
     final list = _itemIds
-        .where((id) => !pinnedIds.contains(id))
         .map((id) => defs.where((item) => item.id == id).firstOrNull)
         .whereType<MagicDrawerItemDef>()
         .map((def) => MagicDrawerCardItem(def: def, status: _statusFor(def.id)))
@@ -385,13 +376,8 @@ class _MagicDrawerPanelState extends ConsumerState<MagicDrawerPanel> {
       if (prev != next) _scheduleRefresh();
     });
 
-    final pinnedIds = {
-      for (final pin
-          in ref.watch(composerPinsProvider).value ?? const <ComposerPin>[])
-        if (pin.kind == ComposerPinKind.tool) pin.refId,
-    };
     final defs = _visibleItems(context);
-    final items = _displayItems(defs, pinnedIds);
+    final items = _displayItems(defs);
     final canAdd = _canAddMore(defs);
     final strip = widget.iconOnly;
     // Flush with the edges: the list's rows, and the strip that replaces them.

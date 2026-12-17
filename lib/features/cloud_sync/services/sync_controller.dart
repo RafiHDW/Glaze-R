@@ -21,7 +21,6 @@ import '../../settings/app_settings_provider.dart';
 import '../../chat/chat_provider.dart';
 import '../../chat/chat_session_service.dart';
 import '../../chat/composer_empty_action_provider.dart';
-import '../../chat/composer_pins_provider.dart';
 import '../../chat/hidden_composer_actions_provider.dart';
 import '../../chat/quick_replies_provider.dart';
 import '../../chat/state/magic_drawer_stats_cache.dart';
@@ -402,7 +401,6 @@ class SyncController {
     _ref.invalidate(globalRegexProvider);
     _ref.invalidate(studioRegexProvider);
     // The chat layout lives in preferences read once into these notifiers.
-    _ref.invalidate(composerPinsProvider);
     _ref.invalidate(hiddenComposerActionsProvider);
     _ref.invalidate(composerEmptyActionProvider);
     _ref.invalidate(quickRepliesProvider);

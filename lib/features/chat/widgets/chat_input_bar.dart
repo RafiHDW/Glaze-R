@@ -19,7 +19,6 @@ import '../../../shared/shell/desktop/desktop_layout_provider.dart';
 import '../../../shared/theme/app_colors.dart';
 import '../../../shared/theme/theme_preset.dart';
 import '../../../shared/theme/theme_provider.dart';
-import '../../../shared/widgets/fullscreen_editor.dart';
 import '../../../shared/widgets/glaze_toast.dart';
 import '../../../shared/widgets/swipe_tab_switcher.dart' show kSwipeDevices;
 import '../chat_provider.dart'
@@ -46,6 +45,10 @@ Border _uiBorder(BuildContext context, ThemePreset preset) {
     width: preset.borderWidth,
   );
 }
+
+/// The narrowest message row that still has room for the attach button beside
+/// the send button and a usable text field.
+const double _attachButtonMinRowWidth = 160;
 
 class ChatInputBar extends ConsumerStatefulWidget {
   /// Returns true only when the host accepted ownership of the send. The
@@ -78,7 +81,6 @@ class ChatInputBar extends ConsumerStatefulWidget {
     List<String> imageDataUrls,
   )?
   onSendWithImages;
-  final VoidCallback? onFullScreen;
 
   /// Triggered by the account-circle button when the composer is empty.
   /// [guidance] carries the active guidance instruction when guidance mode is
@@ -158,7 +160,6 @@ class ChatInputBar extends ConsumerStatefulWidget {
     this.onStop,
     this.onMagicDrawer,
     this.onSendWithImages,
-    this.onFullScreen,
     this.onImpersonate,
     this.virtualKeyboardSend = false,
     this.enterToSend = false,
@@ -253,7 +254,7 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar> {
     _guidanceController.addListener(_onGuidanceChanged);
     _updateFocusNodeHandler();
     _guidanceFocus.addListener(_onFocusChanged);
-    // Attach / fullscreen / guidance act on the controllers this State owns, so
+    // Attach / guidance / inserts act on the controllers this State owns, so
     // the drawer cannot run them itself once one of their cards is sitting in
     // its Actions grid. Hand it a way in.
     _actionBridge = ref.read(composerActionBridgeProvider)
@@ -269,8 +270,6 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar> {
         widget.onMagicDrawer?.call();
       case ComposerAction.attach:
         unawaited(_pickImages());
-      case ComposerAction.fullscreen:
-        unawaited(_openFullscreenEditor());
       case ComposerAction.guidance:
         _toggleGuidance();
       case ComposerAction.asterisk:
@@ -851,181 +850,6 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar> {
     setState(() => _attachments.addAll(attachments));
   }
 
-  Future<void> _openFullscreenEditor() async {
-    if (widget.onFullScreen != null) {
-      widget.onFullScreen!.call();
-      return;
-    }
-
-    await FullscreenEditorScreen.show(
-      context,
-      title: _guidanceMode
-          ? 'chat_compose_message'.tr()
-          : 'chat_message_title'.tr(),
-      initialValue: _controller.text,
-      hintText: _guidanceMode
-          ? 'chat_long_message_hint'.tr()
-          : 'chat_placeholder'.tr(),
-      showFormatBar: true,
-      onChanged: (value) {
-        if (!mounted) return;
-        _controller.text = value;
-        setState(() {});
-      },
-    );
-  }
-
-  /// The configurable button row under the composer.
-  ///
-  /// What sits here comes from [composerPinsProvider], and it is no longer only
-  /// composer actions: a quick reply or a Tools card can be pinned up here too,
-  /// and whatever is pinned is filtered out of the drawer tab it came from. A
-  /// pin whose target is gone (a deleted quick reply, a card this build
-  /// dropped, the drawer button on desktop) resolves to nothing and is skipped
-  /// — a dead button is worse than a missing one.
-  ///
-  /// The row is edited from the drawer's pencil rather than from a settings
-  /// sheet of its own: while [chatDrawerEditingProvider] is on and the drawer is
-  /// open, each button can be dragged along the row and carries a down-arrow
-  /// that drops it back into its tab. The other direction has no badge — a card
-  /// dragged out of a drawer grid and dropped here is what puts it up.
-  Widget _buildActionRow(bool editing, {required bool flat}) {
-    final pins = ref.watch(composerPinsProvider).value ?? kDefaultComposerPins;
-
-    final buttons = <Widget>[];
-    for (var index = 0; index < pins.length; index++) {
-      final button = _buildPinnedButton(pins[index], editing, flat: flat);
-      if (button == null) continue;
-      if (buttons.isNotEmpty) buttons.add(SizedBox(width: flat ? 4 : 8));
-      buttons.add(button);
-    }
-    if (buttons.isEmpty) return const SizedBox.shrink();
-
-    final strip = SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      // Dragging a button along the row and scrolling the row are the same
-      // gesture, so edit mode takes the scroll away. A row long enough to
-      // overflow is a row worth thinning out with the down-arrows anyway.
-      physics: editing
-          ? const NeverScrollableScrollPhysics()
-          : const ClampingScrollPhysics(),
-      // Room for the badges edit mode hangs off each button's corner, reserved
-      // in both states so turning edit mode on does not nudge the row.
-      // The flat buttons have that room inside them.
-      padding: flat ? EdgeInsets.zero : const EdgeInsets.only(top: 6, right: 6),
-      child: Row(mainAxisSize: MainAxisSize.min, children: buttons),
-    );
-    if (!editing) return strip;
-
-    // Catches a card dropped on the row rather than on one of its buttons —
-    // the gap past the last one, or anywhere at all when the row is down to the
-    // drawer button. The per-button targets sit deeper in the tree and win when
-    // the drop lands on one, so this only ever handles the leftovers.
-    return DragTarget<ComposerPin>(
-      onWillAcceptWithDetails: (details) => !pins.contains(details.data),
-      onAcceptWithDetails: (details) => _pin(details.data, pins.length),
-      builder: (context, _, _) => strip,
-    );
-  }
-
-  /// Null when [pin] has nothing to do in the current layout.
-  Widget? _buildPinnedButton(
-    ComposerPin pin,
-    bool editing, {
-    required bool flat,
-  }) {
-    final resolved = _resolvePin(pin);
-    if (resolved == null) return null;
-
-    final button = ComposerActionButton(
-      flat: flat,
-      active: resolved.active,
-      icon: resolved.icon,
-      label: resolved.label,
-      glyph: resolved.glyph,
-      // Edit mode is for arranging the row, not for firing it: a tap that both
-      // reorders and sends would be a trap.
-      onTap: editing ? null : resolved.onTap,
-      color: resolved.color,
-      batterySaver: widget.batterySaver,
-      blurRegionId: 'btn-pin-${pin.encode()}',
-      blurViaWebView: widget.blurViaWebView,
-      backdropKey: widget.backdropKey,
-    );
-    if (!editing) return button;
-
-    final content = Stack(
-      clipBehavior: Clip.none,
-      children: [
-        button,
-        // Mirrors the up-arrow the drawer's cards carry, in the same accent:
-        // one gesture, one colour, opposite directions.
-        if (!pin.isPermanent)
-          Positioned(
-            top: flat ? 0 : -6,
-            right: flat ? 0 : -6,
-            child: MagicCardBadge(
-              icon: Icons.arrow_downward,
-              color: context.cs.primary,
-              tooltip: 'composer_pin_remove'.tr(),
-              size: 18,
-              onTap: () => _unpin(pin),
-            ),
-          ),
-      ],
-    );
-
-    // Carries the pin itself rather than its index, for two reasons: the drop
-    // resolves against the list as it is *then*, and the payload type is one
-    // the drawer's grids cannot produce. Both grids are on screen right now,
-    // and a shared payload type would have let a card dragged out of one land
-    // in this row as a reorder of whatever happened to share its index.
-    return DragTarget<ComposerPin>(
-      onWillAcceptWithDetails: (details) => details.data != pin,
-      onAcceptWithDetails: (details) {
-        final current =
-            ref.read(composerPinsProvider).value ?? const <ComposerPin>[];
-        final to = current.indexOf(pin);
-        if (to < 0) return;
-        final from = current.indexOf(details.data);
-        // Below zero means the payload came from a drawer grid rather than
-        // from this row, so it is an arrival, not a move.
-        if (from < 0) {
-          _pin(details.data, to);
-        } else {
-          ref.read(composerPinsProvider.notifier).reorder(from, to);
-        }
-      },
-      builder: (context, _, _) => Draggable<ComposerPin>(
-        // A plain [Draggable], not the grid's long-press one: edit mode has
-        // already claimed the row, so a button has nothing else a press could
-        // mean and moving one should cost a single finger movement.
-        data: pin,
-        axis: Axis.horizontal,
-        feedback: Material(
-          color: Colors.transparent,
-          child: Opacity(
-            opacity: 0.92,
-            // No blur region on the copy under the finger: it lives in the root
-            // overlay, outside the chat's tracker scope, and mirroring a moving
-            // rect into the WebView would only chase it.
-            child: ComposerActionButton(
-              flat: flat,
-              active: resolved.active,
-              icon: resolved.icon,
-              label: resolved.label,
-              glyph: resolved.glyph,
-              color: resolved.color,
-              batterySaver: widget.batterySaver,
-            ),
-          ),
-        ),
-        childWhenDragging: Opacity(opacity: 0.25, child: content),
-        child: content,
-      ),
-    );
-  }
-
   /// The send button — and, while the composer is empty, the one slot in the
   /// composer the drawer's pencil can retarget.
   ///
@@ -1174,17 +998,6 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar> {
     unawaited(ref.read(composerEmptyActionProvider.notifier).reset());
   }
 
-  void _unpin(ComposerPin pin) {
-    Haptics.mediumImpact();
-    unawaited(ref.read(composerPinsProvider.notifier).unpin(pin));
-  }
-
-  /// Lands a card dragged out of a drawer grid at [index] in the row.
-  void _pin(ComposerPin pin, int index) {
-    Haptics.mediumImpact();
-    unawaited(ref.read(composerPinsProvider.notifier).pinAt(pin, index));
-  }
-
   /// Icon, tint and callback for one pinned button, or null when the thing it
   /// points at is unavailable here.
   _ResolvedPin? _resolvePin(ComposerPin pin) {
@@ -1238,12 +1051,6 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar> {
           icon: action.icon,
           label: action.label,
           onTap: _pickImages,
-        );
-      case ComposerAction.fullscreen:
-        return _ResolvedPin(
-          icon: action.icon,
-          label: action.label,
-          onTap: _openFullscreenEditor,
         );
       case ComposerAction.guidance:
         return _ResolvedPin(
@@ -1392,59 +1199,75 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar> {
             onClose: _toggleGuidance,
           )
         : null;
+    // One row, nothing under it: attach, the text, send. Everything else the
+    // composer used to carry lives in the chat's tools menu now.
     final messageRow = Padding(
-      padding: EdgeInsetsDirectional.only(end: flat ? 8 : 5),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Expanded(
-            child: TextField(
-              controller: _controller,
-              focusNode: _effectiveFocusNode,
-              contextMenuBuilder: _buildContextMenu,
-              contentInsertionConfiguration: ContentInsertionConfiguration(
-                onContentInserted: _handleInsertedContent,
-              ),
-              readOnly: _isImpersonating,
-              maxLines: 5,
-              minLines: 1,
-              textCapitalization: TextCapitalization.sentences,
-              textInputAction: widget.virtualKeyboardSend
-                  ? TextInputAction.send
-                  : TextInputAction.newline,
-              onSubmitted: widget.virtualKeyboardSend
-                  ? (_) => _handleSend()
-                  : null,
-              style: TextStyle(
-                fontSize: 16 * scale,
-                color: textColor,
-                letterSpacing: letterSpacing,
-              ),
-              decoration: InputDecoration(
-                hintText: _guidanceMode
-                    ? 'chat_guidance_message_hint'.tr()
-                    : 'chat_placeholder'.tr(),
-                hintStyle: TextStyle(color: secondaryColor),
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
-                contentPadding: EdgeInsets.symmetric(
-                  horizontal: flat ? 16 : 14,
-                  vertical: 14,
+      padding: const EdgeInsetsDirectional.only(start: 2, end: 4),
+      child: LayoutBuilder(
+        builder: (context, constraints) => Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            // Dropped while the column is squeezed below what the two buttons
+            // need — a desktop sidebar sliding over the chat passes through it.
+            if (constraints.maxWidth >= _attachButtonMinRowWidth)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: ComposerActionButton(
+                  flat: true,
+                  icon: Icons.add_rounded,
+                  label: ComposerAction.attach.label,
+                  onTap: _isImpersonating
+                      ? null
+                      : () => unawaited(_pickImages()),
+                  batterySaver: widget.batterySaver,
                 ),
-                filled: false,
+              ),
+            Expanded(
+              child: TextField(
+                controller: _controller,
+                focusNode: _effectiveFocusNode,
+                contextMenuBuilder: _buildContextMenu,
+                contentInsertionConfiguration: ContentInsertionConfiguration(
+                  onContentInserted: _handleInsertedContent,
+                ),
+                readOnly: _isImpersonating,
+                maxLines: 5,
+                minLines: 1,
+                textCapitalization: TextCapitalization.sentences,
+                textInputAction: widget.virtualKeyboardSend
+                    ? TextInputAction.send
+                    : TextInputAction.newline,
+                onSubmitted: widget.virtualKeyboardSend
+                    ? (_) => _handleSend()
+                    : null,
+                style: TextStyle(
+                  fontSize: 16 * scale,
+                  color: textColor,
+                  letterSpacing: letterSpacing,
+                ),
+                decoration: InputDecoration(
+                  hintText: _guidanceMode
+                      ? 'chat_guidance_message_hint'.tr()
+                      : 'chat_placeholder'.tr(),
+                  hintStyle: TextStyle(color: secondaryColor),
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  contentPadding: const EdgeInsets.fromLTRB(4, 14, 8, 14),
+                  filled: false,
+                ),
               ),
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: _buildSendButton(
-              isGenerating: isGenerating,
-              hasContent: hasContent,
-              editing: editing,
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: _buildSendButton(
+                isGenerating: isGenerating,
+                hasContent: hasContent,
+                editing: editing,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
     ChatComposerSurface surface({required Widget child}) => ChatComposerSurface(
@@ -1479,10 +1302,6 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar> {
                     ),
                   ?guidance,
                   messageRow,
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(6, 0, 6, 4),
-                    child: _buildActionRow(editing, flat: true),
-                  ),
                 ],
               ),
             )
@@ -1502,7 +1321,6 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar> {
                       children: [?guidance, messageRow],
                     ),
                   ),
-                  _buildActionRow(editing, flat: false),
                 ],
               ),
             ),
