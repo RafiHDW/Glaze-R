@@ -95,8 +95,10 @@ void main() {
       await notifier.assign(ComposerPin.action(ComposerAction.guidance));
       await notifier.assign(ComposerPin.reply('qr-2'));
 
-      expect(container.read(composerEmptyActionProvider).value,
-          ComposerPin.reply('qr-2'));
+      expect(
+        container.read(composerEmptyActionProvider).value,
+        ComposerPin.reply('qr-2'),
+      );
       final prefs = await SharedPreferences.getInstance();
       expect(
         prefs.getString(ComposerEmptyActionNotifier.storageKey),
@@ -114,27 +116,7 @@ void main() {
 
       expect(container.read(composerEmptyActionProvider).value, isNull);
       final prefs = await SharedPreferences.getInstance();
-      expect(
-        prefs.getString(ComposerEmptyActionNotifier.storageKey),
-        isNull,
-      );
-    });
-
-    test('an assignment does not touch the composer row', () async {
-      // The slot retargets a button that is already on screen rather than
-      // rehoming a card, so the pins list — and the Actions grid that filters
-      // on it — must not move.
-      SharedPreferences.setMockInitialValues({});
-      final container = makeContainer();
-      final before = await container.read(composerPinsProvider.future);
-      await load(container);
-      await container
-          .read(composerEmptyActionProvider.notifier)
-          .assign(ComposerPin.reply('qr-1'));
-
-      expect(container.read(composerPinsProvider).value, before);
-      final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getStringList(ComposerPinsNotifier.storageKey), isNull);
+      expect(prefs.getString(ComposerEmptyActionNotifier.storageKey), isNull);
     });
   });
 }

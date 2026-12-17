@@ -33,14 +33,24 @@ class ChatComposerSurface extends StatelessWidget {
     final colors = context.surfaces;
     final edge = focused ? colors.activeHairlineBorder : colors.hairlineBorder;
     if (flat) {
-      return DecoratedBox(
-        decoration: BoxDecoration(
-          color: context.cs.surfaceContainer,
-          border: Border(top: BorderSide(color: edge)),
-        ),
-        child: Material(
-          type: MaterialType.transparency,
-          child: Padding(padding: sideInsets, child: child),
+      // A solid strip docked under the messages, holding one rounded field.
+      return ColoredBox(
+        color: context.cs.surface,
+        child: Padding(
+          padding: sideInsets.add(const EdgeInsets.fromLTRB(10, 6, 10, 8)),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: context.cs.surfaceContainerHigh,
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: edge),
+            ),
+            child: Material(
+              type: MaterialType.transparency,
+              borderRadius: BorderRadius.circular(24),
+              clipBehavior: Clip.antiAlias,
+              child: child,
+            ),
+          ),
         ),
       );
     }

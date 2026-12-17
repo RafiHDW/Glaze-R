@@ -12,9 +12,8 @@ import 'composer_pins_provider.dart';
 /// button takes that card's glyph and tap whenever the composer is empty. Null
 /// is the built-in impersonation.
 ///
-/// Only the Actions tab can fill it — see [isAssignable]. Unlike
-/// [composerPinsProvider] this is an override of one button's idle state rather
-/// than a home of its own, so whatever is assigned keeps the place it already
+/// Only the Actions tab can fill it — see [isAssignable]. This is an override
+/// of one button's idle state rather than a home of its own, so whatever is assigned keeps the place it already
 /// had: a quick reply assigned here still has its card in the Actions grid.
 /// Filtering it out would hide it behind a slot that is itself invisible the
 /// moment the composer has text in it.

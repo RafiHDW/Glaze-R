@@ -79,7 +79,12 @@ void main() {
     await f.library.settle();
     expect(composer().bottom, 780);
 
-    await f.library.tap(inComposer(Icons.auto_awesome));
+    await f.library.tap(
+      find.descendant(
+        of: find.byType(ChatPageHeader),
+        matching: find.byIcon(Icons.auto_awesome),
+      ),
+    );
     expect(find.byType(ChatDrawerPanel), findsOneWidget);
     expect(composer().bottom, lessThan(600));
     await f.library.back();
@@ -309,12 +314,18 @@ void main() {
       Icons.search_rounded,
       Icons.description_outlined,
       Icons.cloud_outlined,
+      Icons.auto_awesome,
     ]) {
       final rect = t.getRect(find.byIcon(icon).first);
       expect(rect.left, greaterThanOrEqualTo(0));
       expect(rect.right, lessThanOrEqualTo(320));
     }
-    await f.library.tap(inComposer(Icons.auto_awesome));
+    await f.library.tap(
+      find.descendant(
+        of: find.byType(ChatPageHeader),
+        matching: find.byIcon(Icons.auto_awesome),
+      ),
+    );
     expect(find.text('Memory'), findsOneWidget);
     await f.library.tap(find.byIcon(Icons.edit_outlined));
     await f.library.back();

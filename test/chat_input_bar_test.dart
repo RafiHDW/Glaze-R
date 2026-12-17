@@ -15,7 +15,6 @@ import 'package:glaze_flutter/features/chat/state/chat_drawer_editing_provider.d
 import 'package:glaze_flutter/features/chat/widgets/chat_input_bar.dart';
 import 'package:glaze_flutter/features/chat/widgets/composer_buttons.dart';
 import 'package:glaze_flutter/features/chat/widgets/input_bar.dart';
-import 'package:glaze_flutter/shared/shell/desktop/desktop_layout_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -79,6 +78,24 @@ void main() {
       await tester.pumpWidget(buildChatInputBar());
       final textField = tester.widget<TextField>(find.byType(TextField));
       expect(textField.textCapitalization, TextCapitalization.sentences);
+    });
+
+    testWidgets('is one row: attach, the text, send', (tester) async {
+      var drawerOpens = 0;
+      await tester.pumpWidget(
+        buildChatInputBar(onMagicDrawer: () => drawerOpens++),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(TextField), findsOneWidget);
+      expect(find.byType(ComposerSendButton), findsOneWidget);
+      // The only other button is attach; the drawer, guidance and fullscreen
+      // buttons that used to sit under the field are gone.
+      expect(find.byType(ComposerActionButton), findsOneWidget);
+      expect(find.byIcon(Icons.add_rounded), findsOneWidget);
+      expect(find.byIcon(ComposerAction.drawer.icon), findsNothing);
+      expect(find.byIcon(ComposerAction.guidance.icon), findsNothing);
+      expect(drawerOpens, 0);
     });
 
     testWidgets('onTap unfocuses then refocuses when already focused', (
@@ -636,7 +653,10 @@ void main() {
       await tester.pumpWidget(buildChatInputBar(onImpersonate: guidances.add));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byIcon(ComposerAction.guidance.icon));
+      // Guidance opens from the drawer's Actions tab now, through the bridge.
+      ProviderScope.containerOf(tester.element(find.byType(ChatInputBar)))
+          .read(composerActionBridgeProvider)
+          .run(ComposerAction.guidance);
       await tester.pumpAndSettle();
       // The guidance field sits above the message field.
       await tester.enterText(
@@ -691,18 +711,6 @@ void main() {
       expect(impersonateCalls, 0);
       // Guidance mode opened: the steering field is the composer's second box.
       expect(find.byType(TextField), findsNWidgets(2));
-    });
-
-    testWidgets('a pinned insert action wears its text token', (tester) async {
-      SharedPreferences.setMockInitialValues({
-        ComposerPinsNotifier.storageKey: ['action:asterisk'],
-      });
-      await tester.pumpWidget(buildChatInputBar());
-      await tester.pumpAndSettle();
-
-      // The fullscreen editor's `**` mark, not the star icon it used to wear.
-      expect(find.text('**'), findsOneWidget);
-      expect(find.byIcon(Icons.star_border), findsNothing);
     });
 
     testWidgets('the empty composer wears the insert token when assigned one', (
@@ -810,61 +818,6 @@ void main() {
         ComposerPin.action(ComposerAction.guidance),
       );
       expect(find.byIcon(Icons.account_circle_rounded), findsNothing);
-    });
-
-    testWidgets('desktop keeps the row editable with the bottom drawer shut', (
-      tester,
-    ) async {
-      // On desktop the drawer is the right sidebar, which never opens as a
-      // bottom sheet, so `isDrawerOpen` stays false on the chat screen. The
-      // sidebar's own pencil still flips the shared edit-mode flag, and the row
-      // must honour it — otherwise nothing can be dragged into or along it.
-      Widget handle(String label, ComposerPin pin) => Draggable<ComposerPin>(
-        key: ValueKey(label),
-        data: pin,
-        feedback: const SizedBox(width: 20, height: 20),
-        child: const ColoredBox(
-          color: Color(0xFF00FF00),
-          child: SizedBox(width: 20, height: 20),
-        ),
-      );
-
-      await tester.pumpWidget(
-        ProviderScope(
-          child: MaterialApp(
-            home: Scaffold(
-              body: DesktopScope(
-                isDesktop: true,
-                child: Column(
-                  children: [
-                    handle(
-                      'reply',
-                      ComposerPin.action(ComposerAction.guidance),
-                    ),
-                    ChatInputBar(
-                      isGenerating: false,
-                      isDrawerOpen: false,
-                      onMagicDrawer: null,
-                      onSend: (_) async => true,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      final container = ProviderScope.containerOf(
-        tester.element(find.byType(ChatInputBar)),
-      );
-      container.read(chatDrawerEditingProvider.notifier).state = true;
-      await tester.pumpAndSettle();
-
-      // The demote badge is edit mode's mark on a pinnable button; it is only
-      // built while the row is editable.
-      expect(find.byIcon(Icons.arrow_downward), findsWidgets);
     });
 
     testWidgets('edit mode kills the empty tap but not send or stop', (

@@ -450,15 +450,14 @@ Map<String, Object?> _composerPreview(_Scene scene) => {
         }
       : null,
   'pins': [
-    for (final pin in kDefaultComposerPins)
-      if (ComposerAction.byId(pin.refId) case final action?)
-        {
-          'key': pin.encode(),
-          'icon': chromeIcon(action.icon, glyph: action.glyph),
-          'tap': true,
-          'permanent': pin.isPermanent,
-          'badgeTip': 'composer_pin_remove'.tr(),
-        },
+    for (final action in _legacyPins)
+      {
+        'key': ComposerPin.action(action).encode(),
+        'icon': chromeIcon(action.icon, glyph: action.glyph),
+        'tap': true,
+        'permanent': action.isPermanent,
+        'badgeTip': 'composer_pin_remove'.tr(),
+      },
   ],
   'send': {
     'icon': chromeIcon(
@@ -478,6 +477,13 @@ Map<String, Object?> _composerPreview(_Scene scene) => {
     'canDelete': true,
   },
 };
+
+/// The buttons the in-page chrome preview draws under its composer.
+const _legacyPins = [
+  ComposerAction.drawer,
+  ComposerAction.attach,
+  ComposerAction.guidance,
+];
 
 /// The legacy preview drawer with representative statistics.
 Map<String, Object?> _drawerState(int tab, bool editing) {
@@ -511,8 +517,8 @@ Map<String, Object?> _drawerState(int tab, bool editing) {
   ];
   final actions = [
     for (final action in ComposerAction.demotable)
-      // The shipped row has these under the composer, so not in the tab.
-      if (!kDefaultComposerPins.contains(ComposerPin.action(action)))
+      // The legacy row has these under the composer, so not in the tab.
+      if (!_legacyPins.contains(action))
         {
           'key': 'action:${action.id}',
           'id': action.id,

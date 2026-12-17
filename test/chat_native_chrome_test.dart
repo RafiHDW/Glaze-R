@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:glaze_flutter/core/models/character.dart';
 import 'package:glaze_flutter/features/chat/chat_drawer_controller.dart';
 import 'package:glaze_flutter/features/chat/chat_search_delegate.dart';
+import 'package:glaze_flutter/features/chat/composer_pins_provider.dart';
 import 'package:glaze_flutter/features/chat/widgets/chat_blur_region_tracker.dart';
 import 'package:glaze_flutter/features/chat/widgets/chat_chrome_layout.dart';
 import 'package:glaze_flutter/features/chat/widgets/chat_composer_surface.dart';
@@ -211,7 +212,11 @@ void main() {
     await tester.pumpWidget(
       _app(ChatInputBar(onSend: (_) async => true, isGenerating: false)),
     );
-    await tester.tap(find.byIcon(Icons.north_east));
+    await tester.pumpAndSettle();
+    // Guidance opens from the drawer's Actions tab, through the bridge.
+    ProviderScope.containerOf(tester.element(find.byType(ChatInputBar)))
+        .read(composerActionBridgeProvider)
+        .run(ComposerAction.guidance);
     await tester.pumpAndSettle();
 
     final input = find.byType(ChatComposerSurface);

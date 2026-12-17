@@ -2,11 +2,9 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/state/shared_prefs_provider.dart';
-
 /// A button the composer itself owns, because its effect lands on the composer
-/// rather than on the chat: the drawer toggle, the image attachment, the
-/// fullscreen editor and the guidance field.
+/// rather than on the chat: the drawer toggle, the image attachment and the
+/// guidance field.
 ///
 /// Ids are persisted, so never rename an enum value — add a new one and let
 /// [ComposerPin.decode] drop the old id.
@@ -17,9 +15,6 @@ enum ComposerAction {
 
   /// Attaches an image to the next message.
   attach('attach', Icons.attach_file, 'composer_action_attach'),
-
-  /// Opens the fullscreen composer.
-  fullscreen('fullscreen', Icons.fullscreen, 'composer_action_fullscreen'),
 
   /// Toggles the guidance field (the steering note sent alongside the reply).
   guidance('guidance', Icons.north_east, 'composer_action_guidance'),
@@ -148,7 +143,8 @@ class ComposerPin {
     if (refId.isEmpty) return null;
     for (final kind in ComposerPinKind.values) {
       if (kind.name != name) continue;
-      if (kind == ComposerPinKind.action && ComposerAction.byId(refId) == null) {
+      if (kind == ComposerPinKind.action &&
+          ComposerAction.byId(refId) == null) {
         return null;
       }
       return ComposerPin(kind: kind, refId: refId);
@@ -167,125 +163,9 @@ class ComposerPin {
   String toString() => encode();
 }
 
-/// The row as shipped: the four composer actions, in the order the buttons had
-/// before the row became configurable.
-///
-/// The insert buttons are left out. They are a typing shortcut rather than a
-/// way into a feature, and they already have a home in the Actions tab; a user
-/// who wants one under the composer drags it there like any other card.
-final List<ComposerPin> kDefaultComposerPins = [
-  for (final action in ComposerAction.values)
-    if (!action.isInsert) ComposerPin.action(action),
-];
-
-/// Which buttons sit under the composer, in display order.
-///
-/// Persisted as a list of encoded ids rather than a per-item flag map: order is
-/// half the setting, and a list carries both halves at once. An entry this
-/// build no longer understands is dropped; a quick reply or tool that has since
-/// been deleted resolves to nothing and is skipped when the row is built, so a
-/// stale pin costs a slot at worst and never a crash.
-class ComposerPinsNotifier extends AsyncNotifier<List<ComposerPin>> {
-  static const storageKey = 'composer_pins_v1';
-
-  /// The pre-mixed-row key, holding bare [ComposerAction] ids. Read once as a
-  /// fallback so an upgrade keeps the row the user had.
-  static const legacyStorageKey = 'composer_actions_v1';
-
-  @override
-  Future<List<ComposerPin>> build() async {
-    final prefs = await ref.read(sharedPreferencesProvider.future);
-    final saved =
-        prefs.getStringList(storageKey) ?? prefs.getStringList(legacyStorageKey);
-    if (saved == null) return List<ComposerPin>.from(kDefaultComposerPins);
-    return _withPermanents(decodeAll(saved));
-  }
-
-  /// Stored ids -> pins, dropping ids this build cannot parse and duplicates.
-  ///
-  /// An otherwise empty result is honoured: pinning nothing but the permanent
-  /// buttons is a legitimate choice, and silently restoring the defaults would
-  /// make the drawer's down-arrow look broken.
-  static List<ComposerPin> decodeAll(List<String> ids) {
-    final out = <ComposerPin>[];
-    for (final id in ids) {
-      final pin = ComposerPin.decode(id);
-      if (pin != null && !out.contains(pin)) out.add(pin);
-    }
-    return out;
-  }
-
-  /// Re-inserts any permanent action missing from a stored list.
-  ///
-  /// The old settings sheet let the drawer button be switched off, and the
-  /// switch is gone — without this, those users would be left with no way to
-  /// open the drawer and no way to get the button back.
-  static List<ComposerPin> _withPermanents(List<ComposerPin> pins) {
-    final missing = [
-      for (final action in ComposerAction.values)
-        if (action.isPermanent && !pins.contains(ComposerPin.action(action)))
-          ComposerPin.action(action),
-    ];
-    return missing.isEmpty ? pins : [...missing, ...pins];
-  }
-
-  Future<void> _persist(List<ComposerPin> next) async {
-    state = AsyncData(next);
-    final prefs = await ref.read(sharedPreferencesProvider.future);
-    await prefs.setStringList(storageKey, [for (final p in next) p.encode()]);
-  }
-
-  /// Moves an item out of its drawer tab and into the row, at the end.
-  Future<void> pin(ComposerPin pin) async {
-    final current = state.value ?? const <ComposerPin>[];
-    if (current.contains(pin)) return;
-    await _persist([...current, pin]);
-  }
-
-  /// Same, but landing at [index] — where a card dropped onto the row goes, so
-  /// the button appears under the finger rather than at the far end of a row
-  /// the user may not even be able to see the end of. An index past the end
-  /// appends; a pin that is already up here is a no-op, since that gesture is
-  /// a [reorder].
-  Future<void> pinAt(ComposerPin pin, int index) async {
-    final current = state.value ?? const <ComposerPin>[];
-    if (current.contains(pin)) return;
-    final next = List<ComposerPin>.from(current);
-    next.insert(index.clamp(0, next.length), pin);
-    await _persist(next);
-  }
-
-  /// Sends a button back to its tab. Permanent buttons ignore the call — the
-  /// UI hides their badge, and this is the backstop.
-  Future<void> unpin(ComposerPin pin) async {
-    final current = state.value ?? const <ComposerPin>[];
-    if (pin.isPermanent || !current.contains(pin)) return;
-    await _persist(current.where((p) => p != pin).toList());
-  }
-
-  Future<void> reorder(int from, int to) async {
-    final current = state.value ?? const <ComposerPin>[];
-    if (from < 0 || to < 0 || from >= current.length || to >= current.length) {
-      return;
-    }
-    if (from == to) return;
-    final next = List<ComposerPin>.from(current);
-    next.insert(to, next.removeAt(from));
-    await _persist(next);
-  }
-
-  Future<void> reset() =>
-      _persist(List<ComposerPin>.from(kDefaultComposerPins));
-}
-
-final composerPinsProvider =
-    AsyncNotifierProvider<ComposerPinsNotifier, List<ComposerPin>>(
-      ComposerPinsNotifier.new,
-    );
-
 /// Lets the drawer run a [ComposerAction] whose card it is showing.
 ///
-/// Attach / fullscreen / guidance act on the composer's own controllers, which
+/// Attach / guidance act on the composer's own controllers, which
 /// only [ChatInputBar] holds. The composer registers itself here on mount; the
 /// Actions tab looks the handler up when one of those cards is tapped. A plain
 /// holder rather than notifier state because nothing rebuilds on it — the

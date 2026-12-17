@@ -65,6 +65,7 @@ import 'controllers/chat_message_selection_controller.dart';
 import 'chat_search_delegate.dart';
 import 'chat_state.dart';
 import 'state/chat_body_selectors.dart';
+import 'composer_pins_provider.dart';
 import 'state/chat_drawer_editing_provider.dart';
 import 'state/lorebook_coverage_provider.dart';
 import 'state/memory_activity_provider.dart';
@@ -543,7 +544,26 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
             unawaited(showChatApiSwitcher(context, ref, charId: charId)),
       ),
     ];
-    final actions = switchers(iconOnly: !desktop);
+    final actions = [
+      ...switchers(iconOnly: !desktop),
+      // The composer has no button row any more, so on a phone the tools
+      // drawer opens from here. Desktop keeps it in the right sidebar.
+      if (!desktop)
+        ChatHeaderSwitchPill(
+          icon: ComposerAction.drawer.icon,
+          label: ComposerAction.drawer.label,
+          tooltip: ComposerAction.drawer.label,
+          iconOnly: true,
+          inTitleBar: externalHeader,
+          flat: flatHeader,
+          onTap: () {
+            if (!_drawerCtrl.drawerOpen) {
+              ref.read(chatDrawerEditingProvider.notifier).state = false;
+            }
+            _drawerCtrl.toggleDrawer(context);
+          },
+        ),
+    ];
     final headerTitle = character == null
         ? Text(title, maxLines: 1, overflow: TextOverflow.ellipsis)
         : ChatHeaderSearch(
@@ -828,6 +848,15 @@ class _ChatBody extends ConsumerStatefulWidget {
 class _ChatBodyState extends ConsumerState<_ChatBody>
     with WidgetsBindingObserver {
   double _inputBarHeight = 104;
+
+  /// The shortest the composer has measured: the height it rests at with one
+  /// line typed. With the built-in themes the chat page stops this far above
+  /// the bottom edge, so the composer is docked under the messages instead of
+  /// floating over them — Android then composites nothing over the WebView
+  /// while the reader scrolls. A taller composer (several lines, an
+  /// attachment) overlaps by the difference only, and the page never resizes
+  /// as text is typed.
+  double _dockedComposerHeight = double.infinity;
   double _headerHeight = 0;
   final _blurRegistry = ChatBlurRegionRegistry();
   List<ChatOverlayBlurRegion> _blurRegions = const [];
@@ -1663,8 +1692,18 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
             safeBottom: safeBottom,
             followComposerResize: appSettings?.followComposerResize ?? false,
           );
-          _lastMessageListBottom = insets.messageBottom;
-          _lastNonScrollingInset = insets.nonScrolling;
+          // What the docked composer and the gesture inset under it take off
+          // the bottom of the WebView box. Every inset handed to the page is
+          // measured from the box's own bottom edge, so each one loses it.
+          final dockedHeight = flatChrome && _dockedComposerHeight.isFinite
+              ? _dockedComposerHeight
+              : 0.0;
+          final dock = dockedHeight > 0 ? dockedHeight + safeBottom : 0.0;
+          _lastMessageListBottom = math.max(0.0, insets.messageBottom - dock);
+          _lastNonScrollingInset = math.max(
+            0.0,
+            insets.nonScrolling - dockedHeight,
+          );
           final gutter = ChatColumnScope.maybeOf(context)?.gutter ?? 0;
           final composerSides = EdgeInsets.only(
             left: math.max(gutter, sidePadding.left),
@@ -1692,17 +1731,20 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
           });
 
           // The WebView fills this box even when the keyboard overlays it.
-          _webViewBoxHeight = constraints.maxHeight;
+          _webViewBoxHeight = constraints.maxHeight - dock;
           widget.chrome.set('layout', {
             'safeTop': safeTop,
-            'safeBottom': safeBottom,
-            'inset': insets.overlayBottom,
+            'safeBottom': dock > 0 ? 0.0 : safeBottom,
+            'inset': math.max(
+              0.0,
+              insets.overlayBottom - (dock > 0 ? safeBottom : 0.0),
+            ),
             'softKeyboard': widget.keyboardHeight > 0,
             'viewportH': _webViewBoxHeight,
             'gutter': gutter,
             'headerInset': messageListTop,
             'headerHidden': widget.header != null && widget.isHeaderHidden,
-            'composerInset': _inputBarHeight,
+            'composerInset': math.max(0.0, _inputBarHeight - dockedHeight),
           });
           _scheduleBlurMeasure();
 
@@ -1714,7 +1756,11 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
             registry: _blurRegistry,
             child: Stack(
               children: [
-                Positioned.fill(
+                Positioned(
+                  left: 0,
+                  top: 0,
+                  right: 0,
+                  bottom: dock,
                   child: KeyedSubtree(
                     key: _webViewBoxKey,
                     child: RepaintBoundary(
@@ -1728,9 +1774,9 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
                         isSendPending: widget.state.isSendPending,
                         regenTargetId: widget.state.regenTargetId,
                         continuationTargetId: widget.state.continuationTargetId,
-                        bottomInset: insets.messageBottom,
+                        bottomInset: _lastMessageListBottom,
                         viewportHeight: _webViewBoxHeight,
-                        nonScrollingInset: insets.nonScrolling,
+                        nonScrollingInset: _lastNonScrollingInset,
                         blurRegions: widget.blurChrome
                             ? _blurRegions
                             : const [],
@@ -2172,7 +2218,7 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
                     right: 0,
                     bottom: 0,
                     height: insets.overlayBottom,
-                    child: ColoredBox(color: context.cs.surfaceContainer),
+                    child: ColoredBox(color: context.cs.surface),
                   ),
                 if (renderDrawer)
                   Positioned(
@@ -2200,8 +2246,14 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
                     absorbing: widget.busy,
                     child: ChatChromeSize(
                       onSize: (size) {
-                        if (_inputBarHeight != size.height) {
-                          setState(() => _inputBarHeight = size.height);
+                        if (_inputBarHeight != size.height ||
+                            size.height < _dockedComposerHeight) {
+                          setState(() {
+                            _inputBarHeight = size.height;
+                            if (size.height < _dockedComposerHeight) {
+                              _dockedComposerHeight = size.height;
+                            }
+                          });
                         }
                       },
                       child: ConstrainedBox(

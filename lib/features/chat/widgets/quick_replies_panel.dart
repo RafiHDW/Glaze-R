@@ -106,9 +106,7 @@ class _QuickRepliesPanelState extends ConsumerState<QuickRepliesPanel> {
     unawaited(ref.read(hiddenComposerActionsProvider.notifier).hide(action));
   }
 
-  /// Reorders by reply id, not by grid position: the grid hides replies that
-  /// are pinned to the composer row, so a drop's display index is not an index
-  /// into the stored list.
+  /// Reorders by reply id, not by grid position.
   Future<void> _moveItem(
     List<QuickReply> all,
     String movingId,
@@ -131,16 +129,11 @@ class _QuickRepliesPanelState extends ConsumerState<QuickRepliesPanel> {
   @override
   Widget build(BuildContext context) {
     final repliesAsync = ref.watch(quickRepliesProvider);
-    final allReplies = repliesAsync.value ?? const <QuickReply>[];
-    final pins = ref.watch(composerPinsProvider).value ?? const <ComposerPin>[];
+    final replies = repliesAsync.value ?? const <QuickReply>[];
     final hiddenIds =
         ref.watch(hiddenComposerActionsProvider).value ?? const <String>{};
 
-    // Anything pinned to the composer's row is dropped from the grid: the two
-    // must never offer the same button twice. The stored order is untouched, so
-    // the row's down-arrow puts a card back exactly where it came from.
-    //
-    // Attach / fullscreen / guidance lead the grid as a fixed block. They are
+    // Attach / guidance lead the grid as a fixed block. They are
     // composer behaviour rather than user content, so they have a home rather
     // than a position: nothing to reorder, nothing to delete. The two insert
     // buttons sit in the same block but may be hidden — they have no feature
@@ -148,13 +141,7 @@ class _QuickRepliesPanelState extends ConsumerState<QuickRepliesPanel> {
     // sheet below is where a hidden one comes back.
     final actions = [
       for (final action in ComposerAction.demotable)
-        if (!pins.contains(ComposerPin.action(action)) &&
-            !hiddenIds.contains(action.id))
-          action,
-    ];
-    final replies = [
-      for (final reply in allReplies)
-        if (!pins.contains(ComposerPin.reply(reply.id))) reply,
+        if (!hiddenIds.contains(action.id)) action,
     ];
     final list = widget.listLayout;
 
@@ -264,12 +251,10 @@ class _QuickRepliesPanelState extends ConsumerState<QuickRepliesPanel> {
 
                         return SizedBox(
                           width: itemWidth,
-                          // [ComposerPin] payload, so the very same drag can
-                          // end in the composer's row — the only way to pin a
-                          // card now that the grid carries no badge for it.
-                          // Drops that stay here are guarded to replies this
-                          // grid is showing, so neither a pinned button nor a
-                          // Tools card can reshuffle it.
+                          // [ComposerPin] payload, shared with the send
+                          // button's drop target. Drops here are guarded to
+                          // replies this grid is showing, so a Tools card
+                          // cannot reshuffle it.
                           child: DragTarget<ComposerPin>(
                             onWillAcceptWithDetails: (details) {
                               final incoming = details.data;
@@ -288,7 +273,7 @@ class _QuickRepliesPanelState extends ConsumerState<QuickRepliesPanel> {
                             },
                             onAcceptWithDetails: (details) {
                               _moveItem(
-                                allReplies,
+                                replies,
                                 details.data.refId,
                                 reply.id,
                               );
@@ -357,7 +342,7 @@ class _QuickRepliesPanelState extends ConsumerState<QuickRepliesPanel> {
     // The chrome (background, drag handle, header) belongs to the hosting
     // [ChatDrawerPanel] — this is only the tab body.
     return PanelLoadingOverlay(
-      loading: repliesAsync.isLoading && allReplies.isEmpty,
+      loading: repliesAsync.isLoading && replies.isEmpty,
       child: content,
     );
   }
