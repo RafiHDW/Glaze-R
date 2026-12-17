@@ -130,9 +130,10 @@ html { scrollbar-color: #3a3442 var(--ink); }
 .choice.primary:hover { background: #f6c464; }
 .choice small { display: block; font-weight: 500; font-size: 0.82rem; opacity: 0.78; margin-top: 1px; }
 
-/* The dialogue box. */
+/* The dialogue box, with a scroll cue beside it. */
+.box-row { position: relative; justify-self: center; width: min(880px, 100%); }
 .textbox {
-  position: relative; justify-self: center; width: min(880px, 100%);
+  position: relative; width: 100%;
   background: linear-gradient(to bottom, rgba(38, 34, 46, 0.97), rgba(30, 27, 36, 0.97));
   border: 1.5px solid var(--rule);
   border-radius: var(--radius);
@@ -167,8 +168,22 @@ html { scrollbar-color: #3a3442 var(--ink); }
 .textbox.typing .advance { visibility: hidden; }
 .counter { font: 500 0.78rem/1 var(--body); color: var(--cream-3); margin-right: 8px; font-variant-numeric: tabular-nums; }
 
+.scroll-cue {
+  position: absolute; left: calc(100% + 28px); bottom: 6px;
+  display: grid; justify-items: center; gap: 6px;
+  color: var(--cream-3); text-decoration: none;
+  font: 600 0.72rem/1 var(--body); letter-spacing: 0.12em; text-transform: uppercase;
+  padding: 8px; border-radius: 10px;
+}
+.scroll-cue svg { width: 20px; height: 28px; color: var(--yamabuki); animation: bob 1.6s var(--ease-out) infinite; }
+.scroll-cue:hover { color: var(--yamabuki); }
+@media (max-width: 1080px) {
+  .scroll-cue { position: static; margin: 14px auto 0; width: max-content; grid-auto-flow: column; }
+  .scroll-cue svg { width: 16px; height: 22px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .speaker svg, .advance { animation: none; }
+  .speaker svg, .advance, .scroll-cue svg { animation: none; }
   .choice { transition: none; }
 }
 
@@ -196,7 +211,7 @@ html { scrollbar-color: #3a3442 var(--ink); }
 .log li:last-child .exchange { border-bottom: 0; }
 
 /* Getting started: three steps in order. */
-.steps { list-style: none; counter-reset: step; margin: 0; padding: 0; display: grid; gap: 14px; }
+.steps { list-style: none; counter-reset: step; margin: 28px 0 0; padding: 0; display: grid; gap: 14px; }
 .steps li {
   counter-increment: step; position: relative;
   padding: 20px 22px 20px 74px; border-radius: 16px;

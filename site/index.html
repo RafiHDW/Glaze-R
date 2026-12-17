@@ -22,7 +22,7 @@
   <link rel="stylesheet" href="assets/site.css">
 </head>
 <body>
-  <a class="skip" href="#log">Skip to the details</a>
+  <a class="skip" href="#faq">Skip to common questions</a>
 
   <header class="topbar">
     <div class="topbar-inner">
@@ -42,58 +42,78 @@
 
       <ul class="choices" aria-label="What next">
         <li><a class="choice primary" href="#get">Download Gokko<small>Android and Windows, free</small></a></li>
-        <li><a class="choice" href="#log">I have JanitorAI characters</a></li>
-        <li><a class="choice" href="docs.html">Read the docs</a></li>
       </ul>
 
-      <div class="textbox" id="textbox" role="group" aria-roledescription="dialogue" aria-label="Gokko says">
-        <span class="nameplate">Gokko</span>
-        <p class="line" id="line" aria-live="polite">Hi! I'm Gokko, an app for roleplaying with AI characters, right on your phone or PC.</p>
-        <div class="box-foot">
-          <div class="quick">
-            <a href="#log">Log</a>
-            <a href="#get">Skip</a>
+      <div class="box-row">
+        <div class="textbox" id="textbox" role="group" aria-roledescription="dialogue" aria-label="Gokko says">
+          <span class="nameplate">Gokko</span>
+          <p class="line" id="line" aria-live="polite">Hi! I'm Gokko, an app for roleplaying with AI characters, right on your phone or PC.</p>
+          <div class="box-foot">
+            <div class="quick">
+              <a href="#faq">Log</a>
+              <a href="#get">Skip</a>
+            </div>
+            <span class="counter" id="counter" hidden></span>
+            <svg class="advance" viewBox="0 0 18 14" aria-hidden="true"><path d="M1 1h16L9 13z" fill="currentColor"/></svg>
           </div>
-          <span class="counter" id="counter" hidden></span>
-          <svg class="advance" viewBox="0 0 18 14" aria-hidden="true"><path d="M1 1h16L9 13z" fill="currentColor"/></svg>
         </div>
+        <a class="scroll-cue" href="#faq"><span>Scroll</span><svg viewBox="0 0 20 28" aria-hidden="true"><path d="M3 4l7 7 7-7M3 15l7 7 7-7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
       </div>
     </section>
 
-    <section class="section" id="log" aria-labelledby="log-title">
-      <h2 id="log-title">Log</h2>
-      <p class="lead">The questions people ask before they switch, and Gokko's answers.</p>
+    <section class="section" id="faq" aria-labelledby="faq-title">
+      <h2 id="faq-title">Common Questions</h2>
+      <p class="lead">The questions people usually ask, and Gokko's answers to them!</p>
       <ol class="log">
         <li><div class="exchange">
-          <div class="entry q"><span class="who you">You</span><p class="said">Is it hard to set up?</p></div>
-          <div class="entry"><span class="who gokko">Gokko</span><p class="said">Three steps: install me, paste an API key, open a character. The advanced options are still there, just tucked out of the way so they don't get in yours.</p></div>
+          <div class="entry q"><span class="who you">You</span><p class="said">What is Gokko?</p></div>
+          <div class="entry"><span class="who gokko">Gokko</span><p class="said">It's me! I'm Gokko! &hellip;Kidding. Gokko is a standalone project built on <a href="https://github.com/hydall/Glaze">Glaze</a> that tries to make it even simpler: the easiest roleplay app to pick up. Basically, Glaze for dummies (the maintainer, RafiHDW, very much included).</p></div>
         </div></li>
         <li><div class="exchange">
-          <div class="entry q"><span class="who you">You</span><p class="said">Can I keep my JanitorAI characters?</p></div>
-          <div class="entry"><span class="who gokko">Gokko</span><p class="said">Yes. Import character cards as PNG or JSON in the SillyTavern V2 format, along with presets and lorebooks. You can also browse supported character catalogs from inside the app and bring characters straight in.</p></div>
+          <div class="entry q"><span class="who you">You</span><p class="said">What can Gokko do?</p></div>
+          <div class="entry"><span class="who gokko">Gokko</span><p class="said">Lots! The good stuff: chat summaries and memory books come already set up and tuned, with your prompt arranged to hit your provider's cache as often as possible (we love our wallets &lt;3). Plus regex scripts, Tavo plugins (yes, really!), a built-in browser to import characters from JanitorAI, Chub and Datacat, cloud sync between your phone and PC, translation for messages and your drafts, and themes that can restyle the whole chat layout.</p></div>
+        </div></li>
+        <li><div class="exchange">
+          <div class="entry q"><span class="who you">You</span><p class="said">Is it hard to set up?</p></div>
+          <div class="entry"><span class="who gokko">Gokko</span><p class="said">Not at all! Install me, connect your API, open a character and start chatting. There are plenty of settings if you like to tinker, but I've already set the defaults to what I think works best, so you can just roll with them. You can still change anything you want, of course.</p></div>
+        </div></li>
+        <li><div class="exchange">
+          <div class="entry q"><span class="who you">You</span><p class="said">Can I bring my characters?</p></div>
+          <div class="entry"><span class="who gokko">Gokko</span><p class="said">Yes! Import character cards as PNG or JSON in the SillyTavern V2 format. And no scraping by hand: log in with your JanitorAI, Chub or Datacat account and browse them right inside the app. Neat, huh? On JanitorAI, your blocked tags and trending lists work too.</p></div>
+        </div></li>
+        <li><div class="exchange">
+          <div class="entry q"><span class="who you">You</span><p class="said">Can I bring my presets and lorebooks?</p></div>
+          <div class="entry"><span class="who gokko">Gokko</span><p class="said">Yes! Import their JSON files and they're ready to go.</p></div>
         </div></li>
         <li><div class="exchange">
           <div class="entry q"><span class="who you">You</span><p class="said">Which AI does it use?</p></div>
-          <div class="entry"><span class="who gokko">Gokko</span><p class="said">Whichever you like. Any provider with an OpenAI-compatible chat API works: you bring the key, and I never sell you one.</p></div>
+          <div class="entry"><span class="who gokko">Gokko</span><p class="said">Yours, whichever you like. You bring your own key. I don't sell one, and I won't give you one either, wehehe :3</p></div>
         </div></li>
         <li><div class="exchange">
           <div class="entry q"><span class="who you">You</span><p class="said">Where do my chats go?</p></div>
-          <div class="entry"><span class="who gokko">Gokko</span><p class="said">They stay on your device. Backups, plus optional Google Drive or Dropbox sync, let you carry them between your phone and your PC.</p></div>
+          <div class="entry"><span class="who gokko">Gokko</span><p class="said">They stay on your device. A full backup holds everything: chats, presets, lorebooks, themes, settings and more. Restoring is instant, so you can move to a new device without setting anything up again. There's also cloud backup to your Google Drive or Dropbox.</p></div>
         </div></li>
         <li><div class="exchange">
           <div class="entry q"><span class="who you">You</span><p class="said">Does it cost anything?</p></div>
           <div class="entry"><span class="who gokko">Gokko</span><p class="said">No. I'm free and open source, and there's no Gokko account to sign up for.</p></div>
+        </div></li>
+        <li><div class="exchange">
+          <div class="entry q"><span class="who you">You</span><p class="said">Is it safe?</p></div>
+          <div class="entry"><span class="who gokko">Gokko</span><p class="said">Yes. All of my code is open source <a href="https://github.com/RafiHDW/Gokko">on GitHub</a>, so anyone can check it for anything shady.</p></div>
+        </div></li>
+        <li><div class="exchange">
+          <div class="entry q"><span class="who you">You</span><p class="said">Can I contribute?</p></div>
+          <div class="entry"><span class="who gokko">Gokko</span><p class="said">Of course! You'd be more than welcome. Ideas, bug reports and pull requests all go <a href="https://github.com/RafiHDW/Gokko">on GitHub</a>.</p></div>
         </div></li>
       </ol>
     </section>
 
     <section class="section" id="start" aria-labelledby="start-title">
       <h2 id="start-title">Getting started</h2>
-      <p class="lead">From install to your first scene.</p>
       <ol class="steps">
         <li><strong>Install Gokko</strong><span>On your Android phone or Windows PC.</span></li>
-        <li><strong>Add an API key</strong><span>From the model provider you already use, or a new one.</span></li>
-        <li><strong>Bring in a character</strong><span>Import a card, or find one in a catalog, and start the scene.</span></li>
+        <li><strong>Set up your LLM/API connection</strong><span>From the model provider you already use, or a new one.</span></li>
+        <li><strong>Bring in a character</strong><span>Import a card, or find one in a catalog (browse JanitorAI, Chub or Datacat), and start the chat.</span></li>
       </ol>
     </section>
 
