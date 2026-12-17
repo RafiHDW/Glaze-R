@@ -157,19 +157,27 @@ flutter analyze 2>&1 | Tee-Object -FilePath analyze_full.txt -Encoding UTF8; Get
   inside the repository.
 - On Windows, use these canonical environment-relative paths directly. Agents
   should not search the codebase merely to rediscover them:
-  - local development, feature branches, and nightly: `%APPDATA%\Glaze-R-nightly\glaze.db`
-  - stable: `%APPDATA%\Glaze-R\glaze.db`
+  - local development and feature branches (the dev build): `%APPDATA%\Gokko-dev\glaze.db`
+  - stable: `%APPDATA%\Gokko\glaze.db`
+  - before the Gokko rename these were `Glaze-R-nightly` / `Glaze-R`; the first
+    start moves them (`lib/core/services/data_folder_migration.dart`)
   In PowerShell, resolve `%APPDATA%` through `$env:APPDATA`; never hard-code a
   user's profile directory.
-- Desktop data roots are build-channel-specific: stable uses `Glaze-R`, while
-  nightly uses `Glaze-R-nightly` (so Glaze-R never collides with upstream Glaze's
-  `Glaze` / `Glaze-nightly` folders). `buildChannel` defaults to `nightly`
-  when no `BUILD_CHANNEL` dart define is supplied, so local development and
-  feature-branch runs normally use the nightly data root. See
+- Desktop data roots are build-channel-specific: stable uses `Gokko`, while
+  the dev build uses `Gokko-dev`. Its channel id is still `nightly`
+  (cloud-sync folders and the update check are keyed on it); users see it as
+  "Gokko Dev". `buildChannel` defaults to `nightly` when no `BUILD_CHANNEL`
+  dart define is supplied, so local development and feature-branch runs
+  normally use the dev data root. The cloud-sync root keeps the old
+  `Glaze-R` / `Glaze-R-nightly` names (`legacyDataFolderName`). See
   `lib/core/constants/build_channel.dart`.
-- Android (`app.glazer.flutter`) and iOS (`com.glazer.glazeFlutter`) separate
-  channels by application/bundle ID and keep the inner data folder named
-  `Glaze-R`.
+- Android (`app.gokko`, dev `app.gokko.dev`) and iOS (`app.gokko`, dev
+  `app.gokko.dev`) separate channels by application/bundle ID and keep the
+  inner data folder named `Glaze-R`. macOS keeps `com.glazer.glazeFlutter`.
+- The Windows executable is `Gokko.exe`. Preferences live in
+  `%APPDATA%\com.glazer\Gokko\shared_preferences.json` (from the exe's
+  `CompanyName` / `ProductName`); the first start copies them once from
+  `com.glazer\Glaze-R`.
 
 ### Preset storage and code
 

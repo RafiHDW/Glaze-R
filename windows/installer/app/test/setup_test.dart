@@ -178,18 +178,18 @@ void main() {
         final big = List<int>.generate(700000, (i) => (i * 31) % 251);
         await file.writeAsBytes(
           makeZip({
-            'Glaze-R.exe': big,
+            'Gokko.exe': big,
             'data/flutter_assets/ёлка.txt': utf8.encode('привет'),
           }, deflate: deflate),
         );
         final zip = ZipReader(file);
         final entries = await zip.entries();
         expect(entries.map((e) => e.name), [
-          'Glaze-R.exe',
+          'Gokko.exe',
           'data/flutter_assets/ёлка.txt',
         ]);
         var reported = 0;
-        final out = File(p.join(tmp.path, 'out$deflate', 'Glaze-R.exe'));
+        final out = File(p.join(tmp.path, 'out$deflate', 'Gokko.exe'));
         await zip.extract(entries[0], out, onBytes: (n) => reported += n);
         expect(await out.readAsBytes(), big);
         expect(reported, big.length);
@@ -273,10 +273,10 @@ void main() {
       payload = File(p.join(tmp.path, 'glaze.zip'))
         ..writeAsBytesSync(
           makeZip({
-            'Glaze-R.exe': utf8.encode('exe v2'),
+            'Gokko.exe': utf8.encode('exe v2'),
             'data/app.so': utf8.encode('aot'),
             // A Release folder the build was run from: never shipped.
-            'Glaze-R.exe.WebView2/EBWebView/Cookies': utf8.encode(
+            'Gokko.exe.WebView2/EBWebView/Cookies': utf8.encode(
               'dev cookies',
             ),
           }),
@@ -316,7 +316,7 @@ void main() {
             'Local',
             'Programs',
             'com.glazer',
-            'Glaze-R Nightly',
+            'Gokko Dev',
           ),
         );
         expect(File(paths.exe).readAsStringSync(), 'exe v2');
@@ -324,7 +324,7 @@ void main() {
         expect(Directory(paths.webViewProfile).existsSync(), isFalse);
         expect(system.shortcuts, [paths.startMenuLink, paths.desktopLink]);
         final key = (await engine.existingInstall())!;
-        expect(key['DisplayName'], 'Glaze-R Nightly');
+        expect(key['DisplayName'], 'Gokko Dev');
         expect(key['InstallLocation'], paths.installDir);
         expect(key['UninstallString'], contains('--uninstall'));
 
@@ -425,7 +425,7 @@ void main() {
       final paths = await install();
       payload.writeAsBytesSync(
         makeZip({
-          'Glaze-R.exe': utf8.encode('new'),
+          'Gokko.exe': utf8.encode('new'),
           'Glaze.exe': utf8.encode('upstream'),
         }),
       );
@@ -435,16 +435,16 @@ void main() {
 
     test('a picked folder gets a Glaze folder of its own', () {
       final apps = p.join(tmp.path, 'Apps');
-      expect(engine.installDirFor(apps), p.join(apps, 'Glaze-R Nightly'));
+      expect(engine.installDirFor(apps), p.join(apps, 'Gokko Dev'));
       expect(
-        engine.installDirFor(p.join(apps, 'glaze-r nightly')),
-        p.join(apps, 'glaze-r nightly'),
+        engine.installDirFor(p.join(apps, 'gokko dev')),
+        p.join(apps, 'gokko dev'),
       );
     });
 
     test('a folder is checked without leaving anything behind', () async {
       final apps = p.join(tmp.path, 'Apps');
-      final fresh = p.join(apps, 'Glaze-R Nightly');
+      final fresh = p.join(apps, 'Gokko Dev');
       expect(await engine.checkInstallDir(fresh), isNull);
       expect(Directory(apps).existsSync(), isFalse);
 
@@ -453,7 +453,7 @@ void main() {
 
       // A copy of Glaze is fine to install over.
       final portable = p.join(tmp.path, 'Portable');
-      File(p.join(portable, 'Glaze-R.exe')).createSync(recursive: true);
+      File(p.join(portable, 'Gokko.exe')).createSync(recursive: true);
       File(p.join(portable, 'data', 'app.so')).createSync(recursive: true);
       expect(await engine.checkInstallDir(portable), isNull);
       expect(
@@ -475,7 +475,7 @@ void main() {
           listener: RecordingListener(),
           installDir: dir,
         );
-        expect(File(p.join(dir, 'Glaze-R.exe')).existsSync(), isTrue);
+        expect(File(p.join(dir, 'Gokko.exe')).existsSync(), isTrue);
         expect((await engine.existingInstall())!['InstallLocation'], dir);
 
         // An update stays where the install is, whatever it is handed.
@@ -493,7 +493,7 @@ void main() {
           deleteData: false,
           listener: RecordingListener(),
         );
-        expect(File(p.join(dir, 'Glaze-R.exe')).existsSync(), isFalse);
+        expect(File(p.join(dir, 'Gokko.exe')).existsSync(), isFalse);
         expect(system.thenIfEmpty, [dir]);
         expect(
           File(p.join(apps.path, 'other.txt')).readAsStringSync(),
@@ -503,13 +503,79 @@ void main() {
     );
 
     test(
-      'a build without Glaze-R.exe is refused before anything changes',
+      'a build without Gokko.exe is refused before anything changes',
       () async {
         payload.writeAsBytesSync(makeZip({'readme.txt': utf8.encode('x')}));
         await expectLater(install(), throwsFormatException);
         expect(Directory(p.join(tmp.path, 'Local')).existsSync(), isFalse);
       },
     );
+
+    test('an update over a Glaze-R install moves it to Gokko', () async {
+      // What a pre-rename setup left: Glaze-R.exe, its profile, its
+      // shortcuts and the Apps entry under the same key.
+      final dir = p.join(
+        tmp.path,
+        'Local',
+        'Programs',
+        'com.glazer',
+        'Glaze-R Nightly',
+      );
+      final oldExe = p.join(dir, 'Glaze-R.exe');
+      File(oldExe)
+        ..createSync(recursive: true)
+        ..writeAsStringSync('exe v1');
+      File(p.join(dir, 'Glaze-R.exe.WebView2', 'Cookies'))
+        ..createSync(recursive: true)
+        ..writeAsStringSync('logins');
+      final oldLinks = [
+        for (final folder in ['Programs', 'Desktop'])
+          p.join(tmp.path, folder, 'Glaze-R Nightly.lnk'),
+      ];
+      for (final link in oldLinks) {
+        File(link)
+          ..createSync(recursive: true)
+          ..writeAsStringSync('old link');
+        system.linkTargets[link] = oldExe;
+      }
+      await system.writeKey(
+        r'Software\Microsoft\Windows\CurrentVersion\Uninstall\'
+        'com.glazer.Glaze-R-nightly',
+        {
+          'InstallLocation': dir,
+          'GlazeStartMenuLink': oldLinks[0],
+          'GlazeDesktopLink': oldLinks[1],
+        },
+      );
+
+      final paths = await install();
+      expect(paths.installDir, dir);
+      expect(File(paths.exe).readAsStringSync(), 'exe v2');
+      expect(File(oldExe).existsSync(), isFalse);
+      expect(
+        File(p.join(paths.webViewProfile, 'Cookies')).readAsStringSync(),
+        'logins',
+      );
+      expect(Directory(paths.legacyWebViewProfile).existsSync(), isFalse);
+      for (final link in oldLinks) {
+        expect(File(link).existsSync(), isFalse);
+      }
+      expect(p.basename(paths.startMenuLink), 'Gokko Dev.lnk');
+      expect(system.linkTargets[paths.startMenuLink], paths.exe);
+      expect(system.linkTargets[paths.desktopLink], paths.exe);
+      final key = (await engine.existingInstall())!;
+      expect(key['DisplayName'], 'Gokko Dev');
+      expect(key['GlazeStartMenuLink'], paths.startMenuLink);
+    });
+
+    test('a running Glaze-R.exe is waited for too', () async {
+      final paths = await engine.paths();
+      expect(paths.legacyExe, endsWith('Glaze-R.exe'));
+      system.running = true;
+      expect(await engine.isAppRunning(paths), isTrue);
+      await engine.closeApp(paths);
+      expect(system.killed, [paths.exe, paths.legacyExe]);
+    });
   });
 
   group('an older Glaze on the machine', () {
@@ -540,7 +606,7 @@ void main() {
       system = FakeSystem(tmp.path);
       engine = SetupEngine(system, channel: const Channel('stable'));
       payload = File(p.join(tmp.path, 'glaze.zip'))
-        ..writeAsBytesSync(makeZip({'Glaze-R.exe': utf8.encode('new')}));
+        ..writeAsBytesSync(makeZip({'Gokko.exe': utf8.encode('new')}));
       final roaming = p.join(tmp.path, 'Roaming');
       final local = p.join(tmp.path, 'Local');
       // A portable copy, unpacked by hand, with its WebView2 profile.
@@ -591,7 +657,7 @@ void main() {
       expect(File(paths.exe).readAsStringSync(), 'new');
 
       // The old shortcuts still start the old app; ours sit beside them.
-      final ours = p.join(tmp.path, 'Desktop', 'Glaze-R.lnk');
+      final ours = p.join(tmp.path, 'Desktop', 'Gokko.lnk');
       for (final folder in ['Programs', 'Desktop']) {
         expect(
           system.linkTargets[p.join(tmp.path, folder, 'Glaze.lnk')],
@@ -605,11 +671,11 @@ void main() {
       expect(system.linkTargets[ours], paths.exe);
       // Reinstalling reuses its own shortcut rather than adding a (2).
       expect(
-        File(p.join(tmp.path, 'Desktop', 'Glaze-R (2).lnk')).existsSync(),
+        File(p.join(tmp.path, 'Desktop', 'Gokko (2).lnk')).existsSync(),
         isFalse,
       );
 
-      expect(paths.dataDir, p.join(system.appData, 'Glaze-R'));
+      expect(paths.dataDir, p.join(system.appData, 'Gokko'));
       expect(system.keys.keys.single, endsWith('com.glazer.Glaze-R'));
       final prefs = file(
         p.join(
@@ -698,10 +764,16 @@ void main() {
   });
 
   test('channels', () {
-    expect(const Channel('stable').dataFolder, 'Glaze-R');
-    expect(const Channel('stable').appName, 'Glaze-R');
-    expect(const Channel('nightly').dataFolder, 'Glaze-R-nightly');
-    expect(const Channel('nightly').appName, 'Glaze-R Nightly');
+    expect(const Channel('stable').dataFolder, 'Gokko');
+    expect(const Channel('stable').appName, 'Gokko');
+    expect(const Channel('nightly').dataFolder, 'Gokko-dev');
+    expect(const Channel('nightly').appName, 'Gokko Dev');
+    // Unchanged by the rename, so an update finds the earlier install.
+    expect(const Channel('stable').uninstallKey, 'com.glazer.Glaze-R');
+    expect(
+      const Channel('nightly').uninstallKey,
+      'com.glazer.Glaze-R-nightly',
+    );
     expect(
       const Channel('stable').uninstallKey,
       isNot(const Channel('nightly').uninstallKey),

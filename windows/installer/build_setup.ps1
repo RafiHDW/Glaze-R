@@ -28,7 +28,7 @@
 
 .PARAMETER BaseName
   Setup file name without `.exe`. Defaults to
-  `Glaze-R-<channel>-<version>-windows-setup`. The in-app updater looks for an
+  `Gokko-<channel>-<version>-windows-setup`. The in-app updater looks for an
   asset whose name ends in `-windows-setup.exe`.
 #>
 param(
@@ -61,15 +61,17 @@ $Version = $Version.TrimStart('v', 'V')
 if (-not $SourceDir) { $SourceDir = Join-Path $repo 'build\windows\x64\runner\Release' }
 if (-not $OutputDir) { $OutputDir = Join-Path $repo 'build\windows\setup' }
 $SourceDir = (Resolve-Path $SourceDir).Path
-if (-not (Test-Path (Join-Path $SourceDir 'Glaze-R.exe'))) {
-  throw "Glaze-R.exe not found in $SourceDir - run flutter build windows --release first"
+if (-not (Test-Path (Join-Path $SourceDir 'Gokko.exe'))) {
+  throw "Gokko.exe not found in $SourceDir - run flutter build windows --release first"
 }
-if (Test-Path -LiteralPath (Join-Path $SourceDir 'Glaze.exe')) {
-  throw 'Mixed Glaze and Glaze-R builds. Use a clean Release directory.'
+foreach ($old in 'Glaze.exe', 'Glaze-R.exe') {
+  if (Test-Path -LiteralPath (Join-Path $SourceDir $old)) {
+    throw "Mixed Gokko and $old builds. Use a clean Release directory."
+  }
 }
 New-Item -ItemType Directory -Force $OutputDir | Out-Null
 $OutputDir = (Resolve-Path $OutputDir).Path
-if (-not $BaseName) { $BaseName = "Glaze-R-$Channel-$Version-windows-setup" }
+if (-not $BaseName) { $BaseName = "Gokko-$Channel-$Version-windows-setup" }
 
 $work = Join-Path $repo 'build\windows\setup-work'
 if (Test-Path $work) { Remove-Item -Recurse -Force $work }

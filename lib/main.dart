@@ -12,6 +12,7 @@ import 'core/diagnostics/app_log.dart';
 import 'core/platform/desktop_window.dart';
 import 'core/platform/screen_orientation.dart';
 import 'core/services/backup/backup_sync_history.dart';
+import 'core/services/data_folder_migration.dart';
 import 'core/services/dev_mode_flag_migration.dart';
 import 'features/catalog/services/janitor_webview_proxy.dart';
 import 'features/catalog/services/janny_webview_proxy.dart';
@@ -23,6 +24,20 @@ Future<void> main() async {
   AppRuntime.markStarted();
   // First, so the startup steps below are already captured if they fail.
   AppLog.install();
+  // Before the log, the preferences or the database touch the data folder:
+  // the first start after the Gokko rename moves it from its old name.
+  try {
+    await migrateLegacyDataFolders();
+  } catch (error, stackTrace) {
+    FlutterError.reportError(
+      FlutterErrorDetails(
+        exception: error,
+        stack: stackTrace,
+        library: 'startup',
+        context: ErrorDescription('legacy data folder migration failed'),
+      ),
+    );
+  }
   unawaited(AppLog.start());
   PerfDebug.installFrameLoggerIfEnabled();
   try {

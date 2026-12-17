@@ -15,19 +15,20 @@ val buildChannel: String =
     System.getenv("BUILD_CHANNEL")?.takeIf { it.isNotBlank() }?.trim()?.lowercase()
         ?: "nightly"
 
-// Every channel gets its own applicationId so stable / nightly can be installed
+// Every channel gets its own applicationId so stable / dev can be installed
 // next to each other on one device. Both are still signed with the same CI
 // keystore — Android refuses to co-install packages that share an
 // applicationId, not ones that share a signing certificate.
+// The channel id stays "nightly"; users see it as Gokko Dev.
 val channelApplicationIdSuffix = when (buildChannel) {
     "stable" -> ""
-    else -> ".nightly"
+    else -> ".dev"
 }
 
 // Launcher label, so the two icons on the home screen are told apart.
 val channelAppLabel = when (buildChannel) {
     "stable" -> "Gokko"
-    else -> "Gokko Nightly"
+    else -> "Gokko Dev"
 }
 
 // CI signing: the keystore is passed in as base64 through KEYSTORE_BASE64.
@@ -122,7 +123,10 @@ android {
     }
 
     defaultConfig {
-        applicationId = "app.glazer.flutter$channelApplicationIdSuffix"
+        // Changed from app.glazer.flutter for the Gokko rename: a new install,
+        // whose data comes across through a backup. The namespace (Kotlin
+        // package, method channels) stays app.glaze.flutter.
+        applicationId = "app.gokko$channelApplicationIdSuffix"
         manifestPlaceholders["appLabel"] = channelAppLabel
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion

@@ -92,7 +92,7 @@ BEGIN
             VALUE "CompanyName", "com.glazer" "\0"
             VALUE "FileDescription", "Gokko Setup" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "Glaze-R Setup" "\0"
+            VALUE "InternalName", "Gokko Setup" "\0"
             VALUE "LegalCopyright", "Glaze" "\0"
             VALUE "OriginalFilename", "GlazeSetup.exe" "\0"
             VALUE "ProductName", "Gokko Setup" "\0"

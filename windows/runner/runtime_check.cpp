@@ -22,7 +22,7 @@ struct RuntimeInfo {
   std::wstring path;
 };
 
-// The msvcp140.dll this process runs on: the one already loaded by Glaze-R.exe's
+// The msvcp140.dll this process runs on: the one already loaded by Gokko.exe's
 // plugins, or the one Windows would pick now.
 bool LoadedRuntime(RuntimeInfo* out) {
   HMODULE module = ::GetModuleHandleW(L"msvcp140.dll");
@@ -83,7 +83,7 @@ std::wstring Message(const RuntimeInfo& runtime) {
            L"Установите свежий Microsoft Visual C++ Redistributable (x64) — "
            L"бесплатный компонент Windows от Microsoft. Если Gokko скачан "
            L"архивом, можно также скачать его заново целиком: нужные файлы "
-           L"лежат рядом с Glaze-R.exe.\n\n"
+           L"лежат рядом с Gokko.exe.\n\n"
            L"Файл: " +
            runtime.path +
            L"\n\n"
@@ -97,7 +97,7 @@ std::wstring Message(const RuntimeInfo& runtime) {
          L"Install the latest Microsoft Visual C++ Redistributable (x64), a "
          L"free Windows component from Microsoft. If you unpacked Gokko from "
          L"a zip, downloading it again in full also works: the files it needs "
-         L"sit next to Glaze-R.exe.\n\n"
+         L"sit next to Gokko.exe.\n\n"
          L"File: " +
          runtime.path +
          L"\n\n"
