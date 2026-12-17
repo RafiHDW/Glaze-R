@@ -29,7 +29,7 @@ abstract final class CardRewriterPromptBuilder {
         .join(', ');
     final buffer = StringBuffer()
       ..writeln(
-        'You are the Glaze card rewriter. Propose small anchored scalar patches '
+        'You are the Gokko card rewriter. Propose small anchored scalar patches '
         'for the character card below.',
       )
       ..writeln()
@@ -319,7 +319,7 @@ $instruction''';
 
     final buffer = StringBuffer()
       ..writeln(
-        'You are the Glaze card rewriter. Propose anchored scalar patches for '
+        'You are the Gokko card rewriter. Propose anchored scalar patches for '
         'exactly one field of the character card below.',
       )
       ..writeln()

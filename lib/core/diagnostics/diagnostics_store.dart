@@ -128,7 +128,7 @@ abstract final class DiagnosticsStore {
   /// Zips every log and crash report into [targetDir] and returns the path.
   static Future<String> zipAll(String targetDir) async {
     final root = await rootDir();
-    final out = p.join(targetDir, 'glaze-logs-${stamp(DateTime.now())}.zip');
+    final out = p.join(targetDir, 'gokko-logs-${stamp(DateTime.now())}.zip');
     final encoder = ZipFileEncoder()..create(out);
     for (final kind in DiagnosticsFileKind.values) {
       for (final file in await list(kind)) {

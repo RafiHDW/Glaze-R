@@ -22,7 +22,7 @@
   var pg = window.glaze;
   if (document.currentScript) document.currentScript.remove();
   if (!pg || !pg.plugin || !pg.extblocks) return;
-  try { delete window.glaze; } catch (e) { /* kept */ }
+  try { delete window.glaze; delete window.gokko; } catch (e) { /* kept */ }
 
   var compatSource = __XB_COMPAT__;
   // Scripts that run when the page opens may not generate or write: they

@@ -7,7 +7,7 @@
   if (document.currentScript) document.currentScript.remove();
   if (!g) return;
   // The plugin sees only the `tavo` it was written for.
-  try { delete window.glaze; } catch (e) { /* kept */ }
+  try { delete window.glaze; delete window.gokko; } catch (e) { /* kept */ }
 
   var TAVO_VERSION = '0.93.0';
   var TAVO_VERSION_NUMBER = 930;

@@ -115,7 +115,7 @@ test('the original\'s services reach the app through glaze.extBlocks*', async ({
 
 test('STscript fails plainly, and a plain script keeps the strict sandbox', async ({ page }) => {
   const st = await run(page, `await executeST('/echo hi');`, scope);
-  expect(st.result).toBe('error: STscript is not supported in Glaze; only JavaScript runs.');
+  expect(st.result).toBe('error: STscript is not supported in Gokko; only JavaScript runs.');
 
   const plain = await run(page, `
     return [typeof BlockService, typeof messageId, (function () { return this === undefined; })()].join();
