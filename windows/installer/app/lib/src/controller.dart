@@ -212,10 +212,9 @@ class SetupController extends ChangeNotifier implements SetupListener {
 
   @override
   Future<void> appRunning() async {
-    final exe = paths!.exe;
     final started = DateTime.now();
     var asked = false;
-    while (await engine.system.isRunning(exe)) {
+    while (await engine.isAppRunning(paths!)) {
       final waited = DateTime.now().difference(started);
       if (mode == SetupMode.update && waited > updateGrace) {
         await engine.closeApp(paths!);

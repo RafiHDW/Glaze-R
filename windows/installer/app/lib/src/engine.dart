@@ -8,8 +8,13 @@ import 'package.dart';
 import 'system.dart';
 import 'zip.dart';
 
-const _appExe = 'Glaze-R.exe';
+const _appExe = 'Gokko.exe';
 const _profile = '$_appExe.WebView2';
+
+/// The executable before the Gokko rename. An update over such an install
+/// removes it and moves its WebView2 profile to [_profile].
+const _legacyExe = 'Glaze-R.exe';
+const _legacyProfile = '$_legacyExe.WebView2';
 
 /// The steps a run goes through, in the order the window lists them.
 enum SetupStep { close, files, shortcuts, data, finish }
@@ -34,6 +39,7 @@ abstract class SetupListener {
 class InstallPaths {
   final String installDir;
   final String dataDir;
+  final String legacyDataDir;
   final String programsFolder;
   final String desktopFolder;
   final String appName;
@@ -41,18 +47,21 @@ class InstallPaths {
   const InstallPaths({
     required this.installDir,
     required this.dataDir,
+    required this.legacyDataDir,
     required this.programsFolder,
     required this.desktopFolder,
     required this.appName,
   });
 
   String get exe => p.join(installDir, _appExe);
+  String get legacyExe => p.join(installDir, _legacyExe);
   String get uninstallDir => p.join(installDir, 'uninstall');
   String get uninstaller => p.join(uninstallDir, 'GlazeSetup.exe');
 
   /// The WebView2 profile — catalog logins and cookies — which WebView2 keeps
   /// next to the executable. User data, though it sits in the install folder.
   String get webViewProfile => p.join(installDir, _profile);
+  String get legacyWebViewProfile => p.join(installDir, _legacyProfile);
   String get startMenuLink => p.join(programsFolder, '$appName.lnk');
   String get desktopLink => p.join(desktopFolder, '$appName.lnk');
 }
@@ -108,17 +117,31 @@ class SetupEngine {
           ? previous
           : installDir ?? defaultInstallDir,
       dataDir: p.join(system.appData, channel.dataFolder),
+      legacyDataDir: p.join(system.appData, channel.legacyDataFolder),
       programsFolder: await system.programsFolder(),
       desktopFolder: await system.desktopFolder(),
       appName: channel.appName,
     );
   }
 
-  Future<bool> canDeleteData() async => !await FileSystemEntity.isLink(
-    p.join(system.appData, channel.dataFolder),
-  );
+  Future<bool> canDeleteData() async =>
+      !await FileSystemEntity.isLink(
+        p.join(system.appData, channel.dataFolder),
+      ) &&
+      !await FileSystemEntity.isLink(
+        p.join(system.appData, channel.legacyDataFolder),
+      );
 
-  Future<void> closeApp(InstallPaths paths) => system.kill(paths.exe);
+  /// Whether the app runs from [paths]: as Gokko.exe, or as the Glaze-R.exe
+  /// an update is about to replace.
+  Future<bool> isAppRunning(InstallPaths paths) async =>
+      await system.isRunning(paths.exe) ||
+      await system.isRunning(paths.legacyExe);
+
+  Future<void> closeApp(InstallPaths paths) async {
+    await system.kill(paths.exe);
+    await system.kill(paths.legacyExe);
+  }
 
   /// The install folder for a folder the reader picked: one named after the
   /// app inside it, unless the pick already is that folder. Picking "D:\Apps"
@@ -146,11 +169,15 @@ class SetupEngine {
       return false;
     }
     final folder = Directory(dir);
-    if (!await folder.exists() || await File(p.join(dir, _appExe)).exists()) {
+    if (!await folder.exists() ||
+        await File(p.join(dir, _appExe)).exists() ||
+        await File(p.join(dir, _legacyExe)).exists()) {
       return true;
     }
     // A previous uninstall can leave the WebView profile behind.
-    return folder.list().every((e) => p.basename(e.path) == _profile);
+    return folder.list().every(
+      (e) => const {_profile, _legacyProfile}.contains(p.basename(e.path)),
+    );
   }
 
   Future<bool> _canWrite(String dir) async {
@@ -198,13 +225,18 @@ class SetupEngine {
         if (!e.isDirectory && !_isUserData(e.name)) e,
     ];
     if (!await _acceptsInstall(paths.installDir)) {
-      throw FileSystemException('Not a Glaze-R folder', paths.installDir);
+      throw FileSystemException('Not a Gokko folder', paths.installDir);
     }
     if (!entries.any((e) => e.name == _appExe) ||
-        entries.any((e) => e.name.toLowerCase() == 'glaze.exe')) {
-      throw const FormatException('expected a Glaze-R build');
+        entries.any(
+          (e) => const {
+            'glaze.exe',
+            'glaze-r.exe',
+          }.contains(e.name.toLowerCase()),
+        )) {
+      throw const FormatException('expected a Gokko build');
     }
-    if (await system.isRunning(paths.exe)) await listener.appRunning();
+    if (await isAppRunning(paths)) await listener.appRunning();
 
     listener.onStep(SetupStep.files);
     // data\ is pure build output — flutter_assets, the AOT snapshot, ICU
@@ -234,21 +266,29 @@ class SetupEngine {
       await writeUninstaller(package, File(paths.uninstaller));
     }
 
+    await _retireLegacyExe(paths);
+
     if (importFrom != null) {
       await _importProfile(importFrom, paths, listener);
     }
 
     listener.onStep(SetupStep.shortcuts);
     listener.onDetail('');
+    // An install from before the rename has Glaze-R shortcuts; they go, and
+    // the new ones take the Gokko name rather than the recorded one.
+    await _deleteOwnLinks([
+      existing['GlazeStartMenuLink'],
+      existing['GlazeDesktopLink'],
+    ], paths.legacyExe);
     final startLink = await _freeLink(
-      _recorded(existing, 'GlazeStartMenuLink') ?? paths.startMenuLink,
+      _recordedOwn(existing, 'GlazeStartMenuLink') ?? paths.startMenuLink,
       paths.exe,
     );
     await system.createShortcut(startLink, target: paths.exe);
     String? desktopLink;
     if (desktopShortcut) {
       desktopLink = await _freeLink(
-        _recorded(existing, 'GlazeDesktopLink') ?? paths.desktopLink,
+        _recordedOwn(existing, 'GlazeDesktopLink') ?? paths.desktopLink,
         paths.exe,
       );
       await system.createShortcut(desktopLink, target: paths.exe);
@@ -293,15 +333,16 @@ class SetupEngine {
     final paths = await this.paths();
     final existing = await existingInstall() ?? const <String, String>{};
     if (!p.equals(existing['InstallLocation'] ?? '', paths.installDir) ||
-        !await File(paths.exe).exists() ||
+        !(await File(paths.exe).exists() ||
+            await File(paths.legacyExe).exists()) ||
         !await _acceptsInstall(paths.installDir)) {
-      throw FileSystemException('Not a Glaze-R installation', paths.installDir);
+      throw FileSystemException('Not a Gokko installation', paths.installDir);
     }
     deleteData = deleteData && await canDeleteData();
 
     listener.onStep(SetupStep.close);
     listener.onProgress(0.02);
-    if (await system.isRunning(paths.exe)) await listener.appRunning();
+    if (await isAppRunning(paths)) await listener.appRunning();
 
     listener.onStep(SetupStep.files);
     final root = Directory(paths.installDir);
@@ -309,6 +350,7 @@ class SetupEngine {
       final keep = {
         paths.uninstallDir,
         if (!deleteData) paths.webViewProfile,
+        if (!deleteData) paths.legacyWebViewProfile,
       }.map(p.normalize).toSet();
       final items = [
         await for (final e in root.list())
@@ -323,18 +365,25 @@ class SetupEngine {
 
     listener.onStep(SetupStep.shortcuts);
     listener.onDetail('');
-    await _deleteOwnLinks([
+    final links = [
       existing['GlazeStartMenuLink'],
       existing['GlazeDesktopLink'],
       paths.startMenuLink,
       paths.desktopLink,
-    ], paths.exe);
+    ];
+    await _deleteOwnLinks(links, paths.exe);
+    await _deleteOwnLinks(links, paths.legacyExe);
     await system.deleteKey(_uninstallKey);
     listener.onProgress(0.75);
 
     if (deleteData) {
       listener.onStep(SetupStep.data);
-      for (final dir in [paths.dataDir, paths.webViewProfile]) {
+      for (final dir in [
+        paths.dataDir,
+        paths.legacyDataDir,
+        paths.webViewProfile,
+        paths.legacyWebViewProfile,
+      ]) {
         listener.onDetail(dir);
         final d = Directory(dir);
         if (await d.exists()) await d.delete(recursive: true);
@@ -365,6 +414,32 @@ class SetupEngine {
   static String? _recorded(Map<String, String> key, String name) {
     final value = key[name];
     return value == null || value.isEmpty ? null : value;
+  }
+
+  /// A recorded shortcut that carries the current app name. One from before
+  /// the Gokko rename ("Glaze-R.lnk") is not reused: the new one is named
+  /// after the app.
+  String? _recordedOwn(Map<String, String> key, String name) {
+    final link = _recorded(key, name);
+    if (link == null) return null;
+    return p.basename(link).toLowerCase().startsWith(
+          channel.appName.toLowerCase(),
+        )
+        ? link
+        : null;
+  }
+
+  /// After an update over an install from before the Gokko rename: removes
+  /// the old executable and moves its WebView2 profile (catalog logins) to
+  /// the name the new one reads, unless that already exists.
+  Future<void> _retireLegacyExe(InstallPaths paths) async {
+    final legacy = File(paths.legacyExe);
+    if (await legacy.exists()) await legacy.delete();
+    final oldProfile = Directory(paths.legacyWebViewProfile);
+    if (await oldProfile.exists() &&
+        !await Directory(paths.webViewProfile).exists()) {
+      await oldProfile.rename(paths.webViewProfile);
+    }
   }
 
   /// [link] when it is free or already starts [exe]; otherwise the first free
@@ -411,7 +486,10 @@ class SetupEngine {
     InstallPaths paths,
     SetupListener listener,
   ) async {
-    final from = Directory(p.join(folder, _profile));
+    var from = Directory(p.join(folder, _profile));
+    if (!await from.exists()) {
+      from = Directory(p.join(folder, _legacyProfile));
+    }
     final to = Directory(paths.webViewProfile);
     if (p.equals(p.normalize(from.path), p.normalize(to.path)) ||
         !await from.exists() ||

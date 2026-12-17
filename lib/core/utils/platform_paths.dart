@@ -53,10 +53,10 @@ String? resolveGlazeFilePath(String? path) {
   // root. A copied/imported database can still contain paths from another
   // installed channel, whose source files may also continue to exist.
   final normalized = path.replaceAll('\\', '/');
-  // Desktop channels use sibling roots. Match all of them so a copied DB can
-  // move in either direction: stable <-> nightly.
+  // Desktop channels use sibling roots, and the pre-Gokko names. Match all of
+  // them so a copied DB can move in either direction: stable <-> dev.
   final match = RegExp(
-    r'/(?:Glaze-R|Glaze-R-nightly|Glaze|Glaze-nightly)/',
+    r'/(?:Gokko|Gokko-dev|Glaze-R|Glaze-R-nightly|Glaze|Glaze-nightly)/',
     caseSensitive: false,
   ).allMatches(normalized).lastOrNull;
   if (match != null) {
@@ -95,7 +95,7 @@ String relativeGlazeFilePath(String path) {
   // installed build channel: the data-root name still tells us where it sat,
   // and [resolveGlazeFilePath] rebases that suffix onto the current root.
   final match = RegExp(
-    r'/(?:Glaze-R|Glaze-R-nightly|Glaze|Glaze-nightly)/',
+    r'/(?:Gokko|Gokko-dev|Glaze-R|Glaze-R-nightly|Glaze|Glaze-nightly)/',
     caseSensitive: false,
   ).allMatches(normalized).lastOrNull;
   if (match != null) {
@@ -138,20 +138,32 @@ String? resolveGlazeThumbnailPath(String? avatarPath) {
 }
 
 String _desktopDataDir() {
+  final root = desktopDataRoot();
+  final current = p.join(root, glazeDataFolderName);
+  // The one-time move from the pre-Gokko folder (migrateLegacyDataFolders)
+  // can fail, e.g. on a locked file. Then the data stays where it was and is
+  // used from there, rather than starting over in an empty folder.
+  final legacy = p.join(root, legacyDataFolderName);
+  if (!Directory(current).existsSync() && Directory(legacy).existsSync()) {
+    return legacy;
+  }
+  return current;
+}
+
+/// The folder desktop data folders sit in: `%APPDATA%` on Windows,
+/// `$XDG_DATA_HOME` (or `~/.local/share`) on Linux, `~/Library/Application
+/// Support` on macOS.
+String desktopDataRoot() {
   if (Platform.isWindows) {
-    final appData = Platform.environment['APPDATA']!;
-    return p.join(appData, glazeDataFolderName);
+    return Platform.environment['APPDATA']!;
   } else if (Platform.isLinux) {
-    final xdg =
-        Platform.environment['XDG_DATA_HOME'] ??
+    return Platform.environment['XDG_DATA_HOME'] ??
         p.join(Platform.environment['HOME']!, '.local', 'share');
-    return p.join(xdg, glazeDataFolderName);
   } else if (Platform.isMacOS) {
     return p.join(
       Platform.environment['HOME']!,
       'Library',
       'Application Support',
-      glazeDataFolderName,
     );
   }
   throw UnsupportedError('Platform not supported yet');

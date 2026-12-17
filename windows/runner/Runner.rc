@@ -92,9 +92,9 @@ BEGIN
             VALUE "CompanyName", "com.glazer" "\0"
             VALUE "FileDescription", "Gokko" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "Glaze-R" "\0"
+            VALUE "InternalName", "Gokko" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 Gokko contributors. Based on Glaze by hydall." "\0"
-            VALUE "OriginalFilename", "Glaze-R.exe" "\0"
+            VALUE "OriginalFilename", "Gokko.exe" "\0"
             VALUE "ProductName", "Gokko" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END

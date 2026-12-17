@@ -4,7 +4,7 @@ project(GlazeR LANGUAGES CXX)
 
 # The name of the executable created for the application. Change this to change
 # the on-disk name of your application.
-set(BINARY_NAME "Glaze-R")
+set(BINARY_NAME "Gokko")
 option(GLAZE_DEFAULT_SOFTWARE_WEBVIEW
   "Start this Windows build with software WebView2 enabled" OFF)
 

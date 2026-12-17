@@ -39,14 +39,16 @@ abstract final class BackupSyncHistory {
 
   /// Drops history another build channel wrote, before this one syncs.
   ///
-  /// Desktop channels keep their own database and cloud folder (both named
-  /// [glazeDataFolderName]) but read one preferences file, so stable's
+  /// Desktop channels keep their own database and cloud folder but read one
+  /// preferences file, so stable's
   /// history would otherwise describe items nightly's database does not
   /// have. Phones keep a sandbox per channel, so the owner never changes
   /// there. Without a recorded owner, stable keeps the history it has always
   /// had; another channel on desktop cannot tell whose it is.
   static Future<void> claimForChannel({
-    String owner = glazeDataFolderName,
+    // The pre-Gokko folder name, which existing installs already recorded:
+    // a new owner would reset their sync history.
+    String owner = legacyDataFolderName,
     bool stable = isStableChannel,
     bool? sharedAcrossChannels,
   }) async {

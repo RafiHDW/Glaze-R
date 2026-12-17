@@ -100,9 +100,12 @@ Nothing the user owns is in the files the setup manages:
 
 | What | Where |
 |------|-------|
-| Database, images, logs | `%APPDATA%\Glaze` or `%APPDATA%\Glaze-nightly` |
-| Preferences | `%APPDATA%\com.glaze\Glaze` (shared by all channels) |
-| WebView2 profile (catalog logins, cookies) | `<install folder>\Glaze.exe.WebView2` |
+| Database, images, logs | `%APPDATA%\Gokko` or `%APPDATA%\Gokko-dev` (`Glaze-R` / `Glaze-R-nightly` before the Gokko rename) |
+| Preferences | `%APPDATA%\com.glazer\Gokko` (shared by all channels) |
+| WebView2 profile (catalog logins, cookies) | `<install folder>\Gokko.exe.WebView2` |
+
+An update over an install from before the Gokko rename is described in
+`windows/installer/README.md` § The Gokko rename.
 
 Install and update never touch them. Uninstall deletes them only when "Also
 delete my data" is ticked (off by default; a silent uninstall never deletes).

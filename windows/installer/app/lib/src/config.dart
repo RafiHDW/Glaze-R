@@ -1,5 +1,5 @@
 /// What this setup carries, stamped in by build_setup.ps1 with the same
-/// `--dart-define`s the Glaze-R build it packs was made with.
+/// `--dart-define`s the Gokko build it packs was made with.
 library;
 
 const setupChannel = String.fromEnvironment(
@@ -12,9 +12,9 @@ const setupVersion = String.fromEnvironment(
 );
 const setupCommit = String.fromEnvironment('BUILD_COMMIT');
 
-/// One channel of Glaze-R as Windows sees it: its own folder, Apps entry,
-/// shortcut and data — so stable and nightly install side by side, the way
-/// they already keep separate data folders.
+/// One channel of Gokko as Windows sees it: its own folder, Apps entry,
+/// shortcut and data — so stable and the dev build (channel id `nightly`)
+/// install side by side, the way they already keep separate data folders.
 class Channel {
   final String id;
 
@@ -26,17 +26,27 @@ class Channel {
 
   /// Name in Apps, on the shortcut and of the install folder.
   String get appName => switch (id) {
-    'stable' => 'Glaze-R',
-    'nightly' => 'Glaze-R Nightly',
-    _ => 'Glaze-R ($id)',
+    'stable' => 'Gokko',
+    'nightly' => 'Gokko Dev',
+    _ => 'Gokko ($id)',
   };
 
   /// `%APPDATA%\<this>`: the database, images and logs. The same rule as
   /// `glazeDataFolderName` in the app (lib/core/constants/build_channel.dart).
-  String get dataFolder => isStable ? 'Glaze-R' : 'Glaze-R-$id';
+  String get dataFolder => switch (id) {
+    'stable' => 'Gokko',
+    'nightly' => 'Gokko-dev',
+    _ => 'Gokko-$id',
+  };
+
+  /// The data folder before the Gokko rename. The app moves it to
+  /// [dataFolder] on its first start; uninstall removes whichever is there.
+  String get legacyDataFolder => isStable ? 'Glaze-R' : 'Glaze-R-$id';
 
   /// Key under `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall`.
-  String get uninstallKey => 'com.glazer.$dataFolder';
+  /// Still built from the pre-Gokko folder name: an update finds the earlier
+  /// install through this key, so it must not change.
+  String get uninstallKey => 'com.glazer.$legacyDataFolder';
 
   /// "0.9.1", or "0.9.1 · a1b2c3d" for a build that is not a release.
   String get versionLabel {

@@ -207,12 +207,13 @@ const String themeFoldersType = 'theme_folders';
 
 /// Name of the Glaze root folder in the cloud provider.
 ///
-/// Reuses [glazeDataFolderName] so the cloud tree is named exactly like the
-/// desktop data folder: `Glaze` on stable, `Glaze-nightly` on nightly. Keeping
+/// Reuses [legacyDataFolderName], the desktop data folder's name before the
+/// Gokko rename: `Glaze-R` on stable, `Glaze-R-nightly` on nightly. It stays
+/// that so existing cloud trees keep syncing. Keeping
 /// the channels apart matters as soon as two of them are
 /// installed side by side and pointed at the same cloud account — otherwise
 /// they overwrite each other's entities through a shared manifest.
-const String cloudRootFolderName = glazeDataFolderName;
+const String cloudRootFolderName = legacyDataFolderName;
 
 /// Root of the Glaze tree in the cloud provider, as an absolute path.
 ///

@@ -1,17 +1,27 @@
 # Windows setup compatibility
 
-Glaze-R installs under %LOCALAPPDATA%\Programs\com.glazer by default.
-Stable and nightly have separate program folders, uninstall entries,
-WebView2 profiles and roaming data folders (Glaze-R and Glaze-R-nightly).
-Setup refuses a folder containing Glaze.exe, even alongside Glaze-R.exe.
+Gokko installs under %LOCALAPPDATA%\Programs\com.glazer by default.
+Stable and dev (channel id `nightly`) have separate program folders, uninstall
+entries, WebView2 profiles and roaming data folders (Gokko and Gokko-dev).
+Setup refuses a folder containing Glaze.exe, even alongside Gokko.exe.
+
+## The Gokko rename
+
+The uninstall key is still `com.glazer.Glaze-R` / `com.glazer.Glaze-R-nightly`,
+so an update finds an install from before the rename and goes into its folder.
+That update removes Glaze-R.exe, moves `Glaze-R.exe.WebView2` to
+`Gokko.exe.WebView2`, replaces the Glaze-R shortcuts with Gokko ones and
+renames the Apps entry. The app itself moves the data folder on its first start;
+uninstall removes the old data folder too when it is still there.
 Keep the internal GlazeSetup.exe filename in the uninstall subfolder.
 The in-app updater uses it to recognize an installed copy.
 
 ## Preferences
 
-Both channels historically use the Windows roaming known folder followed by
-com.glazer\Glaze-R\shared_preferences.json, derived from CompanyName and
-ProductName. Portable builds also use this location. Uninstall keeps these
+Both channels use the Windows roaming known folder followed by
+com.glazer\Gokko\shared_preferences.json, derived from CompanyName and
+ProductName (com.glazer\Glaze-R before the rename; the app copies that file
+over once). Portable builds also use this location. Uninstall keeps these
 preferences even if the user elects to delete a channel's data. Do not assume
 an absent database means no other installation needs the preferences.
 

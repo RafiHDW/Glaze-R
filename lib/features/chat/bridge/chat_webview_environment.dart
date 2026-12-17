@@ -711,7 +711,7 @@ Directory _glazeDataDirectory() {
     final root = chatWebViewAndroidFileRoot;
     if (root != null && root.isNotEmpty) return Directory(root);
   }
-  if (Platform.isIOS || Platform.isLinux) {
+  if (Platform.isIOS || Platform.isLinux || Platform.isWindows) {
     final root = cachedAppDataDir;
     if (root != null && root.isNotEmpty) return Directory(root);
   }
