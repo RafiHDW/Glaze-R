@@ -22,7 +22,7 @@ import 'openai_chat_transport.dart';
 /// are OpenAI-compatible.
 class OpenRouterChatTransport implements ChatTransport {
   static const String baseUrl = 'https://openrouter.ai/api/v1/chat/completions';
-  static const String referer = 'https://github.com/RafiHDW/Glaze-R';
+  static const String referer = 'https://github.com/RafiHDW/Gokko';
   static const String title = 'Gokko';
 
   /// Cache depth used when the user enables `cacheControlTtl`.

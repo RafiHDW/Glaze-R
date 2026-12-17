@@ -2,16 +2,16 @@
   <img src="assets/logos/gokko.png" width="256" alt="Gokko logo">
 </p>
 
-# Glaze-R
+# Gokko (ごっこ)
 
-[![Releases](https://img.shields.io/github/v/release/RafiHDW/Glaze-R?include_prereleases&label=release&color=C42A4A)](https://github.com/RafiHDW/Glaze-R/releases)
+[![Releases](https://img.shields.io/github/v/release/RafiHDW/Gokko?include_prereleases&label=release&color=F2B544)](https://github.com/RafiHDW/Gokko/releases)
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](LICENSE)
 
-Glaze-R is a standalone fork of [hydall/Glaze](https://github.com/hydall/Glaze), a local AI roleplay chat app built with Flutter. It uses its own app IDs and data directories (`%APPDATA%\Glaze-R` / `%APPDATA%\Glaze-R-nightly` on Windows), so you can run it alongside original Glaze without overwriting your data.
+Gokko (ごっこ, as in ごっこ遊び, "playing pretend") is a local AI roleplay chat app built with Flutter, based on [Glaze by hydall](https://github.com/hydall/Glaze). It used to be called Glaze-R. It uses its own app IDs and data directories (`%APPDATA%\Gokko` / `%APPDATA%\Gokko-dev` on Windows), so you can run it alongside original Glaze without overwriting your data.
 
 ## Author's Note
 
-Hey, I'm Rafi! Original Glaze is great and packs a ton of features, which is awesome for power users, but I only use a small slice of it for my own roleplay. Glaze-R is my personal fork to trim things down to the parts I actually use and make everyday roleplaying on Android and Windows a bit simpler.
+Hey, I'm Rafi! Original Glaze is great and packs a ton of features, which is awesome for power users, but I only use a small slice of it for my own roleplay. Gokko is my personal fork to trim things down to the parts I actually use and make everyday roleplaying on Android and Windows a bit simpler.
 
 I'm still actively simplifying the codebase and reworking the UI, so expect things to move around for a while. Also a quick heads up: most of my changes here are built with heavy AI assistance (vibecoded), so please keep your expectations reasonable and feel free to open an issue if something breaks.
 
@@ -27,7 +27,7 @@ I'm still actively simplifying the codebase and reworking the UI, so expect thin
 
 ## How it differs from original Glaze
 
-Original Glaze packs a lot of power features. Glaze-R is trimming that surface down so the app stays fast and easy to read:
+Original Glaze packs a lot of power features. Gokko is trimming that surface down so the app stays fast and easy to read:
 
 - Removing heavy or niche subsystems for pure text roleplay (Studio multi-agent pipeline, ExtBlocks, in-chat image generation, built-in translator, embeddings, interactive tours, and internal dev demos).
 - Simplifying everyday screens: visible message actions instead of nested menus, cleaner lorebook defaults, and straightforward light/dark + accent color theming.
@@ -36,12 +36,12 @@ Original Glaze packs a lot of power features. Glaze-R is trimming that surface d
 ## Platforms and building
 
 - **Android** and **Windows** are the primary targets.
-- Prebuilt binaries will be posted on the [Releases](https://github.com/RafiHDW/Glaze-R/releases) page once builds are cut.
+- Prebuilt binaries will be posted on the [Releases](https://github.com/RafiHDW/Gokko/releases) page once builds are cut.
 - To build from source, check [`CONTRIBUTING.md`](CONTRIBUTING.md) for Flutter setup, codegen, and test commands. Git and PR conventions are in [`docs/WORKFLOW.md`](docs/WORKFLOW.md).
 
 ## Credits
 
-- [hydall/Glaze](https://github.com/hydall/Glaze), created by [hydall](https://github.com/hydall) and its contributors. Glaze-R is built on top of their work.
+- [hydall/Glaze](https://github.com/hydall/Glaze), created by [hydall](https://github.com/hydall) and its contributors. Gokko is built on top of their work.
 - [SillyTavern-CharacterLibrary](https://github.com/Sillyanonymous/SillyTavern-CharacterLibrary), referenced for JanitorAI browser extraction.
 
 ## License

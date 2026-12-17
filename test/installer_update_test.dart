@@ -69,7 +69,7 @@ void main() {
       expect(info.apks, isEmpty);
       expect(
         info.url,
-        'https://github.com/RafiHDW/Glaze-R/releases/tag/v0.9.1',
+        'https://github.com/RafiHDW/Gokko/releases/tag/v0.9.1',
       );
     });
 
@@ -344,7 +344,7 @@ void main() {
   });
 
   group('nightly: the rolling pre-release', () {
-    const fork = 'RafiHDW/Glaze-R';
+    const fork = 'RafiHDW/Gokko';
     const installed = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
     const head = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
 

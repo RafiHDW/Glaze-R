@@ -4,8 +4,8 @@ import 'package:glaze_flutter/core/services/installer_update/installer_asset.dar
 import 'package:glaze_flutter/core/services/update_check_service.dart';
 
 const _owner = 'RafiHDW';
-const _repo = 'Glaze-R';
-const _base = 'https://github.com/RafiHDW/Glaze-R/releases/download/v26.12.1';
+const _repo = 'Gokko';
+const _base = 'https://github.com/RafiHDW/Gokko/releases/download/v26.12.1';
 
 Map<String, dynamic> _asset(String name, {String? digest, String? url}) => {
   'name': name,
@@ -16,7 +16,7 @@ Map<String, dynamic> _asset(String name, {String? digest, String? url}) => {
 
 Map<String, dynamic> _release(List<Map<String, dynamic>> assets) => {
   'tag_name': 'v26.12.1',
-  'html_url': 'https://github.com/RafiHDW/Glaze-R/releases/tag/v26.12.1',
+  'html_url': 'https://github.com/RafiHDW/Gokko/releases/tag/v26.12.1',
   'published_at': '2026-12-01T12:00:00Z',
   'body': '* Something',
   'assets': assets,
