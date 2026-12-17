@@ -340,7 +340,7 @@ export class Bridge {
     const response = await window.flutter_inappwebview.callHandler('glazeBridge', request);
     if (response && response.ok === false) {
       const error = response.error || {};
-      const bridgeError = new Error(error.message || 'Glaze bridge error');
+      const bridgeError = new Error(error.message || 'Gokko bridge error');
       bridgeError.code = error.code;
       throw bridgeError;
     }

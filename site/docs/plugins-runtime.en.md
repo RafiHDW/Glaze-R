@@ -2,14 +2,14 @@
 
 All plugin code runs in sandboxed frames inside the chat, each with its own empty origin. A plugin has several kinds of frames:
 
-| Frame | What runs there | `glaze.plugin.kind` |
+| Frame | What runs there | `gokko.plugin.kind` |
 |---|---|---|
 | Main | The `main` script. Invisible. Registers hooks, actions and file handlers. | `main` |
 | Chat panel | The HTML of a panel with `placement: "chat"`. | `panel` |
 | Message panel | The HTML of a panel with `placement: "message"`, one frame per message. | `message` |
 | File handler | The `scripts` of a file handler, while it works on a file. | `file` |
 
-Frames are created when a chat opens and recreated when plugins are installed, switched on or off, when the user changes a plugin's settings or switches one of its permissions off. Anything kept only in a JavaScript variable is lost then: store what matters in [variables](#plugins-api/glaze-variables), files or `localStorage`.
+Frames are created when a chat opens and recreated when plugins are installed, switched on or off, when the user changes a plugin's settings or switches one of its permissions off. Anything kept only in a JavaScript variable is lost then: store what matters in [variables](#plugins-api/gokko-variables), files or `localStorage`.
 
 What works in a frame:
 
@@ -21,7 +21,7 @@ The main script is one file: bundle your code into it if it is split into module
 
 ## Hooks
 
-Hooks let the plugin take part in sending and generation. Only the main script can register them, with `glaze.plugin.on(name, handler)`; `on` returns a function that removes the handler.
+Hooks let the plugin take part in sending and generation. Only the main script can register them, with `gokko.plugin.on(name, handler)`; `on` returns a function that removes the handler.
 
 | Hook | When | What it can do | Needs |
 |---|---|---|---|
@@ -30,8 +30,8 @@ Hooks let the plugin take part in sending and generation. Only the main script c
 | `generation:success` | The reply is ready, before it is saved. | Change `event.text`, the reply. It can't be made empty. | `generate` |
 
 ```js
-glaze.plugin.on('generation:prepare', async (event) => {
-  const note = await glaze.variables.get('note');
+gokko.plugin.on('generation:prepare', async (event) => {
+  const note = await gokko.variables.get('note');
   if (note) event.text += `\n\n(${note})`;
 });
 ```
@@ -57,10 +57,10 @@ Events tell the plugin what happened; they can't change anything. The main scrip
 | `message:deleted` | A message was deleted. | `message` (only `id`), `change` | `messages` |
 | `message:changed` | Any of the three above. | as above | `messages` |
 
-All events have `chatId` and `at`. The shapes of `chat` and `message` are in the [API reference](#plugins-api/glaze-messages).
+All events have `chatId` and `at`. The shapes of `chat` and `message` are in the [API reference](#plugins-api/gokko-messages).
 
 ```js
-glaze.plugin.on('message:added', ({ message }) => {
+gokko.plugin.on('message:added', ({ message }) => {
   if (message.role === 'assistant') console.log('New reply', message.id);
 });
 ```
@@ -70,30 +70,30 @@ glaze.plugin.on('message:added', ({ message }) => {
 The handlers for the actions listed in the manifest are registered by the main script:
 
 ```js
-glaze.plugin.onComposerAction('tone', async () => {
-  const text = await glaze.composer.get();
-  const answer = await glaze.ui.select(['Formal', 'Casual'], 'Tone');
+gokko.plugin.onComposerAction('tone', async () => {
+  const text = await gokko.composer.get();
+  const answer = await gokko.ui.select(['Formal', 'Casual'], 'Tone');
   if (!answer) return;
-  await glaze.composer.set(await glaze.generate(`Rewrite in a ${answer} tone:\n${text}`));
+  await gokko.composer.set(await gokko.generate(`Rewrite in a ${answer} tone:\n${text}`));
 });
 
-glaze.plugin.onToolsAction('count', async () => { /* ... */ });
+gokko.plugin.onToolsAction('count', async () => { /* ... */ });
 
-glaze.plugin.onMessageAction('rate', async ({ chatId, messageId, role }) => { /* ... */ });
+gokko.plugin.onMessageAction('rate', async ({ chatId, messageId, role }) => { /* ... */ });
 ```
 
 If the handler throws, the user sees that the action failed, with the error's message. If there is no handler for the action, the user is told so too.
 
 ## Messages between frames
 
-A plugin's frames can talk to each other: `glaze.plugin.emit(name, detail)` delivers `detail` to the plugin's other frames, which listen with `glaze.plugin.on(name, handler)`. Any name that is not a hook or event above is a plugin's own. `detail` must be JSON.
+A plugin's frames can talk to each other: `gokko.plugin.emit(name, detail)` delivers `detail` to the plugin's other frames, which listen with `gokko.plugin.on(name, handler)`. Any name that is not a hook or event above is a plugin's own. `detail` must be JSON.
 
 ```js
 // panel
-glaze.plugin.emit('mood:set', { mood: 'happy' });
+gokko.plugin.emit('mood:set', { mood: 'happy' });
 
 // main script
-glaze.plugin.on('mood:set', ({ mood }) => glaze.variables.set('mood', mood));
+gokko.plugin.on('mood:set', ({ mood }) => gokko.variables.set('mood', mood));
 ```
 
 Other plugins don't receive these messages. To share data between plugins, use the `shared` variables.
@@ -102,7 +102,7 @@ Other plugins don't receive these messages. To share data between plugins, use t
 
 A **chat panel** covers the whole chat page, but only what it draws takes taps; everything else passes through to the chat. Keep the page background transparent and place elements with `position: fixed`. An element counts wherever it is in the document, including one appended straight to `<html>`, next to `<body>`.
 
-The chat has the app's controls over it: the status bar, the header, the message box. Their sizes are in CSS variables and in `glaze.ui.insets()`:
+The chat has the app's controls over it: the status bar, the header, the message box. Their sizes are in CSS variables and in `gokko.ui.insets()`:
 
 | Variable | `insets()` | What it is |
 |---|---|---|
@@ -124,7 +124,7 @@ What a panel draws shows over the app's controls too. Small fixed elements, such
 
 The same machinery runs ExtBlocks scripts when their preset has the **Page over the chat** permission: the app runs them as a chat panel of its own, which does not appear in the plugin list. Such a page works like any chat panel — its `localStorage` is kept, only what it draws takes taps — and reaches the internet only when **Allow external media** is on.
 
-A **message panel** sits inside the message, before or after its text (`slot`). Its height follows its content. `glaze.plugin.messageId` is the message's id, and the `message` scope of variables refers to it by default.
+A **message panel** sits inside the message, before or after its text (`slot`). Its height follows its content. `gokko.plugin.messageId` is the message's id, and the `message` scope of variables refers to it by default.
 
 ### Package files in a panel
 
@@ -136,17 +136,17 @@ A frame has no address of its own, so relative paths don't work. Refer to the pa
 <img src="/plugins/example.mood/images/smile.png">
 ```
 
-The plugin's own files (`glaze.files`) can be used in `src`, `href` and `poster` by their path, e.g. `<img src="files/chat/portrait.png">`. This needs the `files` permission.
+The plugin's own files (`gokko.files`) can be used in `src`, `href` and `poster` by their path, e.g. `<img src="files/chat/portrait.png">`. This needs the `files` permission.
 
 ## File handlers
 
 A handler from `fileHandlers` in the manifest is registered in code with the same `id`:
 
 ```js
-glaze.plugin.registerFileHandler('docx', {
+gokko.plugin.registerFileHandler('docx', {
   async extract(file, { signal }) {
     // file: { path, name, mimeType, size }
-    const base64 = await glaze.files.load(file.path, { encoding: 'base64' });
+    const base64 = await gokko.files.load(file.path, { encoding: 'base64' });
     return { content: convertToText(base64) };
   },
 });

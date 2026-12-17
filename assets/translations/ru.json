@@ -2684,7 +2684,7 @@
   "block_static_content_label": "Содержимое блока",
   "block_static_content_helper": "Показывается как есть, без обращения к модели. Макросы {{char}} / {{user}} раскрываются при отрисовке.",
   "block_script_label": "Скрипт",
-  "block_script_helper": "JavaScript, выполняемый в песочнице. window.glaze.* доступен в пределах разрешений пресета.",
+  "block_script_helper": "JavaScript, выполняемый в песочнице. window.gokko.* доступен в пределах разрешений пресета.",
   "block_render_label": "Показать как",
   "block_render_desc": "Куда попадает готовое содержимое",
   "block_render_card": "Карточка в панели",

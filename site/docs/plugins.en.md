@@ -1,8 +1,8 @@
-A plugin adds features to Gokko's chat: buttons in the chat drawer, its own panels over the chat or inside messages, processing of messages before they are sent and replies after they arrive, and its own settings. Plugins are written in HTML and JavaScript and talk to the app through the `glaze.*` API.
+A plugin adds features to Gokko's chat: buttons in the chat drawer, its own panels over the chat or inside messages, processing of messages before they are sent and replies after they arrive, and its own settings. Plugins are written in HTML and JavaScript and talk to the app through the `gokko.*` API.
 
 ## How a plugin runs
 
-Each plugin runs in its own isolated frame inside the chat. It does not see the chat page, other plugins or the app's data. Everything it needs it asks for through `glaze.*`, and the app checks every call against the plugin's permissions.
+Each plugin runs in its own isolated frame inside the chat. It does not see the chat page, other plugins or the app's data. Everything it needs it asks for through `gokko.*`, and the app checks every call against the plugin's permissions.
 
 A plugin only gets what it lists in its manifest, and every permission starts switched off: the user turns on what they are willing to give. Some actions, such as changing the library or generating images, also ask the user each time. More on this in [Permissions and network](#plugins-permissions).
 
@@ -50,12 +50,12 @@ This plugin adds an action to the Tools tab of the chat drawer that shows how ma
 `main.js`:
 
 ```js
-glaze.plugin.onToolsAction('count', async () => {
-  const count = await glaze.messages.count();
-  glaze.ui.toast(`Messages in this chat: ${count}`);
+gokko.plugin.onToolsAction('count', async () => {
+  const count = await gokko.messages.count();
+  gokko.ui.toast(`Messages in this chat: ${count}`);
 });
 
-glaze.plugin.on('send:before', (event) => {
+gokko.plugin.on('send:before', (event) => {
   event.text = event.text.replaceAll(':shrug:', '¯\\_(ツ)_/¯');
 });
 ```
@@ -73,7 +73,7 @@ The **Data** tab of the plugin's page and the plugin's menu in the list have **E
 What helps while developing:
 
 - The plugin's page in **Tools → Plugins** is split into tabs, picked from the menu under the header: **Info**, **Permissions** (the permissions, the network log and the request history: what the plugin asked for and whether it was allowed), the plugin's settings and **Data**. Switching a plugin on or off and uninstalling it are in the plugin list.
-- Requests a plugin sends (`glaze.generate`, `glaze.net.fetch`, `fetch` in its frames) show in the chat's Prompt Inspector, on the Requests tab.
+- Requests a plugin sends (`gokko.generate`, `gokko.net.fetch`, `fetch` in its frames) show in the chat's Prompt Inspector, on the Requests tab.
 - A refused call rejects with an error whose `code` is `permission_denied`, and the user sees a notice once.
 
 ## Tavo extensions
@@ -85,4 +85,4 @@ Gokko can also install Tavo extensions (`.tpg` files and Tavo Hub links): they r
 - [The plugin.json manifest](#plugins-manifest): every field.
 - [Permissions and network](#plugins-permissions).
 - [Hooks, actions and panels](#plugins-runtime): how plugin code plugs into the chat.
-- [API reference](#plugins-api): every `glaze.*` method.
+- [API reference](#plugins-api): every `gokko.*` method.

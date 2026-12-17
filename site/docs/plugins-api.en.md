@@ -1,4 +1,4 @@
-Everything a plugin does goes through the global `glaze` object. Methods that talk to the app return a Promise; a few local ones (`glaze.plugin`, `glaze.ui.insets`, `glaze.variables.peek`, `glaze.files.url`) answer right away.
+Everything a plugin does goes through the global `gokko` object. The same object is also available as `glaze`, so plugins written for Glaze keep working. Methods that talk to the app return a Promise; a few local ones (`gokko.plugin`, `gokko.ui.insets`, `gokko.variables.peek`, `gokko.files.url`) answer right away.
 
 The object holds only the methods whose permissions the manifest asks for. Ids of messages, chats, characters and the rest are opaque strings: don't build them yourself.
 
@@ -22,7 +22,7 @@ A failed call rejects with an `Error` with a `code` and a `message`:
 | `unavailable` | Not available here (for example, no message box). |
 | `conflict`, `read_only`, `invalid_file`, `import_failed`, `unknown_command` | Specific to a few methods; `message` says what went wrong. |
 
-## glaze.plugin
+## gokko.plugin
 
 Always available.
 
@@ -38,17 +38,17 @@ Always available.
 | `settings.get(key)`, `settings.all()` | The values of the plugin's settings. |
 | `i18n` | Translations, if the manifest has `locales`. |
 
-`glaze.plugin.i18n`:
+`gokko.plugin.i18n`:
 
 ```js
-const { t, locale } = glaze.plugin.i18n;
+const { t, locale } = gokko.plugin.i18n;
 t('toast.count', { count: 5 });          // "Messages in this chat: 5"
-glaze.plugin.i18n.onChange(() => redraw()); // the user changed the app's language
+gokko.plugin.i18n.onChange(() => redraw()); // the user changed the app's language
 ```
 
 `t(key, params)` replaces `{name}` with values from `params`. Also available: `locale` (the language used), `requestedLocale` (the app's language), `defaultLocale`, `supportedLocales`.
 
-## glaze.ui
+## gokko.ui
 
 No permission needed. Sheets and notices are signed with the plugin's name.
 
@@ -65,22 +65,22 @@ No permission needed. Sheets and notices are signed with the plugin's name.
 An option is a string or `{ value, label, description? }`. `ask` returns `{ status: 'answered', answer, source: 'option' | 'custom' }` or `{ status: 'cancelled' }`. Without `allowOther: false` the user can also type their own answer.
 
 ```js
-const r = await glaze.ui.ask({
+const r = await gokko.ui.ask({
   question: 'How should the character react?',
   options: ['Laugh', 'Get angry'],
   placeholder: 'Or describe it yourself',
 });
-if (r.status === 'answered') glaze.composer.append(r.answer);
+if (r.status === 'answered') gokko.composer.append(r.answer);
 ```
 
-## glaze.app
+## gokko.app
 
 | Method | Returns |
 |---|---|
 | `version()` | The app's version, e.g. `"0.9.0"`. |
 | `versionNumber()` | The version as a number: `0.9.0` is `900`, `1.2.3` is `10203`. |
 
-## glaze.composer
+## gokko.composer
 
 Needs `composer`.
 
@@ -92,7 +92,7 @@ Needs `composer`.
 | `clear()` | | Clears it. |
 | `send()` | `{ ok, text, reason? }` | Sends what is in the box, as the user's Send button does. |
 
-## glaze.messages
+## gokko.messages
 
 Needs `messages`. Works with the open chat.
 
@@ -127,7 +127,7 @@ A message:
 
 ### Variants
 
-`glaze.messages.variants` works with a message's alternative replies (swipes). A variant's id is its position in the list.
+`gokko.messages.variants` works with a message's alternative replies (swipes). A variant's id is its position in the list.
 
 | Method | Returns |
 |---|---|
@@ -137,7 +137,7 @@ A message:
 | `remove(messageId, id)` | The id. The shown variant can't be removed. |
 | `select(messageId, id)` | The id. Shows that variant. |
 
-## glaze.chats
+## gokko.chats
 
 A chat here is one chat with one character; its id doesn't change.
 
@@ -151,7 +151,7 @@ A chat here is one chat with one character; its id doesn't change.
 | `update({ id?, name?, persona?, preset?, lorebooks? })` | The id. Without `id`, the open chat. | `messages`; `chats.update` for others |
 | `copy(id)` | The copy's id. | `chats.create`, and reading that chat |
 | `remove(id)` | The id. | `chats.delete` |
-| `export(id?)` | A file description (see `glaze.files`): the chat as `.jsonl` in the plugin's files. | `files`, and reading that chat |
+| `export(id?)` | A file description (see `gokko.files`): the chat as `.jsonl` in the plugin's files. | `files`, and reading that chat |
 | `inspectImport(path)` | `{ messageCount, userName }` of a `.jsonl` file. | `files` |
 | `import(path, { characterId? })` | The new chat's id. | `files`, `chats.create` |
 
@@ -170,7 +170,7 @@ A chat:
 }
 ```
 
-## glaze.memory
+## gokko.memory
 
 The open chat's memory book. Needs `messages`.
 
@@ -180,7 +180,7 @@ The open chat's memory book. Needs `messages`.
 | `append(entry)` or `append([entries])` | `{ added: [ids], total, enabled }`. An entry is a string or `{ title?, content, keys? }`. |
 | `update({ enabled?, entries? })` | Turns the book on or off; replaces the list of entries. Entries with a known `id` are updated, others are added. |
 
-## glaze.variables
+## gokko.variables
 
 Data the plugin keeps between runs. Needs `variables`; the `shared` scope needs `variables.shared`. A value is any JSON. A name can be a path through nested objects: `stats.hp`.
 
@@ -203,11 +203,11 @@ Data the plugin keeps between runs. Needs `variables`; the `shared` scope needs 
 Every plugin has its own variables; other plugins see only `shared`. Limits: 1 MB per chat or message, 16 MB for `global` and for `shared`.
 
 ```js
-await glaze.variables.update('stats', { hp: 10 });
-const hp = glaze.variables.peek('stats.hp');
+await gokko.variables.update('stats', { hp: 10 });
+const hp = gokko.variables.peek('stats.hp');
 ```
 
-## glaze.files
+## gokko.files
 
 The plugin's own files. Needs `files`. Every file is in one of three scopes:
 
@@ -237,9 +237,9 @@ A file's path looks like `files/global/notes.txt`. Methods that take a name also
 
 Limits: 32 MB per file, 256 MB for all the plugin's files.
 
-## glaze.generate
+## gokko.generate
 
-`glaze.generate(prompt, options?)` asks the model once, with the API connection of the open chat, and returns the reply text. Needs `generate`.
+`gokko.generate(prompt, options?)` asks the model once, with the API connection of the open chat, and returns the reply text. Needs `generate`.
 
 | Option | What it does |
 |---|---|
@@ -250,7 +250,7 @@ Limits: 32 MB per file, 256 MB for all the plugin's files.
 | `timeout` | In milliseconds; 5 minutes by default. |
 
 ```js
-const summary = await glaze.generate('Sum up the conversation in one sentence.', {
+const summary = await gokko.generate('Sum up the conversation in one sentence.', {
   context: true,
   settings: { maxTokens: 200 },
 });
@@ -258,9 +258,9 @@ const summary = await glaze.generate('Sum up the conversation in one sentence.',
 
 The request is not streamed and doesn't appear in the chat; it is in the Prompt Inspector.
 
-## glaze.images
+## gokko.images
 
-`glaze.images.generate(prompt, options?)` generates an image with the user's image generation settings. Needs `images`, which asks the user every time unless they allowed it for good.
+`gokko.images.generate(prompt, options?)` generates an image with the user's image generation settings. Needs `images`, which asks the user every time unless they allowed it for good.
 
 | Option | What it does |
 |---|---|
@@ -272,12 +272,12 @@ The request is not streamed and doesn't appear in the chat; it is in the Prompt 
 
 Returns a `data:` URL of the image, or its path with `saveAs`. A failed generation rejects with the provider's status and message.
 
-## glaze.net
+## gokko.net
 
-`glaze.net.fetch(input, init?)` works like `fetch`, but the request is sent by the app. Needs `network`; follows the plugin's [internet rules](#plugins-permissions/network).
+`gokko.net.fetch(input, init?)` works like `fetch`, but the request is sent by the app. Needs `network`; follows the plugin's [internet rules](#plugins-permissions/network).
 
 ```js
-const res = await glaze.net.fetch('https://api.example.com/v1/items', {
+const res = await gokko.net.fetch('https://api.example.com/v1/items', {
   method: 'POST',
   headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
   body: JSON.stringify({ q: 'hello' }),
@@ -294,21 +294,21 @@ How it differs from `fetch`:
 - The response comes in full, not as a stream; up to 32 MB both ways.
 - `init.timeout` is in milliseconds, up to 10 minutes. `signal` (`AbortController`) works.
 
-## glaze.commands
+## gokko.commands
 
-`glaze.commands.run(script)` runs simple slash commands. Commands are separated by ` | `, and each one's result is available to the next as `{{pipe}}`. Returns the last result.
+`gokko.commands.run(script)` runs simple slash commands. Commands are separated by ` | `, and each one's result is available to the next as `{{pipe}}`. Returns the last result.
 
 | Command | What it does | Needs |
 |---|---|---|
 | `/send text` | Adds a user message (doesn't start a reply). | `messages` |
 | `/sendas text` | Adds a character message. | `messages` |
 | `/trigger` | Starts a reply. | `generate` |
-| `/gen prompt` | Like `glaze.generate`. | `generate` |
+| `/gen prompt` | Like `gokko.generate`. | `generate` |
 | `/echo text` | Shows a notice. | |
 | `/setvar key=name value`, `/getvar name`, `/flushvar name` | Chat variables. | `variables` |
 
 ```js
-await glaze.commands.run('/gen Make up a name for a tavern | /sendas The tavern is called {{pipe}}');
+await gokko.commands.run('/gen Make up a name for a tavern | /sendas The tavern is called {{pipe}}');
 ```
 
 ## Library
@@ -317,12 +317,12 @@ The same set of methods for every kind of library item. Each needs the matching 
 
 | Object | Kind |
 |---|---|
-| `glaze.characters` | `characters` |
-| `glaze.personas` | `personas` |
-| `glaze.presets` | `presets` |
-| `glaze.lorebooks` | `lorebooks` |
-| `glaze.regex` | `regex` |
-| `glaze.themes` | `themes` |
+| `gokko.characters` | `characters` |
+| `gokko.personas` | `personas` |
+| `gokko.presets` | `presets` |
+| `gokko.lorebooks` | `lorebooks` |
+| `gokko.regex` | `regex` |
+| `gokko.themes` | `themes` |
 
 | Method | Returns | Permission |
 |---|---|---|

@@ -92,13 +92,13 @@ class SaucepanException implements Exception {
   String toString() => message;
 }
 
-/// Thrown when a companion's definition is closed to Glaze's account. Unlike a
+/// Thrown when a companion's definition is closed to Gokko's account. Unlike a
 /// transient failure this cannot be retried away: the definition is withheld
-/// from third-party clients, and Glaze has no plan to import closed ones.
+/// from third-party clients, and Gokko has no plan to import closed ones.
 class SaucepanClosedException extends SaucepanException {
   SaucepanClosedException()
     : super(
-        'This companion has a closed definition. Glaze cannot import it, and '
+        'This companion has a closed definition. Gokko cannot import it, and '
         'does not plan to support closed definitions.',
         status: 403,
       );

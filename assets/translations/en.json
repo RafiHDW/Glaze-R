@@ -2663,7 +2663,7 @@
   "block_static_content_label": "Block content",
   "block_static_content_helper": "Shown as written, without calling the model. Macros {{char}} / {{user}} are expanded when the block is rendered.",
   "block_script_label": "Script",
-  "block_script_helper": "JavaScript run in the sandbox. window.glaze.* is available within the preset’s permissions.",
+  "block_script_helper": "JavaScript run in the sandbox. window.gokko.* is available within the preset’s permissions.",
   "block_render_label": "Show as",
   "block_render_desc": "Where the finished content goes",
   "block_render_card": "Card in panel",

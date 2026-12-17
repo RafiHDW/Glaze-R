@@ -49,7 +49,7 @@ A translation file is a flat object of keys and strings:
 }
 ```
 
-Gokko picks the user's interface language, then another variant of the same language, then English, then `default`. If a key is missing everywhere, the key itself is shown. The same files are available in code through `glaze.plugin.i18n` (see the [API reference](#plugins-api/glaze-plugin)).
+Gokko picks the user's interface language, then another variant of the same language, then English, then `default`. If a key is missing everywhere, the key itself is shown. The same files are available in code through `gokko.plugin.i18n` (see the [API reference](#plugins-api/gokko-plugin)).
 
 ## Actions
 
@@ -139,15 +139,15 @@ A file handler turns an attached file into text for the message. For example, it
 
 Any field can also have `tab`, see below.
 
-`label`, `description`, `text`, option labels and text defaults can be translation keys. The values are read with `glaze.plugin.settings.get(key)`. When the user changes a setting, the plugin's frames restart with the new values.
+`label`, `description`, `text`, option labels and text defaults can be translation keys. The values are read with `gokko.plugin.settings.get(key)`. When the user changes a setting, the plugin's frames restart with the new values.
 
 ### API presets
 
 A plugin often generates in several places, and each may want its own model: chat replies on a strong one, background scene reading on a quick cheap one, photos in a style different from other pictures. For each such feature, declare an `apiPreset` (text) or `imagePreset` (images) and name it in the call:
 
 ```js
-await glaze.generate(prompt, { preset: 'summary' });
-await glaze.images.generate(prompt, { preset: 'photos' });
+await gokko.generate(prompt, { preset: 'summary' });
+await gokko.images.generate(prompt, { preset: 'photos' });
 ```
 
 Each preset is drawn on the plugin's page as its own group, headed by its `label` and `description`, with the same rows as the other API slots in Gokko:

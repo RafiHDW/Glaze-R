@@ -751,6 +751,11 @@
     // The compat layer takes it away from converted plugins.
     Object.defineProperty(window, 'glaze', { value: glaze, writable: false, configurable: !!boot.compat });
   } catch (e) { window.glaze = glaze; }
+  try {
+    // `gokko` is the app's own name for the same API; `glaze` stays for
+    // plugins written for Glaze.
+    Object.defineProperty(window, 'gokko', { value: glaze, writable: false, configurable: !!boot.compat });
+  } catch (e) { window.gokko = glaze; }
 
   /* ---------- localStorage shim ---------- */
   // A null-origin frame has no Web Storage; keep a per-plugin copy in Glaze

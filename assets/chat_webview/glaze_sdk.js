@@ -7,7 +7,7 @@
   })();
 
   function makeError(message, code) {
-    const error = new Error(message || 'Glaze bridge error');
+    const error = new Error(message || 'Gokko bridge error');
     if (code) error.code = code;
     return error;
   }
@@ -31,7 +31,7 @@
       return callParentBridge(method, params || {});
     }
 
-    throw makeError('Glaze bridge is not available', 'bridge_unavailable');
+    throw makeError('Gokko bridge is not available', 'bridge_unavailable');
   }
 
   function callParentBridge(method, params) {
@@ -142,4 +142,6 @@
       return callBridge('extBlocksAbort', {});
     },
   });
+  // `gokko` is the app's own name for the same API.
+  window.gokko = window.glaze;
 })();

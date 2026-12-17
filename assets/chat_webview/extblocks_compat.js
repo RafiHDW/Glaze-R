@@ -236,7 +236,7 @@ var extStates = {
 };
 
 function executeST() {
-  return Promise.reject(new Error('STscript is not supported in Glaze; only JavaScript runs.'));
+  return Promise.reject(new Error('STscript is not supported in Gokko; only JavaScript runs.'));
 }
 
 function toast(severity) {
