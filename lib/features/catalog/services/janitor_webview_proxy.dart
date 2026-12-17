@@ -2120,7 +2120,7 @@ class JanitorWebViewProxy {
       try {
         notificationHold = await GenerationNotificationService.instance
             .acquireWorkHold(
-              title: 'Glaze',
+              title: 'Gokko',
               text: 'notification_queue'.tr(),
             );
       } catch (e) {

@@ -375,7 +375,7 @@ class _ImportUrlDialogState extends ConsumerState<ImportUrlDialog> {
     await _runProviderImport(() async {
       final gz = await _downloadBytes(
         '$_perchanceApi$slug',
-        headers: const {'User-Agent': 'Glaze'},
+        headers: const {'User-Agent': 'Gokko'},
       );
       final parsed = jsonDecode(utf8.decode(gzip.decode(gz)));
       final character = parsed is Map ? parsed['addCharacter'] : null;

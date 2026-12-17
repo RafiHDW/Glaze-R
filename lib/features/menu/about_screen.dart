@@ -108,13 +108,22 @@ class _HeroCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    'Glaze-R',
+                    'Gokko',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 28,
                       fontWeight: FontWeight.w500,
                       color: cs.onSurface,
                       letterSpacing: -0.8,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'about_based_on'.tr(),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: cs.onSurfaceVariant,
                     ),
                   ),
                   const SizedBox(height: 4),
@@ -502,6 +511,15 @@ class _LicenseSection extends StatelessWidget {
               const SizedBox(height: 10),
               Text(
                 'about_license_text'.tr(),
+                style: TextStyle(
+                  fontSize: 13,
+                  height: 1.55,
+                  color: cs.onSurfaceVariant.withValues(alpha: 0.85),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                'about_copyright'.tr(),
                 style: TextStyle(
                   fontSize: 13,
                   height: 1.55,

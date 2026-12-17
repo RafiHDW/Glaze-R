@@ -75,7 +75,7 @@ class DesktopNavigationBar extends ConsumerWidget {
                         ConstrainedBox(
                           constraints: const BoxConstraints(maxWidth: 150),
                           child: Text(
-                            back ? backLabel : 'Glaze-R',
+                            back ? backLabel : 'Gokko',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(

@@ -139,7 +139,7 @@ void main() {
       previousLogTail: '12:00:00.000 I last line',
       now: DateTime(2026, 10, 6, 12, 1),
     );
-    expect(report, startsWith('Glaze-R crash report'));
+    expect(report, startsWith('Gokko crash report'));
     expect(report, contains('Kind:             ANR'));
     expect(report, contains('Glaze 0.8.0 · nightly · release'));
     expect(report, contains('--- Android exit info ---'));

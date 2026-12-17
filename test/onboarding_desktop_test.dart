@@ -49,7 +49,7 @@ void main() {
         await pumpDesktop(tester, const OnboardingScreen());
 
         expect(find.byType(OnboardingDesktopWizard), findsOneWidget);
-        expect(find.text('Welcome\nto Glaze-R'), findsOneWidget);
+        expect(find.text('Welcome\nto Gokko'), findsOneWidget);
         expect(find.byType(BottomSheet), findsNothing);
       },
       variant: const TargetPlatformVariant({TargetPlatform.windows}),
@@ -67,7 +67,7 @@ void main() {
         // Back returns to the first slide.
         await tester.tap(find.byIcon(Icons.arrow_back_rounded).first);
         await settleRoute(tester);
-        expect(find.text('Welcome\nto Glaze-R'), findsOneWidget);
+        expect(find.text('Welcome\nto Gokko'), findsOneWidget);
       },
       variant: const TargetPlatformVariant({TargetPlatform.windows}),
     );

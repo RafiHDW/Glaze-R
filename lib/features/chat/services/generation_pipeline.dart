@@ -102,7 +102,7 @@ class GenerationPipeline {
     GenerationForegroundLease? notificationLease;
 
     try {
-      notificationLease = await notifService.acquireGenerationLease('Glaze');
+      notificationLease = await notifService.acquireGenerationLease('Gokko');
       if (!ctx.ref.mounted || !ctx.abortHandler.isCurrentGen(genId)) {
         return null;
       }

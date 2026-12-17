@@ -162,7 +162,7 @@ class BackupService {
         if (_isSillyTavernArchive(archive)) return BackupFormat.sillyTavernZip;
         if (_isFlutterGlazeArchive(archive)) return BackupFormat.flutterZip;
         throw const FormatException(
-            'ZIP is neither a SillyTavern nor a Glaze backup');
+            'ZIP is neither a SillyTavern nor a Gokko or Glaze backup');
       }
       if (header.isNotEmpty && header[0] == 0x7B) {
         return BackupFormat.legacyJsonGlaze;
@@ -206,7 +206,7 @@ class BackupService {
         data.containsKey('characters');
     if (!isGlazeBackup) {
       throw const FormatException(
-          'Legacy backup is not a valid Glaze file. Please re-export from the source app.');
+          'Legacy backup is not a valid Gokko or Glaze file. Please re-export from the source app.');
     }
     if (data['_source'] == 'flutter') {
       // Old Glaze Flutter v1 monolith. Refused by policy — tell the user

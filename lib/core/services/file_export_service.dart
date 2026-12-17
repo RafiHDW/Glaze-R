@@ -66,7 +66,7 @@ class FileExportService {
     return _shareBytes(bytes, filename);
   }
 
-  /// Saves [bytes] straight into the public `Downloads/Glaze/<subfolder>`
+  /// Saves [bytes] straight into the public `Downloads/Gokko/<subfolder>`
   /// folder — no save dialog, no share sheet. This backs the chat image "save"
   /// action, where the file should land where the user expects in one click.
   ///
@@ -92,11 +92,11 @@ class FileExportService {
       dir = await _androidGlazeDir(subfolder);
     } else if (Platform.isIOS) {
       final documents = await getApplicationDocumentsDirectory();
-      dir = Directory('${documents.path}/Glaze/$subfolder');
+      dir = Directory('${documents.path}/Gokko/$subfolder');
     } else {
       final downloads = await getDownloadsDirectory();
       if (downloads != null) {
-        dir = Directory('${downloads.path}/Glaze/$subfolder');
+        dir = Directory('${downloads.path}/Gokko/$subfolder');
       }
     }
     if (dir == null) return '';
@@ -146,7 +146,7 @@ class FileExportService {
     return file.path;
   }
 
-  /// Public Downloads/Glaze path on Android; null if unavailable.
+  /// Public Downloads/Gokko path on Android; null if unavailable.
   ///
   /// `getDownloadsDirectory()` returns the app-scoped
   /// `Android/data/<package>/files/Downloads` path, not the public Downloads
@@ -160,7 +160,7 @@ class FileExportService {
   /// [registerWithMediaStore] call after every write below.
   static Future<Directory?> _androidGlazeDir(String subfolder) async {
     try {
-      final dir = Directory('/storage/emulated/0/Download/Glaze/$subfolder');
+      final dir = Directory('/storage/emulated/0/Download/Gokko/$subfolder');
       if (!await dir.exists()) {
         await dir.create(recursive: true);
       }
@@ -201,7 +201,7 @@ class FileExportService {
   static Future<String> _saveToMacDownloads(
       String data, String filename, String subfolder) async {
     final downloads = await getDownloadsDirectory();
-    final dir = Directory('${downloads?.path ?? '~/Downloads'}/Glaze/$subfolder');
+    final dir = Directory('${downloads?.path ?? '~/Downloads'}/Gokko/$subfolder');
     if (!await dir.exists()) {
       await dir.create(recursive: true);
     }
@@ -213,7 +213,7 @@ class FileExportService {
   static Future<String> _saveBytesToMacDownloads(
       List<int> bytes, String filename, String subfolder) async {
     final downloads = await getDownloadsDirectory();
-    final dir = Directory('${downloads?.path ?? '~/Downloads'}/Glaze/$subfolder');
+    final dir = Directory('${downloads?.path ?? '~/Downloads'}/Gokko/$subfolder');
     if (!await dir.exists()) {
       await dir.create(recursive: true);
     }
@@ -275,7 +275,7 @@ class FileExportService {
   static Future<String> _copyToMacDownloads(
       String sourcePath, String filename, String subfolder) async {
     final downloads = await getDownloadsDirectory();
-    final dir = Directory('${downloads?.path ?? '~/Downloads'}/Glaze/$subfolder');
+    final dir = Directory('${downloads?.path ?? '~/Downloads'}/Gokko/$subfolder');
     if (!await dir.exists()) {
       await dir.create(recursive: true);
     }

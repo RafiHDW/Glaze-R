@@ -193,7 +193,7 @@ class ThemeFolderSyncStateException implements Exception {
 class ThemeFolderUpdateRequiredException extends ThemeFolderSyncStateException {
   ThemeFolderUpdateRequiredException()
     : super(
-        'Theme folders in the cloud were saved by a newer version of Glaze-R. '
+        'Theme folders in the cloud were saved by a newer version of Gokko. '
         'They were left as they are, and folder changes from this device wait '
         'until you update the app here. Everything else was synced.',
       );

@@ -226,7 +226,7 @@ abstract final class AppLog {
         ? 'profile'
         : 'debug';
     return [
-      'Glaze-R $appVersion · $buildChannel · $mode',
+      'Gokko $appVersion · $buildChannel · $mode',
       if (buildCommit.isNotEmpty) 'Commit: $buildCommit',
       if (buildDate.isNotEmpty || buildBranch.isNotEmpty)
         'Build:  $buildDate $buildBranch'.trimRight(),

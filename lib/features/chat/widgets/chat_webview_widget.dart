@@ -344,7 +344,7 @@ class ChatWebViewWidgetState extends ConsumerState<ChatWebViewWidget>
     }
     _notifyWebViewFailure(
       'Chat view is still initializing. Please return to the chat once more. '
-      'If this keeps happening, restart Glaze and check the diagnostic log.',
+      'If this keeps happening, restart Gokko and check the diagnostic log.',
     );
   }
 
@@ -642,7 +642,7 @@ class ChatWebViewWidgetState extends ConsumerState<ChatWebViewWidget>
       debugPrint('[ChatWebView] page died too often; not rebuilding again');
       _notifyWebViewFailure(
         'The chat view keeps being closed by the system, usually because the '
-        'device is low on memory. Reopen the chat, and restart Glaze if it '
+        'device is low on memory. Reopen the chat, and restart Gokko if it '
         'happens again.',
       );
       return;

@@ -138,8 +138,8 @@ class MessageNotificationPresenter {
   // identifies the COM activation callback. Both are per-install identities, so
   // they carry the build channel — a Nightly toast must not activate Stable.
   static const _windowsAppName = isStableChannel
-      ? 'Glaze'
-      : 'Glaze ($buildChannel)';
+      ? 'Gokko'
+      : 'Gokko ($buildChannel)';
   static const _windowsAppUserModelId = isStableChannel
       ? 'Hydall.Glaze'
       : 'Hydall.Glaze.$buildChannel';

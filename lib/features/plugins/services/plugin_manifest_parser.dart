@@ -32,7 +32,7 @@ PluginManifest parsePluginManifest(Object? json) {
     throw PluginManifestException('plugin.json format is invalid: $format');
   }
   if (format > kPluginManifestFormat) {
-    throw PluginManifestException('Plugin format $format needs a newer Glaze');
+    throw PluginManifestException('Plugin format $format needs a newer Gokko');
   }
 
   final id = raw['id'];

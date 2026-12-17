@@ -177,7 +177,7 @@ class ThemePresetScreen extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               PalettePreview(
-                label: 'Glaze',
+                label: 'Gokko',
                 scheme: scheme(kGlazeAmberHex),
                 selected: glazeSelected,
                 onTap: notifier.selectGlaze,

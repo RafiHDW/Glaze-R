@@ -97,7 +97,7 @@ class _MenuScreenState extends ConsumerState<MenuScreen> with ShellHeaderMixin {
     final developer = ref.watch(devModeProvider);
     final themeName = ref.watch(
       themeProvider.select(
-        (s) => s.activePreset.usesGlazePalette ? 'Glaze' : s.activePreset.name,
+        (s) => s.activePreset.usesGlazePalette ? 'Gokko' : s.activePreset.name,
       ),
     );
     final searching = _search.text.trim().isNotEmpty;
@@ -268,7 +268,7 @@ class _DevelopmentSettings extends ConsumerWidget {
     }
 
     final sent = await service.sendTestNotification(
-      'Glaze',
+      'Gokko',
       'menu_notifications_test'.tr(),
     );
     if (!context.mounted) return;

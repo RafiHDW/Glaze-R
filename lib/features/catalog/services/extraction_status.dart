@@ -37,7 +37,7 @@ typedef ExtractionStatusReading = ({
 /// definitions.
 String extractionFinishedEmptyMessage({required bool isSaucepan}) => isSaucepan
     ? 'The extraction finished without a character. Saucepan companions with a '
-          'closed definition cannot be imported, and Glaze does not plan to '
+          'closed definition cannot be imported, and Gokko does not plan to '
           'support them.'
     : 'The extraction finished without a character.';
 

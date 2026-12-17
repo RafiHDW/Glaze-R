@@ -44,7 +44,7 @@ abstract final class DiagnosticsShare {
       await SharePlus.instance.share(
         ShareParams(
           files: [XFile(path)],
-          subject: 'Glaze ${p.basename(path)}',
+          subject: 'Gokko ${p.basename(path)}',
           sharePositionOrigin: _shareOrigin,
         ),
       );

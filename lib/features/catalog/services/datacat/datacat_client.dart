@@ -63,7 +63,7 @@ String _uuid() {
 
 /// Name DataCat shows the user on the hosted link and verification pages, so
 /// they can see which app is asking before they approve it.
-const datacatClientName = 'Glaze';
+const datacatClientName = 'Gokko';
 
 /// The body every device-flow POST has to carry.
 ///
