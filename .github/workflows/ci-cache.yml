@@ -1,0 +1,73 @@
+name: CI cache
+
+# Saves the caches the PR checks in ci.yml restore. A PR run can read caches
+# made on `main` but not ones made by another PR, so without this every PR
+# started from nothing and saved its own copy.
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: ci-cache
+  cancel-in-progress: true
+
+jobs:
+  dart:
+    name: Pub + codegen cache
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.9'
+          channel: 'stable'
+          cache: true
+
+      - name: Cache pub
+        uses: actions/cache@v4
+        with:
+          path: ~/.pub-cache
+          key: pub-${{ runner.os }}-${{ hashFiles('pubspec.lock') }}
+          restore-keys: pub-${{ runner.os }}-
+
+      - name: Cache codegen
+        uses: actions/cache@v4
+        with:
+          path: |
+            .dart_tool/build
+            lib/**/*.g.dart
+            lib/**/*.freezed.dart
+          key: codegen-${{ runner.os }}-${{ hashFiles('pubspec.lock') }}-${{ hashFiles('lib/**/*.dart') }}
+          restore-keys: codegen-${{ runner.os }}-${{ hashFiles('pubspec.lock') }}-
+
+      - name: Create placeholder .env
+        run: touch .env
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Generate code
+        run: dart run build_runner build --delete-conflicting-outputs
+
+  node:
+    name: npm cache
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: test/webview_js/package-lock.json
+
+      - name: Install dependencies
+        working-directory: test/webview_js
+        run: npm ci
