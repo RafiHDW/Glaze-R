@@ -5,7 +5,7 @@ Run by .github/workflows/release-article.yml after a release from `main`. It
 
 1. collects the PRs that went into the release (git log between the previous
    release tag and this one, plus each PR's description from GitHub),
-2. asks an OpenAI-compatible model (DeepSeek, as the bug-triage bot) for the
+2. asks an OpenAI-compatible model (DeepSeek) for the
    article in Russian and English, in the style of the previous one,
 3. writes site/articles/<version>.{ru,en}.md, the link-preview page
    site/articles/<version>/index.html and its cover og.png,
