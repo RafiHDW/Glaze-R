@@ -1,10 +1,10 @@
-A plugin adds features to Glaze's chat: buttons in the chat drawer, its own panels over the chat or inside messages, processing of messages before they are sent and replies after they arrive, and its own settings. Plugins are written in HTML and JavaScript and talk to the app through the `glaze.*` API.
+A plugin adds features to Gokko's chat: buttons in the chat drawer, its own panels over the chat or inside messages, processing of messages before they are sent and replies after they arrive, and its own settings. Plugins are written in HTML and JavaScript and talk to the app through the `glaze.*` API.
 
 ## How a plugin runs
 
 Each plugin runs in its own isolated frame inside the chat. It does not see the chat page, other plugins or the app's data. Everything it needs it asks for through `glaze.*`, and the app checks every call against the plugin's permissions.
 
-A plugin only gets what it lists in its manifest, and every permission starts switched off: the user turns on what they are willing to give. Some actions, such as changing the library or generating images, also ask the user each time. More on this in [Permissions and network](#info/plugins-permissions).
+A plugin only gets what it lists in its manifest, and every permission starts switched off: the user turns on what they are willing to give. Some actions, such as changing the library or generating images, also ask the user each time. More on this in [Permissions and network](#plugins-permissions).
 
 ## The package
 
@@ -64,7 +64,7 @@ Zip the two files (the files themselves, not the folder they are in) and rename 
 
 ## Installing and testing
 
-In Glaze open **Tools → Plugins → Import plugin** and pick the file. Glaze shows the permissions the plugin asks for; switch on the ones it needs. Open a chat: the action appears in the Tools tab of the chat drawer (the button next to the message box). The same tab has a **Plugins** card that opens the plugin list without leaving the chat.
+In Gokko open **Tools → Plugins → Import plugin** and pick the file. Gokko shows the permissions the plugin asks for; switch on the ones it needs. Open a chat: the action appears in the Tools tab of the chat drawer (the button next to the message box). The same tab has a **Plugins** card that opens the plugin list without leaving the chat.
 
 To update the plugin, raise `version` and import the file again. The plugin keeps its data and the permissions the user gave it; new permissions arrive switched off. A package with the same `id` but another `author` is installed as a new plugin and does not get the old one's data.
 
@@ -78,11 +78,11 @@ What helps while developing:
 
 ## Tavo extensions
 
-Glaze can also install Tavo extensions (`.tpg` files and Tavo Hub links): they run through a compatibility layer. To write such an extension, see [Tavo's documentation](https://docs.tavoai.dev/en/guides/plugin-development/). New plugins for Glaze are best written in the format described here: it has more to offer and lets the user give exact permissions.
+Gokko can also install Tavo extensions (`.tpg` files and Tavo Hub links): they run through a compatibility layer. To write such an extension, see [Tavo's documentation](https://docs.tavoai.dev/en/guides/plugin-development/). New plugins for Gokko are best written in the format described here: it has more to offer and lets the user give exact permissions.
 
 ## Next
 
-- [The plugin.json manifest](#info/plugins-manifest): every field.
-- [Permissions and network](#info/plugins-permissions).
-- [Hooks, actions and panels](#info/plugins-runtime): how plugin code plugs into the chat.
-- [API reference](#info/plugins-api): every `glaze.*` method.
+- [The plugin.json manifest](#plugins-manifest): every field.
+- [Permissions and network](#plugins-permissions).
+- [Hooks, actions and panels](#plugins-runtime): how plugin code plugs into the chat.
+- [API reference](#plugins-api): every `glaze.*` method.

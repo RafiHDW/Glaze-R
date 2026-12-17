@@ -3,96 +3,116 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Glaze: AI roleplay chat client</title>
-  <meta name="description" content="Glaze is a local, open-source client for AI roleplay chats. Android, iOS, Windows, Linux. Any OpenAI-compatible API, SillyTavern-compatible.">
-  <link rel="canonical" href="https://hydall.github.io/Glaze/">
-  <link rel="alternate" hreflang="en" href="https://hydall.github.io/Glaze/">
-  <link rel="alternate" hreflang="ru" href="https://hydall.github.io/Glaze/ru/">
-  <link rel="alternate" hreflang="x-default" href="https://hydall.github.io/Glaze/">
-  <script>
-    // The Russian page is ru/. Whoever picked Russian, or reads in it and has
-    // not picked yet, goes there before the English page is drawn.
-    (() => {
-      if (document.documentElement.dataset.lang) return;
-      const stored = localStorage.getItem('glaze-site-lang');
-      const ru = stored ? stored === 'ru' : (navigator.language || '').toLowerCase().startsWith('ru');
-      if (ru) location.replace('ru/' + location.hash);
-    })();
-  </script>
-  <meta name="theme-color" content="#19191A">
-  <meta property="og:title" content="Glaze">
-  <meta property="og:description" content="AI roleplay chat client. Local, novice-friendly, open-source.">
+  <title>Gokko: roleplay with AI characters on your phone or PC</title>
+  <meta name="description" content="Gokko is a simple app for roleplaying with AI characters on Android and Windows. Bring your SillyTavern and JanitorAI characters, add an API key, and start chatting.">
+  <link rel="canonical" href="https://rafihdw.github.io/Gokko/">
+  <meta name="theme-color" content="#141218">
   <meta property="og:type" content="website">
-  <meta property="og:site_name" content="Glaze">
-  <meta property="og:url" content="https://hydall.github.io/Glaze/">
-  <meta property="og:image" content="https://hydall.github.io/Glaze/assets/img/og.png?v=3">
-  <meta property="og:image:width" content="1200">
-  <meta property="og:image:height" content="630">
-  <meta property="og:locale" content="en_US">
-  <meta property="og:locale:alternate" content="ru_RU">
-  <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Glaze">
-  <meta name="twitter:description" content="AI roleplay chat client. Local, novice-friendly, open-source.">
-  <meta name="twitter:image" content="https://hydall.github.io/Glaze/assets/img/og.png?v=3">
-  <link rel="icon" href="assets/img/glaze.svg" type="image/svg+xml">
+  <meta property="og:site_name" content="Gokko">
+  <meta property="og:title" content="Gokko">
+  <meta property="og:description" content="A simple app for roleplaying with AI characters on your phone or PC.">
+  <meta property="og:url" content="https://rafihdw.github.io/Gokko/">
+  <meta property="og:image" content="https://rafihdw.github.io/Gokko/assets/gokko.png">
+  <meta name="twitter:card" content="summary">
+  <link rel="icon" href="assets/gokko.svg" type="image/svg+xml">
   <link rel="preload" href="assets/fonts/InterVariable.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0..1,0&display=block">
-  <link rel="stylesheet" href="assets/style.css">
-  <script type="application/ld+json">
-  {
-    "@context": "https://schema.org",
-    "@type": "SoftwareApplication",
-    "name": "Glaze",
-    "description": "Glaze is a local, open-source client for AI roleplay chats. Android, iOS, Windows, Linux. Any OpenAI-compatible API, SillyTavern-compatible.",
-    "url": "https://hydall.github.io/Glaze/",
-    "image": "https://hydall.github.io/Glaze/assets/img/og.png",
-    "applicationCategory": "CommunicationApplication",
-    "operatingSystem": "Android, iOS, Windows, Linux",
-    "downloadUrl": "https://github.com/hydall/Glaze/releases/latest",
-    "license": "https://www.gnu.org/licenses/agpl-3.0.html",
-    "isAccessibleForFree": true,
-    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
-    "sameAs": ["https://github.com/hydall/Glaze"]
-  }
-  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mochiy+Pop+One&display=swap">
+  <link rel="stylesheet" href="assets/site.css">
 </head>
 <body>
-  <header class="topbar" id="topbar">
-    <div class="container topbar-inner">
-      <button class="menu-btn" id="menuBtn" type="button" data-drawer-open aria-controls="drawer" aria-expanded="false" aria-label="Menu"><span class="ms">menu</span></button>
-      <a class="brand" href="#overview"><span class="logo" aria-hidden="true"></span>Glaze</a>
-      <nav class="tab-bar" id="tabBar" aria-label="Sections"></nav>
-      <div class="topbar-actions">
-        <a class="btn btn-primary btn-sm topbar-cta" href="#download" data-section="download"><span class="ms">download</span><span data-t="btn_download"></span></a>
-        <div class="lang-menu" id="langMenu"></div>
-      </div>
+  <a class="skip" href="#log">Skip to the details</a>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="./" aria-label="Gokko home"><img src="assets/gokko_logo.svg" alt="Gokko" width="98" height="34"></a>
+      <nav class="topnav" aria-label="Site">
+        <a href="docs.html">Docs</a>
+        <a href="https://github.com/RafiHDW/Gokko">GitHub</a>
+      </nav>
     </div>
   </header>
 
   <main>
-    <section class="section hero" id="overview"></section>
-    <section class="section" id="articles"></section>
-    <section class="section" id="info"></section>
-    <section class="section" id="download"></section>
-    <section class="section" id="roadmap"></section>
-    <section class="section" id="resources"></section>
-    <noscript>
-      <div class="container"><div class="group noscript">
-        <p>Для этой страницы нужен JavaScript. Сборки и описание проекта на GitHub.<br>
-        This page needs JavaScript. Builds and the project description are on GitHub.</p>
-        <p><a href="https://github.com/hydall/Glaze">github.com/hydall/Glaze</a></p>
-      </div></div>
-    </noscript>
+    <section class="stage" aria-label="Meet Gokko">
+      <div class="speaker" aria-hidden="true">
+        <svg viewBox="0 0 200 200" fill="currentColor"><g transform="translate(20.47 13.84) scale(0.787)"><path d="M30 58 C60 58 92 58 122 56 C130 56 138 58 140 64 L142 86 C112 88 76 90 34 94 Z"/><path d="M24 114 L66 114 C60 136 66 150 92 152 C120 152 146 152 172 152 L174 190 C150 190 118 190 90 190 C38 190 16 160 24 114 Z"/><path d="M152.51 12.23 C159.31 8.82 167.81 8.82 169.51 13.93 L172.91 42.83 C169.51 46.23 162.71 46.23 159.31 42.83 Z"/><path d="M180.01 5.43 C186.81 2.03 195.31 2.03 197.01 7.13 L200.41 36.03 C197.01 39.43 190.21 39.43 186.81 36.03 Z"/></g></svg>
+      </div>
+
+      <ul class="choices" aria-label="What next">
+        <li><a class="choice primary" href="#get">Download Gokko<small>Android and Windows, free</small></a></li>
+        <li><a class="choice" href="#log">I have JanitorAI characters</a></li>
+        <li><a class="choice" href="docs.html">Read the docs</a></li>
+      </ul>
+
+      <div class="textbox" id="textbox" role="group" aria-roledescription="dialogue" aria-label="Gokko says">
+        <span class="nameplate">Gokko</span>
+        <p class="line" id="line" aria-live="polite">Hi! I'm Gokko, an app for roleplaying with AI characters, right on your phone or PC.</p>
+        <div class="box-foot">
+          <div class="quick">
+            <a href="#log">Log</a>
+            <a href="#get">Skip</a>
+          </div>
+          <span class="counter" id="counter" hidden></span>
+          <svg class="advance" viewBox="0 0 18 14" aria-hidden="true"><path d="M1 1h16L9 13z" fill="currentColor"/></svg>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="log" aria-labelledby="log-title">
+      <h2 id="log-title">Log</h2>
+      <p class="lead">The questions people ask before they switch, and Gokko's answers.</p>
+      <ol class="log">
+        <li><div class="exchange">
+          <div class="entry q"><span class="who you">You</span><p class="said">Is it hard to set up?</p></div>
+          <div class="entry"><span class="who gokko">Gokko</span><p class="said">Three steps: install me, paste an API key, open a character. The advanced options are still there, just tucked out of the way so they don't get in yours.</p></div>
+        </div></li>
+        <li><div class="exchange">
+          <div class="entry q"><span class="who you">You</span><p class="said">Can I keep my JanitorAI characters?</p></div>
+          <div class="entry"><span class="who gokko">Gokko</span><p class="said">Yes. Import character cards as PNG or JSON in the SillyTavern V2 format, along with presets and lorebooks. You can also browse supported character catalogs from inside the app and bring characters straight in.</p></div>
+        </div></li>
+        <li><div class="exchange">
+          <div class="entry q"><span class="who you">You</span><p class="said">Which AI does it use?</p></div>
+          <div class="entry"><span class="who gokko">Gokko</span><p class="said">Whichever you like. Any provider with an OpenAI-compatible chat API works: you bring the key, and I never sell you one.</p></div>
+        </div></li>
+        <li><div class="exchange">
+          <div class="entry q"><span class="who you">You</span><p class="said">Where do my chats go?</p></div>
+          <div class="entry"><span class="who gokko">Gokko</span><p class="said">They stay on your device. Backups, plus optional Google Drive or Dropbox sync, let you carry them between your phone and your PC.</p></div>
+        </div></li>
+        <li><div class="exchange">
+          <div class="entry q"><span class="who you">You</span><p class="said">Does it cost anything?</p></div>
+          <div class="entry"><span class="who gokko">Gokko</span><p class="said">No. I'm free and open source, and there's no Gokko account to sign up for.</p></div>
+        </div></li>
+      </ol>
+    </section>
+
+    <section class="section" id="start" aria-labelledby="start-title">
+      <h2 id="start-title">Getting started</h2>
+      <p class="lead">From install to your first scene.</p>
+      <ol class="steps">
+        <li><strong>Install Gokko</strong><span>On your Android phone or Windows PC.</span></li>
+        <li><strong>Add an API key</strong><span>From the model provider you already use, or a new one.</span></li>
+        <li><strong>Bring in a character</strong><span>Import a card, or find one in a catalog, and start the scene.</span></li>
+      </ol>
+    </section>
+
+    <section class="section" id="get" aria-labelledby="get-title">
+      <h2 id="get-title">Download</h2>
+      <p class="lead">Pick your device.</p>
+      <ul class="get">
+        <li><a class="choice primary" href="https://github.com/RafiHDW/Gokko/releases">Android<small>APK from GitHub Releases</small></a></li>
+        <li><a class="choice" href="https://github.com/RafiHDW/Gokko/releases">Windows<small>Setup from GitHub Releases</small></a></li>
+      </ul>
+      <p class="note">No release is out yet. The first builds will appear on the Releases page.</p>
+    </section>
   </main>
 
-  <!-- Phones: the sections in a panel from the left, behind the menu button. -->
-  <div class="drawer-backdrop" id="drawerBackdrop"></div>
-  <aside class="drawer" id="drawer" inert></aside>
+  <footer class="footer">
+    <p>Gokko is based on <a href="https://github.com/hydall/Glaze">Glaze</a> by hydall and its contributors, and is licensed under the <a href="https://www.gnu.org/licenses/agpl-3.0.html">GNU AGPL v3</a>.</p>
+    <p><a href="https://github.com/RafiHDW/Gokko">Source on GitHub</a> · <a href="docs.html">Docs</a></p>
+  </footer>
 
-  <!-- A screenshot opened full screen. -->
-  <div class="viewer" id="viewer" role="dialog" aria-modal="true" hidden></div>
-
-  <script src="assets/data.js"></script>
-  <script src="assets/app.js"></script>
+  <script src="assets/site.js" defer></script>
 </body>
 </html>

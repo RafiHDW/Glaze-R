@@ -1,6 +1,6 @@
 ## One flat object
 
-A Glaze theme is a single JSON object. Every field is optional; a missing field
+A Gokko theme is a single JSON object. Every field is optional; a missing field
 keeps its default. Unknown fields are ignored, so a file written for a newer
 version still imports.
 
@@ -14,7 +14,7 @@ those for you when you pick a file.
 | `author` | string | Free-form credit. |
 | `themeMode` | `dark`, `light`, `system` | Which brightness the palette is drawn in. |
 | `accentColor` | colour | Accent used by controls, links and highlights. Default `#C42A4A`. |
-| `id` | string | Ignored on import; Glaze assigns a new one. |
+| `id` | string | Ignored on import; Gokko assigns a new one. |
 
 ## App interface
 
@@ -92,7 +92,7 @@ those for you when you pick a file.
 
 | Field | Meaning |
 |-------|---------|
-| `layout` | Templates, stylesheets and the Chat-screen declaration. Covered in [Chat layout](#info/themes-layouts). |
+| `layout` | Templates, stylesheets and the Chat-screen declaration. Covered in [Chat layout](#themes-layouts). |
 | `themeValues` | The reader's values for the theme's own settings. Export writes them; there is rarely a reason to author them by hand. |
 
 ## A theme with a background

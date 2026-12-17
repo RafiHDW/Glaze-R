@@ -1,12 +1,12 @@
 ## What a theme is
 
-A theme is a preset that changes how Glaze looks. It can recolour the app and
+A theme is a preset that changes how Gokko looks. It can recolour the app and
 the chat, set fonts and backgrounds, and stop there. It can also bring its own
 chat layout: HTML templates and CSS that rearrange the messages, the header,
 the composer and the drawer, and declare the controls the theme exposes in the
 editor.
 
-Themes are local files. Glaze has no theme server and does not fetch anything
+Themes are local files. Gokko has no theme server and does not fetch anything
 from the internet when a theme is applied.
 
 ## Make a theme in the app
@@ -34,13 +34,13 @@ be edited, exported and shared like any other.
 | `.json` | A theme preset. This is what Export writes. |
 | `.gtheme` | A ZIP with `theme.json` at the root and, usually, files under `layout/` and `assets/`. |
 | `.zip` | The same container as `.gtheme`; the extension is just a convenience. |
-| `.thm` | A theme made for Tavo, converted on import. See [Tavo themes](#info/themes-tavo). |
+| `.thm` | A theme made for Tavo, converted on import. See [Tavo themes](#themes-tavo). |
 
 Export writes one JSON file with everything inline, including any templates and
 stylesheets, so it can be imported on another device without the original
-archive. The `id` is assigned by Glaze on import; `name` is what the list shows.
+archive. The `id` is assigned by Gokko on import; `name` is what the list shows.
 
-On iOS the file picker offers all files, and Glaze checks the extension when
+On iOS the file picker offers all files, and Gokko checks the extension when
 the file arrives.
 
 ## What a theme can change
@@ -86,6 +86,6 @@ archive, then import the archive.
 
 ## Next
 
-- [The theme file](#info/themes-json) lists every field a preset understands.
-- [Chat layout](#info/themes-layouts) covers templates, CSS and theme settings.
-- [Tavo themes](#info/themes-tavo) explains what happens to a `.thm` file.
+- [The theme file](#themes-json) lists every field a preset understands.
+- [Chat layout](#themes-layouts) covers templates, CSS and theme settings.
+- [Tavo themes](#themes-tavo) explains what happens to a `.thm` file.

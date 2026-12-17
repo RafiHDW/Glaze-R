@@ -11,7 +11,7 @@ A plugin gets only what it lists in `permissions` in its manifest, and only what
 | `files` | The plugin's own files (`glaze.files`), import and export through files. |
 | `generate` | Text generation with the chat's connection (`glaze.generate`); the `generation:*` hooks. |
 | `images` | Image generation with the user's image settings (`glaze.images.generate`). Asks. |
-| `network` | Internet access. See [Network](#info/plugins-permissions/network). |
+| `network` | Internet access. See [Network](#plugins-permissions/network). |
 | `library.read.<kind>` | Reading the library: characters, personas, presets, lorebooks, regex scripts or themes. |
 | `library.create.<kind>` | Adding to the library. Asks. |
 | `library.update.<kind>` | Changing the library. Asks. |
@@ -27,7 +27,7 @@ Short forms: `library.read` (and `create`, `update`, `delete`) means that action
 
 ## Permissions that ask
 
-Permissions marked "Asks" are confirmed by the user on every call: Glaze shows a sheet with the plugin's name and what it wants to do, and the user picks **Allow once**, **Always allow** or **Deny**. Deny switches the permission off. On the plugin's Permissions tab each of them can be set to Ask, Always or Off.
+Permissions marked "Asks" are confirmed by the user on every call: Gokko shows a sheet with the plugin's name and what it wants to do, and the user picks **Allow once**, **Always allow** or **Deny**. Deny switches the permission off. On the plugin's Permissions tab each of them can be set to Ask, Always or Off.
 
 The call waits for the answer. If the sheet is dismissed, the call is refused.
 
@@ -73,7 +73,7 @@ List your hosts in the manifest. A host is a string, or an object with a `descri
 
 `*.example.com` covers subdomains, but not `example.com` itself.
 
-The `network` permission starts off, as every permission does. When the user turns it on, the mode is "Listed hosts" with every manifest host on. In that mode the Internet group has a **Hosts** row that opens the list: the manifest's hosts with their descriptions, each with a switch, then the hosts the user added (**Add a host**). An update keeps what the user set up. Host objects need Glaze 0.9.0 (Nightly): older versions refuse such a manifest.
+The `network` permission starts off, as every permission does. When the user turns it on, the mode is "Listed hosts" with every manifest host on. In that mode the Internet group has a **Hosts** row that opens the list: the manifest's hosts with their descriptions, each with a switch, then the hosts the user added (**Add a host**). An update keeps what the user set up. Host objects need version 0.9.0: older versions refuse such a manifest.
 
 The rules apply to everything the plugin does: `fetch`, `XMLHttpRequest`, `WebSocket`, `EventSource`, images, scripts and styles from the internet, and requests through `glaze.net.fetch`. Without the local network switch only https on the internet works. The local network (`192.168.*`, `*.local` and so on) and plain http there need a separate switch, off by default. Loopback (`localhost`, `127.0.0.1`, `::1`) is not part of that switch: it works like an internet host named in the plugin's list, plain http included. WebRTC is available only in the "Any host" mode.
 
@@ -81,7 +81,7 @@ The **Network** group on the Permissions tab lists every host the plugin's frame
 
 ## Requests through the app
 
-`glaze.net.fetch` sends a request from the app rather than from the plugin's frame. The page's cross-origin rules (CORS) don't apply, so a plugin can call an API that doesn't allow browsers without a relay server of its own. The plugin's internet rules apply as usual. Details: [glaze.net](#info/plugins-api/glaze-net).
+`glaze.net.fetch` sends a request from the app rather than from the plugin's frame. The page's cross-origin rules (CORS) don't apply, so a plugin can call an API that doesn't allow browsers without a relay server of its own. The plugin's internet rules apply as usual. Details: [glaze.net](#plugins-api/glaze-net).
 
 ## Security
 
