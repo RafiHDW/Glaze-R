@@ -39,7 +39,7 @@ class GlazeFab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = context.cs.primary;
+    final accent = context.cs.primaryFixed;
     final glyph =
         ThemeData.estimateBrightnessForColor(accent) == Brightness.dark
         ? Colors.white

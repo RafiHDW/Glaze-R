@@ -231,6 +231,11 @@ final WidgetStateProperty<MouseCursor?> _clickableCursor =
           : SystemMouseCursors.click;
     });
 
+WidgetStateProperty<Color?> _enabledOnly(Color color) =>
+    WidgetStateProperty.resolveWith(
+      (states) => states.contains(WidgetState.disabled) ? null : color,
+    );
+
 ButtonStyle _clickableStyle(ButtonStyle? style) =>
     (style ?? const ButtonStyle()).copyWith(mouseCursor: _clickableCursor);
 
@@ -351,13 +356,15 @@ class AppTheme {
       solidScheme: solid ? colorScheme : null,
     );
     final btnBg = solid
-        ? colorScheme.primary
+        ? colorScheme.primaryFixed
         : _ensureButtonContrast(
             colorScheme.primary,
             colorScheme.surface,
             isDark: isDark,
           );
-    final btnFg = solid ? colorScheme.onPrimary : highContrastForeground(btnBg);
+    final btnFg = solid
+        ? colorScheme.onPrimaryFixed
+        : highContrastForeground(btnBg);
 
     final buildBase = isDark ? FlexThemeData.dark : FlexThemeData.light;
     final base = buildBase(
@@ -461,6 +468,14 @@ class AppTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: (base.filledButtonTheme.style ?? const ButtonStyle()).copyWith(
+          // Built-ins fill with the large-fill accent; null when disabled
+          // falls through to the default disabled colours.
+          backgroundColor: solid
+              ? _enabledOnly(colorScheme.primaryFixed)
+              : null,
+          foregroundColor: solid
+              ? _enabledOnly(colorScheme.onPrimaryFixed)
+              : null,
           shape: WidgetStatePropertyAll(
             RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(kGlazeSheetRadius * corner),

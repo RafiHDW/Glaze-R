@@ -157,10 +157,10 @@ void main() {
     expect(cs.onSurfaceVariant, const Color(0xFFBDB6AC));
     expect(cs.outlineVariant, const Color(0xFF262320));
     expect(cs.primaryContainer, const Color(0xFF603D0D));
-    expect(cs.primary, const Color(0xFFFFB347));
+    expect(cs.primary, const Color(0xFFF2B544));
     final cta = black.extension<GlazeSurfaceColors>()!;
     expect(cta.ctaPrimaryBg, cs.primary);
-    expect(cta.ctaPrimaryFg, Colors.black);
+    expect(cta.ctaPrimaryFg, const Color(0xFF1A1300));
     expect(black.textTheme.labelSmall!.fontSize, greaterThan(10));
     expect(black.textTheme.titleMedium!.fontWeight, FontWeight.w500);
     final charcoal = kGlazeDefault.copyWith(pureBlack: false);

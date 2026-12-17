@@ -32,7 +32,7 @@ class ThemeSettings {
     this.selectedPresetId = _kDefaultPresetId,
     this.lightPresetId = _kDefaultPresetId,
     this.darkPresetId = _kDefaultPresetId,
-    this.accentColor = const Color(0xFFFFB347),
+    this.accentColor = const Color(0xFFF2B544),
     this.activePreset = _kDefaultPreset,
     this.presets = const [_kDefaultPreset],
     this.ignoreCustomFont = false,

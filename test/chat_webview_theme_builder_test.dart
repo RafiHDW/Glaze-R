@@ -108,7 +108,7 @@ void main() {
         final theme = await buildTheme(tester, solidSurfaces: true,
             appTheme: AppTheme.dark(preset));
         expect(theme['bg-color'], black ? '#000000' : '#151311');
-        expect(theme['user-quote-color'], layout == 'bubble' ? '#000000' : '#ffb347');
+        expect(theme['user-quote-color'], layout == 'bubble' ? '#000000' : '#f2b544');
         expect(theme['user-italic-color'], layout == 'bubble' ? '#000000' : '#bdb6ac');
         expect(theme['element-backdrop'], 'none');
       }

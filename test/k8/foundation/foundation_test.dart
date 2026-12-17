@@ -139,7 +139,7 @@ void main() {
             .first,
       );
       await pumpNavigation(tester);
-      expect(c.read(themeProvider).activePreset.accentColor, '#FFB347');
+      expect(c.read(themeProvider).activePreset.accentColor, '#F2B544');
       final themes = find.text('My Themes');
       if (themes.evaluate().isEmpty) {
         await tester.drag(
