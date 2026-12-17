@@ -46,8 +46,10 @@ jobs:
           channel: 'stable'
           cache: true
 
-      - name: Cache pub
-        uses: actions/cache@v4
+      # Restore only: PR runs cannot share caches with each other, just with
+      # `main`, so `ci-cache.yml` saves these from `main` instead.
+      - name: Restore pub cache
+        uses: actions/cache/restore@v4
         with:
           path: ~/.pub-cache
           key: pub-${{ runner.os }}-${{ hashFiles('pubspec.lock') }}
@@ -61,6 +63,18 @@ jobs:
 
       - name: Install dependencies
         run: flutter pub get
+
+      # build_runner checks every input's digest against its own asset graph,
+      # so a stale restore only means it rebuilds what changed.
+      - name: Restore codegen cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .dart_tool/build
+            lib/**/*.g.dart
+            lib/**/*.freezed.dart
+          key: codegen-${{ runner.os }}-${{ hashFiles('pubspec.lock') }}-${{ hashFiles('lib/**/*.dart') }}
+          restore-keys: codegen-${{ runner.os }}-${{ hashFiles('pubspec.lock') }}-
 
       - name: Generate code
         # *.g.dart / *.freezed.dart are gitignored, so they must be built here.
@@ -150,8 +164,10 @@ jobs:
           channel: 'stable'
           cache: true
 
-      - name: Cache pub
-        uses: actions/cache@v4
+      # Restore only: PR runs cannot share caches with each other, just with
+      # `main`, so `ci-cache.yml` saves these from `main` instead.
+      - name: Restore pub cache
+        uses: actions/cache/restore@v4
         with:
           path: ~/.pub-cache
           key: pub-${{ runner.os }}-${{ hashFiles('pubspec.lock') }}
@@ -162,6 +178,18 @@ jobs:
 
       - name: Install dependencies
         run: flutter pub get
+
+      # build_runner checks every input's digest against its own asset graph,
+      # so a stale restore only means it rebuilds what changed.
+      - name: Restore codegen cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .dart_tool/build
+            lib/**/*.g.dart
+            lib/**/*.freezed.dart
+          key: codegen-${{ runner.os }}-${{ hashFiles('pubspec.lock') }}-${{ hashFiles('lib/**/*.dart') }}
+          restore-keys: codegen-${{ runner.os }}-${{ hashFiles('pubspec.lock') }}-
 
       - name: Generate code
         run: dart run build_runner build --delete-conflicting-outputs
