@@ -145,7 +145,7 @@ class UpdateCheckResult {
 /// per IP — ample for an occasional check). No token is sent.
 class UpdateCheckService {
   static const owner = 'RafiHDW';
-  static const repo = 'Glaze-R';
+  static const repo = 'Gokko';
   static const repositoryUrl = 'https://github.com/$owner/$repo';
   static const _workflowFile = 'build-branch.yml';
 

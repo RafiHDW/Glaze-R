@@ -184,7 +184,7 @@ class _CommunitySection extends StatelessWidget {
           label: 'btn_github'.tr(),
           subtitle: 'about_source_code'.tr(),
           brandColor: context.cs.onSurface,
-          onTap: () => onLink('https://github.com/RafiHDW/Glaze-R'),
+          onTap: () => onLink('https://github.com/RafiHDW/Gokko'),
         ),
         if (lang == 'en')
           _LinkTile(
