@@ -48,7 +48,7 @@ class GlazeColors extends ThemeExtension<GlazeColors> {
     // The default layout has no bubble fill. A foreground chosen for an
     // amber bubble can be invisible against the black reading canvas.
     final bubbles = preset.chatLayout == 'bubble';
-    final userBubble = preset.userBubbleParsed ?? scheme.primary;
+    final userBubble = preset.userBubbleParsed ?? scheme.primaryFixed;
     final charBubble = preset.charBubbleParsed ?? scheme.surfaceContainer;
     final userText =
         preset.userTextParsed ?? highContrastForeground(userBubble);

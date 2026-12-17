@@ -11,6 +11,14 @@ const glazeDarkMutedInk = Color(0xFF98A2B3);
 const glazeDarkHairline = Color.from(alpha: 0.10, red: 1, green: 1, blue: 1);
 const glazeLightHairline = Color.from(alpha: 0.10, red: 0, green: 0, blue: 0);
 
+/// Gokko brand colours: Yamabuki for fills, a deeper shade for thin accents
+/// on light surfaces, dark ink for text drawn on Yamabuki, and the ink tile of
+/// the app icon and launch splash.
+const gokkoYamabuki = Color(0xFFF2B544);
+const gokkoYamabukiDeep = Color(0xFFA8700A);
+const gokkoOnYamabuki = Color(0xFF1A1300);
+const gokkoInk = Color(0xFF141218);
+
 const glazeBlueHex = '#3B82F6';
 const glazeAmberHex = '#F59E0B';
 const glazeEmeraldHex = '#10B981';
@@ -63,8 +71,20 @@ ColorScheme messengerColorScheme({
       : inset;
   // Clearing 4.5:1 here keeps accent text legible across the neutral surfaces.
   final seed = accent.withValues(alpha: 1);
-  final primary = ensureContrast(seed, contrastSurface);
-  final primaryContainer = warm && seed.toARGB32() == 0xFFFFB347
+  final yamabuki = seed.toARGB32() == gokkoYamabuki.toARGB32();
+  // Thin accents (icons, active tab, links, dots) on light surfaces start from
+  // the deeper Yamabuki; big fills (`primaryFixed`) keep the bright one.
+  final primary = ensureContrast(
+    yamabuki && !dark ? gokkoYamabukiDeep : seed,
+    contrastSurface,
+  );
+  final onPrimary = yamabuki && dark
+      ? gokkoOnYamabuki
+      : highContrastForeground(primary);
+  final fill = yamabuki ? gokkoYamabuki : primary;
+  final onFill = yamabuki ? gokkoOnYamabuki : onPrimary;
+  final primaryContainer =
+      warm && (seed.toARGB32() == 0xFFFFB347 || yamabuki)
       ? const Color(0xFF603D0D)
       : Color.alphaBlend(primary.withValues(alpha: 0.12), card);
 
@@ -91,7 +111,11 @@ ColorScheme messengerColorScheme({
         inverseSurface: dark ? glazeDarkInk : glazeDarkCard,
         onInverseSurface: dark ? glazeDarkCard : glazeDarkInk,
         primary: primary,
-        onPrimary: highContrastForeground(primary),
+        onPrimary: onPrimary,
+        // Large accent fills (primary buttons, FAB, user bubble). Equal to
+        // [primary] except for Yamabuki.
+        primaryFixed: fill,
+        onPrimaryFixed: onFill,
         primaryContainer: primaryContainer,
         onPrimaryContainer: onSurface,
         inversePrimary: ensureContrast(

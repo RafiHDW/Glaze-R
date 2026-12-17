@@ -23,7 +23,10 @@ const double kMaxAvatarScale = 2.5;
 
 // Only a new installation or an explicit reset selects this palette.
 // Missing fields in saved presets keep the original decoder defaults.
-const kGlazeAmberHex = '#FFB347';
+// The Gokko palette's accent, Yamabuki. Saved presets keep whatever hex they
+// stored (older installs saved #FFB347), so changing it only moves new
+// installs and an explicit "Gokko" pick or reset.
+const kGlazeAmberHex = '#F2B544';
 const kGlazeDefault = ThemePreset(
   id: 'default',
   name: 'Default',

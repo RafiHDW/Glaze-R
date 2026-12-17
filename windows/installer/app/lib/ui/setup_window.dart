@@ -140,7 +140,7 @@ class _TitleBar extends StatelessWidget {
             const SizedBox(width: 16),
             ClipRRect(
               borderRadius: BorderRadius.circular(4.5),
-              child: Image.asset('assets/glaze.png', width: 18, height: 18),
+              child: Image.asset('assets/gokko.png', width: 18, height: 18),
             ),
             const SizedBox(width: 10),
             Text(
@@ -328,7 +328,7 @@ class _LogoState extends State<_Logo> with SingleTickerProviderStateMixin {
         // The mark's PNG is a square tile; the app icon's corners.
         borderRadius: BorderRadius.circular(_Logo._size * 0.24),
         child: Image.asset(
-          'assets/glaze.png',
+          'assets/gokko.png',
           filterQuality: FilterQuality.medium,
         ),
       ),

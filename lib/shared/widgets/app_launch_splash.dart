@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+import '../theme/messenger_palette.dart';
 import 'glaze_logo.dart';
 
 class AppLaunchSplash extends StatefulWidget {
@@ -47,9 +48,10 @@ class _AppLaunchSplashState extends State<AppLaunchSplash>
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final background = theme.scaffoldBackgroundColor;
-    final accent = theme.colorScheme.primary;
+    // Matches the native launch splash (the app icon's ink tile and
+    // Yamabuki glyph), then crossfades into the themed app.
+    const cover = gokkoInk;
+    final background = Theme.of(context).scaffoldBackgroundColor;
 
     return AnimatedBuilder(
       animation: _controller,
@@ -106,7 +108,7 @@ class _AppLaunchSplashState extends State<AppLaunchSplash>
                   child: IgnorePointer(
                     child: Opacity(
                       opacity: coverOpacity,
-                      child: ColoredBox(color: background),
+                      child: const ColoredBox(color: cover),
                     ),
                   ),
                 ),
@@ -123,8 +125,8 @@ class _AppLaunchSplashState extends State<AppLaunchSplash>
                             glazeFilledLogoSvg,
                             width: 176,
                             height: 176,
-                            colorFilter: ColorFilter.mode(
-                              accent,
+                            colorFilter: const ColorFilter.mode(
+                              gokkoYamabuki,
                               BlendMode.srcIn,
                             ),
                           ),

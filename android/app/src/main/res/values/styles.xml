@@ -14,11 +14,12 @@
          Parent is a Material theme so that WebView text-selection handles and
          the caret pick up android:colorControlActivated instead of the default
          Holo green/blue. The accent is fixed (can't be hot-swapped per preset
-         without recreating the Activity), so we pin it to the brand vk-blue. -->
+         without recreating the Activity), so we pin it to the Gokko
+         Yamabuki accent (deeper #A8700A in light mode for contrast). -->
     <style name="NormalTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">?android:colorBackground</item>
-        <item name="android:colorAccent">#FFC42A4A</item>
-        <item name="android:colorControlActivated">#FFC42A4A</item>
-        <item name="android:colorControlHighlight">#40C42A4A</item>
+        <item name="android:colorAccent">#FFA8700A</item>
+        <item name="android:colorControlActivated">#FFA8700A</item>
+        <item name="android:colorControlHighlight">#40A8700A</item>
     </style>
 </resources>

@@ -57,12 +57,12 @@ class GlazeSurfaceColors extends ThemeExtension<GlazeSurfaceColors> {
           ? Colors.white.withValues(alpha: 0.12)
           : Colors.white.withValues(alpha: 0.85),
       ctaPrimaryBg: glaze
-          ? scheme.primary
+          ? scheme.primaryFixed
           : dark
           ? Colors.white
           : darkCtaInk,
       ctaPrimaryFg: glaze
-          ? scheme.onPrimary
+          ? scheme.onPrimaryFixed
           : dark
           ? darkCtaInk
           : Colors.white,

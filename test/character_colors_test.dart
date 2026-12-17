@@ -38,7 +38,7 @@ void main() {
 
   final composer = find.byType(ChatInputBar);
   final profile = find.byType(CharacterDetailScreen);
-  const amber = Color(0xFFFFB347);
+  const amber = Color(0xFFF2B544);
   double hue(Color color) => HSLColor.fromColor(color).hue;
 
   Future<String> portrait(WidgetTester t, String name, Color color) async {
@@ -111,10 +111,10 @@ void main() {
     final accent = schemeAt(composer, t).primary;
     expect(accent, isNot(amber));
     expect(theme(), contains('#${hex(accent)}'));
-    expect(theme(), isNot(contains('#ffb347')));
+    expect(theme(), isNot(contains('#f2b544')));
 
     await enable(f.library, false);
-    expect(theme(), contains('#ffb347'));
+    expect(theme(), contains('#f2b544'));
     expect(theme(), isNot(contains('#${hex(accent)}')));
     expect(f.page.count('setMessages'), 1);
     await f.library.finish();

@@ -69,8 +69,8 @@ package() {
     ln -s "/opt/$APP_NAME/$BINARY_NAME" "\$pkgdir/usr/bin/$APP_NAME"
     
     # Copy icon
-    if [ -f "\$srcdir/../../../../assets/logos/glaze.png" ]; then
-        cp "\$srcdir/../../../../assets/logos/glaze.png" "\$pkgdir/usr/share/icons/hicolor/512x512/apps/$APP_NAME.png"
+    if [ -f "\$srcdir/../../../../assets/logos/gokko.png" ]; then
+        cp "\$srcdir/../../../../assets/logos/gokko.png" "\$pkgdir/usr/share/icons/hicolor/512x512/apps/$APP_NAME.png"
     fi
 
     # Create desktop file
