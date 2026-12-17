@@ -8,9 +8,9 @@
 
   const lines = [
     line.textContent,
-    'Coming from JanitorAI? Bring your characters along. I read SillyTavern cards, presets and lorebooks.',
-    'Paste an API key from your model provider and you can start a scene. No Gokko account needed.',
-    "That's me. Pick a choice above, or keep tapping to hear it again.",
+    'Bring your characters along. I read SillyTavern cards, presets and lorebooks, and you can browse JanitorAI, Chub and Datacat right inside me.',
+    'Connect your own API and you can start chatting. No Gokko account needed.',
+    "That's me. Scroll down for the common questions, or keep tapping to hear it again.",
   ];
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   let index = 0;
