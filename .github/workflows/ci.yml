@@ -87,9 +87,15 @@ jobs:
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
       - name: Test
-        run: >-
-          flutter test --exclude-tags db-migration --reporter expanded
-          --total-shards ${{ env.TOTAL_SHARDS }} --shard-index ${{ matrix.shard }}
+        # Shard by file, not with `--total-shards`: that flag splits individual
+        # tests, so every shard still compiles most test files and compiling is
+        # where the time goes (one shard loaded 443 of ~590 files and saved
+        # little). Round-robin over the sorted list keeps the shards even.
+        run: |
+          mapfile -t files < <(find test -name '*_test.dart' -not -path '*/node_modules/*' | sort \
+            | awk -v n="$TOTAL_SHARDS" -v i="${{ matrix.shard }}" '(NR - 1) % n == i')
+          echo "Shard ${{ matrix.shard }}: ${#files[@]} test files"
+          flutter test --exclude-tags db-migration --reporter expanded "${files[@]}"
 
   windows-setup:
     # The setup window (windows/installer/app) is a project of its own, out of
