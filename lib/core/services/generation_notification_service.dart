@@ -303,7 +303,7 @@ class GenerationNotificationService {
   /// The main pipeline keeps its original hold through awaited post-gen phases.
   Future<PostGenerationForegroundLease> acquirePostGenerationLease() async {
     final acquired = await _acquireForeground(
-      notificationTitle: 'Glaze',
+      notificationTitle: 'Gokko',
       notificationText: 'Processing response...',
     );
     return PostGenerationForegroundLease._(this, acquired);
@@ -325,7 +325,7 @@ class GenerationNotificationService {
 
   Future<void> onSyncStarted() async {
     await _acquireForeground(
-      notificationTitle: 'Glaze',
+      notificationTitle: 'Gokko',
       notificationText: 'Syncing with cloud...',
     );
   }

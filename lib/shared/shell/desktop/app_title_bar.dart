@@ -95,7 +95,7 @@ class _AppTitleBar extends ConsumerWidget {
       ),
     );
     final appNameText = Text(
-      'Glaze-R',
+      'Gokko',
       style: TextStyle(
         fontSize: 13,
         fontWeight: FontWeight.w500,

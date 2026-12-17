@@ -51,7 +51,7 @@ class InstallerUpdater {
              BaseOptions(
                connectTimeout: const Duration(seconds: 15),
                receiveTimeout: const Duration(seconds: 60),
-               headers: {'User-Agent': 'Glaze-Updater'},
+               headers: {'User-Agent': 'Gokko-Updater'},
                validateStatus: (_) => true,
              ),
            ),

@@ -529,8 +529,8 @@ jobs:
         run: |
           set -euo pipefail
           case "$BUILD_CHANNEL" in
-            stable)  SUFFIX="";         NAME="Glaze-R" ;;
-            *)       SUFFIX=".nightly"; NAME="Glaze-R Nightly" ;;
+            stable)  SUFFIX="";         NAME="Gokko" ;;
+            *)       SUFFIX=".nightly"; NAME="Gokko Nightly" ;;
           esac
           printf 'BUNDLE_ID_SUFFIX = %s\nAPP_DISPLAY_NAME = %s\n' \
             "$SUFFIX" "$NAME" > ios/Flutter/Channel.xcconfig

@@ -89,7 +89,7 @@ void main() {
       await tester.pump();
       await pumpNavigation(tester);
       expect(container.read(themeProvider).activePreset.accentColor, '#C42A4A');
-      await tester.tap(find.text('Glaze'));
+      await tester.tap(find.text('Gokko'));
       await pumpNavigation(tester);
       await tester.tap(find.text('Pure black dark mode'));
       await pumpNavigation(tester);

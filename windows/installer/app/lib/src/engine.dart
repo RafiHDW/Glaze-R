@@ -263,7 +263,7 @@ class SetupEngine {
     await system.writeKey(_uninstallKey, {
       'DisplayName': channel.appName,
       'DisplayVersion': setupVersion,
-      'Publisher': 'Glaze-R',
+      'Publisher': 'Gokko',
       'DisplayIcon': paths.exe,
       'InstallLocation': paths.installDir,
       'UninstallString': '"${paths.uninstaller}" --uninstall',

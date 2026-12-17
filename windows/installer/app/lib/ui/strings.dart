@@ -17,7 +17,7 @@ class S {
 
   String _(String en, String ruText) => ru ? ruText : en;
 
-  String get windowTitle => _('Glaze-R Setup', 'Установка Glaze-R');
+  String get windowTitle => _('Gokko Setup', 'Установка Gokko');
   String get tagline => _(
     'AI roleplay chat client.\nLocal, novice-friendly, open-source.',
     'Клиент для ИИ ролевых чатов.\nЛокальный, дружественный новичкам, с открытым исходным кодом.',
@@ -54,7 +54,7 @@ class S {
   String get reinstall => _('Reinstall', 'Переустановить');
   String get cancel => _('Cancel', 'Отмена');
   String get close => _('Close', 'Закрыть');
-  String get openGlaze => _('Open Glaze-R', 'Открыть Glaze-R');
+  String get openGlaze => _('Open Gokko', 'Открыть Gokko');
   String get tryAgain => _('Try again', 'Попробовать снова');
 
   String installing(String app) => _('Installing $app', 'Устанавливаю $app');
@@ -69,23 +69,23 @@ class S {
   String get stepData => _('Deleting your data', 'Удаление данных');
   String get stepFinish => _('Finishing', 'Завершение');
 
-  String get appStillOpen => _('Glaze-R is still open', 'Glaze-R ещё открыт');
+  String get appStillOpen => _('Gokko is still open', 'Gokko ещё открыт');
   String get appStillOpenHint => _(
     'Close it to go on, or let setup close it.',
     'Закройте его, чтобы продолжить, или дайте установщику закрыть его.',
   );
-  String get closeGlaze => _('Close Glaze-R', 'Закрыть Glaze-R');
+  String get closeGlaze => _('Close Gokko', 'Закрыть Gokko');
 
   String installed(String app) => _('$app is installed', '$app установлен');
   String updated(String app) => _('$app is updated', '$app обновлён');
   String removed(String app) => _('$app is removed', '$app удалён');
-  String get startingGlaze => _('Starting Glaze-R…', 'Запускаю Glaze-R…');
+  String get startingGlaze => _('Starting Gokko…', 'Запускаю Gokko…');
   String get installedHint => _(
     'Find it in the Start menu. It updates itself from inside the app.',
     'Он есть в меню «Пуск» и обновляется прямо из приложения.',
   );
   String get removedKeptData => _(
-    'Your data was kept: installing Glaze-R again picks it up where you left off.',
+    'Your data was kept: installing Gokko again picks it up where you left off.',
     'Данные сохранены: после повторной установки всё будет на месте.',
   );
   String get removedData =>
@@ -113,8 +113,8 @@ class S {
     'Ваши данные не затронуты. Подробности ниже помогут найти причину.',
   );
   String get noPayload => _(
-    'This setup carries no Glaze-R build. Download the setup file again.',
-    'В этом установщике нет сборки Glaze-R. Скачайте файл установщика заново.',
+    'This setup carries no Gokko build. Download the setup file again.',
+    'В этом установщике нет сборки Gokko. Скачайте файл установщика заново.',
   );
 
   String channelLabel(String id) => switch (id) {

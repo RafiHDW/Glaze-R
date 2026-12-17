@@ -201,6 +201,6 @@ Future<Object?> _generate(PluginCall c) async {
 Future<Object?> _image(PluginCall c) async {
   throw const PluginApiError(
     'unsupported',
-    'Image generation has been removed in Glaze-R',
+    'Image generation has been removed in Gokko',
   );
 }

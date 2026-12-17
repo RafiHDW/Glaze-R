@@ -26,8 +26,8 @@ val channelApplicationIdSuffix = when (buildChannel) {
 
 // Launcher label, so the two icons on the home screen are told apart.
 val channelAppLabel = when (buildChannel) {
-    "stable" -> "Glaze-R"
-    else -> "Glaze-R Nightly"
+    "stable" -> "Gokko"
+    else -> "Gokko Nightly"
 }
 
 // CI signing: the keystore is passed in as base64 through KEYSTORE_BASE64.

@@ -145,7 +145,7 @@ class JanitorExtractor {
     // leaving the app part-way through simply lost the work. Same hold, same
     // ref count, and a no-op on desktop.
     final hold = await GenerationNotificationService.instance.acquireWorkHold(
-      title: 'Glaze',
+      title: 'Gokko',
       text: 'notification_extracting'.tr(),
     );
     proxy.setActive(true);
@@ -408,7 +408,7 @@ class JanitorExtractor {
     // moment to be killed. A thin wrapper rather than a try/finally around
     // the body, which returns from four places.
     final hold = await GenerationNotificationService.instance.acquireWorkHold(
-      title: 'Glaze',
+      title: 'Gokko',
       text: 'notification_importing'.tr(),
     );
     try {

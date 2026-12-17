@@ -134,7 +134,7 @@ void main() {
         find
             .descendant(
               of: find.byType(PalettePreview),
-              matching: find.text('Glaze'),
+              matching: find.text('Gokko'),
             )
             .first,
       );

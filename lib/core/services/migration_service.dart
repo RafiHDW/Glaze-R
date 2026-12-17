@@ -58,7 +58,7 @@ class MigrationService {
     final raw = jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>;
 
     if (raw['_isGlazeBackup'] != true && raw['characters'] == null) {
-      throw FormatException('Not a valid Glaze backup file');
+      throw FormatException('Not a valid Gokko or Glaze backup file');
     }
 
     final result = MigrationResult();

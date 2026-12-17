@@ -552,7 +552,7 @@ void main() {
       await pumpNavigation(tester);
 
       expect(tester.getTopLeft(advanced), fixedPosition);
-      final reset = find.text('Reset Glaze Settings');
+      final reset = find.text('Reset Gokko Settings');
       expect(reset.hitTestable(), findsOneWidget);
     },
     variant: const TargetPlatformVariant({TargetPlatform.windows}),
