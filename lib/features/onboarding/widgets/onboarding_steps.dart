@@ -9,6 +9,7 @@ import '../../../shared/theme/theme_preset.dart';
 import '../../../shared/theme/theme_provider.dart';
 import '../../../shared/theme/ui_scale.dart';
 import '../../../shared/utils/color_utils.dart';
+import '../../../shared/theme/messenger_palette.dart';
 import '../../../shared/widgets/accent_swatch.dart';
 import '../../../shared/widgets/glass_surface.dart';
 import '../../../shared/widgets/glaze_action_button.dart';
@@ -119,7 +120,7 @@ class OnboardingLookStep extends ConsumerWidget {
     final currentHex = colorToHex(theme.activePreset.accent).toUpperCase();
     final isMaterialYou = theme.activePreset.isMaterialYou;
     final customSelected =
-        !isMaterialYou && !kAccentSwatches.contains(currentHex);
+        !isMaterialYou && !kStarterAccents.containsKey(currentHex);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -169,12 +170,13 @@ class OnboardingLookStep extends ConsumerWidget {
                   spacing: 4,
                   runSpacing: 4,
                   children: [
-                    for (final hex in kAccentSwatches)
+                    for (final MapEntry(key: hex, value: key)
+                        in kStarterAccents.entries)
                       AccentSwatch(
                         color: parseHexColor(hex),
-                        label: hex,
+                        label: key.tr(),
                         selected: !isMaterialYou && currentHex == hex,
-                        onTap: () => notifier.setAccentHex(hex),
+                        onTap: () => notifier.selectStarterAccent(hex),
                       ),
                     AccentSwatch(
                       label: 'theme_accent_color'.tr(),
@@ -188,7 +190,7 @@ class OnboardingLookStep extends ConsumerWidget {
                         label: 'theme_accent_color'.tr(),
                         showPreviewOverlay: false,
                         current: currentHex,
-                        palette: kAccentSwatches,
+                        palette: kStarterAccents.keys.toList(),
                         allowNull: false,
                         nullLabel: 'theme_default_value'.tr(),
                         onChanged: (hex) {

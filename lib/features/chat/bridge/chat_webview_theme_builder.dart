@@ -32,6 +32,7 @@ class ChatWebViewThemeInput {
     this.charBubbleGradient,
     this.textBgOpacity = 0.0,
     this.solidSurfaces = false,
+    this.chatTextColor,
     this.glazeColors,
     this.colorScheme,
   });
@@ -72,6 +73,10 @@ class ChatWebViewThemeInput {
   /// each message body in layout-default. 0.0 = fully transparent (default).
   final double textBgOpacity;
   final bool solidSurfaces;
+
+  /// The message text color chosen on the Chat text screen, which the default
+  /// layout draws on the page itself. Null leaves it on the page's own.
+  final Color? chatTextColor;
 
   /// Optional non-animated colors resolved directly from the active
   /// [ThemePreset]. When provided, [ChatWebViewThemeBuilder.build] uses them
@@ -127,6 +132,12 @@ class ChatWebViewThemeBuilder {
       'char-quote-color': _colorHex(glaze.charQuote ?? cs.primary),
       'user-italic-color': _colorHex(glaze.userItalic ?? cs.primary),
       'char-italic-color': _colorHex(glaze.charItalic ?? cs.primary),
+      // Empty removes the variable, so the text around them shows through.
+      'chat-text-color': _optionalHex(input.chatTextColor),
+      'user-bold-color': _optionalHex(glaze.userBold),
+      'char-bold-color': _optionalHex(glaze.charBold),
+      'user-code-color': _optionalHex(glaze.userCode),
+      'char-code-color': _optionalHex(glaze.charCode),
       'primary-color': _colorHex(primary),
       'error-color': _colorHex(cs.error),
       'error-rgb': _colorRgb(cs.error),
@@ -173,6 +184,8 @@ class ChatWebViewThemeBuilder {
     final c2 = 'rgba(${_colorRgb(g.color2)}, $opStr)';
     return 'linear-gradient(${g.angle.round()}deg, $c1, $c2)';
   }
+
+  static String _optionalHex(Color? c) => c == null ? '' : _colorHex(c);
 
   static String _colorRgb(Color c) {
     final r = (c.r * 255).round();

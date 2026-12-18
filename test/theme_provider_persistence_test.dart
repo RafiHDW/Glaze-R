@@ -64,6 +64,42 @@ void main() {
     expect(n.state.activePreset, material);
   });
 
+  test(
+    'Material You shares every setting with Default but the accent',
+    () async {
+      // Saved by an older build, with fonts and a layout of its own.
+      final n = await open({
+        'theme_presets': jsonEncode([
+          kGlazeDefault.copyWith(pureBlack: false).toJson(),
+          const ThemePreset(
+            id: kMaterialYouPresetId,
+            name: 'Material You',
+            themeMode: kThemeModeLight,
+            chatLayout: 'bubble',
+          ).toJson(),
+        ]),
+        'theme_active_preset': kMaterialYouPresetId,
+      });
+      ThemePreset byId(String id) =>
+          n.state.presets.firstWhere((p) => p.id == id);
+      final active = n.state.activePreset;
+      expect(active.isMaterialYou, isTrue);
+      expect(active.themeMode, kThemeModeLight);
+      expect(active.chatLayout, 'bubble');
+      expect(active.uiFontMode, kGlazeDefault.uiFontMode);
+      expect(active.chatFontMode, kGlazeDefault.chatFontMode);
+      expect(active.pureBlack, isFalse);
+
+      await n.setPureBlack(true);
+      await n.setThemeMode(kThemeModeDark);
+      expect(n.state.activePreset.isMaterialYou, isTrue);
+      expect(byId('default').pureBlack, isTrue);
+      expect(byId('default').themeMode, kThemeModeDark);
+      expect(byId('default').accentColor, kGlazeAmberHex);
+      expect(byId('default').name, kGlazeDefault.name);
+    },
+  );
+
   test('fresh Glaze, charcoal and Material You survive reload', () async {
     final n = await open({});
     expect(n.state.activePreset, kGlazeDefault);
@@ -137,7 +173,7 @@ void main() {
       });
       expect(n.state.activePreset.accentColor, '#C42A4A');
       expect(n.state.activePreset.uiFontMode, 'glaze');
-      await n.selectGlaze();
+      await n.selectStarterAccent(kGlazeAmberHex);
       await n.setPureBlack(false);
       await n.reload();
       expect(n.state.followSystem, isTrue);

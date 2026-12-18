@@ -7,9 +7,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:glaze_flutter/features/chat/chrome/chrome_json.dart';
-import 'package:glaze_flutter/features/settings/theme_preset_screen.dart';
 import 'package:glaze_flutter/shared/theme/app_colors.dart';
 import 'package:glaze_flutter/shared/theme/app_theme.dart';
+import 'package:glaze_flutter/shared/theme/messenger_palette.dart';
 import 'package:glaze_flutter/shared/theme/surface_colors.dart';
 import 'package:glaze_flutter/shared/theme/theme_font_provider.dart';
 import 'package:glaze_flutter/shared/theme/theme_preset.dart';
@@ -237,28 +237,63 @@ void main() {
     expect(scale.copyWith(avatarRoundness: 0.5).avatarRadius(40), 10);
   });
 
-  test(
-    'the accent picker offers the v2 swatches and their brighter hover colors',
-    () {
-      for (final (swatch, base, hover) in [
-        ('#3B82F6', const Color(0xFF3B82F6), const Color(0xFF60A5FA)),
-        ('#F59E0B', const Color(0xFFF59E0B), const Color(0xFFFBBF24)),
-        ('#10B981', const Color(0xFF10B981), const Color(0xFF34D399)),
-      ]) {
-        expect(kAccentSwatches.take(8), contains(swatch));
-        final theme = AppTheme.dark(
-          _defaultPreset.copyWith(accentColor: swatch),
+  test('the accent picker offers the six starters, true to their color', () {
+    expect(kStarterAccents.keys, [
+      kGlazeAmberHex,
+      '#4CC3BD',
+      '#FF8FAB',
+      '#A9CB86',
+      '#EE5A43',
+      '#FFFFFF',
+    ]);
+    for (final hex in kStarterAccents.keys) {
+      for (final dark in [true, false]) {
+        final preset = kGlazeDefault.copyWith(accentColor: hex);
+        final scheme = AppTheme.colorSchemeFor(preset, isDark: dark);
+        // White would vanish on light surfaces, so Mono turns to ink there.
+        final fill = hex == '#FFFFFF' && !dark
+            ? const Color(0xFF191A1E)
+            : preset.accent;
+        expect(scheme.primaryFixed, fill, reason: '$hex dark=$dark');
+        expect(
+          contrastRatio(scheme.onPrimaryFixed, fill),
+          greaterThanOrEqualTo(4.5),
         );
-        expect(theme.colorScheme.primary, base);
-        expect(theme.extension<GlazeSurfaceColors>()!.accentHover, hover);
       }
-    },
-  );
+    }
+  });
+
+  test('Material You is the Default theme in the system accent', () {
+    const material = ThemePreset(
+      id: kMaterialYouPresetId,
+      name: 'Material You',
+    );
+    final system = ColorScheme.fromSeed(
+      seedColor: Colors.teal,
+      brightness: Brightness.dark,
+    );
+    final theme = AppTheme.dark(material, dynamicScheme: system);
+    final own = AppTheme.dark(kGlazeDefault);
+    final surfaces = theme.extension<GlazeSurfaceColors>()!;
+    expect(theme.colorScheme.primary, system.primary);
+    for (final pick in <Color Function(ColorScheme)>[
+      (s) => s.surface,
+      (s) => s.surfaceContainer,
+      (s) => s.surfaceContainerHighest,
+      (s) => s.onSurface,
+      (s) => s.onSurfaceVariant,
+      (s) => s.outlineVariant,
+    ]) {
+      expect(pick(theme.colorScheme), pick(own.colorScheme));
+    }
+    expect(surfaces.usesGlazePalette, isTrue);
+    expect(surfaces.ctaPrimaryBg, theme.colorScheme.primaryFixed);
+  });
 
   test('Light and Dark keep text legible across selectable accents', () {
     for (final dark in [false, true]) {
       for (final accent in [
-        ...kAccentSwatches,
+        ...kStarterAccents.keys,
         '#000000',
         '#FFFFFF',
         '#777777',

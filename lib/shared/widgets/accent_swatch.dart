@@ -1,27 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
-import '../theme/messenger_palette.dart';
-import '../theme/theme_preset.dart';
 import '../utils/color_utils.dart';
-
-/// Curated accent colors shown as quick swatches in Appearance and Onboarding.
-const List<String> kAccentSwatches = [
-  kGlazeAmberHex,
-  '#C42A4A',
-  glazeBlueHex,
-  glazeAmberHex,
-  glazeEmeraldHex,
-  '#E0555D',
-  '#FF2D55',
-  '#FFA000',
-  '#4BB34B',
-  '#00A896',
-  '#007AFF',
-  '#5856D6',
-  '#8858C9',
-  '#64748B',
-];
 
 /// Circular 48dp-touch-target accent color swatch with contrast-safe check/icon.
 class AccentSwatch extends StatelessWidget {

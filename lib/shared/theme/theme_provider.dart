@@ -98,6 +98,43 @@ ThemePreset _presetOrDefault(List<ThemePreset> presets, String id) {
   return fallback ?? (presets.isEmpty ? _kDefaultPreset : presets.first);
 }
 
+/// [presets] with [preset] saved into it. The two built-ins share everything
+/// but the accent, so saving one carries its settings to the other.
+List<ThemePreset> _withPreset(List<ThemePreset> presets, ThemePreset preset) =>
+    [
+      for (final p in presets)
+        if (p.id == preset.id)
+          preset
+        else if (p.isBuiltIn && preset.isBuiltIn)
+          preset.copyWith(
+            id: p.id,
+            name: p.name,
+            author: p.author,
+            accentColor: p.accentColor,
+          )
+        else
+          p,
+    ];
+
+/// Brings a Material You saved by an older build, with settings of its own,
+/// in line with Default. When it is the theme in use, its mode and chat layout
+/// win, so the app does not flip on the first start after the update.
+List<ThemePreset> _shareBuiltIns(List<ThemePreset> presets, String activeId) {
+  ThemePreset? find(String id) => presets.where((p) => p.id == id).firstOrNull;
+  final base = find(_kDefaultPresetId);
+  final material = find(kMaterialYouPresetId);
+  if (base == null || material == null) return presets;
+  return _withPreset(
+    presets,
+    activeId == kMaterialYouPresetId
+        ? base.copyWith(
+            themeMode: material.themeMode,
+            chatLayout: material.chatLayout,
+          )
+        : base,
+  );
+}
+
 class ThemeNotifier extends StateNotifier<ThemeSettings> {
   ThemePresetStore? _storage;
   final Future<ThemePresetStore> Function() _storageFactory;
@@ -160,8 +197,8 @@ class ThemeNotifier extends StateNotifier<ThemeSettings> {
   Future<void> _load() async {
     final storage = _storage;
     if (storage == null) return;
-    final presets = await storage.loadAll();
     final activeId = await storage.loadActiveId();
+    final presets = _shareBuiltIns(await storage.loadAll(), activeId);
     final slots = await storage.loadSlots();
     if (_disposed) return;
     state = _resolve(
@@ -224,6 +261,7 @@ class ThemeNotifier extends StateNotifier<ThemeSettings> {
     if (!_ready.isCompleted) await _awaitReady();
     if (_disposed) return;
     if (mode == kThemeModeSystem &&
+        !state.activePreset.isGokkoMade &&
         (state.followSystem || state.lightPresetId != state.darkPresetId)) {
       return setFollowSystem(true);
     }
@@ -243,18 +281,19 @@ class ThemeNotifier extends StateNotifier<ThemeSettings> {
     transform: (p) => p.copyWith(accentColor: hex),
   );
 
-  /// Select the Glaze palette without resetting the user's fonts or chat.
-  Future<void> selectGlaze() => _updateBuiltInSetting(
+  /// Picks one of [kStarterAccents]. Unlike [setAccentHex] this also moves a
+  /// Default saved by an older build onto the Gokko palette.
+  Future<void> selectStarterAccent(String hex) => _updateBuiltInSetting(
     persistNow: true,
     requireDefault: true,
     alwaysClearFollowSystem: false,
     transform: (p) =>
-        p.copyWith(pureBlack: p.pureBlack ?? true, accentColor: kGlazeAmberHex),
+        p.copyWith(pureBlack: p.pureBlack ?? true, accentColor: hex),
   );
 
   Future<void> setPureBlack(bool enabled) => _updateBuiltInSetting(
     persistNow: true,
-    requireDefault: true,
+    requireDefault: false,
     alwaysClearFollowSystem: false,
     transform: (p) => p.copyWith(pureBlack: enabled),
   );
@@ -277,9 +316,11 @@ class ThemeNotifier extends StateNotifier<ThemeSettings> {
     await _awaitReady();
     if (_disposed) return;
     final current = state.activePreset;
-    final switchingToDefault = requireDefault
-        ? current.id != _kDefaultPresetId
-        : !current.isBuiltIn;
+    // A theme made here takes the change itself. An imported one draws its own
+    // look, which these settings do not reach.
+    final switchingToDefault =
+        !current.isGokkoMade &&
+        (requireDefault ? current.id != _kDefaultPresetId : !current.isBuiltIn);
     final target = switchingToDefault
         ? _presetOrDefault(state.presets, _kDefaultPresetId)
         : current;
@@ -293,9 +334,7 @@ class ThemeNotifier extends StateNotifier<ThemeSettings> {
     }
     final selectionChanged = next.selectedPresetId != state.selectedPresetId;
     final slotsChanged = next.slots != state.slots;
-    final presets = next.presets
-        .map((p) => p.id == updatedPreset.id ? updatedPreset : p)
-        .toList();
+    final presets = _withPreset(next.presets, updatedPreset);
     state = _resolve(next.copyWith(presets: presets));
     _pendingPresets = presets;
     if (!persistNow) {
@@ -336,18 +375,15 @@ class ThemeNotifier extends StateNotifier<ThemeSettings> {
     // The reset includes every pending preview except the fields it replaces.
     ++_debounceEpoch;
     _pendingPresets = null;
-    final restoredPresets = state.presets
-        .map(
-          (p) => p.id == _kDefaultPresetId
-              ? p.copyWith(
-                  themeMode: kThemeModeDark,
-                  accentColor: kGlazeAmberHex,
-                  pureBlack: true,
-                  chatLayout: 'default',
-                )
-              : p,
-        )
-        .toList();
+    final restoredPresets = _withPreset(
+      state.presets,
+      _presetOrDefault(state.presets, _kDefaultPresetId).copyWith(
+        themeMode: kThemeModeDark,
+        accentColor: kGlazeAmberHex,
+        pureBlack: true,
+        chatLayout: 'default',
+      ),
+    );
     state = _resolve(
       state.copyWith(
         followSystem: false,
@@ -365,11 +401,41 @@ class ThemeNotifier extends StateNotifier<ThemeSettings> {
     });
   }
 
+  /// Saves a new theme called [name] and puts it to use. It starts from the
+  /// current look, with [accent] as the color on screen (Material You has none
+  /// of its own); an imported theme draws itself, so there it starts from
+  /// Default.
+  Future<ThemePreset> createPreset(
+    String name, {
+    required String accent,
+  }) async {
+    await _awaitReady();
+    final current = state.activePreset;
+    final ownLook = current.isBuiltIn || current.isGokkoMade;
+    final base = ownLook
+        ? current
+        : _presetOrDefault(state.presets, _kDefaultPresetId);
+    final preset = base.copyWith(
+      id: 'custom_${DateTime.now().millisecondsSinceEpoch}',
+      name: name,
+      author: '',
+      themeMode: ownLook ? state.effectiveThemeMode : base.themeMode,
+      accentColor: base.isMaterialYou ? accent : base.accentColor,
+      pureBlack: base.pureBlack ?? true,
+    );
+    await importPreset(preset);
+    await applyPreset(preset);
+    return preset;
+  }
+
   Future<void> importPreset(ThemePreset preset) async {
     await _awaitReady();
     await flushPersistence();
     await _sequenceWrite(() => _storage!.addPreset(preset));
-    final presets = await _storage!.loadAll();
+    final presets = _shareBuiltIns(
+      await _storage!.loadAll(),
+      state.selectedPresetId,
+    );
     if (_disposed) return;
     state = _resolve(state.copyWith(presets: presets));
   }
@@ -391,7 +457,10 @@ class ThemeNotifier extends StateNotifier<ThemeSettings> {
     await _awaitReady();
     await flushPersistence();
     await _sequenceWrite(() => _storage!.removePreset(id));
-    final presets = await _storage!.loadAll();
+    final presets = _shareBuiltIns(
+      await _storage!.loadAll(),
+      state.selectedPresetId,
+    );
     if (_disposed) return;
     final wasSelected = state.selectedPresetId == id;
     String keep(String slotId) => slotId == id ? _kDefaultPresetId : slotId;
@@ -428,9 +497,7 @@ class ThemeNotifier extends StateNotifier<ThemeSettings> {
   }
 
   void _previewAndSchedulePreset(ThemePreset preset) {
-    final updated = state.presets
-        .map((p) => p.id == preset.id ? preset : p)
-        .toList();
+    final updated = _withPreset(state.presets, preset);
     state = _resolve(state.copyWith(presets: updated));
     _pendingPresets = updated;
     final epoch = ++_debounceEpoch;

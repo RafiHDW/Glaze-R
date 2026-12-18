@@ -14,6 +14,12 @@ class GlazeColors extends ThemeExtension<GlazeColors> {
   final Color? userItalic;
   final Color? charItalic;
 
+  /// Bold and code; null means the color of the text around them.
+  final Color? userBold;
+  final Color? charBold;
+  final Color? userCode;
+  final Color? charCode;
+
   const GlazeColors({
     required this.accent,
     required this.userBubble,
@@ -24,6 +30,10 @@ class GlazeColors extends ThemeExtension<GlazeColors> {
     this.charQuote,
     this.userItalic,
     this.charItalic,
+    this.userBold,
+    this.charBold,
+    this.userCode,
+    this.charCode,
   });
 
   static const dark = GlazeColors(
@@ -50,9 +60,18 @@ class GlazeColors extends ThemeExtension<GlazeColors> {
     final bubbles = preset.chatLayout == 'bubble';
     final userBubble = preset.userBubbleParsed ?? scheme.primaryFixed;
     final charBubble = preset.charBubbleParsed ?? scheme.surfaceContainer;
+    // One set of text colors serves both sides. On a filled bubble a color
+    // that cannot be read there gives way to the automatic one.
+    Color? on(Color fill, Color? chosen) =>
+        chosen == null || !bubbles || contrastRatio(chosen, fill) >= 3
+        ? chosen
+        : null;
     final userText =
-        preset.userTextParsed ?? highContrastForeground(userBubble);
+        on(userBubble, preset.chatTextParsed) ??
+        preset.userTextParsed ??
+        highContrastForeground(userBubble);
     final charText =
+        on(charBubble, preset.chatTextParsed) ??
         preset.charTextParsed ??
         (preset.charBubbleParsed == null
             ? scheme.onSurface
@@ -64,20 +83,25 @@ class GlazeColors extends ThemeExtension<GlazeColors> {
       userText: userText,
       charText: charText,
       userQuote:
-          preset.userQuoteParsed ?? (bubbles ? userText : scheme.primary),
+          on(userBubble, preset.userQuoteParsed) ??
+          (bubbles ? userText : scheme.primary),
       charQuote:
-          preset.charQuoteParsed ??
+          on(charBubble, preset.charQuoteParsed) ??
           (!bubbles || preset.charBubbleParsed == null
               ? scheme.primary
               : charText),
       userItalic:
-          preset.userItalicParsed ??
+          on(userBubble, preset.userItalicParsed) ??
           (bubbles ? userText : scheme.onSurfaceVariant),
       charItalic:
-          preset.charItalicParsed ??
+          on(charBubble, preset.charItalicParsed) ??
           (!bubbles || preset.charBubbleParsed == null
               ? scheme.onSurfaceVariant
               : charText),
+      userBold: on(userBubble, preset.boldParsed),
+      charBold: on(charBubble, preset.boldParsed),
+      userCode: on(userBubble, preset.codeParsed),
+      charCode: on(charBubble, preset.codeParsed),
     );
   }
 
@@ -123,8 +147,18 @@ class GlazeColors extends ThemeExtension<GlazeColors> {
       userBubble: userBubble,
       charBubble: charBubble,
       // Honor explicitly chosen text colors; only auto-pick contrast when Auto (null).
-      userText: preset.userTextParsed ?? _contrastFor(userBubbleVisible),
-      charText: preset.charTextParsed ?? _contrastFor(charBubbleVisible),
+      userText:
+          preset.chatTextParsed ??
+          preset.userTextParsed ??
+          _contrastFor(userBubbleVisible),
+      charText:
+          preset.chatTextParsed ??
+          preset.charTextParsed ??
+          _contrastFor(charBubbleVisible),
+      userBold: preset.boldParsed,
+      charBold: preset.boldParsed,
+      userCode: preset.codeParsed,
+      charCode: preset.codeParsed,
       // If preset sets a quote/italic color — use it; otherwise fall back to accent
       userQuote: preset.userQuoteParsed ?? accent,
       charQuote: preset.charQuoteParsed ?? accent,
@@ -206,6 +240,10 @@ class GlazeColors extends ThemeExtension<GlazeColors> {
     Color? charQuote,
     Color? userItalic,
     Color? charItalic,
+    Color? userBold,
+    Color? charBold,
+    Color? userCode,
+    Color? charCode,
   }) {
     return GlazeColors(
       accent: accent ?? this.accent,
@@ -217,6 +255,10 @@ class GlazeColors extends ThemeExtension<GlazeColors> {
       charQuote: charQuote ?? this.charQuote,
       userItalic: userItalic ?? this.userItalic,
       charItalic: charItalic ?? this.charItalic,
+      userBold: userBold ?? this.userBold,
+      charBold: charBold ?? this.charBold,
+      userCode: userCode ?? this.userCode,
+      charCode: charCode ?? this.charCode,
     );
   }
 
@@ -233,6 +275,10 @@ class GlazeColors extends ThemeExtension<GlazeColors> {
       charQuote: Color.lerp(charQuote, other.charQuote, t),
       userItalic: Color.lerp(userItalic, other.userItalic, t),
       charItalic: Color.lerp(charItalic, other.charItalic, t),
+      userBold: Color.lerp(userBold, other.userBold, t),
+      charBold: Color.lerp(charBold, other.charBold, t),
+      userCode: Color.lerp(userCode, other.userCode, t),
+      charCode: Color.lerp(charCode, other.charCode, t),
     );
   }
 }

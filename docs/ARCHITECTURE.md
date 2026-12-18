@@ -194,8 +194,7 @@ lib/
 │   ├── platform/                     # Platform-specific integrations
 │   │   ├── clipboard_images.dart     # Clipboard → image data URLs (bitmap + copied files)
 │   │   ├── haptics.dart              # Haptic feedback helpers
-│   │   ├── system_settings.dart      # OS settings (wallpaper, dark mode)
-│   │   └── wallpaper.dart            # Device wallpaper fetch
+│   │   └── system_settings.dart      # OS settings (notifications, power saving)
 │   ├── services/                     # Business logic services (no UI, no Riverpod ref)
 │   │   ├── character_importer.dart   # Parses PNG/JSON/YAML V1/V2 character cards
 │   │   ├── character_bulk_import_service.dart # Mass import: one card at a time (read → parse → persist → release), yields between cards
@@ -1361,7 +1360,7 @@ feature-local adapters to `SyncService`.
 
 ## 7. Theme System
 
-Appearance and More search open the same saved theme library. Generic folder membership uses the wire domain `theme` and the preset ID. Folder sync transports raw domain strings. Search covers names and authors across folders. Import stores a fresh preset before the user chooses to apply it. Removing a theme clears its memberships and uses the existing slot fallback. Built-in IDs remain protected.
+Appearance and More search open the same saved theme library. Generic folder membership uses the wire domain `theme` and the preset ID. Folder sync transports raw domain strings. Search covers names and authors across folders. Import stores a fresh preset before the user chooses to apply it. Removing a theme clears its memberships and uses the existing slot fallback. Built-in IDs remain protected. "Create new theme" copies the current look into a `custom_*` preset; any preset that carries `pureBlack` is drawn in the Gokko palette and is edited in place by the Appearance page, while an imported one sends those settings back to Default. The Chat text page (`chat_text_screen.dart`) writes font, size and colors into the active preset, with one color set for both sides of the chat.
 
 ### Files
 - `shared/theme/theme_preset.dart` — Freezed `ThemePreset` model

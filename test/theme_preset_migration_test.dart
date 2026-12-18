@@ -9,7 +9,7 @@ void main() {
     ...extra,
   };
 
-  test('pure black is optional and scoped to the built-in Default', () {
+  test('pure black is optional and marks a theme as drawn by Gokko', () {
     final old = themePresetFromStoredJson({'id': 'default', 'name': 'Default'});
     expect(old.toJson(), isNot(contains('pureBlack')));
     expect(old.accentColor, '#C42A4A');
@@ -19,10 +19,16 @@ void main() {
       final decoded = themePresetFromStoredJson(saved.toJson());
       expect(decoded, saved);
       expect(decoded.usesGlazePalette, isTrue);
-      expect(decoded.copyWith(id: 'imported').usesGlazePalette, isFalse);
+      final made = decoded.copyWith(id: 'custom_1');
+      expect(made.usesGlazePalette, isTrue);
+      expect(made.usesSolidSurfaces, isTrue);
+      expect(made.isGokkoMade, isTrue);
+      final imported = old.copyWith(id: 'imported');
+      expect(imported.usesGlazePalette, isFalse);
+      expect(imported.usesSolidSurfaces, isFalse);
       expect(
         decoded.copyWith(id: kMaterialYouPresetId).usesGlazePalette,
-        isFalse,
+        isTrue,
       );
     }
   });

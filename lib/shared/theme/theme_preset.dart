@@ -6,9 +6,9 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 part 'theme_preset.freezed.dart';
 part 'theme_preset.g.dart';
 
-/// Id of the built-in "Material You" standard theme. Its palette is driven by
-/// the system dynamic color (Android) or a seed fallback elsewhere and cannot
-/// be edited — only fonts and background/element effects are customisable.
+/// Id of the built-in "Material You" theme: the Default theme in the system's
+/// accent (Android) or Yamabuki elsewhere. Every other setting is shared with
+/// Default (see `ThemeNotifier`).
 const String kMaterialYouPresetId = 'material_you';
 
 /// [ThemePreset.themeMode] values: the theme is dark, light, or follows the
@@ -66,6 +66,11 @@ abstract class ThemePreset with _$ThemePreset {
     String? charTextColor,
     String? userItalicColor,
     String? charItalicColor,
+    // Message text, bold and code for both sides of the chat, set on the Chat
+    // text screen. Null leaves the automatic color (or the per-side ones).
+    @JsonKey(includeIfNull: false) String? chatTextColor,
+    @JsonKey(includeIfNull: false) String? boldColor,
+    @JsonKey(includeIfNull: false) String? codeColor,
     @Default('system') dynamic uiFontSize,
     @Default(400) int uiFontWeight,
     @Default(0) double uiLetterSpacing,
@@ -268,6 +273,9 @@ extension ThemePresetX on ThemePreset {
   Color? get charTextParsed => _parseNullableHex(charTextColor);
   Color? get userItalicParsed => _parseNullableHex(userItalicColor);
   Color? get charItalicParsed => _parseNullableHex(charItalicColor);
+  Color? get chatTextParsed => _parseNullableHex(chatTextColor);
+  Color? get boldParsed => _parseNullableHex(boldColor);
+  Color? get codeParsed => _parseNullableHex(codeColor);
   Color? get uiTextParsed => _parseNullableHex(uiTextColor);
   Color? get uiTextGrayParsed => _parseNullableHex(uiTextGrayColor);
   Color? get borderParsed => _parseNullableHex(borderColor);
@@ -302,10 +310,20 @@ extension ThemePresetX on ThemePreset {
   /// Built-in standard themes that always exist and cannot be deleted.
   bool get isBuiltIn => id == 'default' || id == kMaterialYouPresetId;
 
-  /// Built-ins use the solid appearance. Imported presets keep their effects.
-  bool get usesSolidSurfaces => isBuiltIn;
+  /// Built-ins and themes made in Gokko use the solid appearance. Imported
+  /// presets keep their effects.
+  bool get usesSolidSurfaces => isBuiltIn || usesGlazePalette;
 
-  bool get usesGlazePalette => id == 'default' && pureBlack != null;
+  /// Drawn in the current Gokko palette. Material You always is, and so is any
+  /// theme that says which black it wants: only Gokko writes that field, so
+  /// older presets and imported themes keep their own neutrals.
+  bool get usesGlazePalette => isMaterialYou || pureBlack != null;
+
+  /// A theme the user made here, edited in place on the Appearance page.
+  bool get isGokkoMade => !isBuiltIn && usesGlazePalette;
+
+  /// [pureBlack] as drawn, or null outside the Gokko palette.
+  bool? get palettePureBlack => usesGlazePalette ? pureBlack ?? true : null;
 
   double get surfaceOpacity => usesSolidSurfaces ? 1.0 : elementOpacity;
   double get surfaceBlur => usesSolidSurfaces ? 0.0 : elementBlur;

@@ -59,7 +59,7 @@ class PalettePreview extends StatelessWidget {
                           children: [
                             CircleAvatar(
                               radius: 6,
-                              backgroundColor: scheme.primary,
+                              backgroundColor: scheme.primaryFixed,
                             ),
                             const Spacer(),
                             if (selected)
@@ -83,8 +83,8 @@ class PalettePreview extends StatelessWidget {
                         Align(
                           alignment: AlignmentDirectional.centerEnd,
                           child: _Bubble(
-                            color: scheme.primary,
-                            ink: scheme.onPrimary,
+                            color: scheme.primaryFixed,
+                            ink: scheme.onPrimaryFixed,
                           ),
                         ),
                         const Spacer(),
@@ -99,7 +99,7 @@ class PalettePreview extends StatelessWidget {
                               alignment: AlignmentDirectional.centerEnd,
                               child: CircleAvatar(
                                 radius: 5,
-                                backgroundColor: scheme.primary,
+                                backgroundColor: scheme.primaryFixed,
                               ),
                             ),
                           ),

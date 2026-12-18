@@ -98,7 +98,6 @@ void main() {
         'Backups',
         'Cloud Sync',
         'Logs & crashes',
-        'Appearance',
       ]) {
         expect(
           find.descendant(of: menu, matching: find.text(label)),
@@ -127,14 +126,14 @@ void main() {
       await pumpNavigation(tester);
       expect(find.byType(PalettePreview), findsWidgets);
       await capture('appearance-$tag');
-      await tester.tap(find.bySemanticsLabel('Cherry · #C42A4A').first);
+      await tester.tap(find.bySemanticsLabel('Asagi · #4CC3BD').first);
       await pumpNavigation(tester);
-      expect(c.read(themeProvider).activePreset.accentColor, '#C42A4A');
+      expect(c.read(themeProvider).activePreset.accentColor, '#4CC3BD');
       await tester.tap(
         find
             .descendant(
               of: find.byType(PalettePreview),
-              matching: find.text('Gokko'),
+              matching: find.text('Yamabuki'),
             )
             .first,
       );

@@ -22,19 +22,11 @@ typedef MoreGroup = ({String? title, IconData icon, List<ToolTile> rows});
 /// Build navigation once so a search result performs the same action as its row.
 List<MoreGroup> moreGroups(
   BuildContext context, {
-  required String themeName,
   required List<ToolTile> roleplay,
   required ToolTile backups,
   required List<ToolTile> data,
   required ToolTile glossary,
 }) {
-  final appearance = ToolTile(
-    icon: Icons.palette_outlined,
-    label: 'section_appearance'.tr(),
-    subtitle: themeName,
-    showSummary: true,
-    onTap: () => goOrFloat(context, 'theme-settings', push: true),
-  );
   return [
     (
       title: null,
@@ -58,7 +50,6 @@ List<MoreGroup> moreGroups(
       icon: Icons.apps_rounded,
       rows: [
         backups,
-        appearance,
         ToolTile(
           icon: Icons.extension_outlined,
           label: 'menu_third_party_providers'.tr(),

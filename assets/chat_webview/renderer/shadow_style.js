@@ -8,7 +8,7 @@ const BASE_STYLE = `
   :where(.glaze-message) p { margin: 0 0 0.8em 0; }
   :where(.glaze-message) p:first-child { margin-top: 0; }
   :where(.glaze-message) p:last-child { margin-bottom: 0; }
-  :where(.glaze-message) strong { font-weight: 700; }
+  :where(.glaze-message) strong { font-weight: 700; color: var(--current-bold-color, inherit); }
   :where(.glaze-message) em { font-style: italic; }
   :where(.glaze-message) del { text-decoration: line-through; }
   :where(.glaze-message) code {
@@ -17,6 +17,7 @@ const BASE_STYLE = `
     border-radius: 4px;
     font-family: 'Consolas','Monaco','Courier New',monospace;
     font-size: 0.9em;
+    color: var(--current-code-color, inherit);
   }
   :where(.glaze-message) pre {
     background: rgba(0,0,0,0.18);
@@ -47,6 +48,7 @@ const BASE_STYLE = `
   }
   /* Emphasis inside dialogue stays dialogue: italic, in the quote colour. */
   .glaze-message .chat-quote-text .chat-italic { color: inherit; }
+  :where(.glaze-message) :where(.chat-quote-text, .font-color-block) strong { color: inherit; }
   :where(.glaze-message) a { color: var(--primary-color, #C42A4A); text-decoration: underline; }
   :where(.glaze-message) img { max-width: 100%; height: auto; border-radius: 8px; margin: 8px 0; }
   /* Media Chromium lays out at a fixed intrinsic width. An audio element is
