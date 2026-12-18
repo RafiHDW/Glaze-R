@@ -18,6 +18,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 
 from PIL import Image, ImageDraw
@@ -33,12 +34,18 @@ EDGE_CANDIDATES = [
 ]
 
 # The glyph's placement on the 200-unit tile, as in assets/logos/gokko.svg.
-TILE_TRANSFORM = "translate(20.47 13.84) scale(0.787)"
+TILE_SIZE = 200.0
+TILE_X, TILE_Y, TILE_SCALE = 20.47, 13.84, 0.787
+TILE_TRANSFORM = f"translate({TILE_X} {TILE_Y}) scale({TILE_SCALE})"
 
 # Android adaptive icons: a 108dp layer, masked to as little as a 66dp circle.
 ADAPTIVE_SIZE = 108.0
-ADAPTIVE_GLYPH_RADIUS = 32.0  # stays inside the 33dp safe-zone radius
+ADAPTIVE_GLYPH_RADIUS = 34.0  # circle masks cut at 36dp
 ADAPTIVE_VISIBLE = 72.0  # what launchers show of the 108dp layer
+
+# Tile size of the launch splash logo, matching the 288dp Android splash icon.
+# Keep in step with AppLaunchSplash and LaunchScreen.storyboard.
+SPLASH_LOGO_SIZE = 161
 
 
 def glyph_paths() -> list[str]:
@@ -46,31 +53,32 @@ def glyph_paths() -> list[str]:
     return re.findall(r' d="([^"]+)"', svg)
 
 
-def enclosing_circle(paths: list[str]) -> tuple[float, float, float]:
-    """Smallest circle (cx, cy, r) around every path point and control point."""
-    pts: list[tuple[float, float]] = []
-    for d in paths:
-        nums = [float(n) for n in re.findall(r"-?\d+(?:\.\d+)?", d)]
-        pts += list(zip(nums[0::2], nums[1::2]))
-    best = (math.inf, 0.0, 0.0)
-    xs = [p[0] for p in pts]
-    ys = [p[1] for p in pts]
-    for i in range(201):
-        cx = min(xs) + (max(xs) - min(xs)) * i / 200
-        for j in range(201):
-            cy = min(ys) + (max(ys) - min(ys)) * j / 200
-            r = max(math.hypot(x - cx, y - cy) for x, y in pts)
-            if r < best[0]:
-                best = (r, cx, cy)
-    return best[1], best[2], best[0]
-
-
 def adaptive_transform(paths: list[str]) -> tuple[float, float, float]:
-    """(scale, tx, ty) placing the glyph centred in the 108dp adaptive layer."""
-    cx, cy, r = enclosing_circle(paths)
-    scale = ADAPTIVE_GLYPH_RADIUS / r
+    """(scale, tx, ty) of the glyph in the 108dp adaptive layer.
+
+    Keeps the optical centring of the approved tile (TILE_*): the tile is
+    shrunk about its centre until the dakuten clear a circular mask. Do not
+    centre the glyph's own bounds instead: the dakuten stick out top-right, so
+    that pushes the body down and to the left.
+    """
+    centre = TILE_SIZE / 2
+    reach = max(
+        math.hypot(x * TILE_SCALE + TILE_X - centre, y * TILE_SCALE + TILE_Y - centre)
+        for d in paths
+        for x, y in path_points(d)
+    )
+    shrink = ADAPTIVE_GLYPH_RADIUS / reach
     half = ADAPTIVE_SIZE / 2
-    return scale, half - cx * scale, half - cy * scale
+    return (
+        TILE_SCALE * shrink,
+        half + (TILE_X - centre) * shrink,
+        half + (TILE_Y - centre) * shrink,
+    )
+
+
+def path_points(d: str) -> list[tuple[float, float]]:
+    nums = [float(n) for n in re.findall(r"-?\d+(?:\.\d+)?", d)]
+    return list(zip(nums[0::2], nums[1::2]))
 
 
 def glyph_group(paths: list[str], transform: str, fill: str) -> str:
@@ -136,7 +144,19 @@ def render(svg: str, out: Path, work: Path) -> Image.Image:
         check=True,
         capture_output=True,
     )
-    return Image.open(out).convert("RGBA")
+    return wait_for_image(out)
+
+
+def wait_for_image(path: Path, timeout: float = 30) -> Image.Image:
+    """Edge can exit before its screenshot is on disk, so wait for a whole PNG."""
+    deadline = time.monotonic() + timeout
+    while True:
+        try:
+            return Image.open(path).convert("RGBA")
+        except OSError:
+            if time.monotonic() > deadline:
+                raise
+            time.sleep(0.2)
 
 
 def save(img: Image.Image, size: int, dest: Path, *, opaque: bool = False) -> None:
@@ -243,11 +263,11 @@ def main() -> None:
         save(rounded, 256, ROOT / "windows/installer/app/assets/gokko.png")
 
         # iOS launch screen: the glyph centred on ink (LaunchScreen.storyboard),
-        # 176pt to match the in-app splash and the Android 12 splash icon.
+        # sized to match the in-app splash and the Android 12 splash icon.
         glyph = render(glyph_svg(paths), work / "glyph.png", work)
         launch = ROOT / "ios/Runner/Assets.xcassets/LaunchImage.imageset"
         for suffix, scale in (("", 1), ("@2x", 2), ("@3x", 3)):
-            save(glyph, 176 * scale, launch / f"LaunchImage{suffix}.png")
+            save(glyph, SPLASH_LOGO_SIZE * scale, launch / f"LaunchImage{suffix}.png")
 
         # Linux packages and the README.
         save(rounded, 512, ROOT / "assets/logos/gokko.png")

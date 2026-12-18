@@ -68,9 +68,9 @@ flutter:
   assets:
     - assets/logos/
     - assets/logos/providers/
+    - assets/rafihdw.png
     - assets/hydall.jpg
     - assets/danvitv.png
-    - assets/pusyagirrrl.webp
     - assets/chat_webview/
     - assets/chat_webview/bridge/
     - assets/chat_webview/chrome/

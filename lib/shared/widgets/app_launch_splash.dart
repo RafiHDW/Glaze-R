@@ -123,8 +123,8 @@ class _AppLaunchSplashState extends State<AppLaunchSplash>
                           scale: logoScale,
                           child: SvgPicture.string(
                             glazeFilledLogoSvg,
-                            width: 176,
-                            height: 176,
+                            width: 161,
+                            height: 161,
                             colorFilter: const ColorFilter.mode(
                               gokkoYamabuki,
                               BlendMode.srcIn,
