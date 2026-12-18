@@ -97,4 +97,34 @@ void main() {
     expect(group.left, moreOrLessEquals(host.left, epsilon: 0.5));
     expect(group.right, moreOrLessEquals(host.right, epsilon: 0.5));
   });
+
+  testWidgets('a quiet group titles a soft block without an outline', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData.dark(),
+        home: const Scaffold(
+          body: QuietMenuGroups(
+            child: MenuGroup(header: 'Title', items: [Text('row')]),
+          ),
+        ),
+      ),
+    );
+
+    final block = find.descendant(
+      of: find.byType(MenuGroup),
+      matching: find.byType(Material),
+    );
+    expect(tester.widget<Material>(block).color!.a, 1);
+    expect(tester.getSize(block).width, lessThan(800));
+    expect(
+      find.descendant(of: block, matching: find.text('row')),
+      findsOneWidget,
+    );
+    expect(
+      tester.getRect(find.text('Title')).bottom,
+      lessThan(tester.getRect(block).top),
+    );
+  });
 }

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../../shared/theme/app_colors.dart';
 import '../../../shared/widgets/glaze_action_button.dart';
 import '../../../shared/widgets/glaze_spinner.dart';
+import '../../../shared/widgets/menu_group.dart';
 import '../services/sync_engine.dart';
 import '../sync_models.dart';
 import 'sync_icons.dart';
@@ -15,6 +16,7 @@ TextStyle syncNoteStyle(BuildContext context) =>
 String syncProviderName(SyncProvider provider) =>
     provider == SyncProvider.dropbox ? 'Dropbox' : 'Google Drive';
 
+/// Title of a [MenuGroup] here, lined up with the rows in the block under it.
 class SyncHeading extends StatelessWidget {
   final String title;
   final String? hint;
@@ -23,7 +25,7 @@ class SyncHeading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
+    padding: const EdgeInsets.fromLTRB(32, 16, 32, 8),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -32,9 +34,9 @@ class SyncHeading extends StatelessWidget {
           child: Text(
             title,
             style: TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.w500,
-              color: context.cs.onSurface,
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+              color: context.cs.primary,
             ),
           ),
         ),
@@ -97,7 +99,11 @@ class SyncConnectView extends StatelessWidget {
         child: Text('sync_intro_private'.tr(), style: syncNoteStyle(context)),
       ),
       SyncHeading(title: 'sync_connect_provider'.tr()),
-      for (final provider in SyncProvider.values) _row(context, provider),
+      MenuGroup(
+        items: [
+          for (final provider in SyncProvider.values) _row(context, provider),
+        ],
+      ),
     ],
   );
 
@@ -113,11 +119,6 @@ class SyncConnectView extends StatelessWidget {
         child: Container(
           constraints: const BoxConstraints(minHeight: 60),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          decoration: BoxDecoration(
-            border: Border(
-              bottom: BorderSide(color: context.cs.outlineVariant),
-            ),
-          ),
           child: Opacity(
             opacity: enabled || waiting ? 1 : 0.55,
             child: Row(
@@ -289,11 +290,8 @@ class SyncTransferRow extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-    decoration: BoxDecoration(
-      border: Border(bottom: BorderSide(color: context.cs.outlineVariant)),
-    ),
     child: Row(
       children: [
         Expanded(child: Text(hint, style: syncNoteStyle(context))),
