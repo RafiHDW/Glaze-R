@@ -99,8 +99,7 @@ ColorScheme messengerColorScheme({
       : highContrastForeground(primary);
   final fill = _isStarter(seed) ? ink : primary;
   final onFill = yamabuki ? gokkoOnYamabuki : highContrastForeground(fill);
-  final primaryContainer =
-      warm && (seed.toARGB32() == 0xFFFFB347 || yamabuki)
+  final primaryContainer = warm && (seed.toARGB32() == 0xFFFFB347 || yamabuki)
       ? const Color(0xFF603D0D)
       : Color.alphaBlend(primary.withValues(alpha: 0.12), card);
 

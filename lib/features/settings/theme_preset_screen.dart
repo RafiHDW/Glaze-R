@@ -279,10 +279,17 @@ class ThemePresetScreen extends ConsumerWidget {
       confirmLabel: 'action_rename'.tr(),
       initial: preset.name,
     );
-    if (name == null) return;
+    if (name == null || !context.mounted) return;
+    // Other windows can edit the theme while the sheet is open.
+    final current = ref
+        .read(themeProvider)
+        .presets
+        .where((p) => p.id == preset.id)
+        .firstOrNull;
+    if (current == null) return;
     await ref
         .read(themeProvider.notifier)
-        .updatePreset(preset.copyWith(name: name));
+        .updatePreset(current.copyWith(name: name));
   }
 
   void _openCustomColorPicker(

@@ -83,7 +83,8 @@ class GlazeColors extends ThemeExtension<GlazeColors> {
       userText: userText,
       charText: charText,
       userQuote:
-          on(userBubble, preset.userQuoteParsed) ?? (bubbles ? userText : scheme.primary),
+          on(userBubble, preset.userQuoteParsed) ??
+          (bubbles ? userText : scheme.primary),
       charQuote:
           on(charBubble, preset.charQuoteParsed) ??
           (!bubbles || preset.charBubbleParsed == null

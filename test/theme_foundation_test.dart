@@ -264,7 +264,10 @@ void main() {
   });
 
   test('Material You is the Default theme in the system accent', () {
-    const material = ThemePreset(id: kMaterialYouPresetId, name: 'Material You');
+    const material = ThemePreset(
+      id: kMaterialYouPresetId,
+      name: 'Material You',
+    );
     final system = ColorScheme.fromSeed(
       seedColor: Colors.teal,
       brightness: Brightness.dark,

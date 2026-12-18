@@ -120,8 +120,7 @@ List<ThemePreset> _withPreset(List<ThemePreset> presets, ThemePreset preset) =>
 /// in line with Default. When it is the theme in use, its mode and chat layout
 /// win, so the app does not flip on the first start after the update.
 List<ThemePreset> _shareBuiltIns(List<ThemePreset> presets, String activeId) {
-  ThemePreset? find(String id) =>
-      presets.where((p) => p.id == id).firstOrNull;
+  ThemePreset? find(String id) => presets.where((p) => p.id == id).firstOrNull;
   final base = find(_kDefaultPresetId);
   final material = find(kMaterialYouPresetId);
   if (base == null || material == null) return presets;
@@ -321,9 +320,7 @@ class ThemeNotifier extends StateNotifier<ThemeSettings> {
     // look, which these settings do not reach.
     final switchingToDefault =
         !current.isGokkoMade &&
-        (requireDefault
-            ? current.id != _kDefaultPresetId
-            : !current.isBuiltIn);
+        (requireDefault ? current.id != _kDefaultPresetId : !current.isBuiltIn);
     final target = switchingToDefault
         ? _presetOrDefault(state.presets, _kDefaultPresetId)
         : current;
