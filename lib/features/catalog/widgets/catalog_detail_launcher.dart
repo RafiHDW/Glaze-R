@@ -143,7 +143,7 @@ class _CatalogDetailLauncherState
     );
   }
 
-  /// The JanitorAI card, from whichever source "Extract JanitorAI cards with"
+  /// The JanitorAI card, from whichever source "Extraction method for JanitorAI cards"
   /// points at.
   ///
   /// The card and the metadata are two different things: the metadata
@@ -229,7 +229,7 @@ class _CatalogDetailLauncherState
   AppSettings? get _settings => ref.read(appSettingsProvider).value;
 
   /// Where the card, its closed definition and its closed lorebooks all come
-  /// from ("Extract JanitorAI cards with").
+  /// from ("Extraction method for JanitorAI cards").
   ExtractionSource get _source =>
       _settings?.janitorSource ?? const AppSettings().janitorSource;
 

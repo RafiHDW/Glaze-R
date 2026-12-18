@@ -75,6 +75,7 @@ class ToolsScreen extends ConsumerWidget {
 
   final Widget Function(
     List<ToolTile> roleplay,
+    ToolTile backups,
     List<ToolTile> data,
     ToolTile glossary,
   )?
@@ -159,22 +160,22 @@ class ToolsScreen extends ConsumerWidget {
         onTap: () => openPluginsScreen(context),
       ),
     ];
+    final backups = ToolTile(
+      icon: Icons.backup_outlined,
+      label: 'menu_backups'.tr(),
+      subtitle: 'menu_backups_hint'.tr(),
+      onTap: () {
+        if (!floatOnDesktop(context, 'backup')) {
+          openBackupsSheet(context);
+        }
+      },
+    );
     final data = [
       ToolTile(
         icon: Icons.bar_chart_rounded,
         label: 'stats_title'.tr(),
         subtitle: 'stats_subtitle'.tr(),
         onTap: () => _openStats(context),
-      ),
-      ToolTile(
-        icon: Icons.backup_outlined,
-        label: 'menu_backups'.tr(),
-        subtitle: 'menu_backups_hint'.tr(),
-        onTap: () {
-          if (!floatOnDesktop(context, 'backup')) {
-            openBackupsSheet(context);
-          }
-        },
       ),
       ToolTile(
         icon: Icons.sync_rounded,
@@ -194,9 +195,9 @@ class ToolsScreen extends ConsumerWidget {
       onTap: () => context.push('/settings/glossary'),
     );
     if (!inSidebar) {
-      return moreBuilder!([persona, preset, ...roleplay], data, glossary);
+      return moreBuilder!([persona, ...roleplay], backups, data, glossary);
     }
-    final tools = [...roleplay, data.first, glossary, ...data.skip(1)];
+    final tools = [...roleplay, data.first, glossary, backups, ...data.skip(1)];
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: ToolsWorkspace(persona: persona, preset: preset, tools: tools),

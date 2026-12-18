@@ -355,7 +355,6 @@ class _ChatStatsSheetState extends ConsumerState<ChatStatsSheet> {
     return SheetView(
       title: 'stats_title'.tr(),
       showHandle: true,
-      fitContent: true,
       headerBottom: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         // Underlined, not the pill: the pill hides the third tab.
@@ -378,7 +377,6 @@ class _ChatStatsSheetState extends ConsumerState<ChatStatsSheet> {
           child: TabSlideSwitcher(
             index: _tab,
             child: ListView(
-              shrinkWrap: true,
               padding: EdgeInsets.only(
                 top: MediaQuery.paddingOf(context).top + 4,
                 bottom: MediaQuery.paddingOf(context).bottom + 24,

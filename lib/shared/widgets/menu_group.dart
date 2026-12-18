@@ -365,7 +365,17 @@ class MenuGroup extends StatelessWidget {
     // group that keeps its own card reads as a card inside a card. There it
     // runs edge to edge — no side gutters, no left/right edges, no rounding —
     // and only the rule under it separates one group from the next.
-    if (quiet) return Material(type: MaterialType.transparency, child: body);
+    if (quiet) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: context.cs.outlineVariant)),
+          ),
+          child: Material(type: MaterialType.transparency, child: body),
+        ),
+      );
+    }
     if (flat) {
       return FlatGroupSurface(child: body);
     }
@@ -386,14 +396,18 @@ class MenuGroup extends StatelessWidget {
   }
 
   Widget _buildHeader(BuildContext context, {required bool hasItems}) {
-    final isAccentCaps = headerVariant == MenuGroupHeaderVariant.accentCaps;
+    // Flat, nothing frames a group, so its heading has to look unlike the rows
+    // under it: a small accent label rather than one more large white line.
+    final quiet = QuietMenuGroups.of(context);
+    final isAccentCaps =
+        quiet || headerVariant == MenuGroupHeaderVariant.accentCaps;
     // With rows below, the header only needs a hairline gap before them, and
     // the hint sits tight under the title. Without rows the header *is* the
     // group, so it takes a full bottom pad to mirror the 16pt top — otherwise
     // the description ends up a few pixels from the card's edge.
     final bottomPad = hasItems ? (description != null ? 2.0 : 4.0) : 16.0;
     return Padding(
-      padding: EdgeInsets.fromLTRB(16, 16, 8, bottomPad),
+      padding: EdgeInsets.fromLTRB(16, quiet ? 20 : 16, 8, bottomPad),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -410,7 +424,7 @@ class MenuGroup extends StatelessWidget {
                         child: Center(child: headerIconWidget),
                       ),
                       const SizedBox(width: 8),
-                    ] else if (headerIcon != null) ...[
+                    ] else if (headerIcon != null && !quiet) ...[
                       Icon(
                         headerIcon,
                         size: isAccentCaps ? 16 : 18,

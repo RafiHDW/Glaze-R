@@ -98,7 +98,7 @@ abstract class LorebookGlobalSettings with _$LorebookGlobalSettings {
     @Default(false) bool caseSensitive,
     @Default(true) bool matchWholeWords,
     @Default(true) bool recursiveScan,
-    @Default(10) int scanDepth,
+    @Default(4) int scanDepth,
     @Default(100) int maxInjectedEntries,
     @Default('worldInfoBefore') String injectionPosition,
     @Default('tokens') String reserveMode,

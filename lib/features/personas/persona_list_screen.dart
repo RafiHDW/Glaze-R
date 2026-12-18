@@ -15,6 +15,7 @@ import '../../shared/shell/desktop/sidebar_sheet_provider.dart';
 import '../../shared/state/preset_sort.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../shared/widgets/folder_section.dart';
+import '../../shared/widgets/glaze_action_button.dart';
 import '../../shared/widgets/glaze_bottom_sheet.dart';
 import '../../shared/widgets/glaze_list_item.dart';
 import '../../shared/widgets/glaze_list_screen.dart';
@@ -22,8 +23,10 @@ import '../../shared/widgets/glaze_sheet.dart';
 import '../../shared/widgets/glaze_spinner.dart';
 import '../../shared/widgets/glaze_toast.dart';
 import '../../shared/widgets/help_tip.dart';
+import '../../shared/widgets/hold_reorder_list.dart';
 import '../../shared/widgets/list_controls.dart';
 import '../../shared/widgets/sheet_view.dart';
+import '../character_list/widgets/library_message.dart';
 import 'persona_connections_sheet.dart';
 import 'persona_editor.dart';
 import 'persona_list_controls.dart';
@@ -278,6 +281,11 @@ class _PersonaListScreenState extends ConsumerState<PersonaListScreen> {
     final allSelected =
         visible.isNotEmpty && visible.every((p) => _selected.contains(p.id));
 
+    final hasRows =
+        (allAsync.value ?? const []).isNotEmpty ||
+        (ref.watch(foldersProvider(FolderDomain.persona)).value ?? const [])
+            .isNotEmpty;
+
     final Widget? titleWidget;
     if (editing != null) {
       titleWidget = null;
@@ -300,7 +308,8 @@ class _PersonaListScreenState extends ConsumerState<PersonaListScreen> {
           folderId == null,
       onBack: _handleBack,
       addLabel: 'new_persona'.tr(),
-      onAdd: () => _showAddMenu(context),
+      // Without a persona the empty state carries the only add button.
+      onAdd: hasRows ? () => _showAddMenu(context) : null,
       actions: [
         SheetViewAction(
           icon: Icon(
@@ -317,11 +326,12 @@ class _PersonaListScreenState extends ConsumerState<PersonaListScreen> {
           onPressed: () => _showFilterSheet(context),
         ),
         SheetViewAction(
-          icon: const Icon(Icons.sort_rounded, size: 20),
+          icon: const Icon(kGlazeSortIcon, size: 20),
           tooltip: sort.mode.label,
           onPressed: () => showPresetSortPicker(
             context,
             current: sort.mode,
+            dragHandle: true,
             onSelect: (mode) =>
                 unawaited(ref.read(personaSortProvider.notifier).setMode(mode)),
           ),
@@ -344,11 +354,16 @@ class _PersonaListScreenState extends ConsumerState<PersonaListScreen> {
           : allAsync.when(
               skipLoadingOnReload: true,
               loading: () => const Center(child: GlazeSpinner()),
-              error: (e, _) =>
-                  Center(child: Text("${'title_error'.tr()}: $e")),
+              error: (e, _) => Center(child: Text("${'title_error'.tr()}: $e")),
               data: (all) => Builder(
-                builder: (context) =>
-                    _buildList(context, all, visible, sort, memberships, connections),
+                builder: (context) => _buildList(
+                  context,
+                  all,
+                  visible,
+                  sort,
+                  memberships,
+                  connections,
+                ),
               ),
             ),
     );
@@ -386,6 +401,8 @@ class _PersonaListScreenState extends ConsumerState<PersonaListScreen> {
       ...connections.chat.values,
     };
 
+    // Whatever the filter says: there is nothing to filter yet.
+    final blank = all.isEmpty && folders.isEmpty && !searching;
     final header = <Widget>[
       if (activeHiddenInFolder)
         _PersonaRow(
@@ -408,16 +425,11 @@ class _PersonaListScreenState extends ConsumerState<PersonaListScreen> {
             onTap: selecting ? null : () => _openFolder(folder.id),
             onMenu: () => showFolderActions(context, ref, folder),
           ),
-      if (list.isEmpty)
+      if (list.isEmpty && !blank)
         if (_filters.isActive || searching)
           GlazeListEmptyNote(label: 'search_no_results'.tr())
         else if (folderId != null)
-          const FolderEmptyState()
-        else if (folders.isEmpty)
-          GlazeListEmptyNote(
-            icon: Icons.person_outline,
-            label: 'persona_empty'.tr(),
-          ),
+          const FolderEmptyState(),
     ];
 
     return GlazeListBody(
@@ -429,9 +441,18 @@ class _PersonaListScreenState extends ConsumerState<PersonaListScreen> {
           ? (oldIndex, newIndex) =>
                 _onManualReorder(list, all, oldIndex, newIndex)
           : null,
-      dragByLongPress: true,
-      dragEnabled: !selecting,
-      onHold: (i) => _startSelection(list[i].id),
+      empty: blank
+          ? LibraryMessage(
+              icon: Icons.person_outline_rounded,
+              title: 'persona_empty'.tr(),
+              action: GlazeActionButton(
+                icon: Icons.add_rounded,
+                label: 'new_persona'.tr(),
+                tone: GlazeActionTone.primary,
+                onTap: () => _showAddMenu(context),
+              ),
+            )
+          : null,
       itemBuilder: (context, i) {
         final persona = list[i];
         final isActive = persona.id == activeId;
@@ -448,9 +469,8 @@ class _PersonaListScreenState extends ConsumerState<PersonaListScreen> {
                   chatKey,
                   isActive ? null : persona.id,
                 ),
-          onLongPress: reordering || selecting
-              ? null
-              : () => _startSelection(persona.id),
+          dragIndex: reordering && !selecting && list.length > 1 ? i : null,
+          onLongPress: selecting ? null : () => _startSelection(persona.id),
           onEdit: () => _openEditor(persona),
           onMore: () => _showPersonaMenu(context, persona),
         );
@@ -682,6 +702,9 @@ class _PersonaRow extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
   final VoidCallback? onLongPress;
+
+  /// Draws the row's drag handle for this place in the list.
+  final int? dragIndex;
   final VoidCallback onEdit;
   final VoidCallback onMore;
 
@@ -693,6 +716,7 @@ class _PersonaRow extends StatelessWidget {
     required this.selected,
     required this.onTap,
     required this.onLongPress,
+    this.dragIndex,
     required this.onEdit,
     required this.onMore,
   });
@@ -707,53 +731,63 @@ class _PersonaRow extends StatelessWidget {
     final hasAvatar = avatarPath != null && avatarPath.isNotEmpty;
     final prompt = persona.prompt;
 
+    final avatar = Stack(
+      clipBehavior: Clip.none,
+      children: [
+        CircleAvatar(
+          radius: 22,
+          backgroundColor: context.cs.surfaceContainerHighest,
+          backgroundImage: hasAvatar ? FileImage(File(avatarPath)) : null,
+          child: hasAvatar
+              ? null
+              : Text(
+                  displayName.isNotEmpty
+                      ? displayName.characters.first.toUpperCase()
+                      : '?',
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w500,
+                    color: context.cs.onSurface,
+                  ),
+                ),
+        ),
+        // The persona in use is marked by a shape, not by the tint alone.
+        if (isActive)
+          Positioned(
+            right: -3,
+            bottom: -3,
+            child: Container(
+              padding: const EdgeInsets.all(2),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: context.cs.primary,
+                border: Border.all(color: context.cs.surface, width: 2),
+              ),
+              child: Icon(
+                Icons.check_rounded,
+                size: 12,
+                color: context.cs.onPrimary,
+                semanticLabel: 'label_active'.tr(),
+              ),
+            ),
+          ),
+      ],
+    );
+
     return GlazeListItem(
       isActive: isActive,
       selected: selected,
       onTap: onTap,
       onLongPress: onLongPress,
-      leading: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          CircleAvatar(
-            radius: 22,
-            backgroundColor: context.cs.surfaceContainerHighest,
-            backgroundImage: hasAvatar ? FileImage(File(avatarPath)) : null,
-            child: hasAvatar
-                ? null
-                : Text(
-                    displayName.isNotEmpty
-                        ? displayName.characters.first.toUpperCase()
-                        : '?',
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w500,
-                      color: context.cs.onSurface,
-                    ),
-                  ),
-          ),
-          // The persona in use is marked by a shape, not by the tint alone.
-          if (isActive)
-            Positioned(
-              right: -3,
-              bottom: -3,
-              child: Container(
-                padding: const EdgeInsets.all(2),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: context.cs.primary,
-                  border: Border.all(color: context.cs.surface, width: 2),
-                ),
-                child: Icon(
-                  Icons.check_rounded,
-                  size: 12,
-                  color: context.cs.onPrimary,
-                  semanticLabel: 'label_active'.tr(),
-                ),
-              ),
+      leading: dragIndex == null
+          ? avatar
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                GlazeDragHandle(index: dragIndex!),
+                avatar,
+              ],
             ),
-        ],
-      ),
       title: displayName,
       badge: bound
           ? Padding(

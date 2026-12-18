@@ -5,13 +5,11 @@ import 'shared_prefs_provider.dart';
 /// Whether the build watermark — version, branch and build date pinned to the
 /// bottom-right corner — is hidden.
 ///
-/// Shown by default on every channel: a screenshot that carries the version is
-/// what makes a bug report answerable without a round of "which build is
-/// this?". Users can still hide it from Settings → Appearance, behind a
-/// warning that says exactly that (`BuildWatermarkToggle`).
+/// Hidden by default on every channel; About shows the same details. Users can
+/// turn it on in Settings → Advanced (`BuildWatermarkToggle`).
 ///
 /// Stored as "hide" under the key the old dev-only switch used, so an install
-/// that already turned it off keeps it off.
+/// that already made a choice keeps it.
 final hideBuildWatermarkProvider =
     NotifierProvider<HideBuildWatermarkNotifier, bool>(
   HideBuildWatermarkNotifier.new,
@@ -23,7 +21,7 @@ class HideBuildWatermarkNotifier extends Notifier<bool> {
   @override
   bool build() {
     final prefs = ref.watch(sharedPreferencesProvider).value;
-    return prefs?.getBool(_prefsKey) ?? false;
+    return prefs?.getBool(_prefsKey) ?? true;
   }
 
   Future<void> set(bool value) async {

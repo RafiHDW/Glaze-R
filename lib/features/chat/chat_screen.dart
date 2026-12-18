@@ -1848,9 +1848,9 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
                         hideTps:
                             preset.hideTps ?? (appSettings?.hideTps ?? false),
                         disableSwipeRegeneration:
-                            appSettings?.disableSwipeRegeneration ?? false,
+                            appSettings?.disableSwipeRegeneration ?? true,
                         disableStreamAutoScroll:
-                            appSettings?.disableStreamAutoScroll ?? false,
+                            appSettings?.disableStreamAutoScroll ?? true,
                         studioEnabled: false,
                         messageActions: MessageActionsCallbacks(
                           onMessageContext:

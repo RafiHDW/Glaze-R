@@ -6,6 +6,9 @@ import 'package:glaze_flutter/core/navigation/router.dart';
 import 'package:glaze_flutter/core/state/active_selection_provider.dart';
 import 'package:glaze_flutter/core/state/db_provider.dart';
 import 'package:glaze_flutter/features/character_list/widgets/library_message.dart';
+import 'package:glaze_flutter/shared/widgets/glaze_fab.dart';
+import 'package:glaze_flutter/shared/widgets/hold_reorder_list.dart';
+import 'package:glaze_flutter/shared/widgets/selection_bar.dart';
 
 import 'helpers/pump_glaze_app.dart';
 import 'helpers/setup_fixture.dart';
@@ -51,11 +54,42 @@ void main() {
     final app = setupApp(tester, FakeTransport());
     await app.open(location: '/setup');
     expect(find.byType(LibraryMessage), findsOneWidget);
+    expect(find.byType(GlazeFab), findsNothing);
+    // In the middle of the page, not under the tabs.
+    final middle = tester.getCenter(find.text('No presets')).dy;
+    final height = tester.view.physicalSize.height / tester.view.devicePixelRatio;
+    expect(middle, inInclusiveRange(height * 0.35, height * 0.65));
     await app.tap(find.text('Add / Import'));
     await app.tap(find.text('Create New Preset'));
     expect(find.text('New Preset'), findsWidgets);
     await app.back();
     expect(find.text('Setup'), findsWidgets);
+    await app.finish();
+  });
+
+  testWidgets('a preset is dragged by its handle only', (tester) async {
+    final app = setupApp(tester, FakeTransport());
+    await app.presets(['First', 'Second']);
+    await app.open(location: '/setup');
+    expect(find.byType(GlazeFab), findsOneWidget);
+    double top(String name) => tester.getTopLeft(find.text(name)).dy;
+    expect(top('First'), lessThan(top('Second')));
+
+    final drag = await tester.startGesture(
+      tester.getCenter(find.byType(GlazeDragHandle).first),
+    );
+    for (var i = 0; i < 6; i++) {
+      await drag.moveBy(const Offset(0, 20));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await drag.up();
+    await app.settle();
+    expect(top('First'), greaterThan(top('Second')));
+    expect(find.byType(GlazeSelectionBar), findsNothing);
+
+    await tester.longPress(find.text('First'));
+    await app.settle();
+    expect(find.byType(GlazeSelectionBar), findsOneWidget);
     await app.finish();
   });
 

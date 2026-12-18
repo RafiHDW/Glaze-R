@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../shared/theme/app_colors.dart';
 import '../../../../shared/widgets/glaze_bottom_sheet.dart';
+import '../../../../shared/widgets/list_controls.dart';
 import '../../catalog_models.dart';
 import '../../services/datacat/datacat_sort.dart';
 
@@ -27,7 +28,7 @@ const _sortIcons = <String, IconData>{
 };
 
 IconData datacatSortIconFor(String field) =>
-    _sortIcons[field] ?? Icons.sort_rounded;
+    _sortIcons[field] ?? kGlazeSortIcon;
 
 /// Labels for the DataCat time-window chip and picker.
 Map<String, String> datacatWindowOptions() => {

@@ -13,6 +13,7 @@ import '../../shared/shell/title_bar_header.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../shared/widgets/glaze_spinner.dart';
 import '../../shared/widgets/glaze_tab_bar.dart';
+import '../../shared/widgets/list_controls.dart';
 import '../character_list/widgets/library_search_field.dart';
 import 'catalog_provider.dart';
 import 'third_party_providers_provider.dart';
@@ -167,7 +168,7 @@ class _BrowseCatalogState extends ConsumerState<_BrowseCatalog>
             state: ref.read(catalogProvider),
             notifier: notifier,
           ),
-          icon: const Icon(Icons.sort_rounded),
+          icon: const Icon(kGlazeSortIcon),
         ),
         if (!_searching)
           IconButton(

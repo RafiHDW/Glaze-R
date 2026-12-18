@@ -129,7 +129,7 @@ class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen> {
     final searching = _searchQuery.trim().isNotEmpty;
 
     return GlazeScaffold(
-      title: _searchExpanded ? null : 'section_settings'.tr(),
+      title: _searchExpanded ? null : 'menu_app_settings'.tr(),
       titleWidget: _searchExpanded ? _buildSearchField() : null,
       useShellHeader: true,
       headerBranchIndex: 3,

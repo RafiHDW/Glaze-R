@@ -83,22 +83,6 @@ List<MenuSearchEntry> buildSettingsSearchIndex() {
       const ['bubble', 'layout', 'пузыри', 'вид', 'макет'],
       groupKey: 'settings_group_appearance',
     ),
-    row(
-      'show_build_watermark',
-      'menu_show_build_watermark',
-      'desc_show_build_watermark',
-      Icons.bug_report_outlined,
-      const [
-        'watermark',
-        'version',
-        'build',
-        'вотермарка',
-        'водяной знак',
-        'версия',
-        'сборка',
-      ],
-      groupKey: 'settings_group_appearance',
-    ),
     // ── Chat ────────────────────────────────────────────────────────────────
     row(
       'dialog_grouping',
@@ -137,14 +121,6 @@ List<MenuSearchEntry> buildSettingsSearchIndex() {
       'desc_confirm_message_delete',
       Icons.delete_outline_rounded,
       const ['delete', 'confirm', 'удаление', 'подтверждение'],
-      groupKey: 'settings_group_chat',
-    ),
-    row(
-      'allow_message_scripts',
-      'menu_allow_message_scripts',
-      'desc_allow_message_scripts',
-      Icons.code_rounded,
-      const ['scripts', 'javascript', 'скрипты'],
       groupKey: 'settings_group_chat',
     ),
     row(
@@ -219,11 +195,35 @@ List<MenuSearchEntry> buildSettingsSearchIndex() {
       ),
     // ── Advanced ────────────────────────────────────────────────────────────
     row(
+      'allow_message_scripts',
+      'menu_allow_message_scripts',
+      'desc_allow_message_scripts',
+      Icons.code_rounded,
+      const ['scripts', 'javascript', 'скрипты'],
+      groupKey: 'settings_group_advanced',
+    ),
+    row(
       'reset_settings',
       'settings_reset_title',
       'settings_reset_hint',
       Icons.restart_alt_rounded,
       const ['reset', 'defaults', 'сброс', 'по умолчанию'],
+      groupKey: 'settings_group_advanced',
+    ),
+    row(
+      'show_build_watermark',
+      'menu_show_build_watermark',
+      'desc_show_build_watermark',
+      Icons.bug_report_outlined,
+      const [
+        'watermark',
+        'version',
+        'build',
+        'вотермарка',
+        'водяной знак',
+        'версия',
+        'сборка',
+      ],
       groupKey: 'settings_group_advanced',
     ),
   ];

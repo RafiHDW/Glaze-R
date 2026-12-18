@@ -29,6 +29,7 @@ import '../../shared/widgets/glaze_sheet.dart';
 import '../../shared/widgets/glaze_spinner.dart';
 import '../../shared/widgets/glaze_toast.dart';
 import '../../shared/widgets/help_tip.dart';
+import '../../shared/widgets/hold_reorder_list.dart';
 import '../../shared/widgets/sheet_view.dart';
 import 'lorebook_connections_sheet.dart';
 import 'lorebook_editor_screen.dart';
@@ -255,6 +256,11 @@ class _LorebookListScreenState extends ConsumerState<LorebookListScreen> {
     final sort =
         ref.watch(lorebookSortProvider).value ?? const PresetSortState();
 
+    final hasRows =
+        (ref.watch(lorebooksProvider).value ?? const []).isNotEmpty ||
+        (ref.watch(foldersProvider(FolderDomain.lorebook)).value ?? const [])
+            .isNotEmpty;
+
     final Widget? titleWidget;
     if (editing) {
       titleWidget = _editorChrome.titleWidget;
@@ -282,7 +288,8 @@ class _LorebookListScreenState extends ConsumerState<LorebookListScreen> {
       onBack: _handleBack,
       addLabel: 'action_add'.tr(),
       // The settings page edits, it holds nothing to add, sort or search.
-      onAdd: settings ? null : () => _openLorebookMenu(context),
+      // Without a lorebook the empty state carries the add button.
+      onAdd: settings || !hasRows ? null : () => _openLorebookMenu(context),
       actions: [
         if (!settings)
           SheetViewAction(
@@ -347,6 +354,7 @@ class _LorebookListScreenState extends ConsumerState<LorebookListScreen> {
     onFilter: () => _showFilterSheet(context),
     sort: GlazeListSort(
       mode: sort.mode,
+      dragHandle: true,
       onSelect: (mode) =>
           unawaited(ref.read(lorebookSortProvider.notifier).setMode(mode)),
     ),
@@ -402,6 +410,8 @@ class _LorebookListScreenState extends ConsumerState<LorebookListScreen> {
     final selecting = _selected.isNotEmpty;
 
     final root = folderId == null && !searching;
+    // Whatever the filter says: there is nothing to filter yet.
+    final blank = root && all.isEmpty && !hasFolders;
     final header = <Widget>[
       // The top level reads top to bottom: the settings card that applies to
       // every lorebook, then the lorebooks' heading with the filter and sort,
@@ -423,16 +433,11 @@ class _LorebookListScreenState extends ConsumerState<LorebookListScreen> {
             onMenu: () => showFolderActions(context, ref, folder),
           ),
       ],
-      if (lorebooks.isEmpty)
+      if (lorebooks.isEmpty && !blank)
         if (searching || _filters.isActive)
           GlazeListEmptyNote(label: 'search_no_results'.tr())
         else if (folderId != null)
-          const FolderEmptyState()
-        else if (!hasFolders)
-          _EmptyState(
-            onCreate: () => _createLorebook(context),
-            onImport: () => _importSTLorebook(context),
-          ),
+          const FolderEmptyState(),
     ];
 
     return GlazeListBody(
@@ -444,9 +449,12 @@ class _LorebookListScreenState extends ConsumerState<LorebookListScreen> {
           ? (oldIndex, newIndex) =>
                 _onManualReorder(lorebooks, all, oldIndex, newIndex)
           : null,
-      dragByLongPress: true,
-      dragEnabled: !selecting,
-      onHold: (i) => _startSelection(lorebooks[i].id),
+      empty: blank
+          ? _EmptyState(
+              onCreate: () => _createLorebook(context),
+              onImport: () => _importSTLorebook(context),
+            )
+          : null,
       itemBuilder: (context, i) {
         final lb = lorebooks[i];
         return _LorebookRow(
@@ -457,10 +465,10 @@ class _LorebookListScreenState extends ConsumerState<LorebookListScreen> {
           onTap: selecting
               ? () => _toggleSelected(lb.id)
               : () => _openEditor(lb.id),
-          // A list in its own order reads the long press itself.
-          onLongPress: reordering || selecting
-              ? null
-              : () => _startSelection(lb.id),
+          dragIndex: reordering && !selecting && lorebooks.length > 1
+              ? i
+              : null,
+          onLongPress: selecting ? null : () => _startSelection(lb.id),
           onMore: () => _lorebookMenu(context, lb),
           onConnections: () => showLorebookConnections(context, lb.id),
         );
@@ -850,9 +858,9 @@ class _EmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(40, 48, 40, 24),
+      padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
       child: Column(
-        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(
             Icons.menu_book_outlined,
@@ -885,7 +893,7 @@ class _EmptyState extends StatelessWidget {
             children: [
               GlazeActionButton(
                 icon: Icons.add,
-                label: 'btn_create'.tr(),
+                label: 'btn_add'.tr(),
                 tone: GlazeActionTone.primary,
                 onTap: onCreate,
               ),
@@ -912,6 +920,9 @@ class _LorebookRow extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
   final VoidCallback? onLongPress;
+
+  /// Draws the row's drag handle for this place in the list.
+  final int? dragIndex;
   final VoidCallback onMore;
   final VoidCallback onConnections;
 
@@ -922,6 +933,7 @@ class _LorebookRow extends StatelessWidget {
     required this.selected,
     required this.onTap,
     required this.onLongPress,
+    this.dragIndex,
     required this.onMore,
     required this.onConnections,
   });
@@ -934,6 +946,7 @@ class _LorebookRow extends StatelessWidget {
       selected: selected,
       onTap: onTap,
       onLongPress: onLongPress,
+      leading: dragIndex == null ? null : GlazeDragHandle(index: dragIndex!),
       trailing: selecting
           ? GlazeSelectionCheck(selected: selected)
           : Row(

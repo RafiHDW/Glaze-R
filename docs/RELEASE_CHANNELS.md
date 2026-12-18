@@ -17,7 +17,7 @@ a feature branch still installs next to the stable app.
 Developer mode is hidden on every channel, local `flutter run` included, and is
 unlocked only through the 7-tap easter egg on the version badge in About. The
 build watermark (version, build date, and the branch on non-`main` builds) is
-on by default everywhere.
+off by default everywhere.
 
 `main` is the repository default branch. It used to be called `stable`; the
 branch was renamed, the channel kept its name, because the channel id is baked
@@ -65,8 +65,8 @@ stage either — versions are plain calendar versions (`docs/WORKFLOW.md`
 return prefs?.getBool(prefsKey) ?? false;
 
 // hideBuildWatermarkProvider (lib/core/state/build_watermark_provider.dart,
-// note: "hide") — shown on every channel
-return prefs?.getBool(_prefsKey) ?? false;
+// note: "hide") — hidden on every channel
+return prefs?.getBool(_prefsKey) ?? true;
 ```
 
 - **Dev settings are opt-in everywhere.** The Dev group in
@@ -75,9 +75,9 @@ return prefs?.getBool(_prefsKey) ?? false;
   `lib/features/menu/about_screen.dart`. A nightly build looks exactly like a
   stable one until someone does that — no channel gives it away for free.
 - **The watermark is a user setting.** It shows the version, branch and build
-  date, so any screenshot says which build it came from. It is on by default and
-  can be switched off in Settings → Appearance (`BuildWatermarkToggle`), behind
-  a warning that it is what makes support easier. It no longer needs dev mode.
+  date, so any screenshot says which build it came from. It is off by default and
+  can be switched on in Settings → Advanced (`BuildWatermarkToggle`). It no
+  longer needs dev mode.
 - **A user's own choice still wins.** Both values are persisted in
   `SharedPreferences`; the defaults above are only used when nothing has been
   stored yet, so an install that already toggled either setting keeps what it

@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../shared/shell/desktop/desktop_floating_provider.dart';
-import '../../../shared/shell/shell_header_provider.dart';
 import '../../../shared/widgets/glaze_scaffold.dart';
 import '../../../shared/widgets/glaze_switch.dart';
 import '../../../shared/widgets/menu_group.dart';
@@ -51,24 +50,17 @@ class ThirdPartyProvidersScreen extends ConsumerWidget {
     final janitorSource = ref.watch(
       appSettingsProvider.select((s) => s.value?.janitorSource),
     );
-    // Inside the desktop floating window the frame supplies the title bar, so
-    // the space reserved for a header would be a gap.
-    final topPad = DetachedShellHost.of(context)
-        ? 0.0
-        : MediaQuery.of(context).padding.top + 74.0;
     final bottomPad = MediaQuery.of(context).padding.bottom + 20.0;
 
     return GlazeScaffold(
       title: 'third_party_providers_title'.tr(),
       showBackground: false,
-      extendBodyBehindHeader: true,
       // Pushed as a raw MaterialPageRoute, so pop this route directly. Using
       // maybePop() here would be blocked by GlazeScaffold's PopScope
       // (canPop == false on non-iOS) and recurse back into onBack → crash.
       onBack: () => Navigator.of(context).pop(),
       body: SettingsSections(
-        phoneIndex: true,
-        padding: EdgeInsets.fromLTRB(0, topPad + 8, 0, bottomPad),
+        padding: EdgeInsets.fromLTRB(0, 8, 0, bottomPad),
         sections: [
           (
             label: 'third_party_catalog_title'.tr(),
@@ -128,15 +120,10 @@ class ThirdPartyProvidersScreen extends ConsumerWidget {
                   // rebuilds nothing, so there they would be settings for nothing.
                   if (p == ThirdPartyProvider.janitor &&
                       !disabled.contains(p) &&
-                      janitorSource == ExtractionSource.local)
-                    MenuCollapsibleSection(
-                      label: 'lorebook_build_settings_section'.tr(),
-                      helpTerm: 'lorebook-build-prompt',
-                      children: const [
-                        LorebookBuildLlmGroup(),
-                        LorebookBuildPromptsGroup(),
-                      ],
-                    ),
+                      janitorSource == ExtractionSource.local) ...const [
+                    LorebookBuildLlmGroup(),
+                    LorebookBuildPromptsGroup(),
+                  ],
                 ],
               ),
             ),

@@ -22,6 +22,7 @@ import '../../shared/theme/app_colors.dart';
 import '../../shared/widgets/folder_name_dialog.dart';
 import '../../shared/widgets/glaze_action_button.dart';
 import '../../shared/widgets/glaze_bottom_sheet.dart';
+import '../../shared/widgets/glaze_fab.dart';
 import '../../shared/widgets/hold_reorder_list.dart';
 import '../../shared/widgets/list_controls.dart';
 import '../../shared/widgets/sheet_view.dart';
@@ -243,10 +244,7 @@ class _PresetListScreenState extends ConsumerState<PresetListScreen> {
     final selection = ref.watch(presetSelectionProvider);
     final desktop = isDesktopLayout(context);
 
-    _resolveInitialFolder(
-      activeId: activeId,
-      kind: PresetKind.normal,
-    );
+    _resolveInitialFolder(activeId: activeId, kind: PresetKind.normal);
     final folderId = _currentFolderId;
 
     final String title;
@@ -332,6 +330,14 @@ class _PresetListScreenState extends ConsumerState<PresetListScreen> {
                 ),
               ),
             ),
+      floatingActionButton:
+          !_inAnyEditor && !selection.active && !desktop && _hasRows
+          ? GlazeFab(
+              label: 'btn_add'.tr(),
+              tooltip: 'preset_add_import'.tr(),
+              onTap: () => _showAddSheet(context),
+            )
+          : null,
       body: _inEditor
           ? PresetEditorBody(
               key: _editorKey,
@@ -351,11 +357,7 @@ class _PresetListScreenState extends ConsumerState<PresetListScreen> {
               // overrides for its body (header inset + nav bar), which the
               // outer context doesn't carry.
               data: (list) => Builder(
-                builder: (context) => _buildBody(
-                  context,
-                  list,
-                  activeId,
-                ),
+                builder: (context) => _buildBody(context, list, activeId),
               ),
             ),
     );
@@ -449,8 +451,10 @@ class _PresetListScreenState extends ConsumerState<PresetListScreen> {
             selectionMode: selection.active,
             isSelected: selection.contains(item.id, item.kind),
             onTap: () => _onCardTap(item, active),
-            // A list in its own order reads the long press itself.
-            onLongPress: reordering
+            dragIndex: reordering && !selection.active && items.length > 1
+                ? i
+                : null,
+            onLongPress: selection.active
                 ? null
                 : () => _startSelection(item.id, item.kind),
             onConnections: () => showPresetConnections(context, item.preset.id),
@@ -460,6 +464,10 @@ class _PresetListScreenState extends ConsumerState<PresetListScreen> {
         ),
       );
     }
+
+    // "No presets" would be a lie at the top level while folders are listed
+    // above it — every preset simply lives in one of them.
+    final showEmpty = items.isEmpty && !(folderId == null && hasFolders);
 
     final list = _ScrollHost(
       onCreated: (controller) => _scrollController = controller,
@@ -483,34 +491,17 @@ class _PresetListScreenState extends ConsumerState<PresetListScreen> {
               ),
             ),
           ),
-          // "No presets" would be a lie at the top level while folders are
-          // listed above it — every preset simply lives in one of them.
-          if (items.isEmpty && !(folderId == null && hasFolders))
-            SliverPadding(
-              padding: widget.inSetup
-                  ? EdgeInsets.zero
-                  : const EdgeInsets.symmetric(horizontal: 16, vertical: 40),
-              sliver: SliverToBoxAdapter(
-                child: widget.inSetup
-                    ? _buildSetupEmptyState(context)
-                    : Center(
-                  child: Text(
-                    folderId != null
-                        ? 'preset_folder_empty'.tr()
-                        : 'label_no_presets'.tr(),
-                    style: TextStyle(color: context.cs.onSurfaceVariant),
-                  ),
-                ),
-              ),
+          if (showEmpty)
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: _buildEmptyState(context),
             )
           else if (reordering)
-            HoldReorderSliver(
+            HandleReorderSliver(
               itemCount: items.length,
               itemKey: (i) => ValueKey(items[i].memberKey),
-              enabled: !selection.active,
               onReorder: (oldIndex, newIndex) =>
                   _onManualReorder(items, all, oldIndex, newIndex),
-              onHold: (i) => _startSelection(items[i].id, items[i].kind),
               itemBuilder: (_, i) => row(i),
             )
           else
@@ -524,7 +515,10 @@ class _PresetListScreenState extends ConsumerState<PresetListScreen> {
               findChildIndexCallback: (key) =>
                   key is ValueKey<String> ? rowIndexByKey[key.value] : null,
             ),
-          SliverToBoxAdapter(child: SizedBox(height: 32 + bottomInset)),
+          SliverToBoxAdapter(
+            // Room for the floating add button at the end.
+            child: SizedBox(height: (showEmpty ? 0 : 96) + bottomInset),
+          ),
         ],
       ),
     );
@@ -553,19 +547,22 @@ class _PresetListScreenState extends ConsumerState<PresetListScreen> {
     return widget.inSetup ? SettingsContent(child: fading) : fading;
   }
 
-  /// What Setup's list shows instead of rows, with the way out of it.
-  Widget _buildSetupEmptyState(BuildContext context) {
+  /// What the list shows instead of rows, with the way out of it. An empty
+  /// folder has the list's own add button beside it.
+  Widget _buildEmptyState(BuildContext context) {
     return LibraryMessage(
       icon: Icons.tune_rounded,
       title: _currentFolderId != null
           ? 'preset_folder_empty'.tr()
           : 'label_no_presets'.tr(),
-      action: GlazeActionButton(
-        icon: Icons.add_rounded,
-        label: 'preset_add_import'.tr(),
-        tone: GlazeActionTone.primary,
-        onTap: () => _showAddSheet(context),
-      ),
+      action: _currentFolderId != null
+          ? null
+          : GlazeActionButton(
+              icon: Icons.add_rounded,
+              label: 'preset_add_import'.tr(),
+              tone: GlazeActionTone.primary,
+              onTap: () => _showAddSheet(context),
+            ),
     );
   }
 
@@ -657,24 +654,31 @@ class _PresetListScreenState extends ConsumerState<PresetListScreen> {
     });
   }
 
-  /// The list's two controls, sort then add. Add sits last, at the edge the
-  /// thumb reaches first.
+  /// Whether there is a preset or a folder to list. Without one the empty
+  /// state carries the only add button.
+  bool get _hasRows =>
+      (ref.watch(presetListProvider).value ?? const []).isNotEmpty ||
+      (ref.watch(presetFoldersProvider).value ?? const []).isNotEmpty;
+
+  /// The list's header controls: sort, then add where no button floats.
   List<SheetViewAction> _listActions(BuildContext context) {
     final mode =
         ref.watch(presetSortProvider).value?.mode ?? PresetSortMode.manual;
     return [
       SheetViewAction(
-        icon: const Icon(Icons.sort_rounded),
+        icon: const Icon(kGlazeSortIcon),
         color: context.cs.onSurface,
         tooltip: 'sort_by'.tr(),
         onPressed: () => _showSortPicker(context, mode),
       ),
-      SheetViewAction(
-        icon: const Icon(Icons.add_rounded),
-        color: context.cs.onSurface,
-        tooltip: 'preset_add_import'.tr(),
-        onPressed: () => _showAddSheet(context),
-      ),
+      // A phone gets the floating button instead.
+      if (_hasRows && isDesktopLayout(context))
+        SheetViewAction(
+          icon: const Icon(Icons.add_rounded),
+          color: context.cs.onSurface,
+          tooltip: 'preset_add_import'.tr(),
+          onPressed: () => _showAddSheet(context),
+        ),
     ];
   }
 
@@ -685,6 +689,7 @@ class _PresetListScreenState extends ConsumerState<PresetListScreen> {
     showPresetSortPicker(
       context,
       current: current,
+      dragHandle: true,
       onSelect: (mode) =>
           unawaited(ref.read(presetSortProvider.notifier).setMode(mode)),
     );
@@ -1105,9 +1110,10 @@ class _PsCard extends ConsumerWidget {
   final bool isSelected;
   final VoidCallback onTap;
 
-  /// Null while the list is drag-ordered — the drag listener owns the long
-  /// press there.
   final VoidCallback? onLongPress;
+
+  /// Draws the row's drag handle for this place in the list.
+  final int? dragIndex;
   final VoidCallback onMenu;
   final VoidCallback? onConnections;
   final VoidCallback? onEdit;
@@ -1121,6 +1127,7 @@ class _PsCard extends ConsumerWidget {
     required this.onTap,
     required this.onMenu,
     this.onLongPress,
+    this.dragIndex,
     this.onConnections,
     this.onEdit,
   });
@@ -1138,7 +1145,9 @@ class _PsCard extends ConsumerWidget {
     final cover = presetCoverImage(item.preset);
 
     final connections = ref.watch(presetConnectionsProvider);
-    final hasCharBinding = connections.character.values.contains(item.preset.id);
+    final hasCharBinding = connections.character.values.contains(
+      item.preset.id,
+    );
     final hasChatBinding = connections.chat.values.contains(item.preset.id);
 
     // While selecting, the highlight tracks the checkbox rather than which
@@ -1257,6 +1266,8 @@ class _PsCard extends ConsumerWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
+        if (dragIndex != null)
+          GlazeDragHandle(index: dragIndex!, color: secondaryText),
         if (!onCover) ...[
           // Circular icon
           Container(
@@ -1344,7 +1355,6 @@ class _PsCard extends ConsumerWidget {
       ],
     );
   }
-
 }
 
 // ─── shared small widgets ─────────────────────────────────────────────────────

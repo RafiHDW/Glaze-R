@@ -9,7 +9,6 @@ import '../../../shared/theme/theme_provider.dart';
 import '../../../shared/widgets/menu_group.dart';
 import '../app_settings_provider.dart';
 import 'app_settings_behavior_groups.dart';
-import 'build_watermark_toggle.dart';
 import 'settings_group_base.dart';
 import 'settings_content.dart';
 import 'settings_highlight.dart';
@@ -51,7 +50,11 @@ List<SettingsSection> appSettingsGroups({
   (
     label: 'settings_group_advanced'.tr(),
     icon: Icons.science_outlined,
-    child: _AdvancedGroup(onReset: onReset, highlightId: highlightId),
+    child: AdvancedGroup(
+      settings: settings,
+      highlightId: highlightId,
+      onReset: onReset,
+    ),
   ),
 ];
 
@@ -104,7 +107,6 @@ class _AppearanceGroup extends SettingsGroup {
             onTap: () => showLayoutPicker(context, ref),
           ),
         ),
-        BuildWatermarkToggle(highlightId: highlightId),
       ],
     );
   }
@@ -148,41 +150,6 @@ class _GeneralGroup extends SettingsGroup {
               onTap: SystemSettings.openNotificationSettings,
             ),
           ),
-      ],
-    );
-  }
-}
-
-// ── Advanced ─────────────────────────────────────────────────────────────────
-
-class _AdvancedGroup extends ConsumerWidget {
-  final String? highlightId;
-  final VoidCallback onReset;
-
-  const _AdvancedGroup({required this.highlightId, required this.onReset});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return MenuGroup(
-      header: 'settings_group_advanced'.tr(),
-      headerIcon: Icons.science_outlined,
-      items: [
-        highlightIf(
-          'reset_settings',
-          highlightId,
-          MenuItem(
-            icon: Icons.restart_alt_rounded,
-            label: 'settings_reset_title'.tr(),
-            subtitle: 'settings_reset_hint'.tr(),
-            onTap: onReset,
-          ),
-        ),
-        MenuItem(
-          icon: Icons.info_outline_rounded,
-          label: 'menu_about'.tr(),
-          subtitle: 'menu_about_hint'.tr(),
-          onTap: () => goOrFloat(context, 'about', push: true),
-        ),
       ],
     );
   }
