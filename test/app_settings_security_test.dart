@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-// The switch lives in the settings screen's Chat group; its handler is only
+// The switch lives in the settings screen's Advanced group; its handler is only
 // observable through a live tap on a built screen, so these read the source as
 // a string (same reasoning as `message_scripts_prompt_test.dart`).
 void main() {

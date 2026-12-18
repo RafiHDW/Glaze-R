@@ -159,7 +159,7 @@ void showCatalogSortSheet(
           label: option.value,
           isActive: option.key == state.filters.sort,
           value: option.key,
-          icon: _sortIcons[option.key] ?? Icons.sort_rounded,
+          icon: _sortIcons[option.key] ?? kGlazeSortIcon,
         ),
     ],
     onSelect: (v) => notifier.setSort(v as String),

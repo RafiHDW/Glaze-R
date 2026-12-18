@@ -108,11 +108,12 @@ class _MenuScreenState extends ConsumerState<MenuScreen> with ShellHeaderMixin {
       child: Scaffold(
         backgroundColor: Colors.transparent,
         body: ToolsScreen(
-          moreBuilder: (roleplay, data, glossary) {
+          moreBuilder: (roleplay, backups, data, glossary) {
             final groups = moreGroups(
               context,
               themeName: themeName,
               roleplay: roleplay,
+              backups: backups,
               data: data,
               glossary: glossary,
             );

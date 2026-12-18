@@ -205,7 +205,7 @@ void main() {
 
     for (final width in [320.0, 412.0]) {
       testWidgets(
-        'ThirdPartyProvidersScreen uses flat GlazeAppBar and trailing fade mask at ${width.toInt()}dp',
+        'ThirdPartyProvidersScreen uses flat GlazeAppBar and no section strip at ${width.toInt()}dp',
         (tester) async {
           final db = AppDatabase.forTesting(NativeDatabase.memory());
           final container = makeContainer(db);
@@ -242,7 +242,14 @@ void main() {
 
           final appBar = tester.widget<GlazeAppBar>(find.byType(GlazeAppBar));
           expect(appBar.flat, isTrue);
-          expect(find.byType(ShaderMask), findsOneWidget);
+          expect(find.byType(ShaderMask), findsNothing);
+          // The flat header has no fill, so rows must not scroll under it.
+          expect(
+            tester.getTopLeft(find.byType(Scrollable).first).dy,
+            greaterThanOrEqualTo(
+              tester.getBottomLeft(find.byType(GlazeAppBar)).dy,
+            ),
+          );
 
           await _capturePreview('providers-${width.toInt()}-dark-after');
         },

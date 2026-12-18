@@ -7,14 +7,17 @@ import 'glass_surface.dart';
 import 'glaze_bottom_sheet.dart';
 import 'glaze_toast.dart';
 
+/// The glyph of every button that opens a sort picker: up and down arrows,
+/// which can't be read as a menu the way stacked bars can.
+const IconData kGlazeSortIcon = Icons.swap_vert_rounded;
+
 /// One row of a [showGlazePickerSheet] list.
 class GlazePickerItem {
   final String label;
   final bool isActive;
   final dynamic value;
 
-  /// Leading glyph. When null the row falls back to the plain check-mark
-  /// treatment (icon shown only while active).
+  /// Leading glyph, if any.
   final IconData? icon;
 
   /// Arbitrary leading widget, used instead of [icon] when the option carries
@@ -35,7 +38,7 @@ class GlazePickerItem {
 }
 
 /// Single-choice picker opened by a [GlazeDropdownChip]: each row carries its
-/// own glyph, and the active one is tinted plus tagged with a trailing check.
+/// own glyph and a radio mark, so it reads as "one of these".
 void showGlazePickerSheet(
   BuildContext context, {
   required String title,
@@ -53,25 +56,26 @@ void showGlazePickerSheet(
         onSelect(item.value);
       }
 
-      final hasLeading = item.icon != null || item.iconWidget != null;
       return BottomSheetItem(
-        icon: item.icon ?? (item.isActive ? Icons.check_rounded : null),
+        icon: item.icon,
         iconWidget: item.iconWidget,
-        iconColor: item.icon != null
-            ? (item.isActive ? context.cs.primary : context.cs.onSurfaceVariant)
-            : context.cs.primary,
+        iconColor: item.isActive
+            ? context.cs.primary
+            : context.cs.onSurfaceVariant,
         label: item.label,
         hint: item.hint,
-        actions: hasLeading && item.isActive
-            ? [
-                BottomSheetAction(
-                  icon: Icons.check_rounded,
-                  label: 'preset_selected'.tr(),
-                  color: context.cs.primary,
-                  onTap: select,
-                ),
-              ]
-            : const [],
+        actions: [
+          BottomSheetAction(
+            icon: item.isActive
+                ? Icons.radio_button_checked_rounded
+                : Icons.radio_button_off_rounded,
+            label: item.isActive ? 'preset_selected'.tr() : item.label,
+            color: item.isActive
+                ? context.cs.primary
+                : context.cs.onSurfaceVariant,
+            onTap: select,
+          ),
+        ],
         onTap: select,
       );
     }).toList(),
@@ -166,8 +170,7 @@ class GlazeDropdownChip extends StatelessWidget {
 }
 
 /// Button opening a picker sheet with the sort modes, its tooltip naming the
-/// active one. Always the same glyph, so it never reads as a menu or a drag
-/// handle. Shared by every sorted list.
+/// active one. Always [kGlazeSortIcon]. Shared by every sorted list.
 class GlazeSortIconChip extends StatelessWidget {
   final String tooltip;
   final VoidCallback onTap;
@@ -183,7 +186,7 @@ class GlazeSortIconChip extends StatelessWidget {
     tooltip: tooltip,
     onPressed: onTap,
     color: context.cs.onSurfaceVariant,
-    icon: const Icon(Icons.sort_rounded, size: 22),
+    icon: const Icon(kGlazeSortIcon, size: 22),
   );
 }
 
@@ -278,11 +281,12 @@ class GlazeActionChip extends StatelessWidget {
 ///
 /// Each list keeps its own stored [PresetSortMode]; [onSelect] is handed the
 /// picked mode. Picking [PresetSortMode.manual] also says how its rows move:
-/// nothing else on the screen does.
+/// by their grip with [dragHandle], by a hold otherwise.
 void showPresetSortPicker(
   BuildContext context, {
   required PresetSortMode current,
   required ValueChanged<PresetSortMode> onSelect,
+  bool dragHandle = false,
 }) {
   showGlazePickerSheet(
     context,
@@ -302,7 +306,10 @@ void showPresetSortPicker(
       if (mode == current) return;
       onSelect(mode);
       if (mode == PresetSortMode.manual && context.mounted) {
-        GlazeToast.show(context, 'preset_drag_hint'.tr());
+        GlazeToast.show(
+          context,
+          (dragHandle ? 'preset_drag_handle_hint' : 'preset_drag_hint').tr(),
+        );
       }
     },
   );

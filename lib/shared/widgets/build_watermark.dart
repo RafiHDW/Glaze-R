@@ -8,9 +8,9 @@ import '../../core/state/build_watermark_provider.dart';
 ///
 /// Shows the app version, the build branch (nightly and feature builds only)
 /// and the build date, stacked and aligned to the right edge, so any screenshot
-/// says which build it came from. Visible by default on every channel; it follows
-/// [hideBuildWatermarkProvider], which the user can switch off in Settings →
-/// Appearance. Must be placed as a direct child of a [Stack].
+/// says which build it came from. Hidden by default on every channel; it follows
+/// [hideBuildWatermarkProvider], which the user can switch on in Settings →
+/// Advanced. Must be placed as a direct child of a [Stack].
 class BuildWatermark extends ConsumerWidget {
   const BuildWatermark({super.key});
 

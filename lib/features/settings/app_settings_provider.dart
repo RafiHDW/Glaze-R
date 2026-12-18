@@ -153,12 +153,12 @@ abstract class AppSettings with _$AppSettings {
     /// currently works out to.
     @Default(BatterySaverMode.system) BatterySaverMode batterySaverMode,
     @Default(false) bool hideTooltips,
-    @Default(false) bool disableSwipeRegeneration,
+    @Default(true) bool disableSwipeRegeneration,
 
-    /// Stops the chat from following a reply down while it streams in. Stored
-    /// as "disable" so an absent preference keeps the follow on. Sending a
-    /// message still jumps to the bottom; only the per-chunk follow is off.
-    @Default(false) bool disableStreamAutoScroll,
+    /// Stops the chat from following a reply down while it streams in. On by
+    /// default. Sending a message still jumps to the bottom; only the per-chunk
+    /// follow is off.
+    @Default(true) bool disableStreamAutoScroll,
 
     /// Scrolls the chat up with the composer as a long message makes it
     /// taller. Off by default: the composer grows over the list instead. The

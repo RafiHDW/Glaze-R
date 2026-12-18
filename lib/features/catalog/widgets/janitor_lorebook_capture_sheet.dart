@@ -265,7 +265,7 @@ class _JanitorLorebookCaptureState
   List<PublicLorebook> get _downloadableBooks =>
       downloadablePublicBooks(_public);
 
-  /// Where closed lorebooks are recovered from ("Extract JanitorAI cards with").
+  /// Where closed lorebooks are recovered from ("Extraction method for JanitorAI cards").
   ExtractionSource get _source =>
       ref.watch(appSettingsProvider).value?.janitorSource ??
       const AppSettings().janitorSource;

@@ -1,13 +1,11 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/constants/community_links.dart';
 import '../../shared/shell/desktop/desktop_floating_provider.dart';
 import '../../shared/theme/app_colors.dart';
 import '../catalog/widgets/third_party_providers_screen.dart';
-import '../settings/setup_screen.dart';
 import 'menu_actions.dart';
 import '../tools/tools_workspace.dart';
 
@@ -25,6 +23,7 @@ List<MoreGroup> moreGroups(
   BuildContext context, {
   required String themeName,
   required List<ToolTile> roleplay,
+  required ToolTile backups,
   required List<ToolTile> data,
   required ToolTile glossary,
 }) {
@@ -37,27 +36,17 @@ List<MoreGroup> moreGroups(
   );
   return [
     (
-      title: 'more_roleplay'.tr(),
-      icon: Icons.auto_stories_outlined,
-      rows: roleplay,
-    ),
-    (
       title: 'more_app'.tr(),
       icon: Icons.settings_outlined,
       rows: [
-        appearance,
         ToolTile(
           icon: Icons.settings_outlined,
           label: 'menu_app_settings'.tr(),
           subtitle: 'menu_app_settings_hint'.tr(),
           onTap: () => goOrFloat(context, 'settings', push: true),
         ),
-        ToolTile(
-          icon: Icons.cloud_outlined,
-          label: 'tab_api'.tr(),
-          subtitle: 'tools_api_subtitle'.tr(),
-          onTap: () => context.go(SetupSection.api.location()),
-        ),
+        backups,
+        appearance,
         ToolTile(
           icon: Icons.extension_outlined,
           label: 'menu_third_party_providers'.tr(),
@@ -65,6 +54,11 @@ List<MoreGroup> moreGroups(
           onTap: () => openThirdPartyProvidersScreen(context),
         ),
       ],
+    ),
+    (
+      title: 'more_roleplay'.tr(),
+      icon: Icons.auto_stories_outlined,
+      rows: roleplay,
     ),
     (title: 'more_data'.tr(), icon: Icons.storage_rounded, rows: data),
     (

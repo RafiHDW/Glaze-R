@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../../shared/widgets/glaze_bottom_sheet.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../shared/theme/app_colors.dart';
 import '../../../shared/widgets/fullscreen_editor.dart';
 import '../../../shared/widgets/glaze_toast.dart';
 import '../../../shared/widgets/menu_group.dart';
@@ -41,6 +42,7 @@ class LorebookBuildLlmGroup extends ConsumerWidget {
       ),
       modelRows: [
         ApiSlotModelRow(
+          label: 'lorebook_build_model'.tr(),
           value: settings.lorebookBuildModel,
           onChanged: (value) =>
               save((s) => s.copyWith(lorebookBuildModel: value)),
@@ -234,11 +236,15 @@ class _LorebookBuildPromptsGroupState
     _latest = settings;
     if (settings != null) _seed(settings);
 
-    return MenuGroup(
-      header: 'catalog_extraction_settings_prompts'.tr(),
-      helpTerm: 'lorebook-build-prompt',
-      description: 'catalog_extraction_settings_prompts_hint'.tr(),
+    final prompts = MenuGroup(
       items: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+          child: Text(
+            'catalog_extraction_settings_prompts_hint'.tr(),
+            style: TextStyle(fontSize: 13, color: context.cs.onSurfaceVariant),
+          ),
+        ),
         MenuFieldItem(
           label: 'catalog_extraction_prompt_main'.tr(),
           description: 'catalog_extraction_prompt_main_desc'.tr(),
@@ -268,6 +274,12 @@ class _LorebookBuildPromptsGroupState
           onTap: _resetPrompts,
         ),
       ],
+    );
+    // Folded away: the built-in prompts suit nearly everyone.
+    return MenuCollapsibleSection(
+      label: 'catalog_extraction_settings_prompts'.tr(),
+      helpTerm: 'lorebook-build-prompt',
+      children: [prompts],
     );
   }
 }

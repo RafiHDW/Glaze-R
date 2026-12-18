@@ -8,6 +8,8 @@ import 'package:glaze_flutter/core/models/folder.dart';
 import 'package:glaze_flutter/core/models/persona.dart';
 import 'package:glaze_flutter/core/state/db_provider.dart';
 import 'package:glaze_flutter/core/state/folder_provider.dart';
+import 'package:glaze_flutter/shared/widgets/glaze_fab.dart';
+import 'package:glaze_flutter/shared/widgets/hold_reorder_list.dart';
 import 'package:glaze_flutter/shared/widgets/selection_bar.dart';
 
 import 'helpers/character_library_fixture.dart';
@@ -85,6 +87,7 @@ void main() {
     final app = await open(tester);
     expect(find.text('No personas created yet!'), findsOneWidget);
     expect(find.text('New Persona'), findsOneWidget);
+    expect(find.byType(GlazeFab), findsNothing);
     expect(find.text('No results found'), findsNothing);
     await shoot(app, 'empty');
     await app.finish();
@@ -100,7 +103,7 @@ void main() {
     await app.finish();
   });
 
-  testWidgets('holding a row selects it with no reorder button on screen', (
+  testWidgets('rows reorder by their handle and a hold selects', (
     tester,
   ) async {
     final app = await open(
@@ -110,10 +113,11 @@ void main() {
     );
     await app.tap(find.text('Idris'));
     await shoot(app, 'list');
-    expect(find.byIcon(Icons.swap_vert_rounded), findsNothing);
+    expect(find.byType(GlazeDragHandle), findsNWidgets(3));
     await tester.longPress(find.text('Maren'));
     await app.settle();
     expect(find.byType(GlazeSelectionBar), findsOneWidget);
+    expect(find.byType(GlazeDragHandle), findsNothing);
     await app.finish();
   });
 }

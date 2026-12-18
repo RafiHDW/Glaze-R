@@ -215,7 +215,14 @@ class GlazeListSort {
   final PresetSortMode mode;
   final ValueChanged<PresetSortMode> onSelect;
 
-  const GlazeListSort({required this.mode, required this.onSelect});
+  /// The rows move by a [GlazeDragHandle], not by a hold.
+  final bool dragHandle;
+
+  const GlazeListSort({
+    required this.mode,
+    required this.onSelect,
+    this.dragHandle = false,
+  });
 }
 
 /// A list's heading row: [leading] on the left (a label, a hint), then the
@@ -249,6 +256,7 @@ class GlazeListControls extends StatelessWidget {
               context,
               current: sort.mode,
               onSelect: sort.onSelect,
+              dragHandle: sort.dragHandle,
             ),
           ),
       ],
@@ -264,8 +272,7 @@ class GlazeListControls extends StatelessWidget {
 ///
 /// With [onReorder] set the rows can be dragged: by a long press when
 /// [dragByLongPress], where letting go without moving runs [onHold] instead
-/// (see [HoldReorderSliver]), or by a [ReorderableDragStartListener] handle the
-/// row draws itself.
+/// (see [HoldReorderSliver]), or by the [GlazeDragHandle] the row draws itself.
 class GlazeListBody extends StatelessWidget {
   final Object levelKey;
   final List<Widget> header;
@@ -281,6 +288,9 @@ class GlazeListBody extends StatelessWidget {
   /// With [dragByLongPress]: false while the rows are being picked.
   final bool dragEnabled;
   final ScrollController? controller;
+
+  /// Centred in the room under the [header] while there are no rows.
+  final Widget? empty;
 
   /// Space under each row.
   final double rowGap;
@@ -301,12 +311,14 @@ class GlazeListBody extends StatelessWidget {
     this.onHold,
     this.dragEnabled = true,
     this.controller,
+    this.empty,
     this.rowGap = 0,
     this.headerPadding = 16,
   });
 
   @override
   Widget build(BuildContext context) {
+    final empty = itemCount == 0 ? this.empty : null;
     final flat = menuRowsFlat(context);
     // Flat, a list that opens on a row (or on groups that bring their own
     // spacing) starts right under the header, as the preset list does; one
@@ -317,7 +329,8 @@ class GlazeListBody extends StatelessWidget {
     final top =
         MediaQuery.paddingOf(context).top + (flat ? (opensOnRow ? 0 : 12) : 8);
     // Room for the floating add button (and the selection bar) at the end.
-    final bottom = MediaQuery.paddingOf(context).bottom + 96;
+    final bottom =
+        MediaQuery.paddingOf(context).bottom + (empty != null ? 0 : 96);
     // Flat, the rows run edge to edge, and so do the header's
     // rows (folders, a card of their own); the rest of the header keeps the
     // gutter its text lines up with.
@@ -338,7 +351,9 @@ class GlazeListBody extends StatelessWidget {
       for (var i = 0; i < itemCount; i++) itemKey(i): i,
     };
     final reorder = onReorder;
-    final Widget rows = reorder != null && dragByLongPress
+    final Widget rows = empty != null
+        ? SliverFillRemaining(hasScrollBody: false, child: empty)
+        : reorder != null && dragByLongPress
         ? HoldReorderSliver(
             itemCount: itemCount,
             itemKey: (i) => ValueKey(itemKey(i)),
@@ -348,11 +363,11 @@ class GlazeListBody extends StatelessWidget {
             itemBuilder: row,
           )
         : reorder != null
-        ? SliverReorderableList(
+        ? HandleReorderSliver(
             itemCount: itemCount,
-            onReorderItem: reorder,
-            itemBuilder: (context, i) =>
-                KeyedSubtree(key: ValueKey(itemKey(i)), child: row(context, i)),
+            itemKey: (i) => ValueKey(itemKey(i)),
+            onReorder: reorder,
+            itemBuilder: row,
           )
         : SliverList.builder(
             itemCount: itemCount,

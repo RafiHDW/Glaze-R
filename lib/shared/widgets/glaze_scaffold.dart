@@ -180,6 +180,13 @@ class _GlazeScaffoldState extends State<GlazeScaffold> {
       child: Padding(
         padding: widget.flushHeader
             ? EdgeInsets.zero
+            : useFlatHeader
+            // Where the shell draws its flat header, so a pushed screen's back
+            // button and title don't sit apart from a tab's.
+            ? EdgeInsetsDirectional.only(
+                start: widget.showBack ? 4 : 16,
+                end: 4,
+              )
             : const EdgeInsets.fromLTRB(16, 10, 16, 0),
         child: inTitleBar
             ? const SizedBox(height: kTitleBarHiddenHeaderHeight)

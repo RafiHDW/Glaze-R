@@ -8,6 +8,7 @@ import '../../../shared/widgets/glaze_bottom_sheet.dart';
 import '../../../shared/widgets/menu_group.dart';
 import '../../chat/widgets/message_scripts_prompt_sheet.dart';
 import '../app_settings_provider.dart';
+import 'build_watermark_toggle.dart';
 import 'settings_group_base.dart';
 import 'settings_highlight.dart';
 import 'settings_pickers.dart';
@@ -23,43 +24,6 @@ class ChatGroup extends SettingsGroup {
     required super.settings,
     required super.highlightId,
   });
-
-  /// Turning scripts *on* is the dangerous direction, so it asks first; turning
-  /// them off is taken as an explicit answer and silences the in-chat offer.
-  Future<void> _setScripts(
-    BuildContext context,
-    WidgetRef ref,
-    bool enabled,
-  ) async {
-    if (!enabled) {
-      await markMessageScriptsChoiceMade(ref);
-      await notifierOf(ref).save(settings.copyWith(allowMessageScripts: false));
-      return;
-    }
-    final confirmed = await GlazeBottomSheet.show<bool>(
-      context,
-      title: 'message_scripts_warning_title'.tr(),
-      bigInfo: BottomSheetBigInfo(
-        icon: Icons.warning_amber_rounded,
-        description: 'message_scripts_warning_desc'.tr(),
-      ),
-      items: [
-        BottomSheetItem(
-          label: 'message_scripts_enable_action'.tr(),
-          icon: Icons.check_rounded,
-          onTap: () => Navigator.of(context, rootNavigator: true).pop(true),
-        ),
-        BottomSheetItem(
-          label: 'action_cancel'.tr(),
-          icon: Icons.close_rounded,
-          onTap: () => Navigator.of(context, rootNavigator: true).pop(false),
-        ),
-      ],
-    );
-    if (confirmed != true || !context.mounted) return;
-    await markMessageScriptsChoiceMade(ref);
-    await notifierOf(ref).save(settings.copyWith(allowMessageScripts: true));
-  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -102,13 +66,6 @@ class ChatGroup extends SettingsGroup {
           value: settings.confirmMessageDelete,
           onChanged: (v) =>
               notifierOf(ref).save(settings.copyWith(confirmMessageDelete: v)),
-        ),
-        toggle(
-          id: 'allow_message_scripts',
-          label: 'menu_allow_message_scripts'.tr(),
-          description: 'desc_allow_message_scripts'.tr(),
-          value: settings.allowMessageScripts,
-          onChanged: (v) => _setScripts(context, ref, v),
         ),
         toggle(
           id: 'allow_external_media',
@@ -205,6 +162,84 @@ class PerformanceGroup extends SettingsGroup {
             onTap: () => showBatterySaverModePicker(context, ref, settings),
           ),
         ),
+      ],
+    );
+  }
+}
+
+// ── Advanced ─────────────────────────────────────────────────────────────────
+
+class AdvancedGroup extends SettingsGroup {
+  final VoidCallback onReset;
+
+  const AdvancedGroup({
+    super.key,
+    required super.settings,
+    required super.highlightId,
+    required this.onReset,
+  });
+
+  /// Turning scripts *on* is the dangerous direction, so it asks first; turning
+  /// them off is taken as an explicit answer and silences the in-chat offer.
+  Future<void> _setScripts(
+    BuildContext context,
+    WidgetRef ref,
+    bool enabled,
+  ) async {
+    if (!enabled) {
+      await markMessageScriptsChoiceMade(ref);
+      await notifierOf(ref).save(settings.copyWith(allowMessageScripts: false));
+      return;
+    }
+    final confirmed = await GlazeBottomSheet.show<bool>(
+      context,
+      title: 'message_scripts_warning_title'.tr(),
+      bigInfo: BottomSheetBigInfo(
+        icon: Icons.warning_amber_rounded,
+        description: 'message_scripts_warning_desc'.tr(),
+      ),
+      items: [
+        BottomSheetItem(
+          label: 'message_scripts_enable_action'.tr(),
+          icon: Icons.check_rounded,
+          onTap: () => Navigator.of(context, rootNavigator: true).pop(true),
+        ),
+        BottomSheetItem(
+          label: 'action_cancel'.tr(),
+          icon: Icons.close_rounded,
+          onTap: () => Navigator.of(context, rootNavigator: true).pop(false),
+        ),
+      ],
+    );
+    if (confirmed != true || !context.mounted) return;
+    await markMessageScriptsChoiceMade(ref);
+    await notifierOf(ref).save(settings.copyWith(allowMessageScripts: true));
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return MenuGroup(
+      header: 'settings_group_advanced'.tr(),
+      headerIcon: Icons.science_outlined,
+      items: [
+        toggle(
+          id: 'allow_message_scripts',
+          label: 'menu_allow_message_scripts'.tr(),
+          description: 'desc_allow_message_scripts'.tr(),
+          value: settings.allowMessageScripts,
+          onChanged: (v) => _setScripts(context, ref, v),
+        ),
+        highlightIf(
+          'reset_settings',
+          highlightId,
+          MenuItem(
+            icon: Icons.restart_alt_rounded,
+            label: 'settings_reset_title'.tr(),
+            subtitle: 'settings_reset_hint'.tr(),
+            onTap: onReset,
+          ),
+        ),
+        BuildWatermarkToggle(highlightId: highlightId),
       ],
     );
   }

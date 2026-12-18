@@ -67,6 +67,8 @@ void main() {
                 entry.key == 'messageVibration' ||
                 entry.key == 'confirmMessageDelete' ||
                 entry.key == 'allowExternalMedia' ||
+                entry.key == 'disableSwipeRegeneration' ||
+                entry.key == 'disableStreamAutoScroll' ||
                 entry.key == 'dialogGrouping') {
               expect(
                 _getBoolDefault(defaults, entry.key),

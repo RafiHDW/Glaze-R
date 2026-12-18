@@ -565,6 +565,9 @@ class _CharacterListScreenState extends ConsumerState<CharacterListScreen>
           };
     final allSelected = allIds.isNotEmpty && selection.ids.containsAll(allIds);
     final notifier = ref.read(characterSelectionProvider.notifier);
+    final hasCharacters = ref.watch(
+      charactersProvider.select((s) => s.value?.isNotEmpty ?? false),
+    );
     return LibraryActionSlot(
       selecting: selection.active,
       selectedCount: selection.count,
@@ -573,7 +576,8 @@ class _CharacterListScreenState extends ConsumerState<CharacterListScreen>
       onSelectAll: () => notifier.replace(allSelected ? const {} : allIds),
       onMore: () =>
           showSelectionActions(context, ref, folderId: tab.folder?.id),
-      onAdd: isDesktopLayout(context) ? null : _addCharacter,
+      // An empty library has its own Add button, in the middle of the page.
+      onAdd: isDesktopLayout(context) || !hasCharacters ? null : _addCharacter,
     );
   }
 }
