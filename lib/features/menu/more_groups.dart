@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../core/constants/community_links.dart';
 import '../../shared/shell/desktop/desktop_floating_provider.dart';
 import '../catalog/widgets/third_party_providers_screen.dart';
 import '../settings/setup_screen.dart';
@@ -20,7 +21,6 @@ typedef MoreGroup = ({String title, IconData icon, List<ToolTile> rows});
 /// Build navigation once so a search result performs the same action as its row.
 List<MoreGroup> moreGroups(
   BuildContext context, {
-  required String lang,
   required String themeName,
   required List<ToolTile> roleplay,
   required List<ToolTile> data,
@@ -90,13 +90,9 @@ List<MoreGroup> moreGroups(
         ),
         ToolTile(
           icon: Icons.forum_outlined,
-          label: (lang == 'en' ? 'about_discord' : 'about_telegram').tr(),
+          label: 'about_discord'.tr(),
           subtitle: 'about_join_community'.tr(),
-          onTap: () => _openLink(
-            lang == 'en'
-                ? 'https://discord.gg/jnGhd7p6Ht'
-                : 'https://t.me/glazeapp',
-          ),
+          onTap: () => _openLink(gokkoDiscordUrl),
         ),
       ],
     ),
