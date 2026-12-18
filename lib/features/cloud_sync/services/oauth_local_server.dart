@@ -36,20 +36,20 @@ String oauthCodeFromRedirect(
 
 class OAuthLocalServer {
   static const _successHtml = '''<!DOCTYPE html>
-<html><head><title>Glaze — Connected</title></head>
+<html><head><title>Gokko — Connected</title></head>
 <body style="background:#1A1A2E;color:#fff;display:flex;align-items:center;justify-content:center;height:100vh;font-family:sans-serif">
 <div style="text-align:center">
 <h1>Connected!</h1>
-<p>You can close this tab and return to Glaze.</p>
+<p>You can close this tab and return to Gokko.</p>
 </div></body></html>''';
 
   static const _errorHtml = '''<!DOCTYPE html>
-<html><head><title>Glaze — Error</title></head>
+<html><head><title>Gokko — Error</title></head>
 <body style="background:#1A1A2E;color:#ff6b6b;display:flex;align-items:center;justify-content:center;height:100vh;font-family:sans-serif">
 <div style="text-align:center">
 <h1>Authentication Failed</h1>
 <p id="err"></p>
-<p>You can close this tab and return to Glaze.</p>
+<p>You can close this tab and return to Gokko.</p>
 </div></body></html>''';
 
   static Future<({String code, String redirectUri})> authenticate(
