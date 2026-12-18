@@ -1401,7 +1401,7 @@ class GlazeSessionRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
       child: _buildContent(context),
     );
-    // No card, only the rule under it. The open session is marked by its dot,
+    // No card and no rule. The open session is marked by its dot,
     // and in a sidebar panel by a bar down its edge too.
     return FlatGroupSurface(
       color: item.isActive ? context.cs.primary.withValues(alpha: 0.08) : null,

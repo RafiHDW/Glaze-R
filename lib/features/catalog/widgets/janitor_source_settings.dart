@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../shared/theme/app_colors.dart';
 import '../../../shared/widgets/list_controls.dart';
 import '../../../shared/widgets/menu_group.dart';
 import '../../settings/app_settings_provider.dart';
@@ -47,11 +48,26 @@ String janitorSourceLabel(ExtractionSource source) => switch (source) {
   ExtractionSource.datacat => 'janitor_source_datacat'.tr(),
 };
 
-IconData? _sourceIcon(ExtractionSource source) => switch (source) {
-  ExtractionSource.local => Icons.devices_rounded,
-  // DataCat carries its real logo, so it needs no material glyph.
-  ExtractionSource.datacat => null,
-};
+/// Mark of [source], so the two methods are told apart at a glance: DataCat's
+/// own logo, or a device for the local session.
+class JanitorSourceIcon extends StatelessWidget {
+  final ExtractionSource source;
+
+  const JanitorSourceIcon(this.source, {super.key});
+
+  @override
+  Widget build(BuildContext context) => switch (source) {
+    ExtractionSource.local => Icon(
+      Icons.devices_rounded,
+      size: 22,
+      color: context.cs.primary,
+    ),
+    ExtractionSource.datacat => const ProviderLogo(
+      provider: ThirdPartyProvider.datacat,
+      size: 22,
+    ),
+  };
+}
 
 Widget _sourceItem(
   BuildContext context, {
@@ -66,6 +82,7 @@ Widget _sourceItem(
     label: label,
     description: description,
     currentValue: janitorSourceLabel(value),
+    valueIcon: JanitorSourceIcon(value),
     onTap: () => showGlazePickerSheet(
       context,
       title: label,
@@ -74,10 +91,7 @@ Widget _sourceItem(
           GlazePickerItem(
             label: janitorSourceLabel(s),
             hint: hints[s],
-            icon: _sourceIcon(s),
-            iconWidget: s == ExtractionSource.datacat
-                ? ProviderLogo(provider: ThirdPartyProvider.datacat, size: 20)
-                : null,
+            iconWidget: JanitorSourceIcon(s),
             isActive: s == value,
             value: s,
           ),

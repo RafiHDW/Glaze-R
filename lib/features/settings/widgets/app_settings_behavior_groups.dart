@@ -229,6 +229,7 @@ class AdvancedGroup extends SettingsGroup {
           value: settings.allowMessageScripts,
           onChanged: (v) => _setScripts(context, ref, v),
         ),
+        BuildWatermarkToggle(highlightId: highlightId),
         highlightIf(
           'reset_settings',
           highlightId,
@@ -239,7 +240,6 @@ class AdvancedGroup extends SettingsGroup {
             onTap: onReset,
           ),
         ),
-        BuildWatermarkToggle(highlightId: highlightId),
       ],
     );
   }

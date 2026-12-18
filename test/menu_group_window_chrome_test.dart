@@ -11,8 +11,8 @@ import 'package:glaze_flutter/shared/widgets/menu_group.dart';
 /// The desktop floating window already frames whatever it hosts, so the menu
 /// groups inside it drop their own rounded cards and side gutters — otherwise
 /// the content reads as a card of cards — and their glass: over the window's
-/// own fill a second tint marked out a band only as tall as the groups. Only
-/// the rule under each group still separates one from the next.
+/// own fill a second tint marked out a band only as tall as the groups. No
+/// rule is drawn either: titles and spacing separate the groups.
 Widget _host({required bool hasChrome}) {
   return ProviderScope(
     child: MaterialApp(
@@ -37,8 +37,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(GlassSurface), findsNothing);
-    // Only the bottom rule survives — no left/right edges.
-    final rule = tester.widget<DecoratedBox>(
+    // No edges and no rule under it.
+    expect(
       find.descendant(
         of: find.byType(MenuGroup),
         matching: find.byWidgetPredicate(
@@ -48,11 +48,8 @@ void main() {
               (w.decoration as BoxDecoration).border != null,
         ),
       ),
+      findsNothing,
     );
-    final border = (rule.decoration as BoxDecoration).border! as Border;
-    expect(border.left, BorderSide.none);
-    expect(border.right, BorderSide.none);
-    expect(border.bottom, isNot(BorderSide.none));
 
     final host = tester.getRect(find.byType(DetachedShellHost));
     final group = tester.getRect(find.byType(MenuGroup));

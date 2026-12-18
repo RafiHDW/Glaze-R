@@ -16,7 +16,8 @@ Future<void> _openLink(String url) async {
   }
 }
 
-typedef MoreGroup = ({String title, IconData icon, List<ToolTile> rows});
+/// A null title is a group that stands on its own, outside any category.
+typedef MoreGroup = ({String? title, IconData icon, List<ToolTile> rows});
 
 /// Build navigation once so a search result performs the same action as its row.
 List<MoreGroup> moreGroups(
@@ -36,7 +37,7 @@ List<MoreGroup> moreGroups(
   );
   return [
     (
-      title: 'more_app'.tr(),
+      title: null,
       icon: Icons.settings_outlined,
       rows: [
         ToolTile(
@@ -45,6 +46,17 @@ List<MoreGroup> moreGroups(
           subtitle: 'menu_app_settings_hint'.tr(),
           onTap: () => goOrFloat(context, 'settings', push: true),
         ),
+      ],
+    ),
+    (
+      title: 'more_roleplay'.tr(),
+      icon: Icons.auto_stories_outlined,
+      rows: roleplay,
+    ),
+    (
+      title: 'more_app'.tr(),
+      icon: Icons.apps_rounded,
+      rows: [
         backups,
         appearance,
         ToolTile(
@@ -54,11 +66,6 @@ List<MoreGroup> moreGroups(
           onTap: () => openThirdPartyProvidersScreen(context),
         ),
       ],
-    ),
-    (
-      title: 'more_roleplay'.tr(),
-      icon: Icons.auto_stories_outlined,
-      rows: roleplay,
     ),
     (title: 'more_data'.tr(), icon: Icons.storage_rounded, rows: data),
     (

@@ -303,6 +303,18 @@ class _PersistentHeader extends ConsumerWidget {
           curve: Curves.easeOutCubic,
           child: Stack(
             children: [
+              if (entry != null &&
+                  !entry.config.hidden &&
+                  entry.config.flat &&
+                  context.surfaces.usesGlazePalette)
+                // Nothing frames the flat header, so rows scrolling under it
+                // need the page colour behind it. Other themes may have a
+                // background image, which a solid band would cut off.
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: ColoredBox(color: context.surfaces.canvas),
+                  ),
+                ),
               if (entry != null && !entry.config.hidden && !entry.config.flat)
                 Positioned.fill(
                   child: IgnorePointer(

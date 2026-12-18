@@ -163,7 +163,7 @@ class _MenuScreenState extends ConsumerState<MenuScreen> with ShellHeaderMixin {
                             sections: [
                               for (final group in groups)
                                 (
-                                  label: group.title,
+                                  label: group.title ?? group.rows.first.label,
                                   icon: group.icon,
                                   child: MenuGroup(
                                     header: group.title,
@@ -199,7 +199,7 @@ class _MenuScreenState extends ConsumerState<MenuScreen> with ShellHeaderMixin {
                                   MenuSearchEntry(
                                     title: row.label,
                                     description: row.subtitle,
-                                    breadcrumb: [group.title],
+                                    breadcrumb: [group.title ?? 'tab_more'.tr()],
                                     icon: row.icon,
                                     open: (_) => row.onTap(),
                                   ),

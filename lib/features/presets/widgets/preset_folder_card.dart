@@ -7,9 +7,8 @@ import 'preset_small_badge.dart';
 
 /// Folder row of the Presets list.
 ///
-/// Deliberately the same row as a preset — same rule under it, circular
-/// leading glyph, title and badge — so a folder reads as "a preset that holds
-/// presets". Only the glyph (a folder) and the badge (member count instead of
+/// Deliberately the same row as a preset — same circular leading glyph,
+/// title and badge — so a folder reads as "a preset that holds presets". Only the glyph (a folder) and the badge (member count instead of
 /// the token estimate) differ.
 class PresetFolderCard extends StatelessWidget {
   final PresetFolder folder;

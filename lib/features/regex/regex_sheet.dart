@@ -1203,8 +1203,8 @@ class _RegexSheetState extends ConsumerState<RegexSheet> {
               child: Align(alignment: Alignment.centerLeft, child: lead),
             ),
           ...folders,
-          // Flat, the rule under the last folder already separates it from
-          // the rows; text after it still wants some air.
+          // Scripts follow the folders as rows of the same list; text after
+          // them wants some air.
           if (folders.isNotEmpty && (description != null || visible.isEmpty))
             const SizedBox(height: 8),
           // Folders hold one kind of script each, so the rows need no
