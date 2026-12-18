@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -6,12 +7,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shared/shell/nav_height_provider.dart';
 import '../../shared/shell/shell_header_provider.dart';
-import '../../shared/theme/app_colors.dart';
 import '../../shared/theme/app_theme.dart';
 import '../../shared/theme/messenger_palette.dart';
-import '../../shared/theme/surface_colors.dart';
 import '../../shared/theme/theme_preset.dart';
 import '../../shared/theme/theme_provider.dart';
+import 'chat_customize_screen.dart';
 import 'chat_text_screen.dart';
 import 'theme_library.dart';
 import 'theme_preset_actions.dart';
@@ -22,6 +22,7 @@ import '../../shared/widgets/menu_group.dart';
 import 'app_settings_provider.dart';
 import 'widgets/settings_content.dart';
 import 'widgets/theme_color_picker.dart';
+import 'widgets/theme_mode_bar.dart';
 
 /// Appearance controls for color mode, accent, and chat layout.
 class ThemePresetScreen extends ConsumerWidget {
@@ -31,7 +32,6 @@ class ThemePresetScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = ref.watch(themeProvider);
     final activePreset = theme.activePreset;
-    final effectiveMode = theme.effectiveThemeMode;
     final currentHex = colorToHex(activePreset.accent).toUpperCase();
     final isMaterialYou = activePreset.isMaterialYou;
 
@@ -65,7 +65,7 @@ class ThemePresetScreen extends ConsumerWidget {
                   ),
                 ],
               ),
-            _buildModeGroup(ref, effectiveMode, activePreset),
+            _buildModeGroup(ref, activePreset),
             _buildAccentGroup(
               context,
               ref,
@@ -89,6 +89,12 @@ class ThemePresetScreen extends ConsumerWidget {
               header: 'settings_group_chat'.tr(),
               items: [
                 MenuItem(
+                  icon: Icons.palette_outlined,
+                  label: 'chat_customize_title'.tr(),
+                  subtitle: 'chat_customize_desc'.tr(),
+                  onTap: () => openChatCustomize(context),
+                ),
+                MenuItem(
                   icon: Icons.text_fields_rounded,
                   label: 'chat_text_title'.tr(),
                   subtitle: 'chat_text_desc'.tr(),
@@ -97,9 +103,7 @@ class ThemePresetScreen extends ConsumerWidget {
                 MenuItem(
                   icon: Icons.view_agenda_outlined,
                   label: 'menu_chat_layout'.tr(),
-                  value: activePreset.chatLayout == 'bubble'
-                      ? 'layout_bubble'.tr()
-                      : 'layout_default'.tr(),
+                  value: chatLayoutLabel(activePreset.chatLayout),
                   onTap: () => showChatLayoutPicker(
                     context,
                     current: activePreset.chatLayout,
@@ -114,52 +118,14 @@ class ThemePresetScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildModeGroup(
-    WidgetRef ref,
-    String effectiveMode,
-    ThemePreset activePreset,
-  ) {
+  Widget _buildModeGroup(WidgetRef ref, ThemePreset activePreset) {
     return MenuGroup(
       header: 'theme_title'.tr(),
       headerIcon: Icons.brightness_6_outlined,
       items: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-          child: LayoutBuilder(
-            builder: (context, constraints) => SegmentedButton<String>(
-              expandedInsets: EdgeInsets.zero,
-              showSelectedIcon: true,
-              direction:
-                  constraints.maxWidth <
-                      MediaQuery.textScalerOf(context).scale(240)
-                  ? Axis.vertical
-                  : Axis.horizontal,
-              segments: [
-                ButtonSegment(
-                  value: kThemeModeDark,
-                  label: Text('theme_dark'.tr()),
-                ),
-                ButtonSegment(
-                  value: kThemeModeLight,
-                  label: Text('theme_light'.tr()),
-                ),
-                ButtonSegment(
-                  value: kThemeModeSystem,
-                  label: Text('theme_system'.tr()),
-                ),
-              ],
-              selected: {effectiveMode},
-              onSelectionChanged: (modes) =>
-                  ref.read(themeProvider.notifier).setThemeMode(modes.single),
-              style: SegmentedButton.styleFrom(
-                side: BorderSide(color: context.cs.outline),
-                backgroundColor: context.surfaces.elevatedSurface,
-                foregroundColor: context.cs.onSurfaceVariant,
-                selectedBackgroundColor: context.cs.primaryContainer,
-                selectedForegroundColor: context.cs.onPrimaryContainer,
-              ),
-            ),
-          ),
+        const Padding(
+          padding: EdgeInsets.fromLTRB(16, 8, 16, 12),
+          child: ThemeModeBar(),
         ),
         if (activePreset.isBuiltIn || activePreset.isGokkoMade)
           MenuSwitchItem(
@@ -202,20 +168,25 @@ class ThemePresetScreen extends ConsumerWidget {
       header: 'theme_accent_color'.tr(),
       headerIcon: Icons.palette_outlined,
       items: [
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+          child: Column(
             children: [
-              for (final MapEntry(key: hex, value: key)
-                  in kStarterAccents.entries)
-                PalettePreview(
-                  label: key.tr(),
-                  semanticsLabel: '${key.tr()} · $hex',
-                  scheme: scheme(hex),
-                  selected: ownAccent && currentHex == hex,
-                  onTap: () => notifier.selectStarterAccent(hex),
+              for (final row in kStarterAccents.entries.slices(3))
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final MapEntry(key: hex, value: key) in row)
+                      Expanded(
+                        child: PalettePreview(
+                          label: key.tr(),
+                          semanticsLabel: '${key.tr()} · $hex',
+                          scheme: scheme(hex),
+                          selected: ownAccent && currentHex == hex,
+                          onTap: () => notifier.selectStarterAccent(hex),
+                        ),
+                      ),
+                  ],
                 ),
             ],
           ),

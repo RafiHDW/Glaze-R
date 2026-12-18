@@ -10,14 +10,10 @@ class ChatBottomInsets {
     required double composerHeight,
     required double keyboard,
     required double targetKeyboard,
-    required double drawer,
-    required double targetDrawer,
     required double safeBottom,
     required bool followComposerResize,
-  }) : overlayBottom = math.max(safeBottom, math.max(keyboard, drawer)),
-       messageBottom =
-           composerHeight +
-           math.max(safeBottom, math.max(targetKeyboard, targetDrawer)),
+  }) : overlayBottom = math.max(safeBottom, keyboard),
+       messageBottom = composerHeight + math.max(safeBottom, targetKeyboard),
        nonScrolling = followComposerResize ? 0 : composerHeight;
 
   final double overlayBottom;

@@ -66,6 +66,8 @@ for (const [kind, msg, expected] of [
 ]) {
   test('inline Copy preserves exact text for ' + kind, async ({ page }) => {
     await openChat(page, message(msg));
+    // The default layout has Copy in its menu instead of under the message.
+    await page.evaluate(() => window.bridge.applyLayout('bubble'));
     await page.locator('.msg-copy-btn').click();
     const payload = await page.evaluate(() => {
       const event = window.__sent.find(([name]) => name === 'onSelectionAction');

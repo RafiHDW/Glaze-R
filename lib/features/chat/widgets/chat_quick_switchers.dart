@@ -114,12 +114,8 @@ void _openPresetManager(BuildContext context, WidgetRef ref, String charId) {
     return;
   }
   unawaited(
-    showGlazeSheet<void>(
+    showGlazePage<void>(
       context: context,
-      useRootNavigator: true,
-      backgroundColor: Colors.transparent,
-      barrierColor: Colors.black54,
-      isScrollControlled: true,
       builder: (_) => PresetListScreen(charId: charId),
     ),
   );
@@ -189,12 +185,8 @@ void _openApiManager(BuildContext context, WidgetRef ref) {
     return;
   }
   unawaited(
-    showGlazeSheet<void>(
+    showGlazePage<void>(
       context: context,
-      useRootNavigator: true,
-      backgroundColor: Colors.transparent,
-      barrierColor: Colors.black54,
-      isScrollControlled: true,
       builder: (_) => const ApiSettingsScreen(),
     ),
   );

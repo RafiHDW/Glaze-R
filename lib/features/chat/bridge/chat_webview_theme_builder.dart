@@ -122,10 +122,16 @@ class ChatWebViewThemeBuilder {
       // Full bubble background: either a solid rgba (element-opacity applied) or
       // a 2-stop linear gradient. Always emitted so toggling gradient → solid
       // overwrites the previously-set CSS variable.
-      'user-bubble-bg':
-          _bubbleBg(input.userBubbleGradient, glaze.userBubble, opacity),
-      'char-bubble-bg':
-          _bubbleBg(input.charBubbleGradient, glaze.charBubble, opacity),
+      'user-bubble-bg': _bubbleBg(
+        input.userBubbleGradient,
+        glaze.userBubble,
+        opacity,
+      ),
+      'char-bubble-bg': _bubbleBg(
+        input.charBubbleGradient,
+        glaze.charBubble,
+        opacity,
+      ),
       'user-text-color': _colorHex(glaze.userText ?? cs.onSurface),
       'char-text-color': _colorHex(glaze.charText ?? cs.onSurface),
       'user-quote-color': _colorHex(glaze.userQuote ?? cs.primary),
@@ -158,8 +164,14 @@ class ChatWebViewThemeBuilder {
       'show-char-avatar': input.showCharAvatar ? '1' : '0',
       'show-user-name': input.showUserName ? '1' : '0',
       'show-char-name': input.showCharName ? '1' : '0',
+      // The app's own look rounds the larger avatars of the reading layouts
+      // off instead of making them circles.
       'avatar-radius':
-          '${(input.avatarRoundness.clamp(0.0, 1.0) * 50).toStringAsFixed(1)}%',
+          input.solidSurfaces &&
+              input.chatLayout != 'bubble' &&
+              input.avatarRoundness >= 1
+          ? '28%'
+          : '${(input.avatarRoundness.clamp(0.0, 1.0) * 50).toStringAsFixed(1)}%',
       'avatar-scale': input.avatarScale
           .clamp(kMinAvatarScale, kMaxAvatarScale)
           .toStringAsFixed(2),

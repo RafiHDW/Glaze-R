@@ -78,47 +78,28 @@ class DrawerItemLauncher {
           context.go(result);
         }
       case 'lorebooks':
-        await showGlazeSheet<void>(
+        await showGlazePage<void>(
           context: context,
-          useRootNavigator: true,
-          backgroundColor: Colors.transparent,
-          barrierColor: Colors.black54,
-          isScrollControlled: true,
           builder: (_) => const LorebookListScreen(),
         );
       case 'regex':
-        await showGlazeSheet<void>(
+        await showGlazePage<void>(
           context: context,
-          useRootNavigator: true,
-          backgroundColor: Colors.transparent,
-          barrierColor: Colors.black54,
-          isScrollControlled: true,
           builder: (_) => const RegexSheet(),
         );
       case 'api':
-        await showGlazeSheet<void>(
+        await showGlazePage<void>(
           context: context,
-          useRootNavigator: true,
-          backgroundColor: Colors.transparent,
-          barrierColor: Colors.black54,
-          isScrollControlled: true,
           builder: (_) => const ApiSettingsScreen(),
         );
       case 'presets':
-        await showGlazeSheet<void>(
+        await showGlazePage<void>(
           context: context,
-          useRootNavigator: true,
-          backgroundColor: Colors.transparent,
-          barrierColor: Colors.black54,
-          isScrollControlled: true,
           builder: (_) => PresetListScreen(charId: charId),
         );
       case 'personas':
-        await showGlazeSheet<void>(
+        await showGlazePage<void>(
           context: context,
-          useRootNavigator: true,
-          isScrollControlled: true,
-          backgroundColor: Colors.transparent,
           builder: (_) => const PersonaListScreen(forChat: true),
         );
       case 'authors-note':
@@ -126,12 +107,8 @@ class DrawerItemLauncher {
       case 'glossary':
         await GlossarySheet.show(context);
       case 'plugins':
-        await showGlazeSheet<void>(
+        await showGlazePage<void>(
           context: context,
-          useRootNavigator: true,
-          backgroundColor: Colors.transparent,
-          barrierColor: Colors.black54,
-          isScrollControlled: true,
           builder: (_) => const PluginsSheet(),
         );
     }

@@ -3,10 +3,29 @@
 // theme editor's preview page (theme_preview.js), so the preview paints with
 // exactly the code the chat does.
 
-/** 'bubble' or 'default' — the two layouts the page draws. */
+/** 'bubble', 'janitor' or 'default' — the layouts the page draws. */
 export function normalizeLayout(layout) {
   const raw = String(layout || '').trim().toLowerCase();
-  return (raw === 'bubble' || raw === 'bubbles') ? 'bubble' : 'default';
+  if (raw === 'bubble' || raw === 'bubbles') return 'bubble';
+  return raw === 'janitor' ? 'janitor' : 'default';
+}
+
+/**
+ * The classes that draw [layout]. Janitor is the default layout with its text
+ * moved beside the avatar, so it carries both classes.
+ */
+export function layoutClasses(layout) {
+  return layout === 'janitor' ? ['layout-default', 'layout-janitor'] : [`layout-${layout}`];
+}
+
+/** Draws the container and every message on the page in [layout]. */
+export function setPageLayout(layout) {
+  const container = document.getElementById('chat-container') || document.body;
+  const classes = layoutClasses(normalizeLayout(layout));
+  for (const el of [container, ...document.querySelectorAll('.message-section')]) {
+    el.classList.remove('layout-bubble', 'layout-default', 'layout-janitor');
+    el.classList.add(...classes);
+  }
 }
 
 /**
@@ -19,13 +38,7 @@ export function applyThemeVars(theme) {
 
   for (const [key, value] of Object.entries(theme)) {
     if (key === 'chat-layout') {
-      const layout = normalizeLayout(value);
-      container.classList.remove('layout-bubble', 'layout-default');
-      container.classList.add(`layout-${layout}`);
-      document.querySelectorAll('.message-section').forEach(el => {
-        el.classList.remove('layout-bubble', 'layout-default');
-        el.classList.add(`layout-${layout}`);
-      });
+      setPageLayout(value);
       continue;
     }
     document.documentElement.style.setProperty(`--${key}`, value);

@@ -22,7 +22,6 @@ import 'editing_message_provider.dart';
 
 import '../../core/state/character_provider.dart';
 import '../../core/state/active_selection_provider.dart';
-import '../../core/state/memory_settings_provider.dart';
 import '../../core/state/shared_prefs_provider.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../shared/shell/desktop/desktop_layout_provider.dart'
@@ -58,29 +57,23 @@ import '../settings/api_list_provider.dart';
 import '../settings/api_settings_screen.dart';
 import '../settings/context_budget_check.dart';
 import '../settings/app_settings_provider.dart';
-import 'chat_drawer_controller.dart'
-    show ChatDrawerController, kKeyboardHeightPref;
+import 'chat_keyboard_controller.dart';
 import 'chat_provider.dart';
 import 'controllers/chat_message_selection_controller.dart';
 import 'chat_search_delegate.dart';
 import 'chat_state.dart';
 import 'state/chat_body_selectors.dart';
-import 'composer_pins_provider.dart';
-import 'state/chat_drawer_editing_provider.dart';
-import 'state/lorebook_coverage_provider.dart';
-import 'state/memory_activity_provider.dart';
 import 'chrome/chat_chrome_channel.dart';
 import 'chrome/chrome_json.dart';
 import 'bridge/chat_overlay_blur_region.dart';
 import 'widgets/chat_blur_region_tracker.dart';
 import 'widgets/chat_chrome_layout.dart';
-import 'widgets/chat_drawer_panel.dart';
 import 'widgets/chat_header.dart';
 import 'widgets/chat_input_bar.dart';
 import 'widgets/chat_load_error.dart';
+import 'widgets/chat_menu_button.dart';
 import 'widgets/chat_page_header.dart';
 import 'widgets/chat_quick_switchers.dart';
-import 'widgets/context_coverage_card.dart';
 import 'widgets/chat_webview_widget.dart';
 import 'widgets/triggered_items_sheet.dart';
 import 'widgets/webview_callbacks.dart';
@@ -225,8 +218,7 @@ class ChatScreen extends ConsumerStatefulWidget {
   ConsumerState<ChatScreen> createState() => _ChatScreenState();
 }
 
-class _ChatScreenState extends ConsumerState<ChatScreen>
-    with SingleTickerProviderStateMixin {
+class _ChatScreenState extends ConsumerState<ChatScreen> {
   bool _sessionApplied = false;
   bool _sessionSwitchPending = false;
   int _applyEpoch = 0;
@@ -235,7 +227,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
   // instead of destroying the body, so the WebView is never recreated.
   bool _everBuiltBody = false;
   bool _isHeaderHidden = false;
-  late final ChatDrawerController _drawerCtrl;
+  late final ChatKeyboardController _keyboard;
   late final ChatSearchDelegate _search;
 
   /// The page still owns the cards, scroll buttons and session busy overlay.
@@ -253,8 +245,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
   @override
   void initState() {
     super.initState();
-    _drawerCtrl = ChatDrawerController(
-      vsync: this,
+    _keyboard = ChatKeyboardController(
       readKeyboardHeight: () async {
         final prefs = await ref.read(sharedPreferencesProvider.future);
         return prefs.getDouble(kKeyboardHeightPref) ?? 0;
@@ -274,7 +265,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     _chrome.set('header', {'show': false});
     _chrome.set('composer', {'show': false});
     _chrome.set('drawer', {'show': false});
-    unawaited(_drawerCtrl.restoreKeyboardHeight());
+    unawaited(_keyboard.restoreKeyboardHeight());
     if (widget.forceNewSession || widget.initialSessionIndex != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _applySessionPreference();
@@ -324,7 +315,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
   @override
   void dispose() {
     _chrome.dispose();
-    _drawerCtrl.dispose();
+    _keyboard.dispose();
     _search.removeListener(_onSearchChanged);
     _search.dispose();
     super.dispose();
@@ -474,21 +465,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
         !preset.usesSolidSurfaces && !batterySaver && preset.surfaceBlur > 0;
 
     final keyboardHeight = MediaQuery.viewInsetsOf(context).bottom;
-    _drawerCtrl.handleKeyboardFrame(keyboardHeight);
-
-    if (_drawerCtrl.switchingToDrawer && keyboardHeight == 0) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _drawerCtrl.checkSwitchingTransition(keyboardHeight);
-      });
-    }
-
-    if (keyboardHeight > 0 &&
-        _drawerCtrl.drawerOpen &&
-        !_drawerCtrl.switchingToDrawer) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _drawerCtrl.checkDrawerCollision(keyboardHeight);
-      });
-    }
+    _keyboard.handleKeyboardFrame(keyboardHeight);
 
     // Built before the scaffold, not inside its argument list: the data branch
     // below is what sets `_everBuiltBody`, and `showBackground` reads it. Read
@@ -547,26 +524,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
             unawaited(showChatApiSwitcher(context, ref, charId: charId)),
       ),
     ];
-    final actions = [
-      ...switchers(iconOnly: !desktop),
-      // The composer has no button row any more, so on a phone the tools
-      // drawer opens from here. Desktop keeps it in the right sidebar.
-      if (!desktop)
-        ChatHeaderSwitchPill(
-          icon: ComposerAction.drawer.icon,
-          label: ComposerAction.drawer.label,
-          tooltip: ComposerAction.drawer.label,
-          iconOnly: true,
-          inTitleBar: externalHeader,
-          flat: flatHeader,
-          onTap: () {
-            if (!_drawerCtrl.drawerOpen) {
-              ref.read(chatDrawerEditingProvider.notifier).state = false;
-            }
-            _drawerCtrl.toggleDrawer(context);
-          },
-        ),
-    ];
+    final menu = ChatMenuButton(
+      charId: charId,
+      sessionId: session?.id,
+      inTitleBar: externalHeader,
+      flat: flatHeader,
+    );
+    final actions = [if (desktop) ...switchers(iconOnly: false), menu];
     final headerTitle = character == null
         ? Text(title, maxLines: 1, overflow: TextOverflow.ellipsis)
         : ChatHeaderSearch(
@@ -596,7 +560,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
             onBack: _handleBack,
             title: headerTitle,
             actions: actions,
-            compactActions: desktop ? switchers(iconOnly: true) : null,
+            compactActions: desktop
+                ? [...switchers(iconOnly: true), menu]
+                : null,
             flat: flatChrome,
           );
 
@@ -650,7 +616,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
           child: _ChatBody(
             charId: charId,
             state: state,
-            drawerCtrl: _drawerCtrl,
+            keyboard: _keyboard,
             search: _search,
             keyboardHeight: keyboardHeight,
             onScrollDirection: _onScrollDirection,
@@ -728,25 +694,19 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
   ///
   void _handleBack() {
     if (!mounted) return;
-    if (_drawerCtrl.drawerOpen ||
-        _drawerCtrl.switchingToDrawer ||
-        _drawerCtrl.switchingToKeyboard) {
-      _drawerCtrl.closeDrawer();
-      return;
-    }
     if (_search.showSearch || _search.inlineOpen) {
       _search.closeSearch();
       return;
     }
     // Only consume the back to dismiss the keyboard when it is genuinely up.
     final keyboardUp = MediaQuery.viewInsetsOf(context).bottom > 0;
-    if (_drawerCtrl.inputFocus.hasFocus && keyboardUp) {
-      _drawerCtrl.inputFocus.unfocus();
+    if (_keyboard.inputFocus.hasFocus && keyboardUp) {
+      _keyboard.inputFocus.unfocus();
       return;
     }
     // Nothing left to dismiss — leave the chat, without the keyboard.
-    if (_drawerCtrl.inputFocus.hasFocus) {
-      _drawerCtrl.inputFocus.unfocus();
+    if (_keyboard.inputFocus.hasFocus) {
+      _keyboard.inputFocus.unfocus();
     }
     context.go('/');
   }
@@ -807,7 +767,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
 class _ChatBody extends ConsumerStatefulWidget {
   final String charId;
   final ChatState state;
-  final ChatDrawerController drawerCtrl;
+  final ChatKeyboardController keyboard;
   final ChatSearchDelegate search;
   final double keyboardHeight;
   final ValueChanged<ScrollDirection>? onScrollDirection;
@@ -829,7 +789,7 @@ class _ChatBody extends ConsumerStatefulWidget {
   const _ChatBody({
     required this.charId,
     required this.state,
-    required this.drawerCtrl,
+    required this.keyboard,
     required this.search,
     required this.keyboardHeight,
     this.onScrollDirection,
@@ -876,19 +836,6 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
   /// re-assert.
   double _lastNonScrollingInset = 0;
 
-  /// The [ContextCoverageCard]'s *collapsed* height, as the page that draws
-  /// it reports it (0 when it is not shown), so the message list reserves room
-  /// at the *top* for it — otherwise the card floats under the header and
-  /// covers the first visible messages.
-  ///
-  /// Only the collapsed height insets the message list. Reserving the
-  /// expanded height too would rewrite the WebView's `padding-top` on every
-  /// open/close, and the page keeps its `scrollTop` across that rewrite — so
-  /// the chat visibly jumped each time the panel was toggled. The expanded
-  /// body is an overlay instead: it floats over the first messages for as long
-  /// as it is open and the list underneath never moves.
-  double _contextCardCollapsedHeight = 0.0;
-
   /// Takes the scroll buttons' intents off the chrome again.
   VoidCallback? _removeScrollIntents;
 
@@ -898,7 +845,6 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
   final _selectionCtrl = ChatMessageSelectionController();
   bool _showScrollToBottom = false;
   bool _showScrollToTop = false;
-  bool _contextCardExpanded = false;
   final GlobalKey<ChatWebViewWidgetState> _webViewStateKey = GlobalKey();
 
   /// Keyboard-inset settle tracking for the WebView-bound bottom inset.
@@ -912,26 +858,9 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
   bool _keyboardRising = false;
   Timer? _keyboardSettleTimer;
 
-  /// Drives the bottom-panel subtree. The drawer animation alone is not
-  /// enough: switching between Quick Access and Quick Replies while the
-  /// drawer is already open leaves the animation parked at 1.0 and only
-  /// flips [ChatDrawerController.activePanel], so without listening to the
-  /// controller itself the tapped panel never rebuilds into view.
-  late Listenable _drawerListenable;
-
-  void _bindDrawerListenable() {
-    _drawerListenable = Listenable.merge([
-      widget.drawerCtrl.drawerAnim,
-      widget.drawerCtrl,
-    ]);
-  }
-
   @override
   void didUpdateWidget(covariant _ChatBody oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.drawerCtrl != widget.drawerCtrl) {
-      _bindDrawerListenable();
-    }
     if (oldWidget.charId != widget.charId ||
         oldWidget.state.session?.id != widget.state.session?.id) {
       _selectionCtrl.clearSelection();
@@ -953,14 +882,12 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _blurRegistry.addListener(_scheduleBlurMeasure);
-    _bindDrawerListenable();
     // Plugins report where they draw in the WebView's own coordinates. In
     // the plugin layer, that is the layer's (see [PluginLayer]).
     if (!pluginLayerSupported()) {
       ref.read(pluginHolesProvider(widget.charId)).page = () =>
           _webViewStateKey.currentContext;
     }
-    widget.chrome.coverageHeight.addListener(_onChromeLayout);
     _removeScrollIntents = widget.chrome.onAll({
       'scrollDown': (_) => unawaited(_scrollToBottom()),
       'scrollUp': (_) => unawaited(_scrollToTop()),
@@ -971,16 +898,6 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
       WidgetsBinding.instance.addPostFrameCallback(
         (_) => unawaited(_scrollToTargetMessage(targetId)),
       );
-    }
-  }
-
-  void _onChromeLayout() {
-    if (!mounted) return;
-    // The page reports the coverage card's collapsed height whatever state
-    // the card is in, so opening it never moves the message list.
-    final coverage = widget.chrome.coverageHeight.value;
-    if ((coverage - _contextCardCollapsedHeight).abs() >= 0.5) {
-      setState(() => _contextCardCollapsedHeight = coverage);
     }
   }
 
@@ -1046,7 +963,7 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
     final search = widget.search;
     return ChatInputBar(
       key: ValueKey(session?.id),
-      focusNode: widget.drawerCtrl.inputFocus,
+      focusNode: widget.keyboard.inputFocus,
       batterySaver: batterySaver,
       sideInsets: sideInsets,
       blurViaWebView: widget.blurChrome,
@@ -1074,7 +991,6 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
       onSelectAbove: () => _webViewStateKey.currentState?.selectMessagesAbove(),
       onSelectBelow: () => _webViewStateKey.currentState?.selectMessagesBelow(),
       onDeleteSelected: () => _deleteSelected(session?.id),
-      isDrawerOpen: widget.drawerCtrl.drawerOpen,
       virtualKeyboardSend: widget.virtualKeyboardSend,
       enterToSend: widget.enterToSend,
       canSend: () =>
@@ -1093,14 +1009,6 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
       isGeneratingImage: widget.state.isGeneratingImage,
       isPostGenRunning: widget.state.isPostGenRunning,
       onStop: notifier.abortGeneration,
-      onMagicDrawer: desktop
-          ? null
-          : () {
-              if (!widget.drawerCtrl.drawerOpen) {
-                ref.read(chatDrawerEditingProvider.notifier).state = false;
-              }
-              widget.drawerCtrl.toggleDrawer(context);
-            },
       beforeGeneration: _beforeQuickReply,
       onImpersonate: (guidance) => notifier.impersonate(guidanceText: guidance),
     );
@@ -1441,7 +1349,6 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
     WidgetsBinding.instance.removeObserver(this);
     _blurRegistry.dispose();
     _keyboardSettleTimer?.cancel();
-    widget.chrome.coverageHeight.removeListener(_onChromeLayout);
     _removeScrollIntents?.call();
     super.dispose();
   }
@@ -1477,14 +1384,10 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
   Widget build(BuildContext context) {
     final isEditingMessage =
         ref.watch(editingMessageIdProvider(widget.charId)) != null;
-    final memoryActivity = ref.watch(lastMemoryActivityProvider(widget.charId));
-    final memoryEnabled = ref.watch(
-      memoryGlobalSettingsProvider.select((s) => s.enabled),
-    );
     ref.listen<String?>(editingMessageIdProvider(widget.charId), (prev, next) {
       if (next != null) {
-        if (widget.drawerCtrl.inputFocus.hasFocus) {
-          widget.drawerCtrl.inputFocus.unfocus();
+        if (widget.keyboard.inputFocus.hasFocus) {
+          widget.keyboard.inputFocus.unfocus();
         }
         if (_selectionCtrl.isSelectionMode ||
             _selectionCtrl.selectedMessageIds.isNotEmpty) {
@@ -1546,23 +1449,6 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
       themeProvider.select((p) => p.activePreset),
     );
     final batterySaver = appSettings?.batterySaver ?? false;
-    // The context card under the header: an opt-out in the interface settings,
-    // and it only earns its space when a layer has something to report.
-    final contextCardEnabled = !(appSettings?.hideContextCard ?? false);
-    final hasMemoryActivity =
-        memoryEnabled &&
-        memoryActivity != null &&
-        memoryActivity.hasDiagnostics;
-    // Subscribed to only while the card can actually show it — the coverage
-    // provider runs a full keyword scan (and, with embeddings configured, a
-    // vector query) per turn.
-    final lorebookCandidates = contextCardEnabled
-        ? ref.watch(
-            lorebookCoverageProvider(
-              widget.charId,
-            ).select((v) => v.value?.totalCandidates ?? 0),
-          )
-        : 0;
     final safeBottom = MediaQuery.viewPaddingOf(context).bottom;
     final safeTop = MediaQuery.paddingOf(context).top;
     final sidePadding = MediaQuery.paddingOf(context);
@@ -1641,57 +1527,20 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
 
     return LayoutBuilder(
       builder: (context, constraints) => AnimatedBuilder(
-        animation: _drawerListenable,
+        animation: widget.keyboard,
         builder: (context, _) {
-          final progress = widget.drawerCtrl.drawerAnim.value;
-          final drawerActive =
-              !desktop &&
-              (widget.drawerCtrl.drawerOpen ||
-                  widget.drawerCtrl.switchingToKeyboard);
-          final drawerHeight = math.min(
-            widget.drawerCtrl.activeDrawerHeight,
-            math.max(
-              0.0,
-              constraints.maxHeight - messageListTop - _inputBarHeight,
-            ),
-          );
-          final visibleDrawer = drawerHeight * progress;
-          final renderDrawer = !desktop && visibleDrawer > 0;
-          // The context card floats under the header (top of the chat). It is
-          // shown when either retrieval layer has something to report, and can be
-          // switched off entirely in the interface settings.
-          final showContextCard =
-              contextCardEnabled &&
-              (hasMemoryActivity || lorebookCandidates > 0);
-          // Reserve room at the top so the card sits in a gap under the header
-          // instead of covering the first visible messages. The gap above the
-          // card is part of the reserve — the card is a separate surface from the
-          // header, not a strip welded to its bottom edge.
-          //
-          // Only the collapsed height is reserved: the reserve is pushed to the
-          // WebView as its top padding, and re-pushing it while the panel opens
-          // would shift the messages under a stationary scroll offset. See
-          // [_contextCardCollapsedHeight].
-          final contextTopReserve =
-              showContextCard && _contextCardCollapsedHeight > 0
-              ? kContextCardHeaderGap + _contextCardCollapsedHeight + 8
-              : 0.0;
-          final effectiveTopInset = messageListTop + contextTopReserve;
-
           final keyboardTarget = _keyboardSettled
               ? widget.keyboardHeight
               : (_keyboardRising
                     ? math.max(
                         widget.keyboardHeight,
-                        widget.drawerCtrl.lastKeyboardHeight,
+                        widget.keyboard.lastKeyboardHeight,
                       )
                     : 0.0);
           final insets = ChatBottomInsets(
             composerHeight: _inputBarHeight,
             keyboard: widget.keyboardHeight,
             targetKeyboard: keyboardTarget,
-            drawer: visibleDrawer,
-            targetDrawer: drawerActive ? drawerHeight : 0.0,
             safeBottom: safeBottom,
             followComposerResize: appSettings?.followComposerResize ?? false,
           );
@@ -1783,7 +1632,7 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
                         blurRegions: widget.blurChrome
                             ? _blurRegions
                             : const [],
-                        topInset: effectiveTopInset,
+                        topInset: messageListTop,
                         chromeChannel: widget.chrome,
                         charName: character?.name,
                         charColor: character?.color,
@@ -1865,6 +1714,7 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
                                   sessionId: widget.state.session?.id,
                                   messageIndex: index,
                                   messageId: messageId,
+                                  message: widget.state.messages[index],
                                   isUser: isUser,
                                   isTyping:
                                       widget.state.isGenerating &&
@@ -2125,8 +1975,8 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
                               editingMessageIdProvider(widget.charId),
                             );
                             if (activeEditingId == id &&
-                                widget.drawerCtrl.inputFocus.hasFocus) {
-                              widget.drawerCtrl.inputFocus.unfocus();
+                                widget.keyboard.inputFocus.hasFocus) {
+                              widget.keyboard.inputFocus.unfocus();
                             }
                           },
                         ),
@@ -2190,31 +2040,9 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
                     ),
                   ),
                 ),
-                // The scroll buttons and context card are drawn by the page too
-                // (chrome/scroll.js, chrome/cards.js), in its own stacking order:
-                // under the header and the composer. This widget keeps the card's
-                // logic and lays out nothing; positioned at a point so its empty
-                // box never sizes the Stack.
-                if (showContextCard)
-                  Positioned(
-                    left: 0,
-                    top: 0,
-                    child: ContextCoverageCard(
-                      channel: widget.chrome,
-                      charId: widget.charId,
-                      memory: hasMemoryActivity ? memoryActivity : null,
-                      expanded: _contextCardExpanded,
-                      hidden: widget.header != null && widget.isHeaderHidden,
-                      sessionId: widget.state.session?.id,
-                      onToggle: () {
-                        setState(() {
-                          _contextCardExpanded = !_contextCardExpanded;
-                        });
-                      },
-                    ),
-                  ),
+                // The scroll buttons are drawn by the page (chrome/scroll.js).
                 // The strip under the composer bar: the gesture inset, and what
-                // the drawer and keyboard have yet to cover as they move.
+                // the keyboard has yet to cover as it moves.
                 if (flatChrome && insets.overlayBottom > 0)
                   Positioned(
                     left: 0,
@@ -2222,24 +2050,6 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
                     bottom: 0,
                     height: insets.overlayBottom,
                     child: ColoredBox(color: context.cs.surface),
-                  ),
-                if (renderDrawer)
-                  Positioned(
-                    left: sidePadding.left,
-                    right: sidePadding.right,
-                    bottom: visibleDrawer - drawerHeight,
-                    height: drawerHeight,
-                    child: AbsorbPointer(
-                      absorbing:
-                          widget.busy || widget.drawerCtrl.switchingToKeyboard,
-                      child: ChatDrawerPanel(
-                        charId: widget.charId,
-                        beforeGeneration: _beforeQuickReply,
-                        onClose: widget.drawerCtrl.closeDrawer,
-                        disableEffects: true,
-                        onScrollToMessage: _scrollToTargetMessage,
-                      ),
-                    ),
                   ),
                 Positioned(
                   left: flatChrome ? 0 : composerSides.left,
@@ -2288,6 +2098,16 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
                     ),
                   ),
                 ),
+                // The messages scroll on under the status bar once the header
+                // has slid away; its icons keep a strip of their own.
+                if (widget.header != null && flatChrome && safeTop > 0)
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    height: safeTop,
+                    child: ColoredBox(color: context.cs.surface),
+                  ),
                 if (widget.header case final header?)
                   Positioned(
                     top: 0,

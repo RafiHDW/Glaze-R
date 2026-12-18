@@ -19,9 +19,6 @@ class ChatChromeChannel {
   bool _flushQueued = false;
   bool _disposed = false;
 
-  /// Collapsed coverage card height in logical pixels, or zero when absent.
-  final coverageHeight = ValueNotifier<double>(0);
-
   /// The latest value of every section, as the page would get it.
   @visibleForTesting
   Map<String, Object?> get debugSections => Map.unmodifiable(_latest);
@@ -117,10 +114,6 @@ class ChatChromeChannel {
   void _onIntent(String type, Map<String, dynamic> data) {
     if (_disposed) return;
     switch (type) {
-      case 'layout':
-        final height = data['coverageHeight'];
-        coverageHeight.value = height is num ? height.toDouble() : 0;
-        return;
       case 'haptic':
         Haptics.mediumImpact();
         return;
@@ -156,7 +149,6 @@ class ChatChromeChannel {
         ),
       );
     }
-    coverageHeight.dispose();
     _handlers.clear();
   }
 }

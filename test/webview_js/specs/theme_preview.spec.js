@@ -152,7 +152,7 @@ test('avatar-scale resizes chat message avatars in both default and bubble layou
     const s = getComputedStyle(document.querySelector('.message-section .msg-avatar'));
     return [s.width, s.height, s.fontSize];
   });
-  expect(defaultSize).toEqual(['48px', '48px', '24px']);
+  expect(defaultSize).toEqual(['72px', '72px', '32px']);
 
   await apply(page, {
     theme: { 'chat-layout': 'bubble', 'avatar-scale': '1.50' },
@@ -195,7 +195,7 @@ test('avatar-style banner expands character avatar into a scaled header while ke
   expect(metrics.charHeaderHeight).toBe('168px');
   expect(Math.round(metrics.charAvatarWidth)).toBe(metrics.charHeaderInnerWidth);
   expect(metrics.charAvatarWidth).toBeGreaterThan(200);
-  expect(metrics.userAvatarWidth).toBe('36px');
+  expect(metrics.userAvatarWidth).toBe('54px');
   expect(metrics.bannerPos).toBe('25.0% 60.0%');
   expect(metrics.bannerZoom).toBe('1.50');
 
@@ -203,6 +203,6 @@ test('avatar-style banner expands character avatar into a scaled header while ke
   await expect(page.locator('#chat-container')).not.toHaveClass(/avatar-banner/);
   const compactWidth = await page.evaluate(() =>
     getComputedStyle(document.querySelector('.message-section.char .msg-avatar')).width);
-  expect(compactWidth).toBe('24px');
+  expect(compactWidth).toBe('36px');
   expect(page.__failures).toEqual([]);
 });

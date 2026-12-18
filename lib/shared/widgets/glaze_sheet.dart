@@ -145,6 +145,35 @@ Future<T?> showGlazeSheet<T>({
   );
 }
 
+/// Opens a screen-like sheet as an ordinary page on a phone, and as
+/// [showGlazeSheet]'s window on desktop.
+///
+/// For screens opened over the chat: an opaque page takes the live chat
+/// WebView out of the frame once it has slid in, where a draggable sheet keeps
+/// it composited underneath the whole time.
+Future<T?> showGlazePage<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+}) {
+  if (isDesktopLayout(context)) {
+    return showGlazeSheet<T>(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: builder,
+    );
+  }
+  return Navigator.of(context, rootNavigator: true).push<T>(
+    MaterialPageRoute<T>(
+      builder: (context) => ColoredBox(
+        color: Theme.of(context).colorScheme.surface,
+        child: builder(context),
+      ),
+    ),
+  );
+}
+
 class _GlazeSheetWindowRoute<T> extends PopupRoute<T> {
   final WidgetBuilder builder;
   final bool dismissible;

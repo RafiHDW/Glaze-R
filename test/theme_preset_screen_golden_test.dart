@@ -95,6 +95,8 @@ void main() {
       await pumpNavigation(tester);
       await tester.tap(find.text('Pure black dark mode'));
       await pumpNavigation(tester);
+      await tester.drag(find.byType(ListView).first, const Offset(0, -240));
+      await pumpNavigation(tester);
       await tester.tap(find.text('Material You'));
       await pumpNavigation(tester);
       expect(container.read(themeProvider).activePreset.isMaterialYou, isTrue);

@@ -78,8 +78,8 @@ void main() {
   });
 
   group('insert actions', () {
-    test('stay demotable', () {
-      expect(ComposerAction.demotable.where((a) => a.isInsert), [
+    test('are the two pair buttons', () {
+      expect(ComposerAction.values.where((a) => a.isInsert), [
         ComposerAction.asterisk,
         ComposerAction.quote,
       ]);

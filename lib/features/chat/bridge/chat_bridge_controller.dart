@@ -237,7 +237,7 @@ class ChatBridgeController {
   String normalizeLayout(String? layout) {
     final raw = (layout ?? '').trim().toLowerCase();
     if (raw == 'bubble' || raw == 'bubbles') return 'bubble';
-    return 'default';
+    return raw == 'janitor' ? 'janitor' : 'default';
   }
 
   void setAvatarUrl(String? path, {required bool isChar}) {

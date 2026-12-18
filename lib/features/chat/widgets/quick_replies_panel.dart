@@ -140,7 +140,7 @@ class _QuickRepliesPanelState extends ConsumerState<QuickRepliesPanel> {
     // behind them to lose, so edit mode offers them a hide badge, and the "+"
     // sheet below is where a hidden one comes back.
     final actions = [
-      for (final action in ComposerAction.demotable)
+      for (final action in ComposerAction.values)
         if (!hiddenIds.contains(action.id)) action,
     ];
     final list = widget.listLayout;
@@ -272,11 +272,7 @@ class _QuickRepliesPanelState extends ConsumerState<QuickRepliesPanel> {
                               }
                             },
                             onAcceptWithDetails: (details) {
-                              _moveItem(
-                                replies,
-                                details.data.refId,
-                                reply.id,
-                              );
+                              _moveItem(replies, details.data.refId, reply.id);
                             },
                             builder: (context, _, _) {
                               return LongPressDraggable<ComposerPin>(

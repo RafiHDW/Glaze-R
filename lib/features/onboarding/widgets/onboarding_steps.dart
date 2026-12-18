@@ -13,13 +13,13 @@ import '../../../shared/theme/messenger_palette.dart';
 import '../../../shared/widgets/accent_swatch.dart';
 import '../../../shared/widgets/glass_surface.dart';
 import '../../../shared/widgets/glaze_action_button.dart';
-import '../../../shared/widgets/glaze_tab_bar.dart';
 import '../../../shared/widgets/nav_tab_button.dart';
 import '../../catalog/third_party_providers_provider.dart';
 import '../../settings/api_list_provider.dart';
 import '../onboarding_models.dart';
 import '../../../shared/widgets/menu_group.dart';
 import '../../settings/widgets/theme_color_picker.dart';
+import '../../settings/widgets/theme_mode_bar.dart';
 
 const Color _kConnectedBadgeGreen = Color(0xFF2E9E5B);
 
@@ -109,14 +109,10 @@ class OnboardingLookStep extends ConsumerWidget {
 
   const OnboardingLookStep({super.key, this.showPreview = true});
 
-  static const _modes = [kThemeModeLight, kThemeModeDark, kThemeModeSystem];
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = ref.watch(themeProvider);
     final notifier = ref.read(themeProvider.notifier);
-    final effectiveMode = theme.effectiveThemeMode;
-    final activeIndex = _modes.indexOf(effectiveMode).clamp(0, 2);
     final currentHex = colorToHex(theme.activePreset.accent).toUpperCase();
     final isMaterialYou = theme.activePreset.isMaterialYou;
     final customSelected =
@@ -129,24 +125,7 @@ class OnboardingLookStep extends ConsumerWidget {
           const OnboardingMessengerPreview(),
           const SizedBox(height: 16),
         ],
-        GlazeTabBar(
-          tabs: [
-            GlazeTabItem(
-              label: 'theme_light'.tr(),
-              icon: Icons.light_mode_outlined,
-            ),
-            GlazeTabItem(
-              label: 'theme_dark'.tr(),
-              icon: Icons.dark_mode_outlined,
-            ),
-            GlazeTabItem(
-              label: 'theme_system'.tr(),
-              icon: Icons.brightness_auto_outlined,
-            ),
-          ],
-          activeIndex: activeIndex,
-          onChanged: (index) => notifier.setThemeMode(_modes[index]),
-        ),
+        const ThemeModeBar(),
         const SizedBox(height: 14),
         GlassSurface(
           borderRadius: context.glazeBorderRadius(kGlazeCardRadius),

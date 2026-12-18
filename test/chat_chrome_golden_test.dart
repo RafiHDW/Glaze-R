@@ -217,8 +217,6 @@ void main() {
               onSend: (_) async => true,
               isGenerating: scene.generating,
               onStop: scene.generating ? () {} : null,
-              onMagicDrawer: () {},
-              isDrawerOpen: scene.editing,
               initialDraft: scene.draft,
               blurViaWebView: false,
               charId: 'c1',
@@ -455,7 +453,6 @@ Map<String, Object?> _composerPreview(_Scene scene) => {
         'key': ComposerPin.action(action).encode(),
         'icon': chromeIcon(action.icon, glyph: action.glyph),
         'tap': true,
-        'permanent': action.isPermanent,
         'badgeTip': 'composer_pin_remove'.tr(),
       },
   ],
@@ -479,11 +476,7 @@ Map<String, Object?> _composerPreview(_Scene scene) => {
 };
 
 /// The buttons the in-page chrome preview draws under its composer.
-const _legacyPins = [
-  ComposerAction.drawer,
-  ComposerAction.attach,
-  ComposerAction.guidance,
-];
+const _legacyPins = [ComposerAction.attach, ComposerAction.guidance];
 
 /// The legacy preview drawer with representative statistics.
 Map<String, Object?> _drawerState(int tab, bool editing) {
@@ -516,7 +509,7 @@ Map<String, Object?> _drawerState(int tab, bool editing) {
       },
   ];
   final actions = [
-    for (final action in ComposerAction.demotable)
+    for (final action in ComposerAction.values)
       // The legacy row has these under the composer, so not in the tab.
       if (!_legacyPins.contains(action))
         {

@@ -308,6 +308,8 @@ test('hideTps hides only the TPS badge and preserves gen-stat when others stay o
   page,
 }) => {
   await boot(page);
+  // The default layout has the stats in the message menu.
+  await page.evaluate(() => window.bridge.applyLayout('bubble'));
   await finishedReply(page, { genTime: '4.0s', tokens: 120 });
 
   await page.evaluate(() => {
@@ -324,8 +326,8 @@ test('hideTps hides only the TPS badge and preserves gen-stat when others stay o
     );
   });
   const tpsHidden = await page.evaluate(() => {
-    const tps = document.querySelector('.msg-meta .tps-inline');
-    const tokens = document.querySelector('.msg-meta .token-count-inline');
+    const tps = document.querySelector('.bubble-meta .tps-inline');
+    const tokens = document.querySelector('.bubble-meta .token-count-inline');
     return {
       tpsDisplay: getComputedStyle(tps).display,
       tokensDisplay: getComputedStyle(tokens).display,
@@ -349,8 +351,8 @@ test('hideTps hides only the TPS badge and preserves gen-stat when others stay o
     );
   });
   const onlyTpsVisible = await page.evaluate(() => {
-    const stat = document.querySelector('.msg-meta .gen-stat');
-    const tps = document.querySelector('.msg-meta .tps-inline');
+    const tps = document.querySelector('.bubble-meta .tps-inline');
+    const stat = tps.closest('.gen-stat');
     return {
       statDisplay: getComputedStyle(stat).display,
       tpsDisplay: getComputedStyle(tps).display,
