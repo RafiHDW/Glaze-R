@@ -234,7 +234,7 @@ class _CharacterListScreenState extends ConsumerState<CharacterListScreen>
             showFavoritesFilter: !_currentTab.isFavorites,
             onChanged: _onViewChanged,
           ),
-          icon: const Icon(Icons.filter_list_rounded),
+          icon: const Icon(Icons.filter_alt_outlined),
         ),
         IconButton(
           tooltip: MaterialLocalizations.of(context).showMenuTooltip,

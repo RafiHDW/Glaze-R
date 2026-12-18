@@ -1205,10 +1205,7 @@ class _RegexSheetState extends ConsumerState<RegexSheet> {
           ...folders,
           // Flat, the rule under the last folder already separates it from
           // the rows; text after it still wants some air.
-          if (folders.isNotEmpty &&
-              (!inSidebarPanel(context) ||
-                  description != null ||
-                  visible.isEmpty))
+          if (folders.isNotEmpty && (description != null || visible.isEmpty))
             const SizedBox(height: 8),
           // Folders hold one kind of script each, so the rows need no
           // label of their own; only the agent list explains itself.
@@ -2170,13 +2167,10 @@ class _RegexEditViewState extends State<_RegexEditView> {
     final s = widget.script;
 
     return ListView(
-      padding: EdgeInsets.fromLTRB(0, inSidebarPanel(context) ? 0 : 20, 0, 80)
-          .add(
-            EdgeInsets.only(
-              top: MediaQuery.paddingOf(context).top,
-              bottom: MediaQuery.paddingOf(context).bottom,
-            ),
-          ),
+      padding: EdgeInsets.only(
+        top: MediaQuery.paddingOf(context).top,
+        bottom: MediaQuery.paddingOf(context).bottom + 80,
+      ),
       children: [
         MenuGroup(
           header: 'regex_script_settings'.tr(),

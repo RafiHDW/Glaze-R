@@ -127,14 +127,14 @@ class LorebookSettingsCardFrame extends StatelessWidget
       ],
     );
 
-    if (inSidebarPanel(context)) {
+    if (menuRowsFlat(context)) {
       return Padding(
         padding: const EdgeInsets.only(bottom: 12),
         child: Semantics(
           button: true,
           child: FlatGroupSurface(
             color: primary.withValues(alpha: 0.10),
-            accent: primary,
+            accent: inSidebarPanel(context) ? primary : null,
             child: InkWell(
               mouseCursor: SystemMouseCursors.click,
               onTap: onTap,

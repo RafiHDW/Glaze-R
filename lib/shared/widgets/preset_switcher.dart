@@ -1,14 +1,14 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_riverpod/legacy.dart';
 
 import '../state/preset_sort.dart';
 import '../theme/app_colors.dart';
-import 'glass_surface.dart';
 import 'glaze_bottom_sheet.dart';
 import 'glaze_list_item.dart';
+import 'hold_reorder_list.dart';
 import 'list_controls.dart';
+import 'menu_group.dart';
 import '../theme/ui_scale.dart';
 
 /// The preset dropdown shared by every screen that runs on a named preset.
@@ -109,15 +109,13 @@ class PresetSwitcherSelection {
   });
 }
 
-/// The stored sort of the list being shown, plus the ephemeral "dragging is
-/// armed" flag the header's toggle writes. Omit it for a list with no order of
+/// The stored sort of the list being shown. Omit it for a list with no order of
 /// its own — the switcher then shows the rows exactly as the builder returns
 /// them, and no sort control.
 class PresetSwitcherSort {
   final AsyncNotifierProvider<PresetSortNotifier, PresetSortState> sort;
-  final StateProvider<bool> reorderArmed;
 
-  const PresetSwitcherSort({required this.sort, required this.reorderArmed});
+  const PresetSwitcherSort({required this.sort});
 }
 
 /// Builds the rows on every rebuild of the open sheet, so creating, importing
@@ -165,9 +163,8 @@ class PresetSwitcher {
                   createdAtOf: (e) => e.createdAt,
                 );
           final reordering =
-              sort != null &&
-              sortState.mode == PresetSortMode.manual &&
-              ref.watch(sort.reorderArmed);
+              sort != null && sortState.mode == PresetSortMode.manual;
+          final selecting = selection?.isActive(ref) ?? false;
 
           Widget row(PresetSwitcherEntry entry) {
             return GlazeListItem(
@@ -181,7 +178,7 @@ class PresetSwitcher {
                 }
                 entry.onSelect();
               },
-              onLongPress: entry.onLongPress,
+              onLongPress: reordering ? null : entry.onLongPress,
               // One overflow button, never a row of loose icons: a preset's
               // actions are all one tap away and none of them is a mis-tap's
               // reach from selecting the preset.
@@ -195,19 +192,20 @@ class PresetSwitcher {
           }
 
           final Widget list = reordering
-              ? ReorderableListView.builder(
+              ? CustomScrollView(
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
-                  padding: EdgeInsets.zero,
-                  buildDefaultDragHandles: false,
-                  itemCount: sorted.length,
-                  onReorderItem: (oldIndex, newIndex) =>
-                      _onReorder(ref, sort, sorted, oldIndex, newIndex),
-                  itemBuilder: (_, i) => ReorderableDelayedDragStartListener(
-                    key: ValueKey(sorted[i].id),
-                    index: i,
-                    child: row(sorted[i]),
-                  ),
+                  slivers: [
+                    HoldReorderSliver(
+                      itemCount: sorted.length,
+                      itemKey: (i) => ValueKey(sorted[i].id),
+                      enabled: !selecting,
+                      onReorder: (oldIndex, newIndex) =>
+                          _onReorder(ref, sort, sorted, oldIndex, newIndex),
+                      onHold: (i) => sorted[i].onLongPress?.call(),
+                      itemBuilder: (_, i) => row(sorted[i]),
+                    ),
+                  ],
                 )
               : Column(
                   mainAxisSize: MainAxisSize.min,
@@ -215,20 +213,11 @@ class PresetSwitcher {
                   children: [for (final entry in sorted) row(entry)],
                 );
 
-          return Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: list,
-          );
+          // Rows of the sheet itself, edge to edge, not cards inside it.
+          return QuietMenuGroups(child: list);
         },
       ),
     );
-    if (sort != null && context.mounted) {
-      // The armed drag belongs to the open sheet, not to the screen behind it.
-      ProviderScope.containerOf(
-        context,
-        listen: false,
-      ).read(sort.reorderArmed.notifier).state = false;
-    }
   }
 
   static void _onReorder(
@@ -340,51 +329,30 @@ class _Header extends ConsumerWidget {
     final sortState = sort == null
         ? null
         : ref.watch(sort!.sort).value ?? const PresetSortState();
-    final armed = sort == null ? false : ref.watch(sort!.reorderArmed);
-
-    if (sortState == null) {
-      final buttons = <Widget>[
-        if (addAction != null) _actionIcon(context, addAction!),
-        if (menu.isNotEmpty)
-          IconButton(
-            icon: Icon(Icons.more_vert_rounded, color: context.cs.primary),
-            tooltip: 'preset_switcher_menu'.tr(),
-            onPressed: () => PresetSwitcher._showMenu(
-              context,
-              'preset_switcher_menu'.tr(),
-              menu,
-            ),
+    final buttons = <Widget>[
+      if (sortState != null)
+        GlazeSortIconChip(
+          tooltip: sortState.mode.label,
+          onTap: () => showPresetSortPicker(
+            context,
+            current: sortState.mode,
+            onSelect: (mode) => ref.read(sort!.sort.notifier).setMode(mode),
           ),
-      ];
-      if (buttons.isEmpty) return const SizedBox.shrink();
-      return GlassBackdropGroup(
-        child: Row(mainAxisSize: MainAxisSize.min, children: buttons),
-      );
-    }
-
-    return PresetSortControls(
-      mode: sortState.mode,
-      armed: armed,
-      onToggleReorder: () =>
-          ref.read(sort!.reorderArmed.notifier).state = !armed,
-      // Another mode has no order to drag rows into: the toggle goes away, so
-      // it must not stay armed behind it.
-      onDisarm: () => ref.read(sort!.reorderArmed.notifier).state = false,
-      onSelect: (mode) => ref.read(sort!.sort.notifier).setMode(mode),
-      trailing: [
-        if (addAction != null) _actionIcon(context, addAction!),
-        if (menu.isNotEmpty)
-          IconButton(
-            icon: Icon(Icons.more_vert_rounded, color: context.cs.primary),
-            tooltip: 'preset_switcher_menu'.tr(),
-            onPressed: () => PresetSwitcher._showMenu(
-              context,
-              'preset_switcher_menu'.tr(),
-              menu,
-            ),
+        ),
+      if (addAction != null) _actionIcon(context, addAction!),
+      if (menu.isNotEmpty)
+        IconButton(
+          icon: Icon(Icons.more_vert_rounded, color: context.cs.primary),
+          tooltip: 'preset_switcher_menu'.tr(),
+          onPressed: () => PresetSwitcher._showMenu(
+            context,
+            'preset_switcher_menu'.tr(),
+            menu,
           ),
-      ],
-    );
+        ),
+    ];
+    if (buttons.isEmpty) return const SizedBox.shrink();
+    return Row(mainAxisSize: MainAxisSize.min, children: buttons);
   }
 
   Widget _actionIcon(BuildContext context, PresetSwitcherAction action) {

@@ -127,7 +127,7 @@ void main() {
     expect(find.text('regex_order_hint'), findsOneWidget);
     expect(find.byType(GlazeFilterIconButton), findsOneWidget);
     // Sorting is gone: the list order is the run order.
-    expect(find.byType(PresetSortControls), findsNothing);
+    expect(find.byType(GlazeSortIconChip), findsNothing);
     expect(find.byType(GlazeDropdownChip), findsNothing);
     // The three loose scripts can be dragged; the filed one is in its folder.
     expect(find.byType(ReorderableDragStartListener), findsNWidgets(3));

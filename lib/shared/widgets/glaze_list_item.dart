@@ -14,9 +14,9 @@ import 'menu_group.dart';
 /// and optional trailing actions — highlighted with the primary tint when the
 /// row is active or picked.
 ///
-/// In a right-sidebar panel the row drops its card the way every other list
-/// there does: no margin, no rounding, a rule under it, and the highlight and
-/// [accent] drawn as a fill and a bar down the leading edge.
+/// Where [menuRowsFlat] the row drops its card: no margin, no rounding, a rule
+/// under it, and the highlight drawn as a fill. A sidebar panel adds a bar down
+/// the leading edge.
 class GlazeListItem extends StatelessWidget implements GlazeFullBleed {
   /// Leading mark, usually a 32 px icon tile. Omitted when null.
   final Widget? leading;
@@ -73,6 +73,9 @@ class GlazeListItem extends StatelessWidget implements GlazeFullBleed {
   Widget build(BuildContext context) {
     final highlighted = selected || isActive;
     final idleBorder = accent ?? context.cs.outlineVariant;
+    // Full width on a phone the row is a Material list tile; in a panel or a
+    // card it stays compact.
+    final roomy = menuRowsFlat(context) && !inSidebarPanel(context);
 
     final content = child != null
         ? child!
@@ -89,7 +92,7 @@ class GlazeListItem extends StatelessWidget implements GlazeFullBleed {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 14,
+                        fontSize: roomy ? 16 : 14,
                         fontWeight: FontWeight.w500,
                         color: context.cs.onSurface,
                       ),
@@ -105,7 +108,7 @@ class GlazeListItem extends StatelessWidget implements GlazeFullBleed {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 11.5,
+                    fontSize: roomy ? 13 : 11.5,
                     color: context.cs.onSurfaceVariant,
                   ),
                 ),
@@ -121,8 +124,11 @@ class GlazeListItem extends StatelessWidget implements GlazeFullBleed {
       ],
     );
 
-    if (inSidebarPanel(context)) {
+    if (menuRowsFlat(context)) {
       final primary = context.cs.primary;
+      // The bar down the edge belongs to the sidebar; a full-width list marks
+      // the row with its fill alone.
+      final bar = inSidebarPanel(context);
       return TweenAnimationBuilder<double>(
         tween: Tween<double>(end: highlighted ? 1.0 : 0.0),
         duration: const Duration(milliseconds: 150),
@@ -141,7 +147,7 @@ class GlazeListItem extends StatelessWidget implements GlazeFullBleed {
           color: primary.withValues(alpha: 0.12 * t),
           accent: Color.lerp(
             accent?.withValues(alpha: 0.6) ?? Colors.transparent,
-            primary,
+            bar ? primary : accent ?? Colors.transparent,
             t,
           ),
           child: child!,
@@ -182,8 +188,8 @@ class GlazeListItem extends StatelessWidget implements GlazeFullBleed {
   }
 }
 
-/// Marks a header widget of a [GlazeListBody] that runs edge to edge in a
-/// sidebar panel, as the list's rows do there, rather than inside the list's
+/// Marks a header widget of a [GlazeListBody] that runs edge to edge where the
+/// list's rows do, rather than inside the list's
 /// side gutter.
 abstract interface class GlazeFullBleed {}
 

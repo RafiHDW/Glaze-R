@@ -15,7 +15,6 @@ import '../../shared/shell/desktop/sidebar_sheet_provider.dart';
 import '../../shared/state/preset_sort.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../shared/widgets/folder_section.dart';
-import '../../shared/widgets/glaze_action_button.dart';
 import '../../shared/widgets/glaze_bottom_sheet.dart';
 import '../../shared/widgets/glaze_list_item.dart';
 import '../../shared/widgets/glaze_list_screen.dart';
@@ -23,6 +22,7 @@ import '../../shared/widgets/glaze_sheet.dart';
 import '../../shared/widgets/glaze_spinner.dart';
 import '../../shared/widgets/glaze_toast.dart';
 import '../../shared/widgets/help_tip.dart';
+import '../../shared/widgets/list_controls.dart';
 import '../../shared/widgets/sheet_view.dart';
 import 'persona_connections_sheet.dart';
 import 'persona_editor.dart';
@@ -66,7 +66,6 @@ class _PersonaListScreenState extends ConsumerState<PersonaListScreen> {
   Key _editorKey = UniqueKey();
 
   PersonaListFilters _filters = const PersonaListFilters();
-  bool _reorderArmed = false;
 
   /// Selected persona ids while multi-selecting. Empty = not selecting.
   final Set<String> _selected = {};
@@ -151,10 +150,7 @@ class _PersonaListScreenState extends ConsumerState<PersonaListScreen> {
 
   // ── Selection / reorder ────────────────────────────────────────────────────
 
-  void _startSelection(String id) => setState(() {
-    _reorderArmed = false;
-    _selected.add(id);
-  });
+  void _startSelection(String id) => setState(() => _selected.add(id));
 
   void _toggleSelected(String id) => setState(() {
     if (!_selected.remove(id)) _selected.add(id);
@@ -171,15 +167,6 @@ class _PersonaListScreenState extends ConsumerState<PersonaListScreen> {
         _selected.addAll(visibleIds);
       }
     });
-  }
-
-  void _toggleReorderArmed() {
-    final armed = !_reorderArmed;
-    setState(() {
-      _reorderArmed = armed;
-      if (armed) _selected.clear();
-    });
-    if (armed) showGlazeDragHint(context);
   }
 
   void _onManualReorder(
@@ -312,7 +299,7 @@ class _PersonaListScreenState extends ConsumerState<PersonaListScreen> {
           !_searchExpanded &&
           folderId == null,
       onBack: _handleBack,
-      addLabel: "${'create_new'.tr()} ${'tab_personas'.tr()}",
+      addLabel: 'new_persona'.tr(),
       onAdd: () => _showAddMenu(context),
       actions: [
         SheetViewAction(
@@ -323,21 +310,23 @@ class _PersonaListScreenState extends ConsumerState<PersonaListScreen> {
           tooltip: (_searchExpanded ? 'btn_close' : 'search_dialogs').tr(),
           onPressed: _searchExpanded ? _closeSearch : _openSearch,
         ),
-      ],
-      controls: GlazeListControls(
-        filterCount: _filters.activeCount,
-        onFilter: () => _showFilterSheet(context),
-        sort: GlazeListSort(
-          mode: sort.mode,
-          armed: _reorderArmed,
-          onToggleReorder: _toggleReorderArmed,
-          onSelect: (mode) =>
-              unawaited(ref.read(personaSortProvider.notifier).setMode(mode)),
-          onDisarm: () {
-            if (_reorderArmed) setState(() => _reorderArmed = false);
-          },
+        SheetViewAction(
+          icon: const Icon(Icons.filter_alt_outlined, size: 20),
+          color: _filters.isActive ? context.cs.primary : null,
+          tooltip: 'catalog_filters'.tr(),
+          onPressed: () => _showFilterSheet(context),
         ),
-      ),
+        SheetViewAction(
+          icon: const Icon(Icons.sort_rounded, size: 20),
+          tooltip: sort.mode.label,
+          onPressed: () => showPresetSortPicker(
+            context,
+            current: sort.mode,
+            onSelect: (mode) =>
+                unawaited(ref.read(personaSortProvider.notifier).setMode(mode)),
+          ),
+        ),
+      ],
       selection: _selected.isEmpty
           ? null
           : GlazeListSelection(
@@ -374,9 +363,8 @@ class _PersonaListScreenState extends ConsumerState<PersonaListScreen> {
     PersonaConnections connections,
   ) {
     final folderId = _currentFolderId;
-    final hasFolders =
-        (ref.watch(foldersProvider(FolderDomain.persona)).value ?? const [])
-            .isNotEmpty;
+    final folders =
+        ref.watch(foldersProvider(FolderDomain.persona)).value ?? const [];
     final searching = _searchQuery.trim().isNotEmpty;
 
     final chatKey = widget.forChat ? ref.watch(lastOpenChatProvider) : null;
@@ -390,68 +378,45 @@ class _PersonaListScreenState extends ConsumerState<PersonaListScreen> {
         activePersona != null &&
         memberships.foldersOf(activePersona.id).isNotEmpty;
 
-    final reordering =
-        !searching && sort.mode == PresetSortMode.manual && _reorderArmed;
+    final reordering = !searching && sort.mode == PresetSortMode.manual;
     final selecting = _selected.isNotEmpty;
 
-    int connectionCountOf(String id) {
-      var n = 0;
-      for (final v in connections.character.values) {
-        if (v == id) n++;
-      }
-      for (final v in connections.chat.values) {
-        if (v == id) n++;
-      }
-      return n;
-    }
+    final connectedIds = {
+      ...connections.character.values,
+      ...connections.chat.values,
+    };
 
     final header = <Widget>[
       if (activeHiddenInFolder)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: _PersonaRow(
-            persona: activePersona,
-            isActive: true,
-            connectionCount: connectionCountOf(activePersona.id),
-            selecting: false,
-            selected: false,
-            onTap: () => selectPersonaFor(ref, chatKey, null),
-            onLongPress: null,
-            onEdit: () => _openEditor(activePersona),
-            onMore: () => _showPersonaMenu(context, activePersona),
-            onConnections: () =>
-                showPersonaConnections(context, activePersona.id),
-          ),
+        _PersonaRow(
+          persona: activePersona,
+          isActive: true,
+          bound: connectedIds.contains(activePersona.id),
+          selecting: false,
+          selected: false,
+          onTap: () => selectPersonaFor(ref, chatKey, null),
+          onLongPress: null,
+          onEdit: () => _openEditor(activePersona),
+          onMore: () => _showPersonaMenu(context, activePersona),
         ),
       if (folderId == null && !searching)
-        FolderSection(
-          domain: FolderDomain.persona,
-          onOpenFolder: _openFolder,
-          icon: Icons.person_outline,
-        ),
+        for (final folder in folders)
+          GlazeFolderRow(
+            key: ValueKey('folder:${folder.id}'),
+            name: folder.name,
+            subtitle: '${memberships.countFor(folder.id)}',
+            onTap: selecting ? null : () => _openFolder(folder.id),
+            onMenu: () => showFolderActions(context, ref, folder),
+          ),
       if (list.isEmpty)
         if (_filters.isActive || searching)
           GlazeListEmptyNote(label: 'search_no_results'.tr())
         else if (folderId != null)
           const FolderEmptyState()
-        else if (!hasFolders)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 40),
-            child: Column(
-              children: [
-                Text(
-                  'no_results'.tr(),
-                  style: TextStyle(color: context.cs.onSurfaceVariant),
-                ),
-                const SizedBox(height: 12),
-                GlazeActionButton(
-                  icon: Icons.add_rounded,
-                  label: "${'create_new'.tr()} ${'tab_personas'.tr()}",
-                  tone: GlazeActionTone.primary,
-                  onTap: _openEditor,
-                ),
-              ],
-            ),
+        else if (folders.isEmpty)
+          GlazeListEmptyNote(
+            icon: Icons.person_outline,
+            label: 'persona_empty'.tr(),
           ),
     ];
 
@@ -465,13 +430,15 @@ class _PersonaListScreenState extends ConsumerState<PersonaListScreen> {
                 _onManualReorder(list, all, oldIndex, newIndex)
           : null,
       dragByLongPress: true,
+      dragEnabled: !selecting,
+      onHold: (i) => _startSelection(list[i].id),
       itemBuilder: (context, i) {
         final persona = list[i];
         final isActive = persona.id == activeId;
         return _PersonaRow(
           persona: persona,
           isActive: isActive,
-          connectionCount: connectionCountOf(persona.id),
+          bound: connectedIds.contains(persona.id),
           selecting: selecting,
           selected: _selected.contains(persona.id),
           onTap: selecting
@@ -486,7 +453,6 @@ class _PersonaListScreenState extends ConsumerState<PersonaListScreen> {
               : () => _startSelection(persona.id),
           onEdit: () => _openEditor(persona),
           onMore: () => _showPersonaMenu(context, persona),
-          onConnections: () => showPersonaConnections(context, persona.id),
         );
       },
     );
@@ -535,7 +501,7 @@ class _PersonaListScreenState extends ConsumerState<PersonaListScreen> {
       title: 'menu_personas'.tr(),
       items: [
         BottomSheetItem(
-          label: "${'create_new'.tr()} ${'tab_personas'.tr()}",
+          label: 'new_persona'.tr(),
           icon: Icons.add,
           onTap: () {
             Navigator.of(context, rootNavigator: true).pop();
@@ -559,6 +525,22 @@ class _PersonaListScreenState extends ConsumerState<PersonaListScreen> {
       context,
       title: personaListName(persona),
       items: [
+        BottomSheetItem(
+          label: 'header_connections'.tr(),
+          icon: Icons.link_rounded,
+          onTap: () {
+            Navigator.of(context, rootNavigator: true).pop();
+            showPersonaConnections(context, persona.id);
+          },
+        ),
+        BottomSheetItem(
+          label: 'action_select'.tr(),
+          icon: Icons.check_circle_outline_rounded,
+          onTap: () {
+            Navigator.of(context, rootNavigator: true).pop();
+            _startSelection(persona.id);
+          },
+        ),
         BottomSheetItem(
           label: 'action_add_to_folder'.tr(),
           icon: Icons.create_new_folder_outlined,
@@ -693,26 +675,26 @@ class _PersonaListScreenState extends ConsumerState<PersonaListScreen> {
 class _PersonaRow extends StatelessWidget {
   final Persona persona;
   final bool isActive;
-  final int connectionCount;
+
+  /// Bound to at least one character or chat.
+  final bool bound;
   final bool selecting;
   final bool selected;
   final VoidCallback onTap;
   final VoidCallback? onLongPress;
   final VoidCallback onEdit;
   final VoidCallback onMore;
-  final VoidCallback onConnections;
 
   const _PersonaRow({
     required this.persona,
     required this.isActive,
-    required this.connectionCount,
+    required this.bound,
     required this.selecting,
     required this.selected,
     required this.onTap,
     required this.onLongPress,
     required this.onEdit,
     required this.onMore,
-    required this.onConnections,
   });
 
   @override
@@ -730,26 +712,60 @@ class _PersonaRow extends StatelessWidget {
       selected: selected,
       onTap: onTap,
       onLongPress: onLongPress,
-      leading: CircleAvatar(
-        radius: 20,
-        backgroundColor: isActive
-            ? context.cs.primaryContainer
-            : context.cs.primary.withValues(alpha: 0.18),
-        backgroundImage: hasAvatar ? FileImage(File(avatarPath)) : null,
-        child: hasAvatar
-            ? null
-            : Text(
-                displayName.isNotEmpty ? displayName[0].toUpperCase() : '?',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w500,
-                  color: isActive
-                      ? context.cs.onPrimaryContainer
-                      : context.cs.onSurface,
+      leading: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          CircleAvatar(
+            radius: 22,
+            backgroundColor: context.cs.surfaceContainerHighest,
+            backgroundImage: hasAvatar ? FileImage(File(avatarPath)) : null,
+            child: hasAvatar
+                ? null
+                : Text(
+                    displayName.isNotEmpty
+                        ? displayName.characters.first.toUpperCase()
+                        : '?',
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w500,
+                      color: context.cs.onSurface,
+                    ),
+                  ),
+          ),
+          // The persona in use is marked by a shape, not by the tint alone.
+          if (isActive)
+            Positioned(
+              right: -3,
+              bottom: -3,
+              child: Container(
+                padding: const EdgeInsets.all(2),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: context.cs.primary,
+                  border: Border.all(color: context.cs.surface, width: 2),
+                ),
+                child: Icon(
+                  Icons.check_rounded,
+                  size: 12,
+                  color: context.cs.onPrimary,
+                  semanticLabel: 'label_active'.tr(),
                 ),
               ),
+            ),
+        ],
       ),
       title: displayName,
+      badge: bound
+          ? Padding(
+              padding: const EdgeInsets.only(left: 6),
+              child: Icon(
+                Icons.link_rounded,
+                size: 16,
+                color: context.cs.onSurfaceVariant,
+                semanticLabel: 'header_connections'.tr(),
+              ),
+            )
+          : null,
       subtitle: prompt != null && prompt.isNotEmpty
           ? prompt.replaceAll('\n', ' ')
           : 'no_prompt'.tr(),
@@ -758,19 +774,6 @@ class _PersonaRow extends StatelessWidget {
           : Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                IconButton(
-                  icon: Icon(
-                    Icons.link,
-                    size: 18,
-                    color: connectionCount > 0
-                        ? context.cs.primary
-                        : context.cs.onSurfaceVariant,
-                  ),
-                  tooltip: connectionCount > 0
-                      ? "${'header_connections'.tr()} ($connectionCount)"
-                      : 'header_connections'.tr(),
-                  onPressed: onConnections,
-                ),
                 IconButton(
                   icon: Icon(
                     Icons.edit_outlined,

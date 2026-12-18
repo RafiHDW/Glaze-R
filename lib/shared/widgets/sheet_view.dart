@@ -107,6 +107,10 @@ class SheetView extends ConsumerStatefulWidget {
   /// [confirmDismiss] says otherwise.
   final bool canPop;
 
+  /// As a phone page, draws a plain app bar like the shell's tabs instead of
+  /// the floating rounded one.
+  final bool flatHeader;
+
   /// Asked before a drag-down dismisses the sheet; false keeps it open. For a
   /// body whose close has to be confirmed — a back press is already covered by
   /// [canPop] and [onBack], but a fling bypasses both.
@@ -138,6 +142,7 @@ class SheetView extends ConsumerStatefulWidget {
     this.shellBranchIndex,
     this.enableHeaderBlur = true,
     this.canPop = true,
+    this.flatHeader = false,
     this.confirmDismiss,
   });
 
@@ -465,7 +470,9 @@ class _SheetViewState extends ConsumerState<SheetView>
     // square corners there, the way the desktop shell paints a tab's header —
     // the inset pill was left over from the phone layout.
     _flushHeader =
-        !_inModalSheet && DetachedShellHost.of(context) && !_hostDrawsChrome;
+        !_inModalSheet &&
+        !_hostDrawsChrome &&
+        (widget.flatHeader || DetachedShellHost.of(context));
     _syncHeaderSuppression();
     _publishChromeHeader();
     if (!_heightInit) {
@@ -905,6 +912,7 @@ class _SheetViewState extends ConsumerState<SheetView>
                         children: [
                           if (_hasAppBarRow)
                             GlazeAppBar(
+                              flat: widget.flatHeader && panel == null,
                               title: widget.title,
                               titleWidget: widget.titleWidget,
                               // A panel's back button is the strip's.
@@ -929,7 +937,10 @@ class _SheetViewState extends ConsumerState<SheetView>
                                   onPressed: action.onPressed,
                                   tooltip: action.tooltip,
                                   foregroundColor:
-                                      action.color ?? context.cs.primary,
+                                      action.color ??
+                                      (widget.flatHeader && panel == null
+                                          ? context.cs.onSurface
+                                          : context.cs.primary),
                                   child: action.icon,
                                 );
                               }).toList(),

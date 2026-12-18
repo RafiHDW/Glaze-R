@@ -66,10 +66,6 @@ class _LorebookListScreenState extends ConsumerState<LorebookListScreen> {
 
   LorebookListFilters _filters = const LorebookListFilters();
 
-  /// Dragging is armed from the toggle next to the sort chip, not by the
-  /// manual mode alone: while it is off a long press still selects.
-  bool _reorderArmed = false;
-
   /// Selected lorebook ids while multi-selecting. Empty = not selecting.
   final Set<String> _selected = {};
 
@@ -173,24 +169,11 @@ class _LorebookListScreenState extends ConsumerState<LorebookListScreen> {
 
   // ── Selection / reorder ────────────────────────────────────────────────────
 
-  /// Enters multi-select, disarming a drag so a long press cannot mean both.
-  void _startSelection(String id) => setState(() {
-    _reorderArmed = false;
-    _selected.add(id);
-  });
+  void _startSelection(String id) => setState(() => _selected.add(id));
 
   void _toggleSelected(String id) => setState(() {
     if (!_selected.remove(id)) _selected.add(id);
   });
-
-  void _toggleReorderArmed() {
-    final armed = !_reorderArmed;
-    setState(() {
-      _reorderArmed = armed;
-      if (armed) _selected.clear();
-    });
-    if (armed) showGlazeDragHint(context);
-  }
 
   void _onManualReorder(
     List<Lorebook> visible,
@@ -364,13 +347,8 @@ class _LorebookListScreenState extends ConsumerState<LorebookListScreen> {
     onFilter: () => _showFilterSheet(context),
     sort: GlazeListSort(
       mode: sort.mode,
-      armed: _reorderArmed,
-      onToggleReorder: _toggleReorderArmed,
       onSelect: (mode) =>
           unawaited(ref.read(lorebookSortProvider.notifier).setMode(mode)),
-      onDisarm: () {
-        if (_reorderArmed) setState(() => _reorderArmed = false);
-      },
     ),
   );
 
@@ -420,7 +398,7 @@ class _LorebookListScreenState extends ConsumerState<LorebookListScreen> {
         .toList();
     lorebooks = sortLorebooks(lorebooks, sort);
 
-    final reordering = sort.mode == PresetSortMode.manual && _reorderArmed;
+    final reordering = sort.mode == PresetSortMode.manual;
     final selecting = _selected.isNotEmpty;
 
     final root = folderId == null && !searching;
@@ -444,8 +422,6 @@ class _LorebookListScreenState extends ConsumerState<LorebookListScreen> {
             onTap: selecting ? null : () => _openFolder(folder.id),
             onMenu: () => showFolderActions(context, ref, folder),
           ),
-        // Flat, the rule under the last folder already separates them.
-        if (hasFolders && !inSidebarPanel(context)) const SizedBox(height: 4),
       ],
       if (lorebooks.isEmpty)
         if (searching || _filters.isActive)
@@ -469,6 +445,8 @@ class _LorebookListScreenState extends ConsumerState<LorebookListScreen> {
                 _onManualReorder(lorebooks, all, oldIndex, newIndex)
           : null,
       dragByLongPress: true,
+      dragEnabled: !selecting,
+      onHold: (i) => _startSelection(lorebooks[i].id),
       itemBuilder: (context, i) {
         final lb = lorebooks[i];
         return _LorebookRow(
@@ -479,7 +457,7 @@ class _LorebookListScreenState extends ConsumerState<LorebookListScreen> {
           onTap: selecting
               ? () => _toggleSelected(lb.id)
               : () => _openEditor(lb.id),
-          // While dragging is armed a long press lifts the row instead.
+          // A list in its own order reads the long press itself.
           onLongPress: reordering || selecting
               ? null
               : () => _startSelection(lb.id),

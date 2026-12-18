@@ -217,7 +217,6 @@ class GlazeBottomSheet {
     List<BottomSheetItem>? items,
     int? itemCount,
     BottomSheetItemBuilder? itemBuilder,
-    List<BottomSheetItem>? itemsAsCards,
     List<BottomSheetSessionItem>? sessionItems,
     List<BottomSheetCardItem>? cardItems,
     BottomSheetCardsBuilder? cardsBuilder,
@@ -245,8 +244,7 @@ class GlazeBottomSheet {
     );
     assert(
       itemBuilder == null ||
-          (itemsAsCards == null &&
-              sessionItems == null &&
+          (sessionItems == null &&
               cardItems == null &&
               bigInfo == null &&
               input == null &&
@@ -273,7 +271,6 @@ class GlazeBottomSheet {
         items != null &&
         items.isNotEmpty &&
         itemBuilder == null &&
-        itemsAsCards == null &&
         sessionItems == null &&
         cardItems == null &&
         cardsBuilder == null &&
@@ -332,7 +329,6 @@ class GlazeBottomSheet {
         items: items,
         itemCount: itemCount,
         itemBuilder: itemBuilder,
-        itemsAsCards: itemsAsCards,
         sessionItems: sessionItems,
         cardItems: cardItems,
         cardsBuilder: cardsBuilder,
@@ -416,7 +412,6 @@ class _GlazeBottomSheetContent extends ConsumerStatefulWidget {
   final List<BottomSheetItem>? items;
   final int? itemCount;
   final BottomSheetItemBuilder? itemBuilder;
-  final List<BottomSheetItem>? itemsAsCards;
   final List<BottomSheetSessionItem>? sessionItems;
   final List<BottomSheetCardItem>? cardItems;
   final BottomSheetCardsBuilder? cardsBuilder;
@@ -436,7 +431,6 @@ class _GlazeBottomSheetContent extends ConsumerStatefulWidget {
     this.items,
     this.itemCount,
     this.itemBuilder,
-    this.itemsAsCards,
     this.sessionItems,
     this.cardItems,
     this.cardsBuilder,
@@ -583,14 +577,11 @@ class _GlazeBottomSheetContentState
       shrinkWrap: true,
       slivers: [
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16).add(padding),
+          padding: const EdgeInsets.only(top: 4, bottom: 16).add(padding),
           sliver: SliverList.builder(
             itemCount: widget.itemCount,
-            itemBuilder: (context, index) => _LazyItemRow(
-              item: widget.itemBuilder!(context, index),
-              isFirst: index == 0,
-              isLast: index == widget.itemCount! - 1,
-            ),
+            itemBuilder: (context, index) =>
+                _ItemRow(item: widget.itemBuilder!(context, index)),
           ),
         ),
       ],
@@ -623,10 +614,6 @@ class _GlazeBottomSheetContentState
     final cards = widget.cardsBuilder?.call(context, ref);
     final cardItems = cards?.items ?? widget.cardItems;
     final itemsVisible = _visibility(widget.items, (i) => [i.label, i.hint]);
-    final cardsVisible = _visibility(
-      widget.itemsAsCards,
-      (i) => [i.label, i.hint],
-    );
     final sessionsVisible = _visibility(
       widget.sessionItems,
       (i) => [i.title, i.preview],
@@ -638,7 +625,6 @@ class _GlazeBottomSheetContentState
     final noResults =
         _queryTokens.isNotEmpty &&
         !_hasMatch(itemsVisible) &&
-        !_hasMatch(cardsVisible) &&
         !_hasMatch(sessionsVisible) &&
         !_hasMatch(cardItemsVisible);
 
@@ -731,13 +717,6 @@ class _GlazeBottomSheetContentState
                                           animateFilter: animateFilter,
                                           scrollToIndex: widget.scrollToIndex,
                                           scrollTargetKey: _scrollTargetKey,
-                                        ),
-                                      if (widget.itemsAsCards != null &&
-                                          widget.itemsAsCards!.isNotEmpty)
-                                        _ItemsCardList(
-                                          items: widget.itemsAsCards!,
-                                          visible: cardsVisible,
-                                          animateFilter: animateFilter,
                                         ),
                                       if (widget.sessionItems != null &&
                                           widget.sessionItems!.isNotEmpty)
@@ -1151,8 +1130,8 @@ class _ItemsList extends StatelessWidget {
   Widget build(BuildContext context) {
     // Consecutive items sharing a [section] form one group; items with no
     // section land in a single unlabelled group, which is the common case.
-    // Each group renders as its own card under its own label, the way the
-    // settings screens stack [MenuGroup]s.
+    // Rows sit on the sheet itself, edge to edge: the sheet is already the
+    // surface, so a card around them would be a box inside a box.
     final groups = <_ItemsGroup>[];
     for (var i = 0; i < items.length; i++) {
       final section = items[i].section;
@@ -1164,65 +1143,36 @@ class _ItemsList extends StatelessWidget {
 
     final groupWidgets = <Widget>[];
     for (final group in groups) {
-      // First visible row of the group, so the topmost surviving row drops its
-      // separator — otherwise a filtered list opens with a stray hairline.
-      var firstVisible = -1;
-      for (final i in group.indices) {
-        if (_isVisible(i)) {
-          firstVisible = i;
-          break;
-        }
-      }
-
-      final rows = <Widget>[];
-      for (final i in group.indices) {
-        final isVisible = _isVisible(i);
-        rows.add(
+      final centered = group.indices.every((i) => items[i].centered);
+      final rows = <Widget>[
+        for (final i in group.indices)
           _SheetReveal(
-            visible: isVisible,
+            visible: _isVisible(i),
             animate: animateFilter,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (isVisible && i != firstVisible)
-                  Divider(
-                    height: 1,
-                    thickness: 1,
-                    color: context.cs.outlineVariant.withValues(alpha: 0.55),
-                  ),
-                KeyedSubtree(
-                  key: i == scrollToIndex ? scrollTargetKey : null,
-                  child: _ItemRow(item: items[i]),
-                ),
-              ],
+            child: KeyedSubtree(
+              key: i == scrollToIndex ? scrollTargetKey : null,
+              child: centered
+                  ? _ItemButton(item: items[i], filled: i == group.indices.first)
+                  : _ItemRow(item: items[i]),
             ),
           ),
-        );
-      }
+      ];
 
       groupWidgets.add(
         _SheetReveal(
-          visible: firstVisible >= 0,
+          visible: group.indices.any(_isVisible),
           animate: animateFilter,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (group.section != null) _SheetSectionLabel(group.section!),
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: context.cs.surfaceContainerHighest,
-                    border: Border.all(
-                      color: context.cs.outlineVariant,
-                    ),
-                    borderRadius: context.glazeBorderRadius(16),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: rows,
-                  ),
+                padding: centered
+                    ? const EdgeInsets.fromLTRB(20, 0, 20, 8)
+                    : const EdgeInsets.only(bottom: 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: rows,
                 ),
               ),
             ],
@@ -1235,6 +1185,40 @@ class _ItemsList extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: groupWidgets,
+    );
+  }
+}
+
+/// A [BottomSheetItem.centered] item: the answer to a question the sheet asks
+/// (Delete / Cancel), so a full-width button rather than a row of a list. The
+/// first one is the action and carries the fill.
+class _ItemButton extends StatelessWidget {
+  final BottomSheetItem item;
+  final bool filled;
+
+  const _ItemButton({required this.item, required this.filled});
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = item.isDestructive ? context.cs.error : context.cs.primary;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: TextButton(
+        onPressed: () {
+          Haptics.selectionClick();
+          item.onTap();
+        },
+        style: TextButton.styleFrom(
+          minimumSize: const Size.fromHeight(48),
+          shape: const StadiumBorder(),
+          foregroundColor: filled || item.isDestructive
+              ? accent
+              : context.cs.onSurface,
+          backgroundColor: filled ? accent.withValues(alpha: 0.14) : null,
+          textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
+        ),
+        child: Text(item.label),
+      ),
     );
   }
 }
@@ -1275,8 +1259,8 @@ class _ItemRowState extends State<_ItemRow> {
                 ? context.cs.onSurface.withValues(alpha: 0.08)
                 : Colors.transparent,
             padding: item.actions.isNotEmpty
-                ? const EdgeInsets.fromLTRB(16, 4, 8, 4)
-                : const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                ? const EdgeInsets.fromLTRB(20, 4, 8, 4)
+                : const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
             child: Row(
               children: [
                 if (item.iconWidget != null) ...[
@@ -1312,154 +1296,6 @@ class _ItemRowState extends State<_ItemRow> {
                   ),
               ],
             ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _LazyItemRow extends StatelessWidget {
-  final BottomSheetItem item;
-  final bool isFirst;
-  final bool isLast;
-
-  const _LazyItemRow({
-    required this.item,
-    required this.isFirst,
-    required this.isLast,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.vertical(
-        top: isFirst ? Radius.circular(context.glazeRadius(16)) : Radius.zero,
-        bottom: isLast ? Radius.circular(context.glazeRadius(16)) : Radius.zero,
-      ),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: context.cs.surfaceContainerHighest,
-          border: Border(
-            top: BorderSide(
-              color: isFirst
-                  ? context.cs.outlineVariant
-                  : context.cs.outlineVariant.withValues(alpha: 0.55),
-            ),
-            left: BorderSide(color: context.cs.outlineVariant),
-            right: BorderSide(color: context.cs.outlineVariant),
-            bottom: isLast
-                ? BorderSide(color: context.cs.outlineVariant)
-                : BorderSide.none,
-          ),
-        ),
-        child: _ItemRow(item: item),
-      ),
-    );
-  }
-}
-
-class _ItemsCardList extends StatelessWidget {
-  final List<BottomSheetItem> items;
-  final List<bool>? visible;
-  final bool animateFilter;
-
-  const _ItemsCardList({
-    required this.items,
-    this.visible,
-    this.animateFilter = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return _SheetReveal(
-      visible: _anyVisible(visible),
-      animate: animateFilter,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        child: Column(
-          children: [
-            for (int i = 0; i < items.length; i++)
-              _SheetReveal(
-                visible: visible == null || visible![i],
-                animate: animateFilter,
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: _ItemCardRow(item: items[i]),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ItemCardRow extends StatefulWidget {
-  final BottomSheetItem item;
-
-  const _ItemCardRow({required this.item});
-
-  @override
-  State<_ItemCardRow> createState() => _ItemCardRowState();
-}
-
-class _ItemCardRowState extends State<_ItemCardRow> {
-  @override
-  Widget build(BuildContext context) {
-    final item = widget.item;
-    return Material(
-      color: context.cs.surfaceContainerHighest,
-      borderRadius: context.glazeBorderRadius(16),
-      child: InkWell(
-        mouseCursor: SystemMouseCursors.click,
-        onTap: () {
-          Haptics.selectionClick();
-          item.onTap();
-        },
-        borderRadius: context.glazeBorderRadius(16),
-        child: Container(
-          decoration: BoxDecoration(
-            border: Border.all(color: context.cs.outlineVariant),
-            borderRadius: context.glazeBorderRadius(16),
-          ),
-          padding: item.actions.isNotEmpty
-              ? const EdgeInsets.fromLTRB(16, 4, 8, 4)
-              : const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          child: Row(
-            children: [
-              if (item.iconWidget != null) ...[
-                SizedBox(
-                  width: 22,
-                  height: 22,
-                  child: Center(child: item.iconWidget),
-                ),
-                const SizedBox(width: 16),
-              ] else if (item.icon != null) ...[
-                Icon(
-                  item.icon,
-                  size: 22,
-                  color:
-                      item.iconColor ??
-                      (item.isDestructive
-                          ? context.cs.error
-                          : context.cs.onSurfaceVariant),
-                ),
-                const SizedBox(width: 16),
-              ],
-              Expanded(
-                child: item.centered
-                    ? Center(child: _ItemLabel(item: item))
-                    : _ItemLabel(item: item),
-              ),
-              if (item.actions.isNotEmpty)
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: item.actions
-                      .map((a) => _SheetActionButton(action: a))
-                      .toList(),
-                ),
-            ],
           ),
         ),
       ),
@@ -1505,7 +1341,7 @@ class _SheetSectionLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
       child: Text(
         label,
         style: TextStyle(
@@ -1534,25 +1370,18 @@ class GlazeSessionList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // In a sidebar panel the sessions are rows of the panel, edge to edge.
-    final flat = inSidebarPanel(context);
     return _SheetReveal(
       visible: _anyVisible(visible),
       animate: animateFilter,
       child: Padding(
-        padding: flat
-            ? const EdgeInsets.only(bottom: 16)
-            : const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        padding: const EdgeInsets.only(bottom: 16),
         child: Column(
           children: [
             for (int i = 0; i < items.length; i++)
               _SheetReveal(
                 visible: visible == null || visible![i],
                 animate: animateFilter,
-                child: Padding(
-                  padding: EdgeInsets.only(bottom: flat ? 0 : 10),
-                  child: GlazeSessionRow(item: items[i]),
-                ),
+                child: GlazeSessionRow(item: items[i]),
               ),
           ],
         ),
@@ -1569,34 +1398,20 @@ class GlazeSessionRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final content = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
       child: _buildContent(context),
     );
-    // A row of a sidebar panel: no card, only the rule under it, and the open
-    // session marked by a bar down its edge as well as its dot.
-    if (inSidebarPanel(context)) {
-      return FlatGroupSurface(
-        color: item.isActive
-            ? context.cs.primary.withValues(alpha: 0.08)
-            : null,
-        accent: item.isActive ? context.cs.primary : null,
-        child: InkWell(mouseCursor: SystemMouseCursors.click, onTap: item.onTap, child: content),
-      );
-    }
-    return Material(
-      color: context.cs.surfaceContainerHighest,
-      borderRadius: context.glazeBorderRadius(16),
+    // No card, only the rule under it. The open session is marked by its dot,
+    // and in a sidebar panel by a bar down its edge too.
+    return FlatGroupSurface(
+      color: item.isActive ? context.cs.primary.withValues(alpha: 0.08) : null,
+      accent: item.isActive && inSidebarPanel(context)
+          ? context.cs.primary
+          : null,
       child: InkWell(
         mouseCursor: SystemMouseCursors.click,
         onTap: item.onTap,
-        borderRadius: context.glazeBorderRadius(16),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            border: Border.all(color: context.cs.outlineVariant),
-            borderRadius: context.glazeBorderRadius(16),
-          ),
-          child: content,
-        ),
+        child: content,
       ),
     );
   }
@@ -1772,7 +1587,7 @@ class _CardList extends StatelessWidget {
       visible: _anyVisible(visible),
       animate: animateFilter,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        padding: const EdgeInsets.only(bottom: 16),
         child: onReorder != null
             ? _buildReorderable()
             : Column(
@@ -1781,9 +1596,8 @@ class _CardList extends StatelessWidget {
                     _SheetReveal(
                       visible: visible == null || visible![i],
                       animate: animateFilter,
-                      child: Padding(
+                      child: KeyedSubtree(
                         key: i == scrollToIndex ? scrollTargetKey : null,
-                        padding: const EdgeInsets.only(bottom: 10),
                         child: _CardRow(item: items[i]),
                       ),
                     ),
@@ -1810,10 +1624,7 @@ class _CardList extends StatelessWidget {
       itemBuilder: (_, i) => ReorderableDelayedDragStartListener(
         key: ValueKey(items[i].id!),
         index: i,
-        child: Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: _CardRow(item: items[i]),
-        ),
+        child: _CardRow(item: items[i]),
       ),
     );
   }
@@ -1834,17 +1645,21 @@ class _CardRowState extends State<_CardRow> {
   @override
   Widget build(BuildContext context) {
     final item = widget.item;
+    // Artwork needs a frame; anything else is a row of the sheet.
     final hasImage = item.imageUrl != null;
+    final radius = hasImage
+        ? context.glazeBorderRadius(12)
+        : BorderRadius.zero;
 
-    return Semantics(
+    final row = Semantics(
       button: true,
       selected: item.isActive ? true : null,
       child: Material(
         type: MaterialType.transparency,
-        borderRadius: context.glazeBorderRadius(12),
+        borderRadius: radius,
         child: InkWell(
           mouseCursor: SystemMouseCursors.click,
-          borderRadius: context.glazeBorderRadius(12),
+          borderRadius: radius,
           onTapDown: (_) => setState(() => _pressed = true),
           onTap: () {
             setState(() => _pressed = false);
@@ -1861,14 +1676,18 @@ class _CardRowState extends State<_CardRow> {
           color: _pressed
               ? context.cs.primary.withValues(alpha: 0.1)
               : item.isActive
-              ? context.cs.primary.withValues(alpha: 0.2)
-              : context.cs.surfaceContainerHighest,
-          border: Border.all(
-            color: item.isActive
-                ? context.cs.primary.withValues(alpha: 0.4)
-                : context.cs.outlineVariant,
-          ),
-          borderRadius: context.glazeBorderRadius(12),
+              ? context.cs.primary.withValues(alpha: 0.12)
+              : hasImage
+              ? context.cs.surfaceContainerHighest
+              : Colors.transparent,
+          border: hasImage
+              ? Border.all(
+                  color: item.isActive
+                      ? context.cs.primary.withValues(alpha: 0.4)
+                      : context.cs.outlineVariant,
+                )
+              : null,
+          borderRadius: radius,
           image: hasImage
               ? DecorationImage(
                   image: NetworkImage(item.imageUrl!),
@@ -1911,7 +1730,9 @@ class _CardRowState extends State<_CardRow> {
                 ),
               ),
             Padding(
-              padding: const EdgeInsets.all(12),
+              padding: hasImage
+                  ? const EdgeInsets.all(12)
+                  : const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
@@ -1947,6 +1768,16 @@ class _CardRowState extends State<_CardRow> {
                   Expanded(
                     child: _CardItemInfo(item: item, hasImage: hasImage),
                   ),
+                  // Without a card's outline the active row needs a mark
+                  // besides its tint.
+                  if (item.isActive && !hasImage) ...[
+                    const SizedBox(width: 8),
+                    Icon(
+                      Icons.check_rounded,
+                      size: 20,
+                      color: context.cs.primary,
+                    ),
+                  ],
                   if (item.actions.isNotEmpty) ...[
                     const SizedBox(width: 8),
                     _CardActions(actions: item.actions, hasImage: hasImage),
@@ -1959,6 +1790,11 @@ class _CardRowState extends State<_CardRow> {
       ),
         ),
       ),
+    );
+    if (!hasImage) return row;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+      child: row,
     );
   }
 }

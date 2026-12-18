@@ -40,6 +40,11 @@ bool menuGroupsFlat(BuildContext context) =>
     DetachedShellHost.drawsChrome(context) ||
     inSidebarPanel(context);
 
+/// Whether list rows at [context] run edge to edge with a rule under each
+/// instead of as cards: in a sidebar panel, or on a screen of quiet groups.
+bool menuRowsFlat(BuildContext context) =>
+    QuietMenuGroups.of(context) || inSidebarPanel(context);
+
 // ── Collapsible section ────────────────────────────────────────────────────────
 
 /// A disclosure header that hides a run of [MenuGroup]s until tapped.

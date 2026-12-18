@@ -36,10 +36,7 @@ class ApiConnectionsSheet {
     await PresetSwitcher.show(
       context,
       title: 'settings_api_configs_title'.tr(),
-      sort: PresetSwitcherSort(
-        sort: apiPresetSortProvider,
-        reorderArmed: apiPresetReorderArmedProvider,
-      ),
+      sort: PresetSwitcherSort(sort: apiPresetSortProvider),
       addAction: PresetSwitcherAction(
         icon: Icons.add_circle_outline_rounded,
         label: 'settings_new_config_tooltip'.tr(),
@@ -55,9 +52,8 @@ class ApiConnectionsSheet {
     );
     _open = false;
     if (!context.mounted) return;
-    // The selection and the armed drag belong to the open sheet.
+    // The selection belongs to the open sheet.
     ref.read(apiPresetSelectionProvider.notifier).clear();
-    ref.read(apiPresetReorderArmedProvider.notifier).state = false;
   }
 
   /// Creates a connection and makes it the active one.
@@ -89,12 +85,7 @@ class ApiConnectionsSheet {
 
   List<PresetSwitcherEntry> _entries(BuildContext _, WidgetRef ref) {
     final list = ref.watch(apiListProvider).value ?? const <ApiConfig>[];
-    final sort =
-        ref.watch(apiPresetSortProvider).value ?? const ApiPresetSortState();
     final selection = ref.watch(apiPresetSelectionProvider);
-    final reordering =
-        sort.mode == ApiPresetSortMode.manual &&
-        ref.watch(apiPresetReorderArmedProvider);
     final activeId = ref.watch(activeApiConfigProvider)?.id;
     return [
       for (final config in list)
@@ -102,7 +93,6 @@ class ApiConnectionsSheet {
           config,
           isActive: config.id == activeId,
           selection: selection,
-          reordering: reordering,
           // Chat always keeps one connection.
           canDelete: list.length > 1,
         ),
@@ -113,7 +103,6 @@ class ApiConnectionsSheet {
     ApiConfig config, {
     required bool isActive,
     required ApiPresetSelectionState selection,
-    required bool reordering,
     required bool canDelete,
   }) {
     final isSelected = selection.contains(config.id);
@@ -138,9 +127,7 @@ class ApiConnectionsSheet {
           : null,
       faviconUrl: selection.active ? null : _faviconFor(config),
       closeOnTap: !selection.active,
-      // While dragging is armed a long press lifts the row, so it can't also
-      // open multi-select.
-      onLongPress: reordering ? null : () => picker.start(config.id),
+      onLongPress: () => picker.start(config.id),
       menu: [
         // Bulk delete owns the header while selecting; per-row deletes would
         // only compete with it.

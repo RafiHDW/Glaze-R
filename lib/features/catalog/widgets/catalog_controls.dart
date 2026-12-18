@@ -46,9 +46,10 @@ Map<String, String> _sortOptions(CatalogProvider p) => switch (p) {
 };
 
 /// Whether this provider can filter by token count. DataCat's API takes no
-/// token bounds, so the slider is hidden there rather than quietly ignored.
+/// token bounds, so the slider is hidden there rather than quietly ignored;
+/// JanitorAI's sheet leaves it out to stay short.
 bool catalogSupportsTokenRange(CatalogProvider p) =>
-    p != CatalogProvider.datacat;
+    p != CatalogProvider.datacat && p != CatalogProvider.janitor;
 
 /// How many filters narrow the results of the source in use.
 int catalogActiveFilterCount(CatalogState state) {

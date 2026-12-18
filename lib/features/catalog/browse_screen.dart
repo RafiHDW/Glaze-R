@@ -158,7 +158,7 @@ class _BrowseCatalogState extends ConsumerState<_BrowseCatalog>
             state: ref.read(catalogProvider),
             notifier: notifier,
           ),
-          icon: const Icon(Icons.filter_list_rounded),
+          icon: const Icon(Icons.filter_alt_outlined),
         ),
         IconButton(
           tooltip: '${'sort_by'.tr()}: ${catalogSortLabel(state)}',

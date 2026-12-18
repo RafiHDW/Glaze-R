@@ -1,9 +1,11 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/constants/community_links.dart';
 import '../../shared/shell/desktop/desktop_floating_provider.dart';
+import '../../shared/theme/app_colors.dart';
 import '../catalog/widgets/third_party_providers_screen.dart';
 import '../settings/setup_screen.dart';
 import 'menu_actions.dart';
@@ -69,13 +71,6 @@ List<MoreGroup> moreGroups(
       title: 'more_help'.tr(),
       icon: Icons.help_outline_rounded,
       rows: [
-        glossary,
-        ToolTile(
-          icon: Icons.replay_rounded,
-          label: 'onboarding_replay'.tr(),
-          subtitle: 'onboarding_replay_hint'.tr(),
-          onTap: () => replayOnboarding(context),
-        ),
         ToolTile(
           icon: Icons.info_outline_rounded,
           label: 'menu_about'.tr(),
@@ -83,16 +78,34 @@ List<MoreGroup> moreGroups(
           onTap: () => goOrFloat(context, 'about', push: true),
         ),
         ToolTile(
+          icon: Icons.forum_outlined,
+          iconWidget: Center(
+            child: SvgPicture.asset(
+              'assets/logos/discord.svg',
+              width: 20,
+              height: 20,
+              colorFilter: ColorFilter.mode(
+                context.cs.primary,
+                BlendMode.srcIn,
+              ),
+            ),
+          ),
+          label: 'about_discord'.tr(),
+          subtitle: 'about_join_community'.tr(),
+          onTap: () => _openLink(gokkoDiscordUrl),
+        ),
+        ToolTile(
+          icon: Icons.replay_rounded,
+          label: 'onboarding_replay'.tr(),
+          subtitle: 'onboarding_replay_hint'.tr(),
+          onTap: () => replayOnboarding(context),
+        ),
+        glossary,
+        ToolTile(
           icon: Icons.receipt_long_outlined,
           label: 'logs_title'.tr(),
           subtitle: 'logs_menu_hint'.tr(),
           onTap: () => goOrFloat(context, 'logs', push: true),
-        ),
-        ToolTile(
-          icon: Icons.forum_outlined,
-          label: 'about_discord'.tr(),
-          subtitle: 'about_join_community'.tr(),
-          onTap: () => _openLink(gokkoDiscordUrl),
         ),
       ],
     ),

@@ -329,7 +329,7 @@ void main() {
     await app.settle();
     final icon = tester.widget<IconButton>(
       find.ancestor(
-        of: find.byIcon(Icons.filter_list_rounded),
+        of: find.byIcon(Icons.filter_alt_outlined),
         matching: find.byType(IconButton),
       ),
     );

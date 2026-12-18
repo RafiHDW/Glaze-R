@@ -576,12 +576,6 @@ void main() {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      GlazeReorderToggleButton(
-                        armed: true,
-                        tooltip: 'Reorder',
-                        onTap: () {},
-                      ),
-                      const SizedBox(width: 8),
                       GlazeFilterIconButton(count: 3, onTap: () {}),
                     ],
                   ),
@@ -649,12 +643,6 @@ void main() {
         final filterSize = tester.getSize(find.byType(GlazeFilterIconButton));
         expect(filterSize.width, greaterThanOrEqualTo(44));
         expect(filterSize.height, greaterThanOrEqualTo(44));
-
-        final reorderSize = tester.getSize(
-          find.byType(GlazeReorderToggleButton),
-        );
-        expect(reorderSize.width, greaterThanOrEqualTo(44));
-        expect(reorderSize.height, greaterThanOrEqualTo(44));
 
         // ChatHeaderSearch non-flat button >= 40x40.
         final searchBtnSize = tester.getSize(

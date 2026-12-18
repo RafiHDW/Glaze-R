@@ -129,7 +129,7 @@ class LibraryPage extends ConsumerWidget {
         title: 'no_characters'.tr(),
         hint: 'library_favorites_only_empty_hint'.tr(),
         action: GlazeActionButton(
-          icon: Icons.filter_list_off_rounded,
+          icon: Icons.filter_alt_off_outlined,
           label: 'library_show_all'.tr(),
           onTap: onShowAll,
         ),

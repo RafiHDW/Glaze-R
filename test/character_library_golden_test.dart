@@ -128,7 +128,7 @@ void main() {
     await library.back();
     await library.back();
 
-    await library.tap(find.byIcon(Icons.filter_list_rounded));
+    await library.tap(find.byIcon(Icons.filter_alt_outlined));
     await _shoot(library, 'phone_sort');
     await library.back();
 
