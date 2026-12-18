@@ -2,13 +2,12 @@ import 'package:flutter/material.dart';
 
 import '../../../core/models/preset_folder.dart';
 import '../../../shared/theme/app_colors.dart';
-import '../../../shared/widgets/glass_surface.dart';
 import '../../../shared/widgets/menu_group.dart';
 import 'preset_small_badge.dart';
 
 /// Folder row of the Presets list.
 ///
-/// Deliberately the same card as a preset row — same glass frame, circular
+/// Deliberately the same row as a preset — same rule under it, circular
 /// leading glyph, title and badge — so a folder reads as "a preset that holds
 /// presets". Only the glyph (a folder) and the badge (member count instead of
 /// the token estimate) differ.
@@ -20,49 +19,29 @@ class PresetFolderCard extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback onMenu;
 
-  /// A row running edge to edge with a rule under it, instead of a card.
-  final bool flat;
-
   const PresetFolderCard({
     super.key,
     required this.folder,
     required this.count,
     required this.onTap,
     required this.onMenu,
-    this.flat = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    if (flat) {
-      return FlatGroupSurface(
-        child: InkWell(
-          mouseCursor: SystemMouseCursors.click,
-          onTap: onTap,
-          onLongPress: onMenu,
-          child: _buildRow(context),
-        ),
-      );
-    }
-    return GlassSurface(
-      enableRipple: true,
-      // Full alpha for the same reason the preset card pins its tint: a
-      // translucent theme colour would otherwise render this card thinner than
-      // the rows below it.
-      tint: context.cs.surfaceContainerHighest.withValues(alpha: 1.0),
-      borderRadius: BorderRadius.circular(12),
-      border: Border.all(color: context.cs.outline),
-      onTap: onTap,
-      onLongPress: onMenu,
-      child: _buildRow(context),
+    return FlatGroupSurface(
+      child: InkWell(
+        mouseCursor: SystemMouseCursors.click,
+        onTap: onTap,
+        onLongPress: onMenu,
+        child: _buildRow(context),
+      ),
     );
   }
 
   Widget _buildRow(BuildContext context) {
     return Padding(
-      padding: flat
-          ? const EdgeInsets.symmetric(horizontal: 16, vertical: 10)
-          : const EdgeInsets.all(10),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       child: Row(
         children: [
           Container(

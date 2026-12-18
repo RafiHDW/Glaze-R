@@ -260,9 +260,16 @@ class CatalogNotifier extends StateNotifier<CatalogState> {
   /// restore rather than on every request means the migration happens once and
   /// the persisted value is the new shape from then on.
   CatalogFilters _migrated(CatalogProvider provider, CatalogFilters filters) =>
-      provider == CatalogProvider.datacat
-      ? DatacatSort.migrate(filters)
-      : filters;
+      switch (provider) {
+        CatalogProvider.datacat => DatacatSort.migrate(filters),
+        // The sheet no longer shows a token range for JanitorAI, so one saved
+        // earlier would keep narrowing results with no way to clear it.
+        CatalogProvider.janitor => filters.copyWith(
+          minTokens: 29,
+          maxTokens: 100000,
+        ),
+        _ => filters,
+      };
 
   Future<void> _saveState() async {
     final prefs = await _ref.read(sharedPreferencesProvider.future);

@@ -155,11 +155,11 @@ void main() {
       // Connected state offers Next instead of Skip for now.
       expect(find.text('Next'), findsOneWidget);
 
-      // Connect API -> First Character.
+      // Connect API -> Import Characters.
       await tester.tap(find.text('Next'));
       await settleSlide(tester);
 
-      expect(find.text('First Character'), findsOneWidget);
+      expect(find.text('Import Characters'), findsOneWidget);
       expect(find.text('Ready: 1'), findsOneWidget);
       expect(find.text('Explore Our Picks'), findsNothing);
       expect(find.text('Import Character File'), findsOneWidget);

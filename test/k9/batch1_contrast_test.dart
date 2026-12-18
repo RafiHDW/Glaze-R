@@ -172,7 +172,7 @@ void main() {
               icon: Icons.warning_amber_rounded,
               description: 'Your unsaved edits will be lost.',
             ),
-            itemsAsCards: [
+            items: [
               BottomSheetItem(
                 icon: Icons.edit_outlined,
                 label: 'Edit character',
@@ -429,12 +429,6 @@ void main() {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    GlazeReorderToggleButton(
-                      armed: true,
-                      tooltip: 'Reorder',
-                      onTap: () {},
-                    ),
-                    const SizedBox(width: 12),
                     GlazeFilterIconButton(count: 3, onTap: () {}),
                   ],
                 ),
@@ -446,12 +440,6 @@ void main() {
       await tester.pump();
 
       final cs = amberDarkTheme.colorScheme;
-      final reorderIcon = tester.widget<Icon>(
-        find.byIcon(Icons.swap_vert_rounded),
-      );
-      expect(reorderIcon.color, cs.onPrimary);
-      expect(reorderIcon.color, isNot(Colors.white));
-
       final badgeText = tester.widget<Text>(find.text('3'));
       expect(badgeText.style?.color, cs.onPrimary);
       expect(badgeText.style?.color, isNot(Colors.white));

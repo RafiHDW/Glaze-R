@@ -149,7 +149,7 @@ class _CharacterPickerSheetState extends ConsumerState<CharacterPickerSheet> {
       collapsedFraction: 0.92,
       actions: [
         SheetViewAction(
-          icon: const Icon(Icons.filter_list_rounded),
+          icon: const Icon(Icons.filter_alt_outlined),
           tooltip: 'library_sort_filter'.tr(),
           color: _view.favOnly ? context.cs.primary : null,
           onPressed: () => showLibrarySortSheet(

@@ -97,7 +97,8 @@ class _LogViewerScreenState extends ConsumerState<LogViewerScreen> {
       headerBranchIndex: 3,
       extendBodyBehindHeader: true,
       showBackground: false,
-      onBack: () => context.go('/settings/about/logs'),
+      onBack: () =>
+          context.canPop() ? context.pop() : context.go('/settings/about/logs'),
       actions: [
         IconButton(
           tooltip: 'logs_copy'.tr(),

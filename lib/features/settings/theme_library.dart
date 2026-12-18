@@ -60,10 +60,6 @@ class _ThemeLibraryState extends ConsumerState<ThemeLibrary>
 
   ThemeListFilters _filters = const ThemeListFilters();
 
-  /// Dragging is armed from the toggle next to the sort chip, not by the
-  /// manual mode alone: while it is off a long press still selects.
-  bool _reorderArmed = false;
-
   /// Selected theme ids while multi-selecting. Empty = not selecting.
   final Set<String> _selected = {};
 
@@ -140,24 +136,11 @@ class _ThemeLibraryState extends ConsumerState<ThemeLibrary>
 
   // ── Selection / reorder ────────────────────────────────────────────────────
 
-  /// Enters multi-select, disarming a drag so a long press cannot mean both.
-  void _startSelection(String id) => setState(() {
-    _reorderArmed = false;
-    _selected.add(id);
-  });
+  void _startSelection(String id) => setState(() => _selected.add(id));
 
   void _toggleSelected(String id) => setState(() {
     if (!_selected.remove(id)) _selected.add(id);
   });
-
-  void _toggleReorderArmed() {
-    final armed = !_reorderArmed;
-    setState(() {
-      _reorderArmed = armed;
-      if (armed) _selected.clear();
-    });
-    if (armed) showGlazeDragHint(context);
-  }
 
   void _onManualReorder(
     List<ThemePreset> visible,
@@ -368,13 +351,8 @@ class _ThemeLibraryState extends ConsumerState<ThemeLibrary>
     onFilter: () => _showFilterSheet(context),
     sort: GlazeListSort(
       mode: sort.mode,
-      armed: _reorderArmed,
-      onToggleReorder: _toggleReorderArmed,
       onSelect: (mode) =>
           unawaited(ref.read(themePresetSortProvider.notifier).setMode(mode)),
-      onDisarm: () {
-        if (_reorderArmed) setState(() => _reorderArmed = false);
-      },
     ),
   );
 
@@ -396,7 +374,7 @@ class _ThemeLibraryState extends ConsumerState<ThemeLibrary>
     final root = folderId == null && !searching;
     final presets = _visibleThemes(theme.presets, memberships, sort);
 
-    final reordering = sort.mode == PresetSortMode.manual && _reorderArmed;
+    final reordering = sort.mode == PresetSortMode.manual;
     final selecting = _selected.isNotEmpty;
 
     final header = <Widget>[
@@ -434,6 +412,8 @@ class _ThemeLibraryState extends ConsumerState<ThemeLibrary>
                 _onManualReorder(presets, theme.presets, oldIndex, newIndex)
           : null,
       dragByLongPress: true,
+      dragEnabled: !selecting,
+      onHold: (i) => _startSelection(presets[i].id),
       itemBuilder: (context, i) {
         final p = presets[i];
         final isActive = p.id == activeId;
@@ -453,7 +433,7 @@ class _ThemeLibraryState extends ConsumerState<ThemeLibrary>
           onTap: selecting
               ? () => _toggleSelected(p.id)
               : (isActive ? null : () => unawaited(selectThemePreset(p))),
-          // While dragging is armed a long press lifts the row instead.
+          // A list in its own order reads the long press itself.
           onLongPress: reordering || selecting
               ? null
               : () => _startSelection(p.id),

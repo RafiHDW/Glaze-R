@@ -1,5 +1,4 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_riverpod/legacy.dart';
 
 import '../../core/models/api_config.dart';
 import '../../shared/state/preset_sort.dart';
@@ -11,11 +10,6 @@ export '../../shared/state/preset_sort.dart';
 /// `lib/shared/state/preset_sort.dart`.
 typedef ApiPresetSortMode = PresetSortMode;
 typedef ApiPresetSortState = PresetSortState;
-
-/// Whether the presets sheet has dragging armed, from the chip next to the sort
-/// picker. Ephemeral UI state — the sheet arms it while it is open and drops it
-/// on close, so a long press means "select" the rest of the time.
-final apiPresetReorderArmedProvider = StateProvider<bool>((ref) => false);
 
 final apiPresetSortProvider =
     AsyncNotifierProvider<PresetSortNotifier, PresetSortState>(

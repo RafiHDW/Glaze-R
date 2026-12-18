@@ -5,6 +5,7 @@ import '../state/preset_sort.dart';
 import '../theme/app_colors.dart';
 import 'glass_surface.dart';
 import 'glaze_bottom_sheet.dart';
+import 'glaze_toast.dart';
 
 /// One row of a [showGlazePickerSheet] list.
 class GlazePickerItem {
@@ -164,80 +165,32 @@ class GlazeDropdownChip extends StatelessWidget {
   }
 }
 
-/// Glass pill showing the active sort mode as an icon, opening a picker sheet
-/// with the available modes. Shared by the catalog and the Presets list.
+/// Button opening a picker sheet with the sort modes, its tooltip naming the
+/// active one. Always the same glyph, so it never reads as a menu or a drag
+/// handle. Shared by every sorted list.
 class GlazeSortIconChip extends StatelessWidget {
-  final IconData icon;
   final String tooltip;
   final VoidCallback onTap;
 
   const GlazeSortIconChip({
     super.key,
-    required this.icon,
     required this.tooltip,
     required this.onTap,
   });
 
   @override
-  Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(16);
-    return Semantics(
-      button: true,
-      label: tooltip,
-      child: Tooltip(
-        message: tooltip,
-        excludeFromSemantics: true,
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            mouseCursor: SystemMouseCursors.click,
-            borderRadius: radius,
-            onTap: onTap,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-              child: Center(
-                widthFactor: 1,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 32),
-                  child: GlassSurface(
-                    borderRadius: radius,
-                    tint: context.cs.surface,
-                    border: Border.all(
-                      color: context.cs.primary.withValues(alpha: 0.18),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 5,
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(icon, size: 18, color: context.cs.primary),
-                          const SizedBox(width: 2),
-                          Icon(
-                            Icons.keyboard_arrow_down_rounded,
-                            size: 18,
-                            color: context.cs.primary,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => IconButton(
+    tooltip: tooltip,
+    onPressed: onTap,
+    color: context.cs.onSurfaceVariant,
+    icon: const Icon(Icons.sort_rounded, size: 22),
+  );
 }
 
 /// Glass button for a single action next to a chip — the permissions shield
 /// beside the External Blocks preset pill, for one.
 ///
-/// Same 32pt glass as [GlazeDropdownChip] and [GlazeReorderToggleButton], with
+/// Same 32pt glass as [GlazeDropdownChip], with
 /// no state to show and no chevron: it acts rather than opens a choice. Give it
 /// a [label] unless the icon is unmistakable on its own.
 class GlazeActionChip extends StatelessWidget {
@@ -321,83 +274,15 @@ class GlazeActionChip extends StatelessWidget {
   }
 }
 
-/// Glass toggle that arms dragging for a manually ordered list, shown next to
-/// the sort chip while that mode is picked.
-///
-/// Rows only move while it is on, which leaves the long press free to mean
-/// "select" the rest of the time. Filled while armed, so the mode the list is
-/// in is never a guess.
-class GlazeReorderToggleButton extends StatelessWidget {
-  final bool armed;
-  final String tooltip;
-  final VoidCallback onTap;
-
-  const GlazeReorderToggleButton({
-    super.key,
-    required this.armed,
-    required this.tooltip,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(16);
-    return Semantics(
-      button: true,
-      toggled: armed,
-      label: tooltip,
-      child: Tooltip(
-        message: tooltip,
-        excludeFromSemantics: true,
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            mouseCursor: SystemMouseCursors.click,
-            borderRadius: radius,
-            onTap: onTap,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-              child: Center(
-                child: SizedBox(
-                  width: 32,
-                  height: 32,
-                  child: GlassSurface(
-                    borderRadius: radius,
-                    tint: armed ? context.cs.primary : context.cs.surface,
-                    border: Border.all(
-                      color: context.cs.primary.withValues(
-                        alpha: armed ? 0.9 : 0.18,
-                      ),
-                    ),
-                    child: Center(
-                      child: Icon(
-                        Icons.swap_vert_rounded,
-                        size: 18,
-                        color: armed ? context.cs.onPrimary : context.cs.primary,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// Opens the sort-mode picker shared by every preset list.
 ///
 /// Each list keeps its own stored [PresetSortMode]; [onSelect] is handed the
-/// picked mode. [onDisarm] runs when the new mode is not [PresetSortMode.manual]
-/// so a list that was armed for dragging drops the arm — its chip is about to
-/// disappear and no order exists to drag into.
+/// picked mode. Picking [PresetSortMode.manual] also says how its rows move:
+/// nothing else on the screen does.
 void showPresetSortPicker(
   BuildContext context, {
   required PresetSortMode current,
   required ValueChanged<PresetSortMode> onSelect,
-  VoidCallback? onDisarm,
 }) {
   showGlazePickerSheet(
     context,
@@ -415,74 +300,16 @@ void showPresetSortPicker(
     onSelect: (v) {
       final mode = v as PresetSortMode;
       if (mode == current) return;
-      if (mode != PresetSortMode.manual) onDisarm?.call();
       onSelect(mode);
+      if (mode == PresetSortMode.manual && context.mounted) {
+        GlazeToast.show(context, 'preset_drag_hint'.tr());
+      }
     },
   );
 }
 
-/// The sort chip and — while the list is in the manual mode — the drag toggle,
-/// as one row. Shared by the Presets screen, the preset switcher sheet and the
-/// API presets sheet, so all three read the same and never re-implement the
-/// picker.
-class PresetSortControls extends StatelessWidget {
-  final PresetSortMode mode;
-  final bool armed;
-  final VoidCallback onToggleReorder;
-
-  /// Runs when a non-manual mode is picked: the arm has nothing left to drag.
-  final VoidCallback onDisarm;
-  final ValueChanged<PresetSortMode> onSelect;
-
-  /// Extra chips placed to the right of the sort control (e.g. an add button).
-  final List<Widget> trailing;
-
-  const PresetSortControls({
-    super.key,
-    required this.mode,
-    required this.armed,
-    required this.onToggleReorder,
-    required this.onDisarm,
-    required this.onSelect,
-    this.trailing = const [],
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final row = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        // Only the manually ordered list has an order to drag rows into.
-        if (mode == PresetSortMode.manual) ...[
-          GlazeReorderToggleButton(
-            armed: armed,
-            tooltip: 'sort_reorder'.tr(),
-            onTap: onToggleReorder,
-          ),
-          const SizedBox(width: 8),
-        ],
-        GlazeSortIconChip(
-          icon: mode.icon,
-          tooltip: mode.label,
-          onTap: () => showPresetSortPicker(
-            context,
-            current: mode,
-            onDisarm: onDisarm,
-            onSelect: onSelect,
-          ),
-        ),
-        ...trailing,
-      ],
-    );
-
-    // One backdrop capture for the row instead of one per chip: these are plain
-    // siblings that never overlap. See [GlassBackdropGroup].
-    return GlassBackdropGroup(child: row);
-  }
-}
-
-/// Glass button that opens a filter sheet, badged with how many filters are
-/// currently applied.
+/// Button that opens a filter sheet, badged with how many filters are currently
+/// applied.
 class GlazeFilterIconButton extends StatelessWidget {
   final int count;
   final VoidCallback onTap;
@@ -495,80 +322,16 @@ class GlazeFilterIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final filterLabel = 'catalog_filters'.tr();
-    final radius = BorderRadius.circular(16);
-    return Semantics(
-      button: true,
-      label: count > 0 ? '$filterLabel ($count)' : filterLabel,
-      child: Tooltip(
-        message: filterLabel,
-        excludeFromSemantics: true,
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            mouseCursor: SystemMouseCursors.click,
-            borderRadius: radius,
-            onTap: onTap,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-              child: Center(
-                child: SizedBox(
-                  width: 32,
-                  height: 32,
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    alignment: Alignment.center,
-                    children: [
-                      GlassSurface(
-                        borderRadius: radius,
-                        tint: context.cs.surface,
-                        border: Border.all(
-                          color: context.cs.primary.withValues(alpha: 0.18),
-                        ),
-                        child: Center(
-                          child: Icon(
-                            Icons.filter_list_rounded,
-                            size: 18,
-                            color: context.cs.primary,
-                          ),
-                        ),
-                      ),
-                      if (count > 0)
-                        Positioned(
-                          top: -2,
-                          right: -2,
-                          child: ExcludeSemantics(
-                            child: Container(
-                              constraints: const BoxConstraints(
-                                minWidth: 16,
-                                minHeight: 16,
-                              ),
-                              padding: const EdgeInsets.symmetric(horizontal: 4),
-                              decoration: BoxDecoration(
-                                color: context.cs.primary,
-                                shape: BoxShape.circle,
-                              ),
-                              child: Center(
-                                child: Text(
-                                  '$count',
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w500,
-                                    color: context.cs.onPrimary,
-                                    height: 1.0,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
+    final label = 'catalog_filters'.tr();
+    return IconButton(
+      tooltip: count > 0 ? '$label ($count)' : label,
+      onPressed: onTap,
+      color: count > 0 ? context.cs.primary : context.cs.onSurfaceVariant,
+      icon: Badge(
+        isLabelVisible: count > 0,
+        backgroundColor: context.cs.primary,
+        label: Text('$count', style: TextStyle(color: context.cs.onPrimary)),
+        child: const Icon(Icons.filter_alt_outlined, size: 22),
       ),
     );
   }

@@ -196,7 +196,7 @@ void main() {
       await f.open(location: '/', prefs: _flat);
       expect(find.byType(HistoryRow).evaluate().length, lessThan(30));
       await _search(f, 'absent');
-      expect(find.text('No results'), findsOneWidget);
+      expect(find.text('No results found'), findsOneWidget);
       await f.tap(find.byIcon(Icons.close_rounded).first);
       expect(_row(0), findsOneWidget);
       for (final q in ['mIRA', 'winTER', 'LOG 1', 'sIGNAL']) {
@@ -274,7 +274,7 @@ void main() {
         'm_1',
       ]);
     });
-    expect(find.text('No results'), findsOneWidget);
+    expect(find.text('No results found'), findsOneWidget);
     await f.finish();
   });
 

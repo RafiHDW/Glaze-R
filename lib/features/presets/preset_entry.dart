@@ -22,8 +22,7 @@ class PresetItem {
 
   /// Counting a plain preset's tokens resolves every block's macros, so it
   /// stays lazy: the list rebuilds on every preset save (the editor autosaves
-  /// while typing) and only rendered rows — plus a token filter, when one is
-  /// set — need the number.
+  /// while typing) and only rendered rows need the number.
   late final int tokens = presetOnlyTokenCount(preset);
 }
 

@@ -329,13 +329,10 @@ class LorebookEditorScreenState extends ConsumerState<LorebookEditorScreen> {
       GlazeBottomSheet.show<void>(
         context,
         title: lb.name,
-        items: [
-          BottomSheetItem(
-            label: 'no_entries_found'.tr(),
-            centered: true,
-            onTap: () => Navigator.of(context, rootNavigator: true).pop(),
-          ),
-        ],
+        bigInfo: BottomSheetBigInfo(
+          icon: Icons.menu_book_outlined,
+          description: 'no_entries_found'.tr(),
+        ),
       );
       return;
     }

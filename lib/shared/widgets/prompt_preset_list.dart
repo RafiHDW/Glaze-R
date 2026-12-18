@@ -388,7 +388,6 @@ class _Header extends StatelessWidget {
           ),
         ),
         GlazeSortIconChip(
-          icon: sortMode.icon,
           tooltip: sortMode.label,
           onTap: () => showPresetSortPicker(
             context,

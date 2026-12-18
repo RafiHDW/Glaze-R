@@ -5,54 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/models/folder.dart';
 import '../../core/state/folder_provider.dart';
 import '../theme/app_colors.dart';
-import 'folder_card.dart';
 import 'folder_name_dialog.dart';
 import 'glaze_bottom_sheet.dart';
-import '../theme/ui_scale.dart';
-
-/// The folders block of a list that uses the shared folder layer: one card per
-/// folder, stacked above the items and pinned there. Tapping opens the folder;
-/// the row's "⋯" (or a long press) exposes rename/delete.
-class FolderSection extends ConsumerWidget {
-  final FolderDomain domain;
-  final ValueChanged<String> onOpenFolder;
-
-  /// Leading glyph shared by every folder in this list.
-  final IconData icon;
-
-  const FolderSection({
-    super.key,
-    required this.domain,
-    required this.onOpenFolder,
-    this.icon = Icons.folder_rounded,
-  });
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final folders = ref.watch(foldersProvider(domain)).value ?? const [];
-    if (folders.isEmpty) return const SizedBox.shrink();
-    final memberships =
-        ref.watch(folderMembershipsProvider(domain)).value ??
-        FolderMemberships.empty;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final folder in folders)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: FolderCard(
-              name: folder.name,
-              icon: icon,
-              count: memberships.countFor(folder.id),
-              onTap: () => onOpenFolder(folder.id),
-              onMenu: () => showFolderActions(context, ref, folder),
-            ),
-          ),
-      ],
-    );
-  }
-}
 
 /// Opens the create-folder name dialog for [domain].
 Future<void> showCreateFolderDialog(
@@ -194,7 +148,7 @@ class _AddToFolderSheet extends ConsumerWidget {
 
     return ListView(
       shrinkWrap: true,
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      padding: const EdgeInsets.only(bottom: 16),
       children: [
         _NewFolderTile(
           onTap: () => GlazeBottomSheet.show<void>(
@@ -243,35 +197,30 @@ class _NewFolderTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Material(
-        color: context.cs.primary.withValues(alpha: 0.08),
-        borderRadius: context.glazeBorderRadius(12),
-        child: InkWell(
-          mouseCursor: SystemMouseCursors.click,
-          borderRadius: context.glazeBorderRadius(12),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.create_new_folder_rounded,
-                  size: 20,
+    return Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        mouseCursor: SystemMouseCursors.click,
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          child: Row(
+            children: [
+              Icon(
+                Icons.create_new_folder_rounded,
+                size: 20,
+                color: context.cs.primary,
+              ),
+              const SizedBox(width: 12),
+              Text(
+                'folder_new'.tr(),
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w500,
                   color: context.cs.primary,
                 ),
-                const SizedBox(width: 12),
-                Text(
-                  'folder_new'.tr(),
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w500,
-                    color: context.cs.primary,
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
@@ -292,42 +241,37 @@ class _FolderTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Material(
-        color: Colors.white.withValues(alpha: 0.04),
-        borderRadius: context.glazeBorderRadius(12),
-        child: InkWell(
-          mouseCursor: SystemMouseCursors.click,
-          borderRadius: context.glazeBorderRadius(12),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.folder_rounded,
-                  size: 20,
+    return Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        mouseCursor: SystemMouseCursors.click,
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          child: Row(
+            children: [
+              Icon(
+                Icons.folder_rounded,
+                size: 20,
+                color: context.cs.onSurfaceVariant,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 15, color: context.cs.onSurface),
+                ),
+              ),
+              Text(
+                '$count',
+                style: TextStyle(
+                  fontSize: 13,
                   color: context.cs.onSurfaceVariant,
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 15, color: context.cs.onSurface),
-                  ),
-                ),
-                Text(
-                  '$count',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: context.cs.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),

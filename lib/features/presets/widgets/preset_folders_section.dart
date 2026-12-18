@@ -8,7 +8,7 @@ import '../../../shared/widgets/folder_name_dialog.dart';
 import '../../../shared/widgets/glaze_bottom_sheet.dart';
 import 'preset_folder_card.dart';
 
-/// Folders block of the Presets list: one card per folder, stacked above the
+/// Folders block of the Presets list: one row per folder, stacked above the
 /// preset rows and pinned there — folders are never reordered or re-sorted with
 /// the presets below them. Tapping opens a folder; the row's "⋯" (or a long
 /// press) exposes rename/delete. New folders are created from the screen's Add
@@ -16,14 +16,7 @@ import 'preset_folder_card.dart';
 class PresetFoldersSection extends ConsumerWidget {
   final ValueChanged<String> onOpenFolder;
 
-  /// Folders as plain rows instead of cards, where the presets are too.
-  final bool flat;
-
-  const PresetFoldersSection({
-    super.key,
-    required this.onOpenFolder,
-    this.flat = false,
-  });
+  const PresetFoldersSection({super.key, required this.onOpenFolder});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -38,15 +31,11 @@ class PresetFoldersSection extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final folder in folders)
-          Padding(
-            padding: EdgeInsets.only(bottom: flat ? 0 : 10),
-            child: PresetFolderCard(
-              folder: folder,
-              flat: flat,
-              count: memberships.countFor(folder.id),
-              onTap: () => onOpenFolder(folder.id),
-              onMenu: () => showPresetFolderActions(context, ref, folder),
-            ),
+          PresetFolderCard(
+            folder: folder,
+            count: memberships.countFor(folder.id),
+            onTap: () => onOpenFolder(folder.id),
+            onMenu: () => showPresetFolderActions(context, ref, folder),
           ),
       ],
     );

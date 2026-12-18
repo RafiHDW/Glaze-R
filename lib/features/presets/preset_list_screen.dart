@@ -20,9 +20,9 @@ import '../../shared/widgets/glaze_spinner.dart';
 import '../../shared/shell/nav_height_provider.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../shared/widgets/folder_name_dialog.dart';
-import '../../shared/widgets/glass_surface.dart';
 import '../../shared/widgets/glaze_action_button.dart';
 import '../../shared/widgets/glaze_bottom_sheet.dart';
+import '../../shared/widgets/hold_reorder_list.dart';
 import '../../shared/widgets/list_controls.dart';
 import '../../shared/widgets/sheet_view.dart';
 import '../../shared/widgets/glaze_error_dialog.dart';
@@ -41,17 +41,16 @@ import 'preset_selection_provider.dart';
 import 'preset_sort.dart';
 import 'widgets/add_presets_to_folder_sheet.dart';
 import 'widgets/animated_preset_row.dart';
-import 'widgets/preset_filter_sheet.dart';
 import 'widgets/preset_folders_section.dart';
 import 'widgets/preset_options_sheet.dart';
 import 'widgets/preset_small_badge.dart';
 import '../../shared/widgets/glaze_sheet.dart';
 import '../../shared/widgets/selection_bar.dart';
 
-/// Nominal height of one preset row (card + the gap below it). Only used to
+/// Nominal height of one preset row (its rule included). Only used to
 /// estimate the scroll offset of the active preset before its row is laid out;
 /// [Scrollable.ensureVisible] corrects the estimate on the following frame.
-const double _kRowExtent = 72;
+const double _kRowExtent = 61;
 
 /// How long the list takes to cross-fade when the user steps into a folder or
 /// back out of it.
@@ -101,7 +100,6 @@ class _PresetListScreenState extends ConsumerState<PresetListScreen> {
   /// it still runs, because the row it would scroll to is exactly why the
   /// folder was opened.
   String? _autoOpenedFolderId;
-  PresetListFilters _filters = const PresetListFilters();
 
   /// Controller of the list that is currently on top. Each list owns its own
   /// (see [_ScrollHost]) because the folder cross-fade keeps the outgoing one
@@ -128,11 +126,6 @@ class _PresetListScreenState extends ConsumerState<PresetListScreen> {
   /// exist — the delete is committed once the animation has run — so the list
   /// keeps rendering them, shrinking and untappable, until then.
   final Set<String> _exitingKeys = {};
-
-  /// Dragging is armed from the chip next to the sort picker, not by the manual
-  /// mode alone: while it is off a long press still opens multi-select, which is
-  /// the gesture users reach for far more often than reordering.
-  bool _reorderArmed = false;
 
   bool get _inEditor => _isCreating || _editingPreset != null;
   bool get _inAnyEditor => _inEditor;
@@ -279,6 +272,7 @@ class _PresetListScreenState extends ConsumerState<PresetListScreen> {
     return SheetView(
       startExpanded: widget.startExpanded,
       showRouteBackground: false,
+      flatHeader: true,
       title: widget.inSetup && !_inAnyEditor && folderId == null ? null : title,
       showBack:
           !widget.inSetup ||
@@ -293,14 +287,12 @@ class _PresetListScreenState extends ConsumerState<PresetListScreen> {
       canPop: !_inAnyEditor && !selection.active && folderId == null,
       actions: _blockActions != null
           ? presetBlockEditorSheetActions(context, _blockActions!)
-          : widget.inSetup && !_inAnyEditor && !selection.active
-          ? _setupActions(context)
+          : !_inAnyEditor && !selection.active
+          ? _listActions(context)
           : const [],
-      // Outside Setup the filter button and the sort chip sit in a row of
-      // their own under the title, reachable at any scroll offset.
       // On desktop the sheet lives in the sidebar, where a bar pinned to the
-      // bottom ends up far from the list it acts on: the selection takes the
-      // controls row's place in the header instead.
+      // bottom ends up far from the list it acts on: the selection sits under the
+      // title instead.
       headerBottom: _inAnyEditor
           ? null
           : selection.active && desktop
@@ -318,9 +310,7 @@ class _PresetListScreenState extends ConsumerState<PresetListScreen> {
               onDelete: () => _confirmDeleteSelected(context, selection),
               onMore: () => _showSelectionActions(context, selection),
             )
-          : widget.inSetup
-          ? null
-          : _buildControlsRow(context),
+          : null,
       floating: _inAnyEditor || !selection.active || desktop
           ? null
           : Align(
@@ -401,7 +391,6 @@ class _PresetListScreenState extends ConsumerState<PresetListScreen> {
           .where((e) => memberships.foldersOf(e.id, e.kind).isEmpty)
           .toList();
     }
-    items = items.where(_filters.matches).toList();
     return sortPresetItems(items, sort);
   }
 
@@ -421,27 +410,22 @@ class _PresetListScreenState extends ConsumerState<PresetListScreen> {
 
     final all = [for (final p in presets) PresetItem(preset: p)];
     final items = _visibleItems(presets, memberships, sort);
-    final reordering = sort.mode == PresetSortMode.manual && _reorderArmed;
+    final reordering = sort.mode == PresetSortMode.manual;
 
     bool isActive(PresetItem item) => activeId == item.preset.id;
 
     final activeIndex = items.indexWhere(isActive);
 
-    // Auto-reveal the active preset the first time the unfiltered list is
+    // Auto-reveal the active preset the first time the list is
     // shown — at the top level, or inside the folder the screen opened on its
     // behalf.
     if (_didResolveInitialFolder &&
-        (folderId == null || folderId == _autoOpenedFolderId) &&
-        !_filters.isActive) {
+        (folderId == null || folderId == _autoOpenedFolderId)) {
       _scheduleAutoScroll(activeIndex);
     }
 
     final topInset = MediaQuery.paddingOf(context).top;
     final bottomInset = MediaQuery.paddingOf(context).bottom;
-    // In a sidebar panel the rows run edge to edge, one under the other, and
-    // start right under the header.
-    final flat = widget.inSetup || inSidebarPanel(context);
-    final gutter = flat ? 0.0 : 16.0;
 
     final rowIndexByKey = <String, int>{
       for (var i = 0; i < items.length; i++) _rowKey(items[i]): i,
@@ -456,19 +440,16 @@ class _PresetListScreenState extends ConsumerState<PresetListScreen> {
       return AnimatedPresetRow(
         key: ValueKey(_rowKey(item)),
         exiting: _exitingKeys.contains(item.memberKey),
-        child: Padding(
+        child: KeyedSubtree(
           key: _revealPending && i == activeIndex ? _activeRowKey : null,
-          padding: EdgeInsets.only(bottom: flat ? 0 : 10),
           child: _PsCard(
             item: item,
             isActive: active,
-            flat: flat,
-            edgeBar: !widget.inSetup,
+            edgeBar: inSidebarPanel(context),
             selectionMode: selection.active,
             isSelected: selection.contains(item.id, item.kind),
             onTap: () => _onCardTap(item, active),
-            // While dragging is armed a long press lifts the row, so it can't
-            // also open multi-select — that moves to the row menu.
+            // A list in its own order reads the long press itself.
             onLongPress: reordering
                 ? null
                 : () => _startSelection(item.id, item.kind),
@@ -489,12 +470,7 @@ class _PresetListScreenState extends ConsumerState<PresetListScreen> {
         controller: controller,
         slivers: [
           SliverPadding(
-            padding: EdgeInsets.fromLTRB(
-              widget.inSetup ? 0 : 16,
-              (flat ? 0 : 12) + topInset,
-              widget.inSetup ? 0 : 16,
-              0,
-            ),
+            padding: EdgeInsets.only(top: topInset),
             sliver: SliverToBoxAdapter(
               child: KeyedSubtree(
                 // Only while the auto-scroll still needs to measure this block:
@@ -502,10 +478,7 @@ class _PresetListScreenState extends ConsumerState<PresetListScreen> {
                 // never both carry the same [GlobalKey].
                 key: _revealPending && folderId == null ? _headerKey : null,
                 child: folderId == null
-                    ? PresetFoldersSection(
-                        onOpenFolder: _openFolder,
-                        flat: widget.inSetup,
-                      )
+                    ? PresetFoldersSection(onOpenFolder: _openFolder)
                     : const SizedBox.shrink(),
               ),
             ),
@@ -531,45 +504,27 @@ class _PresetListScreenState extends ConsumerState<PresetListScreen> {
               ),
             )
           else if (reordering)
-            SliverPadding(
-              padding: EdgeInsets.symmetric(horizontal: gutter),
-              sliver: SliverReorderableList(
-                itemCount: items.length,
-                onReorderItem: (oldIndex, newIndex) =>
-                    _onManualReorder(items, all, oldIndex, newIndex),
-                itemBuilder: (_, i) => ReorderableDelayedDragStartListener(
-                  key: ValueKey(items[i].memberKey),
-                  index: i,
-                  child: row(i),
-                ),
-              ),
+            HoldReorderSliver(
+              itemCount: items.length,
+              itemKey: (i) => ValueKey(items[i].memberKey),
+              enabled: !selection.active,
+              onReorder: (oldIndex, newIndex) =>
+                  _onManualReorder(items, all, oldIndex, newIndex),
+              onHold: (i) => _startSelection(items[i].id, items[i].kind),
+              itemBuilder: (_, i) => row(i),
             )
           else
-            SliverPadding(
-              padding: EdgeInsets.symmetric(horizontal: gutter),
-              sliver: SliverList.builder(
-                itemCount: items.length,
-                itemBuilder: (_, i) => row(i),
-                // Without this the delegate matches rows by position, so
-                // deleting one rebuilds every row under it from scratch — and
-                // each of those would replay its entry animation instead of
-                // simply sliding up into the freed slot.
-                findChildIndexCallback: (key) =>
-                    key is ValueKey<String> ? rowIndexByKey[key.value] : null,
-              ),
+            SliverList.builder(
+              itemCount: items.length,
+              itemBuilder: (_, i) => row(i),
+              // Without this the delegate matches rows by position, so
+              // deleting one rebuilds every row under it from scratch — and
+              // each of those would replay its entry animation instead of
+              // simply sliding up into the freed slot.
+              findChildIndexCallback: (key) =>
+                  key is ValueKey<String> ? rowIndexByKey[key.value] : null,
             ),
-          SliverPadding(
-            padding: EdgeInsets.fromLTRB(
-              16,
-              flat ? 16 : 4,
-              16,
-              16 + bottomInset,
-            ),
-            sliver: SliverToBoxAdapter(
-              // In Setup the app bar adds presets.
-              child: widget.inSetup ? null : _buildAddButton(context),
-            ),
-          ),
+          SliverToBoxAdapter(child: SizedBox(height: 32 + bottomInset)),
         ],
       ),
     );
@@ -600,35 +555,25 @@ class _PresetListScreenState extends ConsumerState<PresetListScreen> {
 
   /// What Setup's list shows instead of rows, with the way out of it.
   Widget _buildSetupEmptyState(BuildContext context) {
-    final filtered = _filters.isActive;
     return LibraryMessage(
       icon: Icons.tune_rounded,
-      title: filtered
-          ? 'no_results'.tr()
-          : _currentFolderId != null
+      title: _currentFolderId != null
           ? 'preset_folder_empty'.tr()
           : 'label_no_presets'.tr(),
-      action: filtered
-          ? GlazeActionButton(
-              icon: Icons.filter_list_off_rounded,
-              label: 'btn_reset'.tr(),
-              onTap: () => setState(() => _filters = const PresetListFilters()),
-            )
-          : GlazeActionButton(
-              icon: Icons.add_rounded,
-              label: 'preset_add_import'.tr(),
-              tone: GlazeActionTone.primary,
-              onTap: () => _showAddSheet(context),
-            ),
+      action: GlazeActionButton(
+        icon: Icons.add_rounded,
+        label: 'preset_add_import'.tr(),
+        tone: GlazeActionTone.primary,
+        onTap: () => _showAddSheet(context),
+      ),
     );
   }
 
   /// Commits a drag in the manually ordered list.
   ///
-  /// [visible] is what the user actually dragged over (one folder, one type,
-  /// one token range); [all] is every preset there is. The dragged row is
-  /// re-anchored inside the *full* order so rows hidden by a filter — or filed
-  /// away in a folder — keep the places they had.
+  /// [visible] is what the user actually dragged over (one folder); [all] is
+  /// every preset there is. The dragged row is re-anchored inside the *full*
+  /// order so rows filed away in a folder keep the places they had.
   ///
   /// [newIndex] is the row's final index: `onReorderItem` already accounts for
   /// the item being lifted out of [oldIndex] first.
@@ -712,162 +657,36 @@ class _PresetListScreenState extends ConsumerState<PresetListScreen> {
     });
   }
 
-  Widget _buildAddButton(BuildContext context) {
-    return Material(
-      color: context.cs.primary,
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        mouseCursor: SystemMouseCursors.click,
-        onTap: () => _showAddSheet(context),
-        borderRadius: BorderRadius.circular(14),
-        splashColor: context.cs.onPrimary.withValues(alpha: 0.1),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 14),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.add, color: context.cs.onPrimary, size: 20),
-              const SizedBox(width: 8),
-              Text(
-                'preset_add_import'.tr(),
-                style: TextStyle(
-                  color: context.cs.onPrimary,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  // ─── filters ───────────────────────────────────────────────────────────
-
-  /// The list's controls as Setup's app bar shows them.
-  List<SheetViewAction> _setupActions(BuildContext context) {
+  /// The list's two controls, sort then add. Add sits last, at the edge the
+  /// thumb reaches first.
+  List<SheetViewAction> _listActions(BuildContext context) {
     final mode =
         ref.watch(presetSortProvider).value?.mode ?? PresetSortMode.manual;
-    final idle = context.cs.onSurface;
-    // Tinted while it changes what the list shows or how it behaves.
-    Color tint(bool on) => on ? context.cs.primary : idle;
     return [
       SheetViewAction(
-        icon: const Icon(Icons.add_rounded),
-        color: idle,
-        tooltip: 'preset_add_import'.tr(),
-        onPressed: () => _showAddSheet(context),
-      ),
-      SheetViewAction(
-        icon: const Icon(Icons.filter_list_rounded),
-        color: tint(_filters.isActive),
-        tooltip: 'catalog_filters'.tr(),
-        onPressed: () => _showFilterSheet(context),
-      ),
-      // Only the manually ordered list has an order to drag rows into.
-      if (mode == PresetSortMode.manual)
-        SheetViewAction(
-          icon: const Icon(Icons.swap_vert_rounded),
-          color: tint(_reorderArmed),
-          tooltip: 'sort_reorder'.tr(),
-          onPressed: _toggleReorderArmed,
-        ),
-      SheetViewAction(
         icon: const Icon(Icons.sort_rounded),
-        color: idle,
+        color: context.cs.onSurface,
         tooltip: 'sort_by'.tr(),
         onPressed: () => _showSortPicker(context, mode),
+      ),
+      SheetViewAction(
+        icon: const Icon(Icons.add_rounded),
+        color: context.cs.onSurface,
+        tooltip: 'preset_add_import'.tr(),
+        onPressed: () => _showAddSheet(context),
       ),
     ];
   }
 
-  /// Control row pinned to the header, mirroring the catalog's: the type
-  /// dropdown on the left, the filter-sheet button and the sort chip on the
-  /// right.
-  Widget _buildControlsRow(BuildContext context) {
-    return Consumer(
-      builder: (context, ref, _) {
-        final mode =
-            ref.watch(presetSortProvider).value?.mode ?? PresetSortMode.manual;
-        final row = Row(
-          children: [
-            const Spacer(),
-            GlazeFilterIconButton(
-              count: _filters.activeCount,
-              onTap: () => _showFilterSheet(context),
-            ),
-            const SizedBox(width: 8),
-            // Only the manually ordered list has an order to drag rows into.
-            if (mode == PresetSortMode.manual) ...[
-              GlazeReorderToggleButton(
-                armed: _reorderArmed,
-                tooltip: 'sort_reorder'.tr(),
-                onTap: _toggleReorderArmed,
-              ),
-              const SizedBox(width: 8),
-            ],
-            GlazeSortIconChip(
-              icon: mode.icon,
-              tooltip: mode.label,
-              onTap: () => _showSortPicker(context, mode),
-            ),
-          ],
-        );
-
-        // One backdrop capture for the row instead of one per chip: these are
-        // plain siblings that never overlap. See [GlassBackdropGroup].
-        return GlassBackdropGroup(child: row);
-      },
-    );
-  }
-
-  /// Arms or disarms dragging. Arming clears any multi-select — the two modes
-  /// claim the same long press, so only one of them can be on.
-  void _toggleReorderArmed() {
-    final armed = !_reorderArmed;
-    setState(() => _reorderArmed = armed);
-    if (!armed) return;
-    ref.read(presetSelectionProvider.notifier).clear();
-    // Arming is the only moment the drag gesture needs explaining, so it is a
-    // toast rather than a permanent chip.
-    GlazeToast.show(context, 'preset_drag_hint'.tr());
-  }
-
-  /// Enters multi-select, disarming a drag left over from the manual mode so a
-  /// long press cannot mean both things at once.
-  void _startSelection(String presetId, PresetKind kind) {
-    if (_reorderArmed) setState(() => _reorderArmed = false);
-    ref.read(presetSelectionProvider.notifier).start(presetId, kind);
-  }
+  void _startSelection(String presetId, PresetKind kind) =>
+      ref.read(presetSelectionProvider.notifier).start(presetId, kind);
 
   void _showSortPicker(BuildContext context, PresetSortMode current) {
     showPresetSortPicker(
       context,
       current: current,
-      // Another mode has no order to drag rows into: the toggle goes away, so
-      // it must not stay armed behind it.
-      onDisarm: () {
-        if (_reorderArmed && mounted) setState(() => _reorderArmed = false);
-      },
       onSelect: (mode) =>
           unawaited(ref.read(presetSortProvider.notifier).setMode(mode)),
-    );
-  }
-
-  void _showFilterSheet(BuildContext context) {
-    showGlazeSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useRootNavigator: true,
-      useSafeArea: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => PresetFilterSheet(
-        filters: _filters,
-        onApply: (f) {
-          if (mounted) setState(() => _filters = f);
-        },
-      ),
     );
   }
 
@@ -1277,10 +1096,7 @@ class _PsCard extends ConsumerWidget {
   final PresetItem item;
   final bool isActive;
 
-  /// A row running edge to edge with a rule under it, instead of a card.
-  final bool flat;
-
-  /// Whether a flat row marks the highlight with a bar down its edge.
+  /// Whether the row marks the highlight with a bar down its edge.
   final bool edgeBar;
 
   /// While the list is multi-selecting, the row's action buttons give way to a
@@ -1299,7 +1115,6 @@ class _PsCard extends ConsumerWidget {
   const _PsCard({
     required this.item,
     required this.isActive,
-    required this.flat,
     required this.edgeBar,
     required this.selectionMode,
     required this.isSelected,
@@ -1314,9 +1129,6 @@ class _PsCard extends ConsumerWidget {
   /// intrinsic (single-row) height.
   static const double _coverHeight = 132;
 
-  /// Border width of the active card, and of any card carrying artwork.
-  static const double _accentBorderWidth = 2;
-
   /// How long the active highlight takes to cross-fade when the selection
   /// moves between presets.
   static const _activeFade = Duration(milliseconds: 220);
@@ -1329,33 +1141,10 @@ class _PsCard extends ConsumerWidget {
     final hasCharBinding = connections.character.values.contains(item.preset.id);
     final hasChatBinding = connections.chat.values.contains(item.preset.id);
 
-    // A card filled with artwork needs a real frame even when idle — a hairline
-    // disappears against the cover (same treatment as the Tools hero card).
-    final idleBorder = cover != null
-        ? context.cs.outlineVariant
-        : context.cs.outline;
-    final idleWidth = cover != null ? _accentBorderWidth : 1.0;
-    final activeBorder = context.cs.primary.withValues(alpha: 0.5);
-    // GlassSurface multiplies a tint's own alpha into the theme's element
-    // opacity, and only falls back to `surface × elementOpacity` when no tint
-    // is given. A theme whose UI colour is translucent (8-digit hex) therefore
-    // renders a card handed `surfaceContainerHighest` verbatim thinner than
-    // every other glass surface in the app. Pinning both tints to full alpha
-    // makes the multiplication a no-op, so an idle card is exactly the app's
-    // plain glass and the active one is that same glass plus the highlight.
-    final baseTint = context.cs.surfaceContainerHighest.withValues(alpha: 1.0);
-    final activeTint = Color.alphaBlend(
-      context.cs.primary.withValues(alpha: 0.12),
-      baseTint,
-    );
-
     // While selecting, the highlight tracks the checkbox rather than which
     // preset is in effect.
     final highlighted = selectionMode ? isSelected : isActive;
-    // Flat, the text lines up with every other row of a sidebar panel.
-    final rowPadding = flat
-        ? const EdgeInsets.symmetric(horizontal: 16, vertical: 10)
-        : const EdgeInsets.all(10);
+    const rowPadding = EdgeInsets.symmetric(horizontal: 16, vertical: 10);
 
     final Widget content;
     if (cover == null) {
@@ -1378,28 +1167,8 @@ class _PsCard extends ConsumerWidget {
       );
     }
 
-    // A row of a sidebar panel: no card, no rounding — the highlight is a
-    // fill and a bar down its edge, and a rule separates it from the next.
-    if (flat) {
-      return TweenAnimationBuilder<double>(
-        tween: Tween<double>(
-          begin: highlighted ? 1.0 : 0.0,
-          end: highlighted ? 1.0 : 0.0,
-        ),
-        duration: _activeFade,
-        curve: Curves.easeOut,
-        child: InkWell(mouseCursor: SystemMouseCursors.click, onTap: onTap, onLongPress: onLongPress, child: content),
-        builder: (context, t, child) => FlatGroupSurface(
-          color: context.cs.primary.withValues(alpha: 0.12 * t),
-          accent: edgeBar ? context.cs.primary.withValues(alpha: t) : null,
-          child: child!,
-        ),
-      );
-    }
-
-    // `begin` only applies on the first build, so a card that is already active
-    // when the list opens starts highlighted instead of animating in; later
-    // changes to `end` fade the border (and its tint) between the two states.
+    // No card, no rounding: the highlight is a fill (and in a sidebar panel a
+    // bar down its edge), and a rule separates the row from the next.
     return TweenAnimationBuilder<double>(
       tween: Tween<double>(
         begin: highlighted ? 1.0 : 0.0,
@@ -1407,17 +1176,15 @@ class _PsCard extends ConsumerWidget {
       ),
       duration: _activeFade,
       curve: Curves.easeOut,
-      child: content,
-      builder: (context, t, child) => GlassSurface(
-        enableRipple: true,
-        tint: Color.lerp(baseTint, activeTint, t),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: Color.lerp(idleBorder, activeBorder, t)!,
-          width: idleWidth + (_accentBorderWidth - idleWidth) * t,
-        ),
+      child: InkWell(
+        mouseCursor: SystemMouseCursors.click,
         onTap: onTap,
         onLongPress: onLongPress,
+        child: content,
+      ),
+      builder: (context, t, child) => FlatGroupSurface(
+        color: context.cs.primary.withValues(alpha: 0.12 * t),
+        accent: edgeBar ? context.cs.primary.withValues(alpha: t) : null,
         child: child!,
       ),
     );

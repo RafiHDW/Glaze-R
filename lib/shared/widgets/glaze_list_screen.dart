@@ -1,17 +1,15 @@
-import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../shell/desktop/desktop_layout_provider.dart';
-import '../shell/desktop/sidebar_sheet_provider.dart';
 import '../shell/nav_height_provider.dart';
 import '../state/preset_sort.dart';
 import '../theme/app_colors.dart';
-import 'glass_surface.dart';
 import 'glaze_fab.dart';
 import 'glaze_list_item.dart';
-import 'glaze_toast.dart';
+import 'hold_reorder_list.dart';
 import 'list_controls.dart';
+import 'menu_group.dart';
 import 'scroll_storage_boundary.dart';
 import 'selection_bar.dart';
 import 'sheet_view.dart';
@@ -172,6 +170,7 @@ class GlazeListScreen extends ConsumerWidget {
     return SheetView(
       startExpanded: startExpanded,
       showRouteBackground: false,
+      flatHeader: true,
       shellBranchIndex: shellBranchIndex,
       title: title,
       titleWidget: titleWidget,
@@ -195,7 +194,9 @@ class GlazeListScreen extends ConsumerWidget {
       headerBottom: headerBottom,
       floating: editing ? editorFloating : floating,
       confirmDismiss: confirmDismiss,
-      body: body,
+      // Rows, not cards: the list and the editor opened in its place both read
+      // like the settings screens.
+      body: QuietMenuGroups(child: body),
       floatingActionButton: editing
           ? editorFab
           : add && !desktop
@@ -212,30 +213,13 @@ class GlazeListScreen extends ConsumerWidget {
 /// The sort of a [GlazeListScreen], for the lists that offer one.
 class GlazeListSort {
   final PresetSortMode mode;
-
-  /// Dragging is armed from the toggle beside the sort chip, not by the
-  /// manual mode alone: while it is off a long press still selects.
-  final bool armed;
-  final VoidCallback onToggleReorder;
   final ValueChanged<PresetSortMode> onSelect;
 
-  /// Runs when a mode other than manual is picked: the toggle goes away, so
-  /// it must not stay armed behind it.
-  final VoidCallback onDisarm;
-
-  const GlazeListSort({
-    required this.mode,
-    required this.armed,
-    required this.onToggleReorder,
-    required this.onSelect,
-    required this.onDisarm,
-  });
+  const GlazeListSort({required this.mode, required this.onSelect});
 }
 
-/// The control row pinned under a [GlazeListScreen]'s header, as on the
-/// Presets list: [leading] on the left (a type dropdown, a hint), then the
-/// filter button, and the drag toggle and sort chip when the list has a
-/// [sort].
+/// A list's heading row: [leading] on the left (a label, a hint), then the
+/// filter button, and the sort button when the list has a [sort].
 class GlazeListControls extends StatelessWidget {
   final Widget? leading;
   final int? filterCount;
@@ -253,34 +237,24 @@ class GlazeListControls extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final sort = this.sort;
-    return GlassBackdropGroup(
-      child: Row(
-        children: [
-          if (leading != null) Expanded(child: leading!) else const Spacer(),
-          if (onFilter != null) ...[
-            const SizedBox(width: 8),
-            GlazeFilterIconButton(count: filterCount ?? 0, onTap: onFilter!),
-          ],
-          if (sort != null) ...[
-            const SizedBox(width: 8),
-            PresetSortControls(
-              mode: sort.mode,
-              armed: sort.armed,
-              onToggleReorder: sort.onToggleReorder,
-              onDisarm: sort.onDisarm,
+    return Row(
+      children: [
+        if (leading != null) Expanded(child: leading!) else const Spacer(),
+        if (onFilter != null)
+          GlazeFilterIconButton(count: filterCount ?? 0, onTap: onFilter!),
+        if (sort != null)
+          GlazeSortIconChip(
+            tooltip: sort.mode.label,
+            onTap: () => showPresetSortPicker(
+              context,
+              current: sort.mode,
               onSelect: sort.onSelect,
             ),
-          ],
-        ],
-      ),
+          ),
+      ],
     );
   }
 }
-
-/// Shows the hint that goes with arming the drag toggle: arming is the only
-/// moment the gesture needs explaining, so it is a toast rather than a chip.
-void showGlazeDragHint(BuildContext context) =>
-    GlazeToast.show(context, 'preset_drag_hint'.tr());
 
 /// The scrolling body of a [GlazeListScreen]: [header] rows (a lead, folder
 /// rows, hints, an empty state) over the list's rows.
@@ -289,8 +263,9 @@ void showGlazeDragHint(BuildContext context) =>
 /// stepping between levels cross-fades the whole list instead of cutting.
 ///
 /// With [onReorder] set the rows can be dragged: by a long press when
-/// [dragByLongPress] (the Presets list, while its drag toggle is armed), or by
-/// a [ReorderableDragStartListener] handle the row draws itself.
+/// [dragByLongPress], where letting go without moving runs [onHold] instead
+/// (see [HoldReorderSliver]), or by a [ReorderableDragStartListener] handle the
+/// row draws itself.
 class GlazeListBody extends StatelessWidget {
   final Object levelKey;
   final List<Widget> header;
@@ -299,6 +274,12 @@ class GlazeListBody extends StatelessWidget {
   final Widget Function(BuildContext context, int index) itemBuilder;
   final void Function(int oldIndex, int newIndex)? onReorder;
   final bool dragByLongPress;
+
+  /// With [dragByLongPress]: the row at this index was held, not dragged.
+  final ValueChanged<int>? onHold;
+
+  /// With [dragByLongPress]: false while the rows are being picked.
+  final bool dragEnabled;
   final ScrollController? controller;
 
   /// Space under each row.
@@ -317,6 +298,8 @@ class GlazeListBody extends StatelessWidget {
     required this.itemBuilder,
     this.onReorder,
     this.dragByLongPress = false,
+    this.onHold,
+    this.dragEnabled = true,
     this.controller,
     this.rowGap = 0,
     this.headerPadding = 16,
@@ -324,7 +307,7 @@ class GlazeListBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final flat = inSidebarPanel(context);
+    final flat = menuRowsFlat(context);
     // Flat, a list that opens on a row (or on groups that bring their own
     // spacing) starts right under the header, as the preset list does; one
     // that opens on text keeps a little air above it.
@@ -335,7 +318,7 @@ class GlazeListBody extends StatelessWidget {
         MediaQuery.paddingOf(context).top + (flat ? (opensOnRow ? 0 : 12) : 8);
     // Room for the floating add button (and the selection bar) at the end.
     final bottom = MediaQuery.paddingOf(context).bottom + 96;
-    // In a sidebar panel the rows run edge to edge, and so do the header's
+    // Flat, the rows run edge to edge, and so do the header's
     // rows (folders, a card of their own); the rest of the header keeps the
     // gutter its text lines up with.
     final gutter = flat ? 0.0 : 16.0;
@@ -355,20 +338,21 @@ class GlazeListBody extends StatelessWidget {
       for (var i = 0; i < itemCount; i++) itemKey(i): i,
     };
     final reorder = onReorder;
-    final Widget rows = reorder != null
+    final Widget rows = reorder != null && dragByLongPress
+        ? HoldReorderSliver(
+            itemCount: itemCount,
+            itemKey: (i) => ValueKey(itemKey(i)),
+            onReorder: reorder,
+            onHold: onHold,
+            enabled: dragEnabled,
+            itemBuilder: row,
+          )
+        : reorder != null
         ? SliverReorderableList(
             itemCount: itemCount,
             onReorderItem: reorder,
-            itemBuilder: (context, i) => dragByLongPress
-                ? ReorderableDelayedDragStartListener(
-                    key: ValueKey(itemKey(i)),
-                    index: i,
-                    child: row(context, i),
-                  )
-                : KeyedSubtree(
-                    key: ValueKey(itemKey(i)),
-                    child: row(context, i),
-                  ),
+            itemBuilder: (context, i) =>
+                KeyedSubtree(key: ValueKey(itemKey(i)), child: row(context, i)),
           )
         : SliverList.builder(
             itemCount: itemCount,
