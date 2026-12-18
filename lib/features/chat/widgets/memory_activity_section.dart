@@ -9,8 +9,6 @@ import 'memory/memory_books_controls.dart';
 import 'memory_graph_panel.dart';
 
 /// The memory half of a coverage surface: the requests screen's memory block.
-/// (The card under the chat header is drawn by the chat page, from the same
-/// [MemoryCandidateView]s — see `context_coverage_card.dart`.)
 ///
 /// Body only: the host owns the surface and the title row, so this renders the
 /// warning, the run's numbers and the candidate list and nothing else.

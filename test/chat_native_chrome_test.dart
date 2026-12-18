@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:glaze_flutter/core/models/character.dart';
-import 'package:glaze_flutter/features/chat/chat_drawer_controller.dart';
+import 'package:glaze_flutter/features/chat/chat_keyboard_controller.dart';
 import 'package:glaze_flutter/features/chat/chat_search_delegate.dart';
 import 'package:glaze_flutter/features/chat/composer_pins_provider.dart';
 import 'package:glaze_flutter/features/chat/widgets/chat_blur_region_tracker.dart';
@@ -195,8 +195,6 @@ void main() {
         composerHeight: 124,
         keyboard: 180,
         targetKeyboard: 320,
-        drawer: 90,
-        targetDrawer: 0,
         safeBottom: 24,
         followComposerResize: false,
       );
@@ -214,9 +212,9 @@ void main() {
     );
     await tester.pumpAndSettle();
     // Guidance opens from the drawer's Actions tab, through the bridge.
-    ProviderScope.containerOf(tester.element(find.byType(ChatInputBar)))
-        .read(composerActionBridgeProvider)
-        .run(ComposerAction.guidance);
+    ProviderScope.containerOf(
+      tester.element(find.byType(ChatInputBar)),
+    ).read(composerActionBridgeProvider).run(ComposerAction.guidance);
     await tester.pumpAndSettle();
 
     final input = find.byType(ChatComposerSurface);
@@ -229,47 +227,25 @@ void main() {
     );
   });
 
-  testWidgets('drawer and IME share one height through both handoffs', (
-    tester,
-  ) async {
-    final drawer = ChatDrawerController(
-      vsync: tester,
+  testWidgets('the resting keyboard height is remembered', (tester) async {
+    double? saved;
+    final keyboard = ChatKeyboardController(
       readKeyboardHeight: () async => 320,
-      persistKeyboardHeight: (_) async {},
+      persistKeyboardHeight: (height) async => saved = height,
     );
-    addTearDown(drawer.dispose);
-    final input = GlobalKey();
-    await tester.pumpWidget(
-      _app(
-        MediaQuery(
-          data: const MediaQueryData(viewInsets: EdgeInsets.only(bottom: 288)),
-          child: TextField(key: input, focusNode: drawer.inputFocus),
-        ),
-      ),
-    );
-    drawer.inputFocus.requestFocus();
-    await tester.pump();
-    drawer.toggleDrawer(input.currentContext!);
-    await tester.pump();
-    expect(drawer.inputFocus.hasFocus, isFalse);
-    expect(drawer.switchingToDrawer, isTrue);
-    expect(drawer.activeDrawerHeight * drawer.drawerAnim.value, 288);
-    expect(drawer.checkSwitchingTransition(120), isFalse);
-    expect(drawer.checkSwitchingTransition(0), isTrue);
+    addTearDown(keyboard.dispose);
+    await tester.pumpWidget(_app(TextField(focusNode: keyboard.inputFocus)));
+    await keyboard.restoreKeyboardHeight();
+    expect(keyboard.lastKeyboardHeight, 320);
 
-    drawer.inputFocus.requestFocus();
+    keyboard.inputFocus.requestFocus();
     await tester.pump();
-    expect(drawer.switchingToKeyboard, isTrue);
-    drawer.handleKeyboardFrame(110);
-    await tester.pump(const Duration(milliseconds: 45));
-    expect(drawer.drawerAnim.value, 1);
-    drawer.handleKeyboardFrame(288);
-    await tester.pump(const Duration(milliseconds: 101));
-    await tester.pumpAndSettle();
-    expect(drawer.switchingToKeyboard, isFalse);
-    expect(drawer.drawerAnim.value, 0);
-    expect(drawer.inputFocus.hasFocus, isTrue);
-    await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pump(const Duration(milliseconds: 300));
+    // Rising frames count for nothing until the keyboard rests.
+    keyboard.handleKeyboardFrame(240);
+    keyboard.handleKeyboardFrame(288);
+    expect(saved, isNull);
+    await tester.pump(const Duration(milliseconds: 301));
+    expect(saved, 288);
+    expect(keyboard.lastKeyboardHeight, 288);
   });
 }

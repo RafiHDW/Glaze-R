@@ -96,10 +96,8 @@ void main() {
         await f.library.tap(find.byIcon(Icons.close_rounded).last);
 
         if (!desktop) {
-          await f.library.tap(find.byIcon(Icons.auto_awesome).last);
-          await shoot(f, '${name}_drawer');
-          await f.library.tap(find.byIcon(Icons.edit_outlined));
-          await shoot(f, '${name}_drawer_editing');
+          await f.library.tap(find.byIcon(Icons.more_vert_rounded).last);
+          await shoot(f, '${name}_menu');
           await f.library.back();
         }
 
@@ -108,6 +106,9 @@ void main() {
         ]);
         await shoot(f, '${name}_actions');
         await f.library.back();
+        if (!desktop) {
+          await f.library.tap(find.byIcon(Icons.more_vert_rounded).last);
+        }
         await f.library.tap(find.byIcon(Icons.cloud_outlined).first);
         await shoot(f, '${name}_connections');
         await f.library.back();
@@ -172,16 +173,16 @@ void main() {
       await t.runAsync(() => theme.setThemeMode('light'));
       await t.enterText(f.field.last, 'See you at dawn.');
       await shoot(f, 'phone_light');
-      await f.library.tap(find.byIcon(Icons.auto_awesome).last);
-      await shoot(f, 'phone_light_drawer');
+      await f.library.tap(find.byIcon(Icons.more_vert_rounded).last);
+      await shoot(f, 'phone_light_menu');
       await f.library.back();
       await t.runAsync(() => theme.setThemeMode('dark'));
       t.platformDispatcher.textScaleFactorTestValue = 2;
       addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
       t.view.physicalSize = const Size(320, 780);
       await shoot(f, 'phone_small_large_text');
-      await f.library.tap(find.byIcon(Icons.auto_awesome).last);
-      await shoot(f, 'phone_small_large_text_drawer');
+      await f.library.tap(find.byIcon(Icons.more_vert_rounded).last);
+      await shoot(f, 'phone_small_large_text_menu');
       await f.library.finish();
     },
     skip: !_runGoldens,

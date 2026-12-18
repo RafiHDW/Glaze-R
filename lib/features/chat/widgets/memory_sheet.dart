@@ -181,11 +181,8 @@ Future<void> showMemorySheet(
   String charId, {
   MemoryTab? initialTab,
 }) {
-  return showGlazeSheet<void>(
+  return showGlazePage<void>(
     context: context,
-    useRootNavigator: true,
-    isScrollControlled: true,
-    backgroundColor: Colors.transparent,
     builder: (_) => MemorySheet(charId: charId, initialTab: initialTab),
   );
 }

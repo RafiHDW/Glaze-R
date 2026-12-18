@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:glaze_flutter/core/models/chat_message.dart';
 import 'package:glaze_flutter/core/models/memory_book.dart';
 import 'package:glaze_flutter/core/state/db_provider.dart';
 import 'package:glaze_flutter/core/state/studio_feature_provider.dart';
@@ -63,8 +64,9 @@ Future<void> _pumpButton(
 }
 
 void main() {
-  testWidgets('plain chat warns only about the messages themselves',
-      (tester) async {
+  testWidgets('plain chat warns only about the messages themselves', (
+    tester,
+  ) async {
     bool? result;
     await _pumpButton(
       tester,
@@ -77,18 +79,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('delete_messages_title'), findsOneWidget);
-    expect(
-      find.textContaining('delete_messages_warning_base'),
-      findsOneWidget,
-    );
-    expect(
-      find.textContaining('delete_messages_warning_agents'),
-      findsNothing,
-    );
-    expect(
-      find.textContaining('delete_messages_warning_memory'),
-      findsNothing,
-    );
+    expect(find.textContaining('delete_messages_warning_base'), findsOneWidget);
+    expect(find.textContaining('delete_messages_warning_agents'), findsNothing);
+    expect(find.textContaining('delete_messages_warning_memory'), findsNothing);
     expect(
       find.textContaining('delete_messages_warning_confirm'),
       findsOneWidget,
@@ -156,7 +149,7 @@ void main() {
     expect(result, isTrue);
   });
 
-  testWidgets('message context menu omits Copy, Edit, Delete, and Hide', (
+  testWidgets('message context menu offers Copy, Edit and Delete, not Hide', (
     tester,
   ) async {
     await _pumpButton(
@@ -170,6 +163,7 @@ void main() {
           sessionId: null,
           messageIndex: 1,
           messageId: 'm1',
+          message: const ChatMessage(id: 'm1', role: 'user', content: 'Hello'),
           isUser: true,
           isTyping: false,
           isError: false,
@@ -188,11 +182,40 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('action_branch_here'), findsOneWidget);
-    expect(find.text('Copy'), findsNothing);
-    expect(find.text('Edit'), findsNothing);
-    expect(find.text('Delete'), findsNothing);
+    expect(find.text('action_copy'), findsOneWidget);
+    expect(find.text('action_edit'), findsOneWidget);
+    expect(find.text('action_delete'), findsOneWidget);
     expect(find.text('Hide'), findsNothing);
     expect(find.text('Unhide'), findsNothing);
+  });
+
+  test('the info line leaves out what the settings hide', () {
+    const message = ChatMessage(
+      id: 'm1',
+      role: 'assistant',
+      content: 'Hello',
+      genTime: '1m 2s',
+      tokens: 120,
+      ttftMs: 2000,
+    );
+    expect(
+      messageInfoLine(message, const AppSettings()),
+      '1m 2s · 120 label_tokens · 2.0 t/s',
+    );
+    expect(
+      messageInfoLine(
+        message,
+        const AppSettings(hideGenerationTime: true, hideTps: true),
+      ),
+      '120 label_tokens',
+    );
+    expect(
+      messageInfoLine(
+        const ChatMessage(id: 'm2', role: 'user', content: 'Hi'),
+        const AppSettings(),
+      ),
+      isNull,
+    );
   });
 
   testWidgets('inline delete opens the confirmation', (tester) async {

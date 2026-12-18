@@ -1,10 +1,12 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/llm/history_trim.dart';
 import '../../../core/models/chat_message.dart';
+import '../../../shared/theme/theme_provider.dart';
 import '../../../shared/widgets/glaze_bottom_sheet.dart';
 import '../../../shared/widgets/glaze_toast.dart';
 import '../../settings/api_list_provider.dart';
@@ -97,6 +99,43 @@ Future<void> _deleteVersion(
   await delete(ref.read(chatProvider(charId).notifier));
 }
 
+/// When the message was sent and what it cost, for the line under the menu's
+/// title: `14:32 · 8.2s · 412 tokens · 51.3 t/s`. Leaves out what [settings]
+/// hides; null when nothing is left.
+String? messageInfoLine(ChatMessage message, AppSettings settings) {
+  final sentAt = message.timestamp;
+  final tokens = message.tokens ?? 0;
+  final parts = [
+    if (sentAt != null && sentAt > 0)
+      DateFormat.yMMMd().add_Hm().format(
+        DateTime.fromMillisecondsSinceEpoch(sentAt),
+      ),
+    if (!settings.hideGenerationTime)
+      if (message.genTime case final time? when time.isNotEmpty && time != '0s')
+        time,
+    if (!settings.hideTokenCount && tokens > 0)
+      '$tokens ${'label_tokens'.tr()}',
+    if (!settings.hideTps) ?_tokensPerSecond(message),
+  ];
+  return parts.isEmpty ? null : parts.join(' · ');
+}
+
+final _genTimePart = RegExp(r'(\d+(?:\.\d+)?)\s*([ms])\b');
+
+/// The speed the tokens came at, after the wait for the first one — the same
+/// figure the badge under a bubble shows.
+String? _tokensPerSecond(ChatMessage message) {
+  final tokens = message.tokens ?? 0;
+  var total = 0.0;
+  for (final part in _genTimePart.allMatches(message.genTime ?? '')) {
+    total += double.parse(part[1]!) * (part[2] == 'm' ? 60 : 1);
+  }
+  if (tokens <= 0 || total <= 0) return null;
+  final streaming = total - (message.ttftMs ?? 0) / 1000;
+  final seconds = streaming >= 0.1 ? streaming : total;
+  return '${(tokens / seconds).toStringAsFixed(1)} t/s';
+}
+
 void showMessageContextMenu({
   required BuildContext context,
   required WidgetRef ref,
@@ -112,6 +151,9 @@ void showMessageContextMenu({
   required bool isHidden,
   required bool canDeleteSwipe,
   required bool canDeleteAgentSwipe,
+
+  /// The message as it is stored, for Copy and the line under the title.
+  ChatMessage? message,
   Future<bool> Function()? beforeRegenerate,
 }) {
   // Notifier is read fresh inside each onTap callback instead of captured
@@ -147,6 +189,25 @@ void showMessageContextMenu({
         },
       )
     else ...[
+      if (message != null && message.content.isNotEmpty)
+        BottomSheetItem(
+          icon: Icons.copy_rounded,
+          label: 'action_copy'.tr(),
+          onTap: () {
+            Navigator.of(context, rootNavigator: true).pop();
+            Clipboard.setData(ClipboardData(text: message.content));
+            GlazeToast.show(context, 'chat_copied'.tr());
+          },
+        ),
+      if (!isGenerating)
+        BottomSheetItem(
+          icon: Icons.edit_outlined,
+          label: 'action_edit'.tr(),
+          onTap: () {
+            Navigator.of(context, rootNavigator: true).pop();
+            startEditingMessage(ref, charId, messageId);
+          },
+        ),
       if ((!isUser && isLast && !isGenerating) || isError)
         BottomSheetItem(
           icon: Icons.refresh,
@@ -221,9 +282,43 @@ void showMessageContextMenu({
             delete: (notifier) => notifier.deleteActiveAgentSwipe(messageIndex),
           ),
         ),
+      if (!isGenerating)
+        BottomSheetItem(
+          icon: Icons.delete_outline_rounded,
+          label: 'action_delete'.tr(),
+          isDestructive: true,
+          onTap: () {
+            Navigator.of(context, rootNavigator: true).pop();
+            deleteMessageWithConfirmation(
+              context,
+              ref,
+              charId: charId,
+              sessionId: sessionId,
+              messageIndex: messageIndex,
+            );
+          },
+        ),
     ],
   ];
 
   if (items.isEmpty) return;
-  GlazeBottomSheet.show<void>(context, items: items);
+  final settings = ref.read(appSettingsProvider).value ?? const AppSettings();
+  final preset = ref.read(themeProvider).activePreset;
+  GlazeBottomSheet.show<void>(
+    context,
+    title: 'message_menu_title'.tr(args: ['${messageIndex + 1}']),
+    source: message == null
+        ? null
+        : messageInfoLine(
+            message,
+            // A theme's own choice wins, as it does on the message itself.
+            settings.copyWith(
+              hideGenerationTime:
+                  preset.hideGenerationTime ?? settings.hideGenerationTime,
+              hideTokenCount: preset.hideTokenCount ?? settings.hideTokenCount,
+              hideTps: preset.hideTps ?? settings.hideTps,
+            ),
+          ),
+    items: items,
+  );
 }

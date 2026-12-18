@@ -260,6 +260,8 @@ test.describe('phone chat', () => {
   test('direct message actions stay grouped across last-message updates', async ({ page }) => {
     await open(page);
     await page.evaluate(() => {
+      // The one layout that keeps every action under its message.
+      window.bridge.applyLayout('bubble');
       window.bridge.setMessages(JSON.stringify(['draft', 'reply'].map((id) => ({
         id, role: 'user', text: 'A short message.', timestamp: 1767225600000,
         isUser: true, displayName: 'You',

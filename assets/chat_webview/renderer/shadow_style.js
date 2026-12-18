@@ -5,7 +5,7 @@ const BASE_STYLE = `
   :where(.glaze-message) > :where(div, section, article, aside, header, footer,
     main, nav, figure, details, form, center, table) { overflow-wrap: normal; }
   :where(.glaze-message) :where(*, *::before, *::after) { box-sizing: border-box; }
-  :where(.glaze-message) p { margin: 0 0 0.8em 0; }
+  :where(.glaze-message) p { margin: 0 0 var(--chat-paragraph-gap, 0.8em) 0; }
   :where(.glaze-message) p:first-child { margin-top: 0; }
   :where(.glaze-message) p:last-child { margin-bottom: 0; }
   :where(.glaze-message) strong { font-weight: 700; color: var(--current-bold-color, inherit); }

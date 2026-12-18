@@ -70,7 +70,6 @@ class ChatInputBar extends ConsumerStatefulWidget {
   /// window without gating the message sync (which keys on [isGenerating]).
   final bool isPostGenRunning;
   final VoidCallback? onStop;
-  final VoidCallback? onMagicDrawer;
 
   /// Sends the composed text together with its attachments. [imageDataUrls]
   /// holds one `data:` URL per attached image, in the order they were
@@ -90,12 +89,7 @@ class ChatInputBar extends ConsumerStatefulWidget {
   final bool enterToSend;
   final bool batterySaver;
 
-  /// When true, the drawer button shows the active state. The host also uses
-  /// this to interpret onMagicDrawer as a toggle.
-  final bool isDrawerOpen;
-
-  /// Optional focus node from the host so it can mediate keyboard ↔ drawer
-  /// transitions (Telegram-style: keyboard and drawer replace each other).
+  /// Optional focus node from the host, which tracks the keyboard by it.
   final FocusNode? focusNode;
 
   final String initialDraft;
@@ -158,13 +152,11 @@ class ChatInputBar extends ConsumerStatefulWidget {
     this.isGeneratingImage = false,
     this.isPostGenRunning = false,
     this.onStop,
-    this.onMagicDrawer,
     this.onSendWithImages,
     this.onImpersonate,
     this.virtualKeyboardSend = false,
     this.enterToSend = false,
     this.batterySaver = false,
-    this.isDrawerOpen = false,
     this.focusNode,
     this.initialDraft = '',
     this.onDraftChanged,
@@ -266,8 +258,6 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar> {
   void _runComposerAction(ComposerAction action) {
     if (!mounted) return;
     switch (action) {
-      case ComposerAction.drawer:
-        widget.onMagicDrawer?.call();
       case ComposerAction.attach:
         unawaited(_pickImages());
       case ComposerAction.guidance:
@@ -1035,17 +1025,6 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar> {
     switch (action) {
       case null:
         return null;
-      case ComposerAction.drawer:
-        // Null on desktop, where the drawer lives in the right sidebar
-        // instead — drop the button rather than leave a dead one behind.
-        if (widget.onMagicDrawer == null) return null;
-        return _ResolvedPin(
-          icon: action.icon,
-          label: action.label,
-          onTap: widget.onMagicDrawer,
-          color: widget.isDrawerOpen ? context.cs.primary : null,
-          active: widget.isDrawerOpen,
-        );
       case ComposerAction.attach:
         return _ResolvedPin(
           icon: action.icon,
@@ -1173,15 +1152,9 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar> {
         widget.isGenerating ||
         widget.isGeneratingImage ||
         widget.isPostGenRunning;
-    // Gated on the drawer being open as well as on edit mode: with the drawer
-    // shut there is nowhere for a demoted button to land, nothing on screen to
-    // drag into the send button, and no pencil to explain the badges. On desktop
-    // the drawer never opens as a bottom sheet — it lives in the right sidebar,
-    // which is always there — so [isDrawerOpen] stays false and the pencil there
-    // would otherwise never reach the row.
+    // The panel whose pencil this is sits in the desktop right sidebar.
     final editing =
-        (widget.isDrawerOpen || isDesktopLayout(context)) &&
-        ref.watch(chatDrawerEditingProvider);
+        isDesktopLayout(context) && ref.watch(chatDrawerEditingProvider);
 
     final attachments = ComposerAttachments(
       attachments: _attachments,

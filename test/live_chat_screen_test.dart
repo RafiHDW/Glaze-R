@@ -11,8 +11,8 @@ import 'package:glaze_flutter/features/settings/api_list_provider.dart';
 import 'package:glaze_flutter/core/state/active_selection_provider.dart';
 import 'package:glaze_flutter/core/state/db_provider.dart';
 import 'package:glaze_flutter/features/chat/widgets/chat_composer_surface.dart';
-import 'package:glaze_flutter/features/chat/widgets/chat_drawer_panel.dart';
 import 'package:glaze_flutter/features/chat/widgets/chat_input_bar.dart';
+import 'package:glaze_flutter/features/chat/widgets/chat_menu_button.dart';
 import 'package:glaze_flutter/features/chat/widgets/chat_page_header.dart';
 import 'package:glaze_flutter/features/chat/widgets/composer_attachments.dart';
 import 'package:glaze_flutter/features/chat/widgets/prompt_inspector_sheet.dart';
@@ -57,7 +57,7 @@ void main() {
     await f.library.finish();
   });
 
-  testWidgets('composer, keyboard, drawer, search and background never reload '
+  testWidgets('composer, keyboard, menu, search and background never reload '
       'the messages', (t) async {
     final f = await LiveChatFixture.create(t, messages: 60);
     await f.open();
@@ -82,13 +82,16 @@ void main() {
     await f.library.tap(
       find.descendant(
         of: find.byType(ChatPageHeader),
-        matching: find.byIcon(Icons.auto_awesome),
+        matching: find.byIcon(Icons.more_vert_rounded),
       ),
     );
-    expect(find.byType(ChatDrawerPanel), findsOneWidget);
-    expect(composer().bottom, lessThan(600));
+    for (final action in ChatMenuAction.values) {
+      expect(find.text(action.labelKey.tr()), findsWidgets);
+    }
+    // The menu hangs from the header; nothing underneath it moves.
+    expect(composer().bottom, 780);
     await f.library.back();
-    expect(find.byType(ChatDrawerPanel), findsNothing);
+    expect(find.text('prompt_inspector_title'.tr()), findsNothing);
 
     await f.library.tap(find.byIcon(Icons.search_rounded));
     await t.enterText(find.byType(TextField).first, 'harbour');
@@ -215,9 +218,17 @@ void main() {
     await t.enterText(f.field.last, 'Still here');
     final read = f.library.container.read;
     final header = find.byType(ChatPageHeader);
-    await f.library.tap(
-      find.descendant(of: header, matching: find.byIcon(Icons.cloud_outlined)),
-    );
+    Future<void> openFromMenu(ChatMenuAction action) async {
+      await f.library.tap(
+        find.descendant(
+          of: header,
+          matching: find.byIcon(Icons.more_vert_rounded),
+        ),
+      );
+      await f.library.tap(find.text(action.labelKey.tr()));
+    }
+
+    await openFromMenu(ChatMenuAction.model);
     final next = read(activeApiConfigProvider)!.name == 'Local model'
         ? 'Second model'
         : 'Local model';
@@ -226,12 +237,7 @@ void main() {
     if (find.text('API Configs').evaluate().isNotEmpty) {
       await f.library.back();
     }
-    await f.library.tap(
-      find.descendant(
-        of: header,
-        matching: find.byIcon(Icons.description_outlined),
-      ),
-    );
+    await openFromMenu(ChatMenuAction.preset);
     await f.library.tap(find.text('Vivid prose'));
     expect(read(activePresetIdProvider), 'Vivid prose');
     expect(find.byType(ChatInputBar), findsOneWidget);
@@ -310,12 +316,7 @@ void main() {
     await f.open(size: const Size(320, 640));
     await t.enterText(f.field.last, 'A line\nand another\nand a third');
     await f.library.settle();
-    for (final icon in const [
-      Icons.search_rounded,
-      Icons.description_outlined,
-      Icons.cloud_outlined,
-      Icons.auto_awesome,
-    ]) {
+    for (final icon in const [Icons.search_rounded, Icons.more_vert_rounded]) {
       final rect = t.getRect(find.byIcon(icon).first);
       expect(rect.left, greaterThanOrEqualTo(0));
       expect(rect.right, lessThanOrEqualTo(320));
@@ -323,13 +324,12 @@ void main() {
     await f.library.tap(
       find.descendant(
         of: find.byType(ChatPageHeader),
-        matching: find.byIcon(Icons.auto_awesome),
+        matching: find.byIcon(Icons.more_vert_rounded),
       ),
     );
     expect(find.text('Memory'), findsOneWidget);
-    await f.library.tap(find.byIcon(Icons.edit_outlined));
-    await f.library.back();
     expect(t.takeException(), isNull);
+    await f.library.back();
     await f.library.finish();
   });
 

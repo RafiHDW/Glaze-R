@@ -39,6 +39,7 @@ import {
   applyThemeVars,
   normalizeLayout,
   setChatFont,
+  setPageLayout,
 } from './page_theme.js';
 
 /* Id of the virtual typing placeholder. It is not a persisted message: Flutter
@@ -1915,14 +1916,7 @@ export class Bridge {
   }
 
   applyLayout(layout) {
-    const normalized = this._normalizeLayout(layout);
-    const container = document.getElementById('chat-container') || document.body;
-    container.classList.remove('layout-bubble', 'layout-default');
-    container.classList.add(`layout-${normalized}`);
-    document.querySelectorAll('.message-section').forEach(el => {
-      el.classList.remove('layout-bubble', 'layout-default');
-      el.classList.add(`layout-${normalized}`);
-    });
+    setPageLayout(layout);
   }
 
   setMessageSettings(json) {

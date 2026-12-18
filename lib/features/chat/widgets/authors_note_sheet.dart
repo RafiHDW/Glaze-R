@@ -455,11 +455,8 @@ Future<void> showAuthorsNoteSheet(
   String? charId, {
   String? presetId,
 }) {
-  return showGlazeSheet<void>(
+  return showGlazePage<void>(
     context: context,
-    useRootNavigator: true,
-    isScrollControlled: true,
-    backgroundColor: Colors.transparent,
     builder: (_) => AuthorsNoteSheet(charId: charId, presetId: presetId),
   );
 }

@@ -1933,6 +1933,106 @@
 }
 
 /* ============================================================
+ * Default and Janitor layouts, reading view
+ * One clear header (avatar, name, menu), then the text. Everything a reader
+ * only needs now and then — copy, edit, delete, the number, the clock and the
+ * stats — is in the header's menu. A theme with its own message template
+ * (.layout-themed) keeps every piece it may place.
+ * ============================================================ */
+.msg-header-menu { display: none; }
+.message-section.layout-default:not(.layout-themed) {
+  padding: 16px 16px 18px;
+  --chat-paragraph-gap: 0.6em;
+}
+.message-section.layout-default:not(.layout-themed) .msg-header {
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.message-section.layout-default:not(.layout-themed) .msg-avatar {
+  width: calc(36px * var(--avatar-scale, 1));
+  height: calc(36px * var(--avatar-scale, 1));
+  font-size: calc(16px * var(--avatar-scale, 1));
+  margin-right: 0;
+}
+.message-section.layout-default:not(.layout-themed) .msg-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-color, #e0e0e0);
+}
+.message-section.layout-default:not(.layout-themed) .msg-name-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.message-section.layout-default:not(.layout-themed) .msg-name > :not(.msg-name-label) { flex: none; }
+.message-section.layout-default:not(.layout-themed) .header-idx,
+.message-section.layout-default:not(.layout-themed) .msg-time,
+.message-section.layout-default:not(.layout-themed) .msg-trailing-actions > .msg-copy-btn,
+.message-section.layout-default:not(.layout-themed) .msg-trailing-actions > .msg-edit-btn,
+.message-section.layout-default:not(.layout-themed) .msg-trailing-actions > .msg-delete-btn,
+.message-section.layout-default:not(.layout-themed) .msg-trailing-actions > .msg-actions-btn {
+  display: none;
+}
+/* The clock stays on the reply being written: there it says it is working. */
+.message-section.layout-default:not(.layout-themed):not([data-message-id="__streaming__"]):not(:has(.typing-container)) .msg-meta .gen-stat {
+  display: none;
+}
+.message-section.layout-default:not(.layout-themed) .msg-header-menu {
+  display: flex;
+  position: relative;
+  z-index: 2;
+  margin-left: auto;
+  width: 36px;
+  height: 36px;
+  border-color: transparent;
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.message-section.layout-default:not(.layout-themed) .msg-header-menu svg {
+  width: 20px;
+  height: 20px;
+  transform: rotate(90deg);
+}
+/* A thumb-sized target around the small glyph. */
+.msg-header-menu::after { content: ''; position: absolute; inset: -6px; }
+.message-section.layout-default.editing .msg-header-menu,
+.message-section.layout-default[data-message-id="__streaming__"] .msg-header-menu { visibility: hidden; }
+/* An empty footer takes no room, so the gap under a message is its padding. */
+.message-section.layout-default:not(.layout-themed):not(.editing) .msg-footer {
+  min-height: 0;
+  margin-top: 0;
+}
+.message-section.layout-default:not(.layout-themed):not(.editing) .msg-center-controls:not(:empty),
+.message-section.layout-default:not(.layout-themed):not(.editing) .msg-trailing-actions > *,
+.message-section.layout-default:not(.layout-themed):not(.editing) .msg-continuing { margin-top: 8px; }
+/* The reader's own turns sit on a soft band, to be found while scrolling. */
+.message-section.layout-default.user:not(.layout-themed):not(.layout-janitor):not(.selected) {
+  background: rgba(var(--primary-rgb, 121, 150, 206), 0.09);
+}
+
+/* Janitor: the same reading view, with the text beside the avatar. */
+.message-section.layout-janitor:not(.layout-themed) {
+  --janitor-gutter: calc(36px * var(--avatar-scale, 1) + 12px);
+  padding: 12px 14px;
+}
+.message-section.layout-janitor:not(.layout-themed) .msg-header { margin-bottom: 0; }
+.message-section.layout-janitor:not(.layout-themed) .msg-avatar { align-self: flex-start; }
+.message-section.layout-janitor:not(.layout-themed) > :not(.msg-header) {
+  margin-left: var(--janitor-gutter);
+}
+.message-section.layout-janitor:not(.layout-themed) .msg-content-stack { width: auto; }
+/* No avatar beside the text: the text takes the width back. */
+#chat-container.hide-user-avatar .message-section.layout-janitor.user,
+#chat-container.hide-char-avatar .message-section.layout-janitor.char,
+#chat-container.avatar-banner .message-section.layout-janitor.char {
+  --janitor-gutter: 0px;
+}
+
+/* ============================================================
  * Native lite (perf mode)
  * ============================================================ */
 .message-section.native-lite .msg-transition-wrapper { display: block; }

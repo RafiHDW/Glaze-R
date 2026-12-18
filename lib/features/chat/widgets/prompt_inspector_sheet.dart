@@ -150,11 +150,8 @@ Future<void> showPromptInspectorSheet(
   String charId, {
   String initialTabId = PromptInspectorSheet._tabContext,
 }) {
-  return showGlazeSheet<void>(
+  return showGlazePage<void>(
     context: context,
-    useRootNavigator: true,
-    isScrollControlled: true,
-    backgroundColor: Colors.transparent,
     builder: (_) =>
         PromptInspectorSheet(charId: charId, initialTabId: initialTabId),
   );

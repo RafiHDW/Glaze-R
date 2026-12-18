@@ -3,16 +3,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// A button the composer itself owns, because its effect lands on the composer
-/// rather than on the chat: the drawer toggle, the image attachment and the
-/// guidance field.
+/// rather than on the chat, such as the image attachment and the guidance
+/// field.
 ///
 /// Ids are persisted, so never rename an enum value — add a new one and let
 /// [ComposerPin.decode] drop the old id.
 enum ComposerAction {
-  /// Opens the Tools / Actions drawer. Never offered on desktop, where the
-  /// drawer lives in the right sidebar instead.
-  drawer('drawer', Icons.auto_awesome, 'composer_action_drawer'),
-
   /// Attaches an image to the next message.
   attach('attach', Icons.attach_file, 'composer_action_attach'),
 
@@ -46,11 +42,6 @@ enum ComposerAction {
 
   String get label => labelKey.tr();
 
-  /// The drawer toggle is the only way *into* the drawer, so it has no card to
-  /// be demoted onto and never leaves the pinned row. Everything else has a
-  /// home in the Actions tab and can move both ways.
-  bool get isPermanent => this == ComposerAction.drawer;
-
   /// The delimiter an insert action wraps the selection with, or null for an
   /// action that does something rather than type.
   String? get insertToken => switch (this) {
@@ -65,13 +56,6 @@ enum ComposerAction {
   /// into a feature, while these only type, and a user who never writes
   /// markdown has nothing to lose by putting them away.
   bool get isInsert => insertToken != null;
-
-  /// Actions that appear as cards in the drawer's Actions tab while unpinned.
-  ///
-  /// Includes the insert buttons — they live in the tab only until the user
-  /// drags them up onto the composer row.
-  static Iterable<ComposerAction> get demotable =>
-      values.where((a) => !a.isPermanent);
 
   static ComposerAction? byId(String id) {
     for (final action in values) {
@@ -122,9 +106,6 @@ class ComposerPin {
   /// The action this pin runs, or null when it is a reply or a tool.
   ComposerAction? get asAction =>
       kind == ComposerPinKind.action ? ComposerAction.byId(refId) : null;
-
-  /// True for a pin that must stay in the row — see [ComposerAction.isPermanent].
-  bool get isPermanent => asAction?.isPermanent ?? false;
 
   String encode() => '${kind.name}:$refId';
 

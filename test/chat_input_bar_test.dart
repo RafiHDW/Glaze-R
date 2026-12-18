@@ -15,6 +15,7 @@ import 'package:glaze_flutter/features/chat/state/chat_drawer_editing_provider.d
 import 'package:glaze_flutter/features/chat/widgets/chat_input_bar.dart';
 import 'package:glaze_flutter/features/chat/widgets/composer_buttons.dart';
 import 'package:glaze_flutter/features/chat/widgets/input_bar.dart';
+import 'package:glaze_flutter/shared/shell/desktop/desktop_layout_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -37,37 +38,37 @@ void main() {
       void Function(String? guidance)? onImpersonate,
       VoidCallback? onStop,
       bool acceptSend = true,
-      bool isDrawerOpen = false,
-      VoidCallback? onMagicDrawer,
+      bool desktop = false,
     }) {
       sentMessages = [];
       sentAttachments = [];
       draftWrites = [];
       return ProviderScope(
         child: MaterialApp(
-          home: Scaffold(
-            body: ChatInputBar(
-              isDrawerOpen: isDrawerOpen,
-              onMagicDrawer: onMagicDrawer,
-              onSend: (text) async {
-                sentMessages.add(text);
-                return acceptSend;
-              },
-              onSendWithImages: (text, guidance, imageDataUrls) async {
-                sentMessages.add(text);
-                sentAttachments.add(imageDataUrls);
-                return acceptSend;
-              },
-              isGenerating: false,
-              isGeneratingImage: isGeneratingImage,
-              focusNode: focusNode,
-              virtualKeyboardSend: virtualKeyboardSend,
-              enterToSend: enterToSend,
-              isEditingMessage: isEditingMessage,
-              initialDraft: initialDraft,
-              onDraftChanged: draftWrites.add,
-              onImpersonate: onImpersonate,
-              onStop: onStop,
+          home: DesktopScope(
+            isDesktop: desktop,
+            child: Scaffold(
+              body: ChatInputBar(
+                onSend: (text) async {
+                  sentMessages.add(text);
+                  return acceptSend;
+                },
+                onSendWithImages: (text, guidance, imageDataUrls) async {
+                  sentMessages.add(text);
+                  sentAttachments.add(imageDataUrls);
+                  return acceptSend;
+                },
+                isGenerating: false,
+                isGeneratingImage: isGeneratingImage,
+                focusNode: focusNode,
+                virtualKeyboardSend: virtualKeyboardSend,
+                enterToSend: enterToSend,
+                isEditingMessage: isEditingMessage,
+                initialDraft: initialDraft,
+                onDraftChanged: draftWrites.add,
+                onImpersonate: onImpersonate,
+                onStop: onStop,
+              ),
             ),
           ),
         ),
@@ -81,10 +82,7 @@ void main() {
     });
 
     testWidgets('is one row: attach, the text, send', (tester) async {
-      var drawerOpens = 0;
-      await tester.pumpWidget(
-        buildChatInputBar(onMagicDrawer: () => drawerOpens++),
-      );
+      await tester.pumpWidget(buildChatInputBar());
       await tester.pumpAndSettle();
 
       expect(find.byType(TextField), findsOneWidget);
@@ -93,9 +91,7 @@ void main() {
       // buttons that used to sit under the field are gone.
       expect(find.byType(ComposerActionButton), findsOneWidget);
       expect(find.byIcon(Icons.add_rounded), findsOneWidget);
-      expect(find.byIcon(ComposerAction.drawer.icon), findsNothing);
       expect(find.byIcon(ComposerAction.guidance.icon), findsNothing);
-      expect(drawerOpens, 0);
     });
 
     testWidgets('onTap unfocuses then refocuses when already focused', (
@@ -186,22 +182,21 @@ void main() {
       });
 
       for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
-        testWidgets(
-          'a soft keyboard Enter on ${platform.name} does not send',
-          (tester) async {
-            debugDefaultTargetPlatformOverride = platform;
-            addTearDown(() => debugDefaultTargetPlatformOverride = null);
-            tester.view.viewInsets = const FakeViewPadding(bottom: 300);
-            addTearDown(tester.view.resetViewInsets);
+        testWidgets('a soft keyboard Enter on ${platform.name} does not send', (
+          tester,
+        ) async {
+          debugDefaultTargetPlatformOverride = platform;
+          addTearDown(() => debugDefaultTargetPlatformOverride = null);
+          tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+          addTearDown(tester.view.resetViewInsets);
 
-            await pumpFocused(tester, enterToSend: true);
-            // Samsung Keyboard reports its Enter as a key event.
-            await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-            await tester.pump();
-            expect(sentMessages, isEmpty);
-            debugDefaultTargetPlatformOverride = null;
-          },
-        );
+          await pumpFocused(tester, enterToSend: true);
+          // Samsung Keyboard reports its Enter as a key event.
+          await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+          await tester.pump();
+          expect(sentMessages, isEmpty);
+          debugDefaultTargetPlatformOverride = null;
+        });
 
         testWidgets(
           'a hardware Enter on ${platform.name} still sends with no IME up',
@@ -654,9 +649,9 @@ void main() {
       await tester.pumpAndSettle();
 
       // Guidance opens from the drawer's Actions tab now, through the bridge.
-      ProviderScope.containerOf(tester.element(find.byType(ChatInputBar)))
-          .read(composerActionBridgeProvider)
-          .run(ComposerAction.guidance);
+      ProviderScope.containerOf(
+        tester.element(find.byType(ChatInputBar)),
+      ).read(composerActionBridgeProvider).run(ComposerAction.guidance);
       await tester.pumpAndSettle();
       // The guidance field sits above the message field.
       await tester.enterText(
@@ -770,11 +765,12 @@ void main() {
                 children: [
                   handle('tool', ComposerPin.tool('char-card')),
                   handle('reply', ComposerPin.action(ComposerAction.guidance)),
-                  ChatInputBar(
-                    isGenerating: false,
-                    isDrawerOpen: true,
-                    onMagicDrawer: () {},
-                    onSend: (_) async => true,
+                  DesktopScope(
+                    isDesktop: true,
+                    child: ChatInputBar(
+                      isGenerating: false,
+                      onSend: (_) async => true,
+                    ),
                   ),
                 ],
               ),
@@ -827,8 +823,7 @@ void main() {
       var stopCalls = 0;
       await tester.pumpWidget(
         buildChatInputBar(
-          isDrawerOpen: true,
-          onMagicDrawer: () {},
+          desktop: true,
           onImpersonate: (_) => impersonateCalls++,
           onStop: () => stopCalls++,
         ),

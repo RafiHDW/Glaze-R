@@ -140,10 +140,10 @@ void main() {
       await pumpNavigation(tester);
       expect(c.read(themeProvider).activePreset.accentColor, '#F2B544');
       final themes = find.text('My Themes');
-      if (themes.evaluate().isEmpty) {
+      for (var i = 0; i < 4 && themes.evaluate().isEmpty; i++) {
         await tester.drag(
           find.byType(PalettePreview).first,
-          const Offset(0, -220),
+          const Offset(0, -120),
         );
         await pumpNavigation(tester);
       }

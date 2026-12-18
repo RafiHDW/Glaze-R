@@ -286,7 +286,7 @@ lib/
 │   │   ├── chat_state.dart           # ChatState + StreamingState value objects
 │   │   ├── editing_message_provider.dart # Tracks which message is being edited
 │   │   ├── chat_screen.dart          # UI: WebView + ChatInputBar + header
-│   │   ├── chat_drawer_controller.dart # Magic drawer open/close + layout state
+│   │   ├── chat_keyboard_controller.dart # Composer focus + remembered keyboard height
 │   │   ├── chat_generation_service.dart  # Thin facade: generate / processImageTags / processExtensions
 │   │   ├── chat_session_service.dart     # Creates/finds sessions, alternate greetings
 │   │   ├── chat_message_service.dart     # Message-level mutations (edit/delete/hide/reorder)
@@ -1107,18 +1107,11 @@ for this path to run.
 per-candidate reasons include `chunk_rank_trimmed` / `chunk_budget_trimmed`;
 expanded rows show `N of M` chunks and chunk indexes. Labels like `121-135` are
 **chat message ranges** (`messageRange`), not chunk indices. The section is the
-memory half of the requests screen's coverage block; the panel under the chat
-header (`ContextCoverageCard`, `context_coverage_card.dart`) reads the same
-candidates through `MemoryCandidateView` and also carries lorebook coverage.
-That card is drawn by the chat page (`chrome/cards.js`, the `coverage` chrome
-section): the Dart widget resolves every string and colour, keeps the picked
-tab and filter and answers the card's intents, while which rows are opened and
-where a list is scrolled stay in the page. The whole card is switched off by
-`AppSettings.hideContextCard`. Only the card's *collapsed* height insets the
-message list (`_contextCardCollapsedHeight` in `chat_screen.dart`, from the
-page's `coverageHeight` report): that inset is the WebView's `padding-top`, and
-rewriting it on every open/close moved the chat under a scroll offset that does
-not move, so the expanded body floats over the messages instead.
+memory half of the requests screen's coverage block. Lorebook coverage has no
+card over the chat any more: the Context row of the header's dropdown shows the
+count and opens the Prompt Inspector on it. The page can still draw a
+`coverage` chrome section (`chrome/cards.js`), but the app no longer sends one,
+and `AppSettings.hideContextCard` is kept only so stored settings still load.
 
 Raw diagnostic codes (`chunk_rank_trimmed`, `worldInfoAfter`, `keyword`,
 `full_entry`…) are never rendered as such. `context_coverage/coverage_reasons.dart`
@@ -1724,8 +1717,9 @@ Code lives in `lib/features/plugins/` and `assets/chat_webview/plugins/`.
 `panels[{id, src, placement: chat|message, slot, role, position}]`,
 `fileHandlers[{id, extensions, mimeTypes, scripts, icon}]` and `settings[]`
 (`toggle`, `select`, `slider`, `text`, `textarea`, `note`, `divider`,
-`group`). `composerActions` land in the chat drawer's Actions tab and
-`toolsActions` in its Tools tab, each `{id, label, icon}` with `icon` a package
+`group`). `composerActions` land in the desktop sidebar's Actions tab and
+`toolsActions` in its Tools tab (on phones, both at the end of the chat
+header's dropdown, `chat_menu_button.dart`), each `{id, label, icon}` with `icon` a package
 image (an SVG is tinted like the app's icons); the card's status line is always
 a puzzle piece and the plugin's name. The Tools tab also opens the plugin list
 itself as a sheet (`PluginsSheet`).
@@ -2014,7 +2008,8 @@ chat bridge is published and registers a `PluginHookRunner` in
 - `send:after`, `chat:opened|closed|updated`, `message:added|updated|deleted`
   (diffed from settled `ChatState`) — notifications. `chat:updated` follows
   the open chat's name, persona, preset and lorebooks.
-- Composer actions appear in the drawer's Actions tab, tools actions in Tools,
+- Composer actions appear in the desktop sidebar's Actions tab, tools actions
+  in Tools, and both in the chat header's dropdown;
   message actions on the last message (`action:composer|tools|message:<id>`).
 - File handlers: with any running, the composer's attach button accepts every
   file; images still attach, other files are staged in the plugin's

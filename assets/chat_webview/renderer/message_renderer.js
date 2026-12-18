@@ -5,6 +5,7 @@ import { isolateImgGenPlaceholders } from './imggen_placeholder.js';
 import { retryFailedLocalImages } from './local_image_retry.js';
 import { writeShadowContent } from './markdown.js';
 import { sanitizeMessageHtml } from '../bridge/html_sanitizer.js';
+import { layoutClasses } from '../bridge/page_theme.js';
 import { rewriteTargetSelectors } from './target_toggle.js';
 import {
   computeTps,
@@ -148,7 +149,7 @@ export class Renderer {
     if (messageData.greetingIndex != null) section.dataset.greetingId = String(messageData.greetingIndex);
 
     const roleKey = this._roleKey(role);
-    const classes = ['message-section', roleKey, `layout-${layout}`];
+    const classes = ['message-section', roleKey, ...layoutClasses(layout)];
     // Tavo theme compatibility: a Tavo theme's custom CSS addresses these
     // names (renderer/../bridge/../tavo_theme_css.dart sorts its rules by
     // where they can match).
@@ -342,6 +343,17 @@ if (messageData.isEditing) classes.push('editing');
       time.appendChild(document.createTextNode(this._formatTime(m.timestamp)));
     }
     header.appendChild(time);
+
+    /* The one button of the default and Janitor layouts: their copy, edit,
+     * delete and stats are in the menu it opens. Hidden by CSS elsewhere. */
+    const menu = this._createInlineAction({
+      className: 'msg-actions-btn msg-header-menu',
+      action: 'open-actions',
+      messageId: m.id,
+      label: 'Message actions',
+      iconHtml: ICON.more,
+    });
+    header.appendChild(menu);
 
     return header;
   }
@@ -1284,6 +1296,7 @@ if (messageData.isEditing) classes.push('editing');
   _currentLayout() {
     const c = document.getElementById('chat-container');
     if (!c) return 'default';
+    if (c.classList.contains('layout-janitor')) return 'janitor';
     for (const cls of c.classList) {
       if (cls.startsWith('layout-')) return cls.slice(7);
     }
