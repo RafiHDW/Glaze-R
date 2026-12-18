@@ -79,9 +79,8 @@ class _MenuScreenState extends ConsumerState<MenuScreen> with ShellHeaderMixin {
     final topPad = DetachedShellHost.of(context)
         ? 0.0
         : MediaQuery.of(context).padding.top + 66.0;
-    final lang = ref.watch(
-      appSettingsProvider.select((state) => state.value?.language ?? 'en'),
-    );
+    // `.tr()` does not listen for locale changes; this keeps labels current.
+    ref.watch(appSettingsProvider.select((state) => state.value?.language));
 
     // Re-tap on the active Settings tab → scroll to top (sub-routes are
     // already popped by the shell's goBranch(initialLocation: true)).
@@ -112,7 +111,6 @@ class _MenuScreenState extends ConsumerState<MenuScreen> with ShellHeaderMixin {
           moreBuilder: (roleplay, data, glossary) {
             final groups = moreGroups(
               context,
-              lang: lang,
               themeName: themeName,
               roleplay: roleplay,
               data: data,

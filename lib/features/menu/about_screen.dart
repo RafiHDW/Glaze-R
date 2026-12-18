@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/constants/app_version.dart';
+import '../../core/constants/community_links.dart';
 import '../../core/services/update_check_coordinator.dart';
 import '../../core/state/dev_mode_provider.dart';
 import '../../shared/shell/desktop/desktop_floating_provider.dart';
@@ -35,9 +36,8 @@ class AboutScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final lang = ref.watch(
-      appSettingsProvider.select((state) => state.value?.language ?? 'en'),
-    );
+    // `.tr()` does not listen for locale changes; this keeps labels current.
+    ref.watch(appSettingsProvider.select((state) => state.value?.language));
     // Inside the desktop floating window the frame supplies the title bar, so
     // the space reserved for a header would be a gap.
     final topPad = DetachedShellHost.of(context)
@@ -59,7 +59,7 @@ class AboutScreen extends ConsumerWidget {
             const _HeroCard(),
             const _UpdatesSection(),
             const _AuthorsSection(),
-            _CommunitySection(lang: lang, onLink: _openLink),
+            _CommunitySection(onLink: _openLink),
             _LicenseSection(onLink: _openLink),
             const _DiagnosticsSection(),
           ],
@@ -85,46 +85,28 @@ class _HeroCard extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Container(
-                    width: 72,
-                    height: 72,
-                    decoration: BoxDecoration(
-                      color: cs.primary.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(22),
-                      border: Border.all(
-                        color: cs.primary.withValues(alpha: 0.2),
-                      ),
-                    ),
-                    child: SvgPicture.string(
-                      glazeFilledLogoSvg,
-                      fit: BoxFit.contain,
-                      colorFilter: ColorFilter.mode(
-                        cs.primary,
-                        BlendMode.srcIn,
-                      ),
+                  SvgPicture.string(
+                    glazeFilledLogoSvg,
+                    width: 104,
+                    height: 104,
+                    colorFilter: ColorFilter.mode(cs.primary, BlendMode.srcIn),
+                  ),
+                  SvgPicture.string(
+                    gokkoWordmarkSvg,
+                    height: 44,
+                    semanticsLabel: 'Gokko',
+                    colorFilter: ColorFilter.mode(
+                      cs.onSurface,
+                      BlendMode.srcIn,
                     ),
                   ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'Gokko',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 28,
-                      fontWeight: FontWeight.w500,
-                      color: cs.onSurface,
-                      letterSpacing: -0.8,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 10),
                   Text(
                     'about_based_on'.tr(),
                     textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: cs.onSurfaceVariant,
-                    ),
+                    style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 8),
                   const _VersionBadge(),
                   if (buildDate.isNotEmpty || showBuildBranch) ...[
                     const SizedBox(height: 6),
@@ -166,10 +148,9 @@ class _HeroCard extends StatelessWidget {
 }
 
 class _CommunitySection extends StatelessWidget {
-  final String lang;
   final Future<void> Function(String url) onLink;
 
-  const _CommunitySection({required this.lang, required this.onLink});
+  const _CommunitySection({required this.onLink});
 
   @override
   Widget build(BuildContext context) {
@@ -184,39 +165,21 @@ class _CommunitySection extends StatelessWidget {
           brandColor: context.cs.onSurface,
           onTap: () => onLink('https://github.com/RafiHDW/Gokko'),
         ),
-        if (lang == 'en')
-          _LinkTile(
-            svgAsset: 'assets/logos/discord.svg',
-            label: 'about_discord'.tr(),
-            subtitle: 'about_join_community'.tr(),
-            brandColor: const Color(0xFF5865F2),
-            onTap: () => onLink('https://discord.gg/jnGhd7p6Ht'),
-          )
-        else
-          _LinkTile(
-            svgAsset: 'assets/logos/telegram.svg',
-            label: 'about_telegram'.tr(),
-            subtitle: 'about_join_community'.tr(),
-            brandColor: const Color(0xFF2AABEE),
-            onTap: () => onLink('https://t.me/glazeapp'),
-          ),
-        if (lang == 'ru')
-          _LinkTile(
-            svgAsset: 'assets/logos/boosty.svg',
-            label: 'about_boosty'.tr(),
-            subtitle: 'about_support_project'.tr(),
-            brandColor: const Color(0xFFF15F2C),
-            onTap: () => onLink('https://boosty.to/hydall'),
-          )
-        else
-          _LinkTile(
-            svgAsset: 'assets/logos/bmc-logo.svg',
-            label: 'about_bmc'.tr(),
-            subtitle: 'about_support_project'.tr(),
-            brandColor: const Color(0xFFFFDD00),
-            useIconColor: false,
-            onTap: () => onLink('https://buymeacoffee.com/hydall'),
-          ),
+        _LinkTile(
+          svgAsset: 'assets/logos/discord.svg',
+          label: 'about_discord'.tr(),
+          subtitle: 'about_join_community'.tr(),
+          brandColor: const Color(0xFF5865F2),
+          onTap: () => onLink(gokkoDiscordUrl),
+        ),
+        _LinkTile(
+          svgAsset: 'assets/logos/kofi.svg',
+          label: 'about_kofi'.tr(),
+          subtitle: 'about_support_project'.tr(),
+          brandColor: const Color(0xFFFF6433),
+          useIconColor: false,
+          onTap: () => onLink('https://ko-fi.com/rafihdw'),
+        ),
       ],
     );
   }
@@ -334,6 +297,7 @@ class _AuthorsSection extends StatelessWidget {
           role: 'about_role_rafihdw'.tr(),
           initial: 'R',
           accentColor: context.cs.primary,
+          nameColor: context.cs.primary,
           imageAsset: 'assets/rafihdw.png',
         ),
         _AuthorTile(
@@ -629,6 +593,7 @@ class _AuthorTile extends StatelessWidget {
   final String role;
   final String initial;
   final Color accentColor;
+  final Color? nameColor;
   final String? imageAsset;
 
   const _AuthorTile({
@@ -636,6 +601,7 @@ class _AuthorTile extends StatelessWidget {
     required this.role,
     required this.initial,
     required this.accentColor,
+    this.nameColor,
     this.imageAsset,
   });
 
@@ -688,7 +654,7 @@ class _AuthorTile extends StatelessWidget {
                 Text(
                   name,
                   style: TextStyle(
-                    color: cs.onSurface,
+                    color: nameColor ?? cs.onSurface,
                     fontSize: 15,
                     fontWeight: FontWeight.w500,
                   ),
