@@ -1487,6 +1487,7 @@ class ChatWebViewWidgetState extends ConsumerState<ChatWebViewWidget>
         avatarStyle: widget.avatarStyle,
         avatarBannerCrop: widget.avatarBannerCrop,
         solidSurfaces: preset.usesSolidSurfaces,
+        chatTextColor: preset.chatTextParsed,
         glazeColors: directScheme == null
             ? null
             : GlazeColors.fromPreset(

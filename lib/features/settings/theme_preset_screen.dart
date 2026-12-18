@@ -12,7 +12,10 @@ import '../../shared/theme/messenger_palette.dart';
 import '../../shared/theme/surface_colors.dart';
 import '../../shared/theme/theme_preset.dart';
 import '../../shared/theme/theme_provider.dart';
+import 'chat_text_screen.dart';
 import 'theme_library.dart';
+import 'theme_preset_actions.dart';
+import 'widgets/chat_layout_picker.dart';
 import 'widgets/palette_preview.dart';
 import '../../shared/widgets/glaze_scaffold.dart';
 import '../../shared/widgets/menu_group.dart';
@@ -50,6 +53,18 @@ class ThemePresetScreen extends ConsumerWidget {
         child: ListView(
           padding: EdgeInsets.fromLTRB(0, topPad + 8, 0, bottomPad),
           children: [
+            if (activePreset.isGokkoMade)
+              MenuGroup(
+                header: 'theme_yours'.tr(),
+                items: [
+                  MenuItem(
+                    icon: Icons.drive_file_rename_outline,
+                    label: 'theme_name_label'.tr(),
+                    value: activePreset.name,
+                    onTap: () => _rename(context, ref, activePreset),
+                  ),
+                ],
+              ),
             _buildModeGroup(ref, effectiveMode, activePreset),
             _buildAccentGroup(
               context,
@@ -70,7 +85,29 @@ class ThemePresetScreen extends ConsumerWidget {
                 ),
               ],
             ),
-            _buildLayoutGroup(context, ref, activePreset),
+            MenuGroup(
+              header: 'settings_group_chat'.tr(),
+              items: [
+                MenuItem(
+                  icon: Icons.text_fields_rounded,
+                  label: 'chat_text_title'.tr(),
+                  subtitle: 'chat_text_desc'.tr(),
+                  onTap: () => openChatText(context),
+                ),
+                MenuItem(
+                  icon: Icons.view_agenda_outlined,
+                  label: 'menu_chat_layout'.tr(),
+                  value: activePreset.chatLayout == 'bubble'
+                      ? 'layout_bubble'.tr()
+                      : 'layout_default'.tr(),
+                  onTap: () => showChatLayoutPicker(
+                    context,
+                    current: activePreset.chatLayout,
+                    onSelect: ref.read(themeProvider.notifier).setChatLayout,
+                  ),
+                ),
+              ],
+            ),
           ],
         ),
       ),
@@ -124,7 +161,7 @@ class ThemePresetScreen extends ConsumerWidget {
             ),
           ),
         ),
-        if (activePreset.isBuiltIn)
+        if (activePreset.isBuiltIn || activePreset.isGokkoMade)
           MenuSwitchItem(
             label: 'theme_pure_black'.tr(),
             value: activePreset.palettePureBlack ?? false,
@@ -142,17 +179,22 @@ class ThemePresetScreen extends ConsumerWidget {
     required ThemeSettings theme,
   }) {
     final notifier = ref.read(themeProvider.notifier);
-    final showMaterialYou = defaultTargetPlatform == TargetPlatform.android;
     final active = theme.activePreset;
-    final isDefault = active.id == kGlazeDefault.id;
+    // Material You is a theme of its own, so it is not offered inside one.
+    final showMaterialYou =
+        defaultTargetPlatform == TargetPlatform.android && !active.isGokkoMade;
+    final ownAccent = active.id == kGlazeDefault.id || active.isGokkoMade;
     final customSelected =
-        isDefault && !kStarterAccents.containsKey(currentHex);
+        ownAccent && !kStarterAccents.containsKey(currentHex);
     final saved = theme.presets.firstWhere(
       (p) => p.id == kGlazeDefault.id,
       orElse: () => kGlazeDefault,
     );
     ColorScheme scheme(String hex) => AppTheme.colorSchemeFor(
-      saved.copyWith(accentColor: hex, pureBlack: saved.pureBlack ?? true),
+      (active.isGokkoMade ? active : saved).copyWith(
+        accentColor: hex,
+        pureBlack: active.palettePureBlack ?? true,
+      ),
       isDark: theme.isDark,
     );
 
@@ -172,7 +214,7 @@ class ThemePresetScreen extends ConsumerWidget {
                   label: key.tr(),
                   semanticsLabel: '${key.tr()} · $hex',
                   scheme: scheme(hex),
-                  selected: isDefault && currentHex == hex,
+                  selected: ownAccent && currentHex == hex,
                   onTap: () => notifier.selectStarterAccent(hex),
                 ),
             ],
@@ -226,43 +268,21 @@ class ThemePresetScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildLayoutGroup(
+  Future<void> _rename(
     BuildContext context,
     WidgetRef ref,
-    ThemePreset activePreset,
-  ) {
-    MenuItem layoutItem(String layout, String label, IconData icon) {
-      final selected = activePreset.chatLayout == layout;
-      return MenuItem(
-        icon: icon,
-        label: label,
-        trailing: Icon(
-          selected
-              ? Icons.radio_button_checked_rounded
-              : Icons.radio_button_off_rounded,
-          size: 20,
-          color: selected ? context.cs.primary : context.cs.onSurfaceVariant,
-        ),
-        onTap: () => ref.read(themeProvider.notifier).setChatLayout(layout),
-      );
-    }
-
-    return MenuGroup(
-      header: 'menu_chat_layout'.tr(),
-      headerIcon: Icons.view_agenda_outlined,
-      items: [
-        layoutItem(
-          'default',
-          'layout_default'.tr(),
-          Icons.view_stream_outlined,
-        ),
-        layoutItem(
-          'bubble',
-          'layout_bubble'.tr(),
-          Icons.chat_bubble_outline_rounded,
-        ),
-      ],
+    ThemePreset preset,
+  ) async {
+    final name = await askThemeName(
+      context,
+      title: 'theme_rename_theme'.tr(),
+      confirmLabel: 'action_rename'.tr(),
+      initial: preset.name,
     );
+    if (name == null) return;
+    await ref
+        .read(themeProvider.notifier)
+        .updatePreset(preset.copyWith(name: name));
   }
 
   void _openCustomColorPicker(

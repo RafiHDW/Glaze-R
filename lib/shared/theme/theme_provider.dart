@@ -262,6 +262,7 @@ class ThemeNotifier extends StateNotifier<ThemeSettings> {
     if (!_ready.isCompleted) await _awaitReady();
     if (_disposed) return;
     if (mode == kThemeModeSystem &&
+        !state.activePreset.isGokkoMade &&
         (state.followSystem || state.lightPresetId != state.darkPresetId)) {
       return setFollowSystem(true);
     }
@@ -316,9 +317,13 @@ class ThemeNotifier extends StateNotifier<ThemeSettings> {
     await _awaitReady();
     if (_disposed) return;
     final current = state.activePreset;
-    final switchingToDefault = requireDefault
-        ? current.id != _kDefaultPresetId
-        : !current.isBuiltIn;
+    // A theme made here takes the change itself. An imported one draws its own
+    // look, which these settings do not reach.
+    final switchingToDefault =
+        !current.isGokkoMade &&
+        (requireDefault
+            ? current.id != _kDefaultPresetId
+            : !current.isBuiltIn);
     final target = switchingToDefault
         ? _presetOrDefault(state.presets, _kDefaultPresetId)
         : current;
@@ -397,6 +402,33 @@ class ThemeNotifier extends StateNotifier<ThemeSettings> {
       await _storage!.setActive(_kDefaultPresetId);
       await _storage!.saveSlots(slots);
     });
+  }
+
+  /// Saves a new theme called [name] and puts it to use. It starts from the
+  /// current look, with [accent] as the color on screen (Material You has none
+  /// of its own); an imported theme draws itself, so there it starts from
+  /// Default.
+  Future<ThemePreset> createPreset(
+    String name, {
+    required String accent,
+  }) async {
+    await _awaitReady();
+    final current = state.activePreset;
+    final ownLook = current.isBuiltIn || current.isGokkoMade;
+    final base = ownLook
+        ? current
+        : _presetOrDefault(state.presets, _kDefaultPresetId);
+    final preset = base.copyWith(
+      id: 'custom_${DateTime.now().millisecondsSinceEpoch}',
+      name: name,
+      author: '',
+      themeMode: ownLook ? state.effectiveThemeMode : base.themeMode,
+      accentColor: base.isMaterialYou ? accent : base.accentColor,
+      pureBlack: base.pureBlack ?? true,
+    );
+    await importPreset(preset);
+    await applyPreset(preset);
+    return preset;
   }
 
   Future<void> importPreset(ThemePreset preset) async {

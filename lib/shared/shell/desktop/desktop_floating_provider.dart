@@ -19,6 +19,7 @@ const desktopFloatingViews = <String, String?>{
   'settings': '/settings/app',
   'theme-settings': '/settings/appearance',
   'theme-library': null,
+  'chat-text': null,
   'third-party-providers': null,
   'plugins': null,
   // `?id=<plugin>`.

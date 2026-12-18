@@ -1,3 +1,4 @@
+import '../../settings/chat_text_screen.dart';
 import '../../settings/theme_library.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
@@ -93,6 +94,24 @@ List<MenuSearchEntry> buildSettingsSearchIndex() {
       'акцент',
       'внешний вид',
     ]),
+    MenuSearchEntry(
+      title: 'chat_text_title'.tr(),
+      description: 'chat_text_desc'.tr(),
+      breadcrumb: [...settings, 'settings_group_appearance'.tr()],
+      icon: Icons.text_fields_rounded,
+      keywords: const [
+        'font',
+        'size',
+        'italic',
+        'bold',
+        'dialogue',
+        'шрифт',
+        'размер',
+        'курсив',
+        'диалог',
+      ],
+      open: openChatText,
+    ),
     appearance('menu_chat_layout', Icons.view_agenda_outlined, const [
       'bubble',
       'layout',

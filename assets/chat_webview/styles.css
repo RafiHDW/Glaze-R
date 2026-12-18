@@ -140,12 +140,16 @@
   --current-quote-color: var(--char-quote-color, var(--vk-blue));
   --current-text-color: var(--char-text-color, inherit);
   --current-italic-color: var(--char-italic-color, #888);
+  --current-bold-color: var(--char-bold-color);
+  --current-code-color: var(--char-code-color);
 }
 
 .message-section.user {
   --current-quote-color: var(--user-quote-color, var(--vk-blue));
   --current-text-color: var(--user-text-color, inherit);
   --current-italic-color: var(--user-italic-color, #888);
+  --current-bold-color: var(--user-bold-color);
+  --current-code-color: var(--user-code-color);
 }
 
 .message-section.selected {
@@ -1912,7 +1916,7 @@
   align-self: stretch;
 }
 .message-section.layout-default {
-  --current-text-color: var(--text-color, #e0e0e0);
+  --current-text-color: var(--chat-text-color, var(--text-color, #e0e0e0));
 }
 .message-section.layout-default.user .msg-name { color: var(--text-dark-gray); }
 .message-section.layout-default.char .msg-name { color: var(--text-dark-gray); }

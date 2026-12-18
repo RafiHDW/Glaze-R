@@ -20,6 +20,7 @@ import '../../../features/regex/regex_sheet.dart';
 import '../../../features/settings/app_settings_screen.dart';
 import '../../../features/settings/theme_preset_screen.dart';
 import '../../../features/settings/theme_library.dart';
+import '../../../features/settings/chat_text_screen.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/glass_surface.dart';
 import '../shell_header_provider.dart';
@@ -376,6 +377,7 @@ String desktopWindowTitle(String viewId) => switch (desktopViewName(viewId)) {
   'settings' => 'menu_app_settings'.tr(),
   'theme-settings' => 'theme_title'.tr(),
   'theme-library' => 'theme_presets'.tr(),
+  'chat-text' => 'chat_text_title'.tr(),
   'third-party-providers' => 'third_party_providers_title'.tr(),
   'plugins' || 'plugin-detail' => 'plugins_title'.tr(),
   'plugin-history' => 'plugins_history_title'.tr(),
@@ -396,6 +398,7 @@ IconData _windowIcon(String viewId) => switch (desktopViewName(viewId)) {
   'settings' => Icons.settings_rounded,
   'theme-settings' => Icons.palette_rounded,
   'theme-library' => Icons.folder_open_rounded,
+  'chat-text' => Icons.text_fields_rounded,
   'third-party-providers' => Icons.extension_rounded,
   'plugins' || 'plugin-detail' => Icons.widgets_rounded,
   'plugin-history' => Icons.history_rounded,
@@ -422,6 +425,7 @@ Widget desktopWindowContent(String viewId) {
     ),
     'theme-settings' => const ThemePresetScreen(),
     'theme-library' => const ThemeLibrary(),
+    'chat-text' => const ChatTextScreen(),
     'third-party-providers' => const ThirdPartyProvidersScreen(),
     'plugins' => const PluginsScreen(),
     'plugin-detail' => PluginDetailScreen(

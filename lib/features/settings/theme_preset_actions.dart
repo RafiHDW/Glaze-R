@@ -6,10 +6,13 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/models/folder.dart';
 import '../../core/services/file_export_service.dart';
 import '../../core/state/folder_provider.dart';
+import '../../shared/shell/desktop/desktop_floating_provider.dart';
+import '../../shared/theme/app_colors.dart';
 import '../../shared/theme/theme_preset.dart';
 import '../../shared/theme/theme_provider.dart';
 import '../../shared/widgets/folder_section.dart';
@@ -17,6 +20,29 @@ import '../../shared/widgets/glaze_bottom_sheet.dart';
 import '../../shared/widgets/glaze_error_dialog.dart';
 import '../../shared/widgets/glaze_toast.dart';
 import 'theme_library.dart';
+import 'widgets/theme_color_picker.dart';
+
+/// Asks for a theme's name. Null when dismissed; never blank.
+Future<String?> askThemeName(
+  BuildContext context, {
+  required String title,
+  required String confirmLabel,
+  String initial = '',
+}) => GlazeBottomSheet.show<String>(
+  context,
+  title: title,
+  input: BottomSheetInput(
+    placeholder: 'theme_name_placeholder'.tr(),
+    value: initial,
+    confirmLabel: confirmLabel,
+    onConfirm: (value) {
+      final name = value.trim();
+      if (name.isNotEmpty) {
+        Navigator.of(context, rootNavigator: true).pop(name);
+      }
+    },
+  ),
+);
 
 /// What the theme list does to one theme — apply, rename, clone,
 /// export, delete — and how themes get in: imported from a file.
@@ -41,6 +67,15 @@ mixin ThemePresetActions on ConsumerState<ThemeLibrary> {
       context,
       title: preset.name,
       items: [
+        if (preset.isGokkoMade)
+          BottomSheetItem(
+            icon: Icons.tune_rounded,
+            label: 'theme_edit_theme'.tr(),
+            onTap: () {
+              Navigator.of(context, rootNavigator: true).pop();
+              unawaited(_editTheme(preset));
+            },
+          ),
         BottomSheetItem(
           icon: Icons.drive_file_rename_outline,
           label: 'action_rename'.tr(),
@@ -109,6 +144,15 @@ mixin ThemePresetActions on ConsumerState<ThemeLibrary> {
       title: 'theme_add_theme'.tr(),
       items: [
         BottomSheetItem(
+          icon: Icons.add_rounded,
+          label: 'theme_create'.tr(),
+          hint: 'theme_create_hint'.tr(),
+          onTap: () {
+            Navigator.of(context, rootNavigator: true).pop();
+            unawaited(_createTheme());
+          },
+        ),
+        BottomSheetItem(
           icon: Icons.file_download_outlined,
           label: 'hint_import_file'.tr(),
           onTap: () {
@@ -128,23 +172,60 @@ mixin ThemePresetActions on ConsumerState<ThemeLibrary> {
     );
   }
 
+  Future<void> _createTheme() async {
+    final accent = colorToHex(context.cs.primaryFixed);
+    final name = await askThemeName(
+      context,
+      title: 'theme_create'.tr(),
+      confirmLabel: 'theme_create_confirm'.tr(),
+    );
+    if (!mounted || name == null) return;
+    try {
+      final preset = await ref
+          .read(themeProvider.notifier)
+          .createPreset(name, accent: accent);
+      await _fileInCurrentFolder(preset.id);
+    } catch (error) {
+      if (!mounted) return;
+      GlazeErrorDialog.show(
+        context,
+        error,
+        prefix: 'error_save_failed_prefix'.tr(),
+      );
+      return;
+    }
+    if (mounted) _openAppearance();
+  }
+
+  Future<void> _editTheme(ThemePreset preset) async {
+    await ref.read(themeProvider.notifier).applyPreset(preset);
+    if (mounted) _openAppearance();
+  }
+
+  /// Leaves the library for the Appearance page, which edits the theme in use.
+  /// The library may have been opened from there or from a search hit, so the
+  /// page is brought up either way.
+  void _openAppearance() {
+    final windows = ref.read(desktopWindowsProvider.notifier);
+    if (popDesktopWindow(context)) {
+      windows.open('theme-settings');
+      return;
+    }
+    final router = GoRouter.of(context);
+    Navigator.pop(context);
+    router.go('/settings/app');
+    unawaited(router.push('/settings/appearance'));
+  }
+
   Future<void> _renamePreset(ThemePreset preset) async {
     var draft = preset.name;
     while (true) {
       if (!mounted) return;
-      final name = await GlazeBottomSheet.show<String>(
+      final name = await askThemeName(
         context,
         title: 'theme_rename_theme'.tr(),
-        input: BottomSheetInput(
-          placeholder: 'theme_name_placeholder'.tr(),
-          value: draft,
-          confirmLabel: 'action_rename'.tr(),
-          onConfirm: (value) {
-            if (value.trim().isNotEmpty) {
-              Navigator.of(context, rootNavigator: true).pop(value);
-            }
-          },
-        ),
+        confirmLabel: 'action_rename'.tr(),
+        initial: draft,
       );
       if (!mounted || name == null) return;
       draft = name;
@@ -156,7 +237,7 @@ mixin ThemePresetActions on ConsumerState<ThemeLibrary> {
           .firstOrNull;
       if (current == null) return;
       try {
-        await notifier.updatePreset(current.copyWith(name: name.trim()));
+        await notifier.updatePreset(current.copyWith(name: name));
         await notifier.flushPersistence();
         return;
       } catch (error) {
