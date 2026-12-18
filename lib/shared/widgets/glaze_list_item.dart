@@ -14,8 +14,8 @@ import 'menu_group.dart';
 /// and optional trailing actions — highlighted with the primary tint when the
 /// row is active or picked.
 ///
-/// Where [menuRowsFlat] the row drops its card: no margin, no rounding, a rule
-/// under it, and the highlight drawn as a fill. A sidebar panel adds a bar down
+/// Where [menuRowsFlat] the row drops its card: no margin, no rounding,
+/// no rule, and the highlight drawn as a fill. A sidebar panel adds a bar down
 /// the leading edge.
 class GlazeListItem extends StatelessWidget implements GlazeFullBleed {
   /// Leading mark, usually a 32 px icon tile. Omitted when null.

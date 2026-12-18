@@ -98,7 +98,7 @@ class SidebarPanelScope extends InheritedWidget {
 
 /// Whether [context] is inside a right-sidebar panel. The sidebar already
 /// frames the screen on every side, so what is laid out in it runs edge to
-/// edge: no gutters around the list, no rounded cards, only rules between rows.
+/// edge: no gutters around the list, no rounded cards, no rules between rows.
 bool inSidebarPanel(BuildContext context) =>
     SidebarPanelScope.maybeOf(context) != null;
 

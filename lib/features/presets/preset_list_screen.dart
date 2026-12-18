@@ -48,10 +48,9 @@ import 'widgets/preset_small_badge.dart';
 import '../../shared/widgets/glaze_sheet.dart';
 import '../../shared/widgets/selection_bar.dart';
 
-/// Nominal height of one preset row (its rule included). Only used to
-/// estimate the scroll offset of the active preset before its row is laid out;
-/// [Scrollable.ensureVisible] corrects the estimate on the following frame.
-const double _kRowExtent = 61;
+/// Nominal height of one preset row. Only used to estimate the scroll offset of
+/// the active preset before its row is laid out; [Scrollable.ensureVisible] corrects the estimate on the following frame.
+const double _kRowExtent = 60;
 
 /// How long the list takes to cross-fade when the user steps into a folder or
 /// back out of it.
@@ -1176,8 +1175,8 @@ class _PsCard extends ConsumerWidget {
       );
     }
 
-    // No card, no rounding: the highlight is a fill (and in a sidebar panel a
-    // bar down its edge), and a rule separates the row from the next.
+    // No card, no rounding, no rule: the highlight is a fill (and in a sidebar
+    // panel a bar down its edge).
     return TweenAnimationBuilder<double>(
       tween: Tween<double>(
         begin: highlighted ? 1.0 : 0.0,

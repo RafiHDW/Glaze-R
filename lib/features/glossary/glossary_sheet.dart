@@ -679,7 +679,7 @@ class _TermTile extends StatelessWidget {
 }
 
 /// The card a category or a term sits on — or, in a sidebar panel, a plain
-/// row of the panel: edge to edge, no rounding, only the rule under it.
+/// row of the panel: edge to edge, no rounding.
 class _GlossaryRowSurface extends StatelessWidget {
   final double radius;
   final Widget child;

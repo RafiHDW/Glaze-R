@@ -175,7 +175,7 @@ class _GlazeScaffoldState extends State<GlazeScaffold> {
         !widget.useShellHeader && TitleBarHeaderScope.of(context);
 
     final useFlatHeader = context.surfaces.usesGlazePalette;
-    final header = SafeArea(
+    final headerRow = SafeArea(
       bottom: false,
       child: Padding(
         padding: widget.flushHeader
@@ -205,6 +205,15 @@ class _GlazeScaffoldState extends State<GlazeScaffold> {
               ),
       ),
     );
+    // The flat header has no surface of its own, so a body scrolling behind it
+    // would show through the title.
+    final header =
+        useFlatHeader &&
+            widget.extendBodyBehindHeader &&
+            !widget.flushHeader &&
+            !inTitleBar
+        ? ColoredBox(color: context.surfaces.canvas, child: headerRow)
+        : headerRow;
 
     final headerHideDuration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero

@@ -34,14 +34,14 @@ class QuietMenuGroups extends InheritedWidget {
 /// Whether menu groups at [context] drop their cards and run flat: inside a
 /// host that already frames them — a desktop window ([DetachedShellHost]'s
 /// chrome) or a right-sidebar panel. A card there reads as a card inside a
-/// card, so groups render as plain runs of rows with a rule under each.
+/// card, so groups render as plain runs of rows.
 bool menuGroupsFlat(BuildContext context) =>
     QuietMenuGroups.of(context) ||
     DetachedShellHost.drawsChrome(context) ||
     inSidebarPanel(context);
 
-/// Whether list rows at [context] run edge to edge with a rule under each
-/// instead of as cards: in a sidebar panel, or on a screen of quiet groups.
+/// Whether list rows at [context] run edge to edge instead of as cards: in a
+/// sidebar panel, or on a screen of quiet groups.
 bool menuRowsFlat(BuildContext context) =>
     QuietMenuGroups.of(context) || inSidebarPanel(context);
 
@@ -110,14 +110,9 @@ class _MenuCollapsibleSectionState extends State<MenuCollapsibleSection> {
           child: _buildHeader(context),
         ),
         // The children are laid out inside this card, so they must not draw
-        // cards of their own. The last one also drops its separator rule,
-        // which would otherwise double up against the card's own edge.
+        // cards of their own.
         if (_expanded)
-          for (var i = 0; i < widget.children.length; i++)
-            MenuGroupNesting(
-              showDivider: i < widget.children.length - 1,
-              child: widget.children[i],
-            ),
+          for (final child in widget.children) MenuGroupNesting(child: child),
       ],
     );
 
@@ -193,7 +188,7 @@ class _MenuCollapsibleSectionState extends State<MenuCollapsibleSection> {
 }
 
 /// A group's surface inside a host that draws its own frame (see
-/// [menuGroupsFlat]): the rule under it and the tap glow, but no glass. The
+/// [menuGroupsFlat]): the tap glow, but no glass and no rule. The
 /// host's own fill is already under it, and a second tint over that marked
 /// out a lighter band exactly as tall as the groups, with the bare host
 /// showing below the last one.
@@ -225,12 +220,7 @@ class FlatGroupSurface extends StatelessWidget {
     return GlowRippleOverlay(
       glowColor: context.cs.primary,
       child: Container(
-        decoration: BoxDecoration(
-          color: color,
-          border: Border(
-            bottom: BorderSide(color: context.surfaces.quietHairlineBorder),
-          ),
-        ),
+        color: color,
         foregroundDecoration: accent == null || accent.a == 0
             ? null
             : BoxDecoration(
@@ -250,7 +240,7 @@ class FlatGroupSurface extends StatelessWidget {
 
 /// Marks a subtree as living *inside* another card, so the [MenuGroup]s in it
 /// drop their own surface, gutters and rounding and render as plain runs of
-/// rows separated by a rule.
+/// rows.
 ///
 /// The same thing [DetachedShellHost] does for a screen hosted in the floating
 /// window, scoped to one widget: a card drawn inside a card reads as a mistake
@@ -258,22 +248,13 @@ class FlatGroupSurface extends StatelessWidget {
 /// own — the enclosing card already did, and a second pass of tint and blur
 /// over the same pixels only muddies them.
 class MenuGroupNesting extends InheritedWidget {
-  /// Whether a rule is drawn under this group. False for the last one in a
-  /// section, where the card's own edge already closes the block.
-  final bool showDivider;
+  const MenuGroupNesting({super.key, required super.child});
 
-  const MenuGroupNesting({
-    super.key,
-    this.showDivider = true,
-    required super.child,
-  });
-
-  static MenuGroupNesting? of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<MenuGroupNesting>();
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<MenuGroupNesting>() != null;
 
   @override
-  bool updateShouldNotify(MenuGroupNesting oldWidget) =>
-      oldWidget.showDivider != showDivider;
+  bool updateShouldNotify(MenuGroupNesting oldWidget) => false;
 }
 
 // ── Group container ────────────────────────────────────────────────────────────
@@ -291,7 +272,7 @@ class MenuGroup extends StatelessWidget {
   final List<Widget> items;
   final MenuGroupHeaderVariant headerVariant;
 
-  /// Quiet groups draw a hairline between rows without a card or side gutters.
+  /// Quiet groups are bare rows: no card, no side gutters, no rules.
   final MenuGroupStyle style;
   final IconData? headerIcon;
 
@@ -322,24 +303,13 @@ class MenuGroup extends StatelessWidget {
     final hasItems = items.isNotEmpty;
     final quiet = QuietMenuGroups.of(context);
     final flat = style == MenuGroupStyle.quiet || menuGroupsFlat(context);
-    final separator = Border(
-      bottom: BorderSide(color: context.surfaces.quietHairlineBorder),
-    );
     final body = Column(
       crossAxisAlignment: flat
           ? CrossAxisAlignment.stretch
           : CrossAxisAlignment.start,
       children: [
         if (header != null) _buildHeader(context, hasItems: hasItems),
-        for (final (index, item) in items.indexed)
-          if (flat && index < items.length - 1)
-            DecoratedBox(
-              position: DecorationPosition.foreground,
-              decoration: BoxDecoration(border: separator),
-              child: item,
-            )
-          else
-            item,
+        ...items,
         // The trailing gap only separates the last row from the card's bottom
         // edge. An items-less group (the Catalog master switch, say) has no
         // row to separate from, and its header already carries the matching
@@ -349,31 +319,18 @@ class MenuGroup extends StatelessWidget {
     );
 
     // Inside an expanded [MenuCollapsibleSection] the section's own card is
-    // already painted underneath, so the group contributes rows and a rule and
-    // nothing else — no gutters, no rounding, and no second pane of glass.
-    final nesting = MenuGroupNesting.of(context);
-    if (nesting != null) {
-      return DecoratedBox(
-        decoration: BoxDecoration(
-          border: nesting.showDivider ? separator : null,
-        ),
-        child: body,
-      );
-    }
+    // already painted underneath, so the group contributes rows and nothing
+    // else — no gutters, no rounding, and no second pane of glass.
+    if (MenuGroupNesting.of(context)) return body;
 
     // Inside a window or a sidebar panel the host already draws a frame, so a
     // group that keeps its own card reads as a card inside a card. There it
-    // runs edge to edge — no side gutters, no left/right edges, no rounding —
-    // and only the rule under it separates one group from the next.
+    // runs edge to edge, and only its title and the space around it separate
+    // one group from the next.
     if (quiet) {
       return Padding(
         padding: const EdgeInsets.only(bottom: 8),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: context.cs.outlineVariant)),
-          ),
-          child: Material(type: MaterialType.transparency, child: body),
-        ),
+        child: Material(type: MaterialType.transparency, child: body),
       );
     }
     if (flat) {
@@ -396,11 +353,12 @@ class MenuGroup extends StatelessWidget {
   }
 
   Widget _buildHeader(BuildContext context, {required bool hasItems}) {
-    // Flat, nothing frames a group, so its heading has to look unlike the rows
-    // under it: a small accent label rather than one more large white line.
+    // Quiet, nothing frames a group, so its heading carries the separation:
+    // larger than the rows under it, and in the accent colour.
     final quiet = QuietMenuGroups.of(context);
     final isAccentCaps =
-        quiet || headerVariant == MenuGroupHeaderVariant.accentCaps;
+        !quiet && headerVariant == MenuGroupHeaderVariant.accentCaps;
+    final iconSize = quiet ? 22.0 : (isAccentCaps ? 16.0 : 18.0);
     // With rows below, the header only needs a hairline gap before them, and
     // the hint sits tight under the title. Without rows the header *is* the
     // group, so it takes a full bottom pad to mirror the 16pt top — otherwise
@@ -419,15 +377,15 @@ class MenuGroup extends StatelessWidget {
                   children: [
                     if (headerIconWidget != null) ...[
                       SizedBox(
-                        width: isAccentCaps ? 16 : 18,
-                        height: isAccentCaps ? 16 : 18,
+                        width: iconSize,
+                        height: iconSize,
                         child: Center(child: headerIconWidget),
                       ),
                       const SizedBox(width: 8),
                     ] else if (headerIcon != null && !quiet) ...[
                       Icon(
                         headerIcon,
-                        size: isAccentCaps ? 16 : 18,
+                        size: iconSize,
                         color: context.cs.primary,
                       ),
                       const SizedBox(width: 8),
@@ -435,7 +393,14 @@ class MenuGroup extends StatelessWidget {
                     Flexible(
                       child: Text(
                         header!,
-                        style: isAccentCaps
+                        style: quiet
+                            ? TextStyle(
+                                color: context.cs.primary,
+                                fontWeight: FontWeight.w500,
+                                fontSize: 20,
+                                letterSpacing: -0.3,
+                              )
+                            : isAccentCaps
                             ? Theme.of(context).textTheme.labelLarge?.copyWith(
                                 color: context.cs.primary,
                                 fontWeight: FontWeight.w600,
@@ -1337,6 +1302,9 @@ class MenuSelectorItem extends StatelessWidget {
   final String label;
   final String? helpTerm;
   final String currentValue;
+
+  /// Mark of the current value, drawn before [currentValue].
+  final Widget? valueIcon;
   final bool? included;
   final ValueChanged<bool>? onIncludedChanged;
   final VoidCallback onTap;
@@ -1354,6 +1322,7 @@ class MenuSelectorItem extends StatelessWidget {
     required this.label,
     this.helpTerm,
     required this.currentValue,
+    this.valueIcon,
     this.included,
     this.onIncludedChanged,
     required this.onTap,
@@ -1448,6 +1417,13 @@ class MenuSelectorItem extends StatelessWidget {
                     ),
                     child: Row(
                       children: [
+                        if (valueIcon != null) ...[
+                          SizedBox.square(
+                            dimension: 22,
+                            child: Center(child: valueIcon),
+                          ),
+                          const SizedBox(width: 10),
+                        ],
                         Expanded(
                           child: Text(
                             currentValue,

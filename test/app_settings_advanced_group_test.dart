@@ -9,7 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// Localization is not initialized, so `tr()` returns the key itself.
 void main() {
-  testWidgets('Advanced holds scripts, reset and, last, build info', (
+  testWidgets('Advanced holds scripts, build info and, last, reset', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({});
@@ -33,11 +33,11 @@ void main() {
     double top(String key) => tester.getTopLeft(find.text(key)).dy;
     expect(
       top('menu_allow_message_scripts'),
-      lessThan(top('settings_reset_title')),
+      lessThan(top('menu_show_build_watermark')),
     );
     expect(
-      top('settings_reset_title'),
-      lessThan(top('menu_show_build_watermark')),
+      top('menu_show_build_watermark'),
+      lessThan(top('settings_reset_title')),
     );
     expect(find.text('menu_about'), findsNothing);
 

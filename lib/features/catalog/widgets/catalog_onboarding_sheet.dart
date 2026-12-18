@@ -14,6 +14,7 @@ import '../janitor_account_provider.dart';
 import '../third_party_providers_provider.dart';
 import 'chub_login_sheet.dart';
 import 'janitor_login_sheet.dart';
+import 'janitor_source_settings.dart';
 import 'provider_logo.dart';
 
 /// Persisted flag so the catalog explainer is shown at most once ever.
@@ -221,10 +222,7 @@ class _JanitorSourceChoices extends ConsumerWidget {
         _SourceOption(
           title: 'janitor_source_datacat'.tr(),
           description: 'janitor_source_datacat_hint'.tr(),
-          iconWidget: ProviderLogo(
-            provider: ThirdPartyProvider.datacat,
-            size: 22,
-          ),
+          icon: const JanitorSourceIcon(ExtractionSource.datacat),
           selected: source == ExtractionSource.datacat,
           onTap: () => select(ExtractionSource.datacat),
         ),
@@ -232,7 +230,7 @@ class _JanitorSourceChoices extends ConsumerWidget {
         _SourceOption(
           title: 'janitor_source_local'.tr(),
           description: 'janitor_source_local_hint'.tr(),
-          icon: Icons.devices_rounded,
+          icon: const JanitorSourceIcon(ExtractionSource.local),
           selected: source == ExtractionSource.local,
           onTap: () => select(ExtractionSource.local),
         ),
@@ -338,13 +336,8 @@ class _ProviderToggleRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
-      decoration: BoxDecoration(
-        color: context.cs.surfaceContainer,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: context.cs.outlineVariant),
-      ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -389,16 +382,14 @@ class _ProviderToggleRow extends StatelessWidget {
 }
 
 class _SourceOption extends StatelessWidget {
-  final IconData? icon;
-  final Widget? iconWidget;
+  final Widget icon;
   final String title;
   final String description;
   final bool selected;
   final VoidCallback onTap;
 
   const _SourceOption({
-    this.icon,
-    this.iconWidget,
+    required this.icon,
     required this.title,
     required this.description,
     required this.selected,
@@ -407,32 +398,19 @@ class _SourceOption extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = context.cs.primary;
-    return MouseRegion(cursor: SystemMouseCursors.click, child: GestureDetector(
+    return InkWell(
+      mouseCursor: SystemMouseCursors.click,
+      borderRadius: BorderRadius.circular(12),
       onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: selected
-              ? accent.withValues(alpha: 0.12)
-              : context.cs.surfaceContainer,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: selected ? accent : context.cs.outlineVariant,
-            width: selected ? 1.5 : 1,
-          ),
-        ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SizedBox(
               width: 24,
               height: 24,
-              child: Center(
-                child: iconWidget ??
-                    Icon(icon, size: 22, color: context.cs.onSurfaceVariant),
-              ),
+              child: Center(child: icon),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -465,12 +443,14 @@ class _SourceOption extends StatelessWidget {
                   ? Icons.radio_button_checked_rounded
                   : Icons.radio_button_unchecked_rounded,
               size: 22,
-              color: selected ? accent : context.cs.onSurfaceVariant,
+              color: selected
+                  ? context.cs.primary
+                  : context.cs.onSurfaceVariant,
             ),
           ],
         ),
       ),
-    ));
+    );
   }
 }
 

@@ -409,7 +409,7 @@ void main() {
   });
 
   testWidgets(
-    'quiet groups and icon pills use hairlines without backdrop filters',
+    'quiet groups draw no rules and icon pills no backdrop filters',
     (tester) async {
       SharedPreferences.setMockInitialValues({});
       final theme = AppTheme.dark(_defaultPreset);
@@ -441,20 +441,17 @@ void main() {
       expect(find.byTooltip('Add'), findsOneWidget);
       expect(find.byType(BackdropFilter), findsNothing);
 
-      final hairline = theme
-          .extension<GlazeSurfaceColors>()!
-          .quietHairlineBorder;
-      final rules = find.byWidgetPredicate((widget) {
-        if (widget is! DecoratedBox || widget.decoration is! BoxDecoration) {
-          return false;
-        }
-        return (widget.decoration as BoxDecoration).border ==
-            Border(bottom: BorderSide(color: hairline));
-      });
-      expect(rules, findsNWidgets(2));
       expect(
-        tester.getSize(rules.at(0)).width,
-        tester.getSize(rules.at(1)).width,
+        find.descendant(
+          of: find.byType(MenuGroup),
+          matching: find.byWidgetPredicate(
+            (w) =>
+                w is DecoratedBox &&
+                w.decoration is BoxDecoration &&
+                (w.decoration as BoxDecoration).border != null,
+          ),
+        ),
+        findsNothing,
       );
     },
   );
