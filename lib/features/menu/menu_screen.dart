@@ -14,6 +14,7 @@ import '../../core/diagnostics/crash_detector.dart';
 import '../../shared/widgets/glaze_error_dialog.dart';
 import '../../core/services/generation_notification_service.dart';
 import '../../core/state/dev_mode_provider.dart';
+import '../../shared/shell/desktop/desktop_layout_provider.dart';
 import '../../shared/shell/nav_height_provider.dart';
 import '../../shared/shell/nav_retap_provider.dart';
 import '../../shared/shell/shell_header_provider.dart';
@@ -50,6 +51,10 @@ class MenuScreen extends ConsumerStatefulWidget {
 class _MenuScreenState extends ConsumerState<MenuScreen> with ShellHeaderMixin {
   final ScrollController _scrollController = ScrollController();
   final _search = TextEditingController();
+
+  /// Keeps the field, and the keyboard with it, as it moves between the list
+  /// and its place above the results.
+  final _searchKey = GlobalKey();
 
   void _clear() {
     _search.clear();
@@ -117,41 +122,25 @@ class _MenuScreenState extends ConsumerState<MenuScreen> with ShellHeaderMixin {
               data: data,
               glossary: glossary,
             );
+            // On a phone the search scrolls away with the list. While there is
+            // a query it stays, so the results never lose their field.
+            final pinSearch = searching || isDesktopLayout(context);
             final padding = EdgeInsets.only(top: 8, bottom: navHeight + 20);
+            final searchBar = _MoreSearchField(
+              key: _searchKey,
+              controller: _search,
+              onChanged: () => setState(() {}),
+              onClear: _clear,
+            );
             return SettingsContent(
               maxWidth: 1152,
               child: Column(
                 children: [
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(24, topPad + 8, 24, 4),
-                    child: CallbackShortcuts(
-                      bindings: {
-                        const SingleActivator(LogicalKeyboardKey.escape):
-                            _clear,
-                      },
-                      child: Row(
-                        children: [
-                          const Icon(Icons.search_rounded),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: GlazeTextField(
-                              controller: _search,
-                              hint: 'more_search'.tr(),
-                              textInputAction: TextInputAction.search,
-                              isDense: true,
-                              onChanged: (_) => setState(() {}),
-                            ),
-                          ),
-                          if (_search.text.isNotEmpty)
-                            IconButton(
-                              tooltip: 'btn_close'.tr(),
-                              onPressed: _clear,
-                              icon: const Icon(Icons.close_rounded),
-                            ),
-                        ],
-                      ),
+                  if (pinSearch)
+                    Padding(
+                      padding: EdgeInsets.only(top: topPad),
+                      child: searchBar,
                     ),
-                  ),
                   Expanded(
                     child: Stack(
                       children: [
@@ -159,7 +148,15 @@ class _MenuScreenState extends ConsumerState<MenuScreen> with ShellHeaderMixin {
                           offstage: searching,
                           child: SettingsSections(
                             controller: _scrollController,
-                            padding: padding,
+                            leading: pinSearch
+                                ? null
+                                : Padding(
+                                    padding: const EdgeInsets.only(bottom: 8),
+                                    child: searchBar,
+                                  ),
+                            padding: pinSearch
+                                ? padding
+                                : padding.copyWith(top: topPad),
                             sections: [
                               for (final group in groups)
                                 (
@@ -221,6 +218,53 @@ class _MenuScreenState extends ConsumerState<MenuScreen> with ShellHeaderMixin {
       ),
     );
   }
+}
+
+class _MoreSearchField extends StatelessWidget {
+  const _MoreSearchField({
+    super.key,
+    required this.controller,
+    required this.onChanged,
+    required this.onClear,
+  });
+
+  final TextEditingController controller;
+  final VoidCallback onChanged;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(24, 8, 24, 4),
+    child: CallbackShortcuts(
+      bindings: {const SingleActivator(LogicalKeyboardKey.escape): onClear},
+      child: Row(
+        children: [
+          // As tall as the clear button, so the row keeps its height when that
+          // appears.
+          const SizedBox(
+            height: kMinInteractiveDimension,
+            child: Icon(Icons.search_rounded),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: GlazeTextField(
+              controller: controller,
+              hint: 'more_search'.tr(),
+              textInputAction: TextInputAction.search,
+              isDense: true,
+              onChanged: (_) => onChanged(),
+            ),
+          ),
+          if (controller.text.isNotEmpty)
+            IconButton(
+              tooltip: 'btn_close'.tr(),
+              onPressed: onClear,
+              icon: const Icon(Icons.close_rounded),
+            ),
+        ],
+      ),
+    ),
+  );
 }
 
 class _DevelopmentSettings extends ConsumerWidget {

@@ -116,6 +116,12 @@ class _MenuCollapsibleSectionState extends State<MenuCollapsibleSection> {
       ],
     );
 
+    if (QuietMenuGroups.of(context)) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 12, bottom: 8),
+        child: _QuietBlock(child: content),
+      );
+    }
     if (flat) return FlatGroupSurface(child: content);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
@@ -238,6 +244,31 @@ class FlatGroupSurface extends StatelessWidget {
   }
 }
 
+/// The soft block a quiet group's rows sit on: a faint accent-tinted fill, with
+/// no outline and no glass.
+class _QuietBlock extends StatelessWidget {
+  final Widget child;
+
+  const _QuietBlock({required this.child});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: _kQuietGutter),
+    child: Material(
+      color: Color.alphaBlend(
+        context.cs.primary.withValues(alpha: 0.07),
+        context.cs.surfaceContainer,
+      ),
+      borderRadius: context.glazeBorderRadius(kGlazeCardRadius),
+      clipBehavior: Clip.antiAlias,
+      child: child,
+    ),
+  );
+}
+
+/// Space between a quiet block and the edge of the list it is in.
+const double _kQuietGutter = 16;
+
 /// Marks a subtree as living *inside* another card, so the [MenuGroup]s in it
 /// drop their own surface, gutters and rounding and render as plain runs of
 /// rows.
@@ -272,7 +303,7 @@ class MenuGroup extends StatelessWidget {
   final List<Widget> items;
   final MenuGroupHeaderVariant headerVariant;
 
-  /// Quiet groups are bare rows: no card, no side gutters, no rules.
+  /// A quiet group on its own is bare rows: no card, no gutters, no rules.
   final MenuGroupStyle style;
   final IconData? headerIcon;
 
@@ -303,6 +334,33 @@ class MenuGroup extends StatelessWidget {
     final hasItems = items.isNotEmpty;
     final quiet = QuietMenuGroups.of(context);
     final flat = style == MenuGroupStyle.quiet || menuGroupsFlat(context);
+    // The title stands above the block, so the fill holds rows only.
+    if (quiet && !MenuGroupNesting.of(context)) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (header != null)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: _kQuietGutter),
+                child: _buildHeader(context, hasItems: hasItems),
+              ),
+            if (hasItems)
+              _QuietBlock(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: items,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      );
+    }
+
     final body = Column(
       crossAxisAlignment: flat
           ? CrossAxisAlignment.stretch
@@ -327,12 +385,6 @@ class MenuGroup extends StatelessWidget {
     // group that keeps its own card reads as a card inside a card. There it
     // runs edge to edge, and only its title and the space around it separate
     // one group from the next.
-    if (quiet) {
-      return Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: Material(type: MaterialType.transparency, child: body),
-      );
-    }
     if (flat) {
       return FlatGroupSurface(child: body);
     }
@@ -353,19 +405,24 @@ class MenuGroup extends StatelessWidget {
   }
 
   Widget _buildHeader(BuildContext context, {required bool hasItems}) {
-    // Quiet, nothing frames a group, so its heading carries the separation:
-    // larger than the rows under it, and in the accent colour.
+    // Quiet, the block under it frames the group, so the heading is a small
+    // label in the accent colour.
     final quiet = QuietMenuGroups.of(context);
     final isAccentCaps =
         !quiet && headerVariant == MenuGroupHeaderVariant.accentCaps;
-    final iconSize = quiet ? 22.0 : (isAccentCaps ? 16.0 : 18.0);
+    final iconSize = quiet ? 20.0 : (isAccentCaps ? 16.0 : 18.0);
     // With rows below, the header only needs a hairline gap before them, and
     // the hint sits tight under the title. Without rows the header *is* the
     // group, so it takes a full bottom pad to mirror the 16pt top — otherwise
     // the description ends up a few pixels from the card's edge.
-    final bottomPad = hasItems ? (description != null ? 2.0 : 4.0) : 16.0;
+    final bottomPad = switch ((hasItems, quiet)) {
+      (false, true) => 4.0,
+      (false, false) => 16.0,
+      (true, true) => 8.0,
+      (true, false) => description != null ? 2.0 : 4.0,
+    };
     return Padding(
-      padding: EdgeInsets.fromLTRB(16, quiet ? 20 : 16, 8, bottomPad),
+      padding: EdgeInsets.fromLTRB(16, quiet ? 12 : 16, 8, bottomPad),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -396,9 +453,8 @@ class MenuGroup extends StatelessWidget {
                         style: quiet
                             ? TextStyle(
                                 color: context.cs.primary,
-                                fontWeight: FontWeight.w500,
-                                fontSize: 20,
-                                letterSpacing: -0.3,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 15,
                               )
                             : isAccentCaps
                             ? Theme.of(context).textTheme.labelLarge?.copyWith(

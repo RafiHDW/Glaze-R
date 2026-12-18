@@ -56,7 +56,7 @@ class AboutScreen extends ConsumerWidget {
         child: ListView(
           padding: EdgeInsets.fromLTRB(0, topPad + 8, 0, bottomPad),
           children: [
-            const _HeroCard(),
+            const _Hero(),
             const _UpdatesSection(),
             const _AuthorsSection(),
             _CommunitySection(onLink: _openLink),
@@ -69,80 +69,73 @@ class AboutScreen extends ConsumerWidget {
   }
 }
 
-class _HeroCard extends StatelessWidget {
-  const _HeroCard();
+class _Hero extends StatelessWidget {
+  const _Hero();
 
   @override
   Widget build(BuildContext context) {
     final cs = context.cs;
-    return MenuGroup(
-      items: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 30),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 260),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  SvgPicture.string(
-                    glazeFilledLogoSvg,
-                    width: 104,
-                    height: 104,
-                    colorFilter: ColorFilter.mode(cs.primary, BlendMode.srcIn),
-                  ),
-                  SvgPicture.string(
-                    gokkoWordmarkSvg,
-                    height: 44,
-                    semanticsLabel: 'Gokko',
-                    colorFilter: ColorFilter.mode(
-                      cs.onSurface,
-                      BlendMode.srcIn,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    'about_based_on'.tr(),
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant),
-                  ),
-                  const SizedBox(height: 8),
-                  const _VersionBadge(),
-                  if (buildDate.isNotEmpty || showBuildBranch) ...[
-                    const SizedBox(height: 6),
-                    if (buildDate.isNotEmpty)
-                      Text(
-                        buildDate,
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: cs.onSurfaceVariant.withValues(alpha: 0.55),
-                        ),
-                      ),
-                    if (showBuildBranch)
-                      Text(
-                        buildBranch,
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: cs.onSurfaceVariant.withValues(alpha: 0.55),
-                        ),
-                      ),
-                  ],
-                  const SizedBox(height: 16),
-                  Text(
-                    'about_description'.tr(),
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 14,
-                      height: 1.5,
-                      color: cs.onSurfaceVariant,
-                    ),
-                  ),
-                ],
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 30),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 260),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SvgPicture.string(
+                glazeFilledLogoSvg,
+                width: 104,
+                height: 104,
+                colorFilter: ColorFilter.mode(cs.primary, BlendMode.srcIn),
               ),
-            ),
+              SvgPicture.string(
+                gokkoWordmarkSvg,
+                height: 44,
+                semanticsLabel: 'Gokko',
+                colorFilter: ColorFilter.mode(cs.onSurface, BlendMode.srcIn),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                'about_based_on'.tr(),
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant),
+              ),
+              const SizedBox(height: 8),
+              const _VersionBadge(),
+              if (buildDate.isNotEmpty || showBuildBranch) ...[
+                const SizedBox(height: 6),
+                if (buildDate.isNotEmpty)
+                  Text(
+                    buildDate,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: cs.onSurfaceVariant.withValues(alpha: 0.55),
+                    ),
+                  ),
+                if (showBuildBranch)
+                  Text(
+                    buildBranch,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: cs.onSurfaceVariant.withValues(alpha: 0.55),
+                    ),
+                  ),
+              ],
+              const SizedBox(height: 16),
+              Text(
+                'about_description'.tr(),
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 14,
+                  height: 1.5,
+                  color: cs.onSurfaceVariant,
+                ),
+              ),
+            ],
           ),
         ),
-      ],
+      ),
     );
   }
 }

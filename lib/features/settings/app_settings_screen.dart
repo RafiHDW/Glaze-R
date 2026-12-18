@@ -172,7 +172,6 @@ class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen> {
           // when it mounts (see SettingsHighlight), and a lazy list never
           // mounts the ones below the fold. Nine groups is cheap to build.
           return SettingsSections(
-            phoneIndex: true,
             padding: padding,
             sections: appSettingsGroups(
               settings: settings,

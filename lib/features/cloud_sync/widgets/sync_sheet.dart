@@ -158,17 +158,21 @@ class _SyncSheetState extends ConsumerState<SyncSheet> {
             onResolveAll: _resolveAllConflicts,
           ),
         SyncHeading(title: 'sync_manual_title'.tr()),
-        SyncTransferRow(
-          icon: Icons.cloud_upload_outlined,
-          label: 'sync_push'.tr(),
-          hint: 'sync_push_hint'.tr(),
-          onTap: busy ? null : () => _doSync('push'),
-        ),
-        SyncTransferRow(
-          icon: Icons.cloud_download_outlined,
-          label: 'sync_pull'.tr(),
-          hint: 'sync_pull_hint'.tr(),
-          onTap: busy ? null : () => _doSync('pull'),
+        MenuGroup(
+          items: [
+            SyncTransferRow(
+              icon: Icons.cloud_upload_outlined,
+              label: 'sync_push'.tr(),
+              hint: 'sync_push_hint'.tr(),
+              onTap: busy ? null : () => _doSync('push'),
+            ),
+            SyncTransferRow(
+              icon: Icons.cloud_download_outlined,
+              label: 'sync_pull'.tr(),
+              hint: 'sync_pull_hint'.tr(),
+              onTap: busy ? null : () => _doSync('pull'),
+            ),
+          ],
         ),
         SyncHeading(title: 'sync_auto_title'.tr()),
         MenuGroup(

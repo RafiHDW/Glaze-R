@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../../shared/theme/app_colors.dart';
 import '../../../shared/widgets/glaze_action_button.dart';
+import '../../../shared/widgets/menu_group.dart';
 import '../services/sync_conflict.dart';
 import 'sync_sheet_widgets.dart';
 
@@ -30,16 +31,20 @@ class SyncConflictsSection extends StatelessWidget {
         title: 'sync_conflicts_n'.plural(conflicts.length),
         hint: 'sync_conflicts_explain'.tr(),
       ),
-      for (final conflict in conflicts)
-        SyncConflictRow(
-          conflict: conflict,
-          enabled: enabled,
-          onLocal: () => onResolve(conflict, 'local'),
-          onCloud: () => onResolve(conflict, 'cloud'),
-        ),
+      MenuGroup(
+        items: [
+          for (final conflict in conflicts)
+            SyncConflictRow(
+              conflict: conflict,
+              enabled: enabled,
+              onLocal: () => onResolve(conflict, 'local'),
+              onCloud: () => onResolve(conflict, 'cloud'),
+            ),
+        ],
+      ),
       if (conflicts.length > 1)
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
           child: Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -134,11 +139,8 @@ class SyncConflictRow extends StatelessWidget {
       ],
     );
 
-    return Container(
+    return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: context.cs.outlineVariant)),
-      ),
       child: LayoutBuilder(
         builder: (context, constraints) {
           if (constraints.maxWidth < 560) {
