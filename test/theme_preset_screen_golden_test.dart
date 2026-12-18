@@ -10,6 +10,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:glaze_flutter/core/db/app_db.dart';
 import 'package:glaze_flutter/core/navigation/router.dart';
+import 'package:glaze_flutter/features/settings/app_settings_screen.dart';
+import 'package:glaze_flutter/features/settings/theme_preset_screen.dart';
 import 'package:glaze_flutter/shared/theme/theme_preset.dart';
 import 'package:glaze_flutter/shared/theme/theme_provider.dart';
 
@@ -85,11 +87,11 @@ void main() {
     'Appearance restores Glaze after a custom accent and Material You',
     (tester) async {
       final container = await pumpAppearance(tester, const Size(360, 740));
-      await tester.tap(find.bySemanticsLabel('Cherry · #C42A4A'));
+      await tester.tap(find.bySemanticsLabel('Asagi · #4CC3BD'));
       await tester.pump();
       await pumpNavigation(tester);
-      expect(container.read(themeProvider).activePreset.accentColor, '#C42A4A');
-      await tester.tap(find.text('Gokko'));
+      expect(container.read(themeProvider).activePreset.accentColor, '#4CC3BD');
+      await tester.tap(find.text('Yamabuki'));
       await pumpNavigation(tester);
       await tester.tap(find.text('Pure black dark mode'));
       await pumpNavigation(tester);
@@ -105,6 +107,19 @@ void main() {
       await tester.pump();
     },
   );
+
+  testWidgets('back from Appearance returns to Gokko Settings', (tester) async {
+    final container = await pumpAppearance(tester, const Size(360, 740));
+    container.read(routerProvider).go('/settings/app');
+    await pumpNavigation(tester);
+    await tester.tap(find.text('Appearance').last);
+    await pumpNavigation(tester);
+    expect(find.byType(ThemePresetScreen), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.arrow_back_rounded).last);
+    await pumpNavigation(tester);
+    expect(find.byType(ThemePresetScreen), findsNothing);
+    expect(find.byType(AppSettingsScreen), findsOneWidget);
+  });
 
   testWidgets('Appearance at rest', (tester) async {
     await pumpAppearance(tester, const Size(412, 740));

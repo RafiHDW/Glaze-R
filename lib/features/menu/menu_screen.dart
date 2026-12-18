@@ -32,8 +32,6 @@ import '../settings/app_settings_provider.dart';
 import '../settings/widgets/settings_content.dart';
 import '../tools/tools_screen.dart';
 import '../../shared/widgets/glaze_text_field.dart';
-import '../../shared/theme/theme_provider.dart';
-import '../../shared/theme/theme_preset.dart';
 import 'search/menu_search_entry.dart';
 import 'search/menu_search_index.dart';
 import 'search/menu_search_results.dart';
@@ -99,11 +97,6 @@ class _MenuScreenState extends ConsumerState<MenuScreen> with ShellHeaderMixin {
     });
 
     final developer = ref.watch(devModeProvider);
-    final themeName = ref.watch(
-      themeProvider.select(
-        (s) => s.activePreset.usesGlazePalette ? 'Gokko' : s.activePreset.name,
-      ),
-    );
     final searching = _search.text.trim().isNotEmpty;
     return PopScope(
       canPop: !searching,
@@ -116,7 +109,6 @@ class _MenuScreenState extends ConsumerState<MenuScreen> with ShellHeaderMixin {
           moreBuilder: (roleplay, backups, data, glossary) {
             final groups = moreGroups(
               context,
-              themeName: themeName,
               roleplay: roleplay,
               backups: backups,
               data: data,

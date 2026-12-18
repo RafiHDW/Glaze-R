@@ -914,11 +914,9 @@ class ThemePresetStorage implements SyncThemePresetStore, ThemePresetStore {
 
 const _legacyDefault = ThemePreset(id: 'default', name: 'Default');
 
-/// Built-in "Material You" standard theme. Colors are resolved from the system
-/// dynamic palette (Android) or a seed fallback at theme-build time, so the
-/// stored `accentColor`/bubble fields here are only placeholders — they are
-/// ignored when the theme is rendered. Fonts and background/element effects
-/// remain user-editable.
+/// Built-in "Material You" theme. The accent is resolved when the theme is
+/// built, so the stored `accentColor` is only a placeholder; the other fields
+/// are replaced by Default's once loaded (see `ThemeNotifier`).
 final _materialYouPreset = ThemePreset(
   id: kMaterialYouPresetId,
   name: 'Material You',

@@ -22,7 +22,7 @@ void main() {
       expect(decoded.copyWith(id: 'imported').usesGlazePalette, isFalse);
       expect(
         decoded.copyWith(id: kMaterialYouPresetId).usesGlazePalette,
-        isFalse,
+        isTrue,
       );
     }
   });

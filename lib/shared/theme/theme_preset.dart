@@ -6,9 +6,9 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 part 'theme_preset.freezed.dart';
 part 'theme_preset.g.dart';
 
-/// Id of the built-in "Material You" standard theme. Its palette is driven by
-/// the system dynamic color (Android) or a seed fallback elsewhere and cannot
-/// be edited — only fonts and background/element effects are customisable.
+/// Id of the built-in "Material You" theme: the Default theme in the system's
+/// accent (Android) or Yamabuki elsewhere. Every other setting is shared with
+/// Default (see `ThemeNotifier`).
 const String kMaterialYouPresetId = 'material_you';
 
 /// [ThemePreset.themeMode] values: the theme is dark, light, or follows the
@@ -305,7 +305,13 @@ extension ThemePresetX on ThemePreset {
   /// Built-ins use the solid appearance. Imported presets keep their effects.
   bool get usesSolidSurfaces => isBuiltIn;
 
-  bool get usesGlazePalette => id == 'default' && pureBlack != null;
+  /// Drawn in the current Gokko palette. Material You always is; a Default
+  /// saved before that palette existed keeps its old neutrals.
+  bool get usesGlazePalette =>
+      isMaterialYou || (id == 'default' && pureBlack != null);
+
+  /// [pureBlack] as drawn, or null outside the Gokko palette.
+  bool? get palettePureBlack => usesGlazePalette ? pureBlack ?? true : null;
 
   double get surfaceOpacity => usesSolidSurfaces ? 1.0 : elementOpacity;
   double get surfaceBlur => usesSolidSurfaces ? 0.0 : elementBlur;

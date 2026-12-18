@@ -19,9 +19,23 @@ const gokkoYamabukiDeep = Color(0xFFA8700A);
 const gokkoOnYamabuki = Color(0xFF1A1300);
 const gokkoInk = Color(0xFF141218);
 
-const glazeBlueHex = '#3B82F6';
-const glazeAmberHex = '#F59E0B';
-const glazeEmeraldHex = '#10B981';
+/// Ink standing in for the white Mono accent on light surfaces.
+const _monoInk = Color(0xFF191A1E);
+
+/// The starter accents, in picker order, with the translation key of each
+/// name. Appearance and onboarding offer exactly these, plus a custom colour.
+const kStarterAccents = <String, String>{
+  '#F2B544': 'theme_accent_yamabuki',
+  '#4CC3BD': 'theme_accent_asagi',
+  '#FF8FAB': 'theme_accent_sakura',
+  '#A9CB86': 'theme_accent_matcha',
+  '#EE5A43': 'theme_accent_shu',
+  '#FFFFFF': 'theme_accent_mono',
+};
+
+bool _isStarter(Color seed) => kStarterAccents.containsKey(
+  '#${seed.toARGB32().toRadixString(16).substring(2).toUpperCase()}',
+);
 
 Color glazeBrightAccent(Color seed) => switch (seed.toARGB32()) {
   0xFF3B82F6 => const Color(0xFF60A5FA),
@@ -72,24 +86,32 @@ ColorScheme messengerColorScheme({
   // Clearing 4.5:1 here keeps accent text legible across the neutral surfaces.
   final seed = accent.withValues(alpha: 1);
   final yamabuki = seed.toARGB32() == gokkoYamabuki.toARGB32();
+  final mono = seed.toARGB32() == 0xFFFFFFFF;
+  final ink = mono && !dark ? _monoInk : seed;
   // Thin accents (icons, active tab, links, dots) on light surfaces start from
   // the deeper Yamabuki; big fills (`primaryFixed`) keep the bright one.
   final primary = ensureContrast(
-    yamabuki && !dark ? gokkoYamabukiDeep : seed,
+    yamabuki && !dark ? gokkoYamabukiDeep : ink,
     contrastSurface,
   );
   final onPrimary = yamabuki && dark
       ? gokkoOnYamabuki
       : highContrastForeground(primary);
-  final fill = yamabuki ? gokkoYamabuki : primary;
-  final onFill = yamabuki ? gokkoOnYamabuki : onPrimary;
+  final fill = _isStarter(seed) ? ink : primary;
+  final onFill = yamabuki ? gokkoOnYamabuki : highContrastForeground(fill);
   final primaryContainer =
       warm && (seed.toARGB32() == 0xFFFFB347 || yamabuki)
       ? const Color(0xFF603D0D)
       : Color.alphaBlend(primary.withValues(alpha: 0.12), card);
 
   return (systemScheme ??
-          ColorScheme.fromSeed(seedColor: seed, brightness: brightness))
+          ColorScheme.fromSeed(
+            seedColor: seed,
+            brightness: brightness,
+            dynamicSchemeVariant: mono
+                ? DynamicSchemeVariant.monochrome
+                : DynamicSchemeVariant.tonalSpot,
+          ))
       .copyWith(
         surface: surface,
         surfaceDim: dark ? surface : inset,
@@ -113,7 +135,7 @@ ColorScheme messengerColorScheme({
         primary: primary,
         onPrimary: onPrimary,
         // Large accent fills (primary buttons, FAB, user bubble). Equal to
-        // [primary] except for Yamabuki.
+        // [primary] except for the starter accents, which keep their own color.
         primaryFixed: fill,
         onPrimaryFixed: onFill,
         primaryContainer: primaryContainer,

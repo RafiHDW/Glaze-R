@@ -42,25 +42,40 @@ List<MenuSearchEntry> buildSettingsSearchIndex() {
     ),
   );
 
+  /// A row that lives on the Appearance page.
+  MenuSearchEntry appearance(
+    String labelKey,
+    IconData icon,
+    List<String> keywords, {
+    String? descKey,
+  }) => MenuSearchEntry(
+    title: labelKey.tr(),
+    description: descKey?.tr(),
+    breadcrumb: [...settings, 'settings_group_appearance'.tr()],
+    icon: icon,
+    keywords: keywords,
+    open: (context) => goOrFloat(context, 'theme-settings', push: true),
+  );
+
   return [
     // ── Appearance ──────────────────────────────────────────────────────────
-    row(
-      'theme_mode',
-      'theme_title',
-      null,
-      Icons.brightness_6_outlined,
-      const [
-        'dark',
-        'light',
-        'system',
-        'theme',
-        'тёмная',
-        'светлая',
-        'системная',
-        'тема',
-      ],
-      groupKey: 'settings_group_appearance',
+    MenuSearchEntry(
+      title: 'section_appearance'.tr(),
+      breadcrumb: settings,
+      icon: Icons.palette_outlined,
+      keywords: const ['look', 'theme', 'вид', 'тема', 'оформление'],
+      open: (context) => goOrFloat(context, 'theme-settings', push: true),
     ),
+    appearance('theme_title', Icons.brightness_6_outlined, const [
+      'dark',
+      'light',
+      'system',
+      'theme',
+      'тёмная',
+      'светлая',
+      'системная',
+      'тема',
+    ]),
     MenuSearchEntry(
       title: 'theme_tab_my'.tr(),
       breadcrumb: [...settings, 'settings_group_appearance'.tr()],
@@ -68,21 +83,23 @@ List<MenuSearchEntry> buildSettingsSearchIndex() {
       keywords: const ['import theme', 'themes', 'темы', 'импорт'],
       open: openThemeLibrary,
     ),
-    MenuSearchEntry(
-      title: 'theme_accent_color'.tr(),
-      breadcrumb: [...settings, 'settings_group_appearance'.tr()],
-      icon: Icons.palette_outlined,
-      keywords: const ['accent', 'theme', 'colors', 'тема', 'цвета', 'акцент'],
-      open: (context) => goOrFloat(context, 'theme-settings', push: true),
-    ),
-    row(
-      'chat_layout',
-      'menu_chat_layout',
-      'desc_chat_layout',
-      Icons.view_agenda_outlined,
-      const ['bubble', 'layout', 'пузыри', 'вид', 'макет'],
-      groupKey: 'settings_group_appearance',
-    ),
+    appearance('theme_accent_color', Icons.palette_outlined, const [
+      'accent',
+      'theme',
+      'colors',
+      'appearance',
+      'тема',
+      'цвета',
+      'акцент',
+      'внешний вид',
+    ]),
+    appearance('menu_chat_layout', Icons.view_agenda_outlined, const [
+      'bubble',
+      'layout',
+      'пузыри',
+      'вид',
+      'макет',
+    ], descKey: 'desc_chat_layout'),
     // ── Chat ────────────────────────────────────────────────────────────────
     row(
       'dialog_grouping',

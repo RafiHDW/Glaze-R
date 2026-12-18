@@ -123,14 +123,9 @@ ColorScheme _buildColorScheme(ThemePreset preset, {required bool isDark}) {
   );
 }
 
-/// Seed used by the "Material You" theme when the system does not provide a
-/// dynamic palette (non-Android platforms, older Android).
-const _materialYouFallbackSeed = Color(0xFFC42A4A);
-
 /// Resolve the Material 3 [ColorScheme] for the built-in "Material You" theme.
 /// On Android [dynamicScheme] is the system palette; everywhere else (or when
-/// unavailable) it falls back to a seeded tonal palette so the theme still
-/// renders consistently.
+/// unavailable) it falls back to the app's own Yamabuki.
 ColorScheme _materialYouScheme(
   ColorScheme? dynamicScheme, {
   required bool isDark,
@@ -139,9 +134,9 @@ ColorScheme _materialYouScheme(
     return dynamicScheme;
   }
   return ColorScheme.fromSeed(
-    seedColor: _materialYouFallbackSeed,
+    seedColor: gokkoYamabuki,
     brightness: isDark ? Brightness.dark : Brightness.light,
-  );
+  ).copyWith(primary: gokkoYamabuki);
 }
 
 /// Accent the "Material You" theme actually renders with, resolved the same
@@ -296,7 +291,7 @@ class AppTheme {
       brightness: isDark ? Brightness.dark : Brightness.light,
       accent: accent ?? systemScheme?.primary ?? preset.accent,
       systemScheme: systemScheme,
-      pureBlack: preset.usesGlazePalette ? preset.pureBlack : null,
+      pureBlack: preset.palettePureBlack,
     );
   }
 

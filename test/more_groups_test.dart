@@ -17,7 +17,6 @@ void main() {
           builder: (context) {
             groups = moreGroups(
               context,
-              themeName: 'Gokko',
               roleplay: [tile('personas')],
               backups: tile('backups'),
               data: [tile('data')],
@@ -39,7 +38,6 @@ void main() {
     expect(groups.first.rows.map((r) => r.label), ['menu_app_settings']);
     expect(groups[2].rows.map((r) => r.label), [
       'backups',
-      'section_appearance',
       'menu_third_party_providers',
     ]);
   });

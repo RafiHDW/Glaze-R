@@ -3,48 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../shared/theme/app_colors.dart';
-import '../../../shared/theme/theme_preset.dart';
-import '../../../shared/theme/theme_provider.dart';
 import '../../../shared/widgets/glaze_bottom_sheet.dart';
 import '../app_settings_provider.dart';
-import 'chat_layout_picker.dart';
 
 /// The bottom-sheet pickers behind the settings rows that carry a value rather
 /// than a switch. Extracted from the screen so it stays a thin orchestrator.
-
-String themeModeLabel(String mode) => switch (mode) {
-  kThemeModeLight => 'theme_light'.tr(),
-  kThemeModeDark => 'theme_dark'.tr(),
-  _ => 'theme_system'.tr(),
-};
-
-/// Picks Light, Dark, or System theme mode.
-void showThemeModePicker(BuildContext context, WidgetRef ref) {
-  final current = ref.read(themeProvider).effectiveThemeMode;
-  const modes = [kThemeModeDark, kThemeModeLight, kThemeModeSystem];
-
-  GlazeBottomSheet.show<void>(
-    context,
-    title: 'theme_title'.tr(),
-    items: modes
-        .map(
-          (mode) => BottomSheetItem(
-            label: themeModeLabel(mode),
-            icon: mode == current
-                ? Icons.radio_button_checked
-                : Icons.radio_button_off,
-            iconColor: mode == current
-                ? context.cs.primary
-                : context.cs.onSurfaceVariant,
-            onTap: () {
-              Navigator.of(context, rootNavigator: true).pop();
-              ref.read(themeProvider.notifier).setThemeMode(mode);
-            },
-          ),
-        )
-        .toList(),
-  );
-}
 
 String batterySaverModeLabel(BatterySaverMode mode) => switch (mode) {
   BatterySaverMode.system => 'battery_saver_system'.tr(),
@@ -99,15 +62,5 @@ void showLanguagePicker(BuildContext context, WidgetRef ref, AppSettings s) {
     context,
     title: 'menu_language'.tr(),
     items: [languageItem('en', 'English'), languageItem('ru', 'Русский')],
-  );
-}
-
-void showLayoutPicker(BuildContext context, WidgetRef ref) {
-  final preset = ref.read(themeProvider).activePreset;
-  showChatLayoutPicker(
-    context,
-    current: preset.chatLayout,
-    onSelect: (layout) =>
-        ref.read(themeProvider.notifier).setChatLayout(layout),
   );
 }

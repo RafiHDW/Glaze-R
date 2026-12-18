@@ -20,15 +20,6 @@ import 'app_settings_provider.dart';
 import 'widgets/settings_content.dart';
 import 'widgets/theme_color_picker.dart';
 
-export '../../shared/widgets/accent_swatch.dart' show kAccentSwatches;
-
-const _appearanceAccents = {
-  '#C42A4A': 'theme_accent_cherry',
-  glazeBlueHex: 'theme_accent_blue',
-  glazeAmberHex: 'theme_accent_amber',
-  glazeEmeraldHex: 'theme_accent_emerald',
-};
-
 /// Appearance controls for color mode, accent, and chat layout.
 class ThemePresetScreen extends ConsumerWidget {
   const ThemePresetScreen({super.key});
@@ -51,7 +42,9 @@ class ThemePresetScreen extends ConsumerWidget {
       useShellHeader: true,
       headerBranchIndex: 3,
       extendBodyBehindHeader: true,
-      onBack: () => context.go('/settings'),
+      // Opened from Gokko Settings or a search hit: back returns there.
+      onBack: () =>
+          context.canPop() ? context.pop() : context.go('/settings/app'),
       showBackground: false,
       body: SettingsContent(
         child: ListView(
@@ -67,6 +60,7 @@ class ThemePresetScreen extends ConsumerWidget {
             ),
             MenuGroup(
               header: 'theme_presets'.tr(),
+              helpTerm: 'themes',
               items: [
                 MenuItem(
                   icon: Icons.folder_open_rounded,
@@ -130,10 +124,10 @@ class ThemePresetScreen extends ConsumerWidget {
             ),
           ),
         ),
-        if (activePreset.id == kGlazeDefault.id)
+        if (activePreset.isBuiltIn)
           MenuSwitchItem(
             label: 'theme_pure_black'.tr(),
-            value: activePreset.pureBlack ?? false,
+            value: activePreset.palettePureBlack ?? false,
             onChanged: ref.read(themeProvider.notifier).setPureBlack,
           ),
       ],
@@ -151,12 +145,8 @@ class ThemePresetScreen extends ConsumerWidget {
     final showMaterialYou = defaultTargetPlatform == TargetPlatform.android;
     final active = theme.activePreset;
     final isDefault = active.id == kGlazeDefault.id;
-    final glazeSelected =
-        active.usesGlazePalette && currentHex == kGlazeAmberHex;
     final customSelected =
-        isDefault &&
-        !glazeSelected &&
-        !_appearanceAccents.containsKey(currentHex);
+        isDefault && !kStarterAccents.containsKey(currentHex);
     final saved = theme.presets.firstWhere(
       (p) => p.id == kGlazeDefault.id,
       orElse: () => kGlazeDefault,
@@ -176,20 +166,14 @@ class ThemePresetScreen extends ConsumerWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              PalettePreview(
-                label: 'Gokko',
-                scheme: scheme(kGlazeAmberHex),
-                selected: glazeSelected,
-                onTap: notifier.selectGlaze,
-              ),
               for (final MapEntry(key: hex, value: key)
-                  in _appearanceAccents.entries)
+                  in kStarterAccents.entries)
                 PalettePreview(
                   label: key.tr(),
                   semanticsLabel: '${key.tr()} · $hex',
                   scheme: scheme(hex),
                   selected: isDefault && currentHex == hex,
-                  onTap: () => notifier.setAccentHex(hex),
+                  onTap: () => notifier.selectStarterAccent(hex),
                 ),
             ],
           ),
@@ -291,7 +275,7 @@ class ThemePresetScreen extends ConsumerWidget {
       label: 'theme_accent_color'.tr(),
       showPreviewOverlay: false,
       current: currentHex,
-      palette: [kGlazeAmberHex, ..._appearanceAccents.keys],
+      palette: kStarterAccents.keys.toList(),
       allowNull: false,
       nullLabel: 'theme_default_value'.tr(),
       onChanged: (hex) {

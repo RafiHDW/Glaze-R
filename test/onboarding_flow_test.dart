@@ -104,15 +104,15 @@ void main() {
     await settleSlide(tester);
     expect(container.read(themeProvider).effectiveThemeMode, kThemeModeLight);
 
-    await tester.ensureVisible(find.bySemanticsLabel('#007AFF'));
-    await tester.tap(find.bySemanticsLabel('#007AFF'));
+    await tester.ensureVisible(find.bySemanticsLabel('Asagi'));
+    await tester.tap(find.bySemanticsLabel('Asagi'));
     await tester.runAsync(() async {
       await Future<void>.delayed(const Duration(milliseconds: 50));
     });
     await tester.pump(const Duration(milliseconds: 500));
     expect(
       container.read(themeProvider).activePreset.accent,
-      const Color(0xFF007AFF),
+      const Color(0xFF4CC3BD),
     );
   });
 

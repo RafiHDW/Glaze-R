@@ -35,8 +35,6 @@ void main() {
     // The index includes core rows on every platform, even when the settings
     // screen only shows Enter to Send in a wide window.
     const expected = {
-      'theme_mode',
-      'chat_layout',
       'dialog_grouping',
       'swipe_regeneration',
       'stream_auto_scroll',
@@ -56,6 +54,9 @@ void main() {
     );
 
     const removed = {
+      // On the Appearance page, not the settings screen.
+      'theme_mode',
+      'chat_layout',
       'open_card_after_import',
       'use_standard_randomizer',
       'force_mobile_layout',

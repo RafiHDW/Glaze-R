@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/platform/system_settings.dart';
 import '../../../shared/shell/desktop/desktop_floating_provider.dart';
 import '../../../shared/theme/app_colors.dart';
+import '../../../shared/theme/theme_preset.dart';
 import '../../../shared/theme/theme_provider.dart';
 import '../../../shared/widgets/menu_group.dart';
 import '../app_settings_provider.dart';
@@ -25,7 +26,7 @@ List<SettingsSection> appSettingsGroups({
   (
     label: 'settings_group_appearance'.tr(),
     icon: Icons.palette_rounded,
-    child: _AppearanceGroup(settings: settings, highlightId: highlightId),
+    child: const _AppearanceGroup(),
   ),
   (
     label: 'settings_group_chat'.tr(),
@@ -60,52 +61,26 @@ List<SettingsSection> appSettingsGroups({
 
 // ── Appearance ───────────────────────────────────────────────────────────────
 
-class _AppearanceGroup extends SettingsGroup {
-  const _AppearanceGroup({required super.settings, required super.highlightId});
+/// The one way into the Appearance page, which holds every look setting.
+class _AppearanceGroup extends ConsumerWidget {
+  const _AppearanceGroup();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = ref.watch(themeProvider);
+    final themeName = ref.watch(
+      themeProvider.select(
+        (s) => s.activePreset.id == kGlazeDefault.id
+            ? 'Gokko'
+            : s.activePreset.name,
+      ),
+    );
     return MenuGroup(
-      header: 'settings_group_appearance'.tr(),
-      headerIcon: Icons.palette_rounded,
-      helpTerm: 'themes',
       items: [
-        highlightIf(
-          'theme_mode',
-          highlightId,
-          MenuItem(
-            icon: Icons.brightness_6_outlined,
-            label: 'theme_title'.tr(),
-            value: themeModeLabel(theme.effectiveThemeMode),
-            onTap: () => showThemeModePicker(context, ref),
-          ),
-        ),
         MenuItem(
           icon: Icons.palette_outlined,
-          label: 'theme_accent_color'.tr(),
-          trailing: Container(
-            width: 14,
-            height: 14,
-            decoration: BoxDecoration(
-              color: context.cs.primary,
-              shape: BoxShape.circle,
-            ),
-          ),
+          label: 'section_appearance'.tr(),
+          value: themeName,
           onTap: () => goOrFloat(context, 'theme-settings', push: true),
-        ),
-        highlightIf(
-          'chat_layout',
-          highlightId,
-          MenuItem(
-            icon: Icons.view_agenda_outlined,
-            label: 'menu_chat_layout'.tr(),
-            subtitle: 'desc_chat_layout'.tr(),
-            value: theme.activePreset.chatLayout == 'bubble'
-                ? 'layout_bubble'.tr()
-                : 'layout_default'.tr(),
-            onTap: () => showLayoutPicker(context, ref),
-          ),
         ),
       ],
     );

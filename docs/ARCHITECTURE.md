@@ -194,8 +194,7 @@ lib/
 │   ├── platform/                     # Platform-specific integrations
 │   │   ├── clipboard_images.dart     # Clipboard → image data URLs (bitmap + copied files)
 │   │   ├── haptics.dart              # Haptic feedback helpers
-│   │   ├── system_settings.dart      # OS settings (wallpaper, dark mode)
-│   │   └── wallpaper.dart            # Device wallpaper fetch
+│   │   └── system_settings.dart      # OS settings (notifications, power saving)
 │   ├── services/                     # Business logic services (no UI, no Riverpod ref)
 │   │   ├── character_importer.dart   # Parses PNG/JSON/YAML V1/V2 character cards
 │   │   ├── character_bulk_import_service.dart # Mass import: one card at a time (read → parse → persist → release), yields between cards
