@@ -3,8 +3,7 @@
 // (POST-cleaner, Studio cycle, post-generation tasks).
 //
 // They used to be Flutter widgets laid over the WebView. Drawn here, they sit
-// in the page's own stacking order — under the header, which they slide away
-// with on scroll, and under the composer and the drawer.
+// in the page's own stacking order — under the header and the composer.
 //
 // Flutter keeps every decision: what each card says, its colours, when it
 // shows and goes, which tab and filter are picked. It sends the cards fully
@@ -311,7 +310,7 @@ export function createCards(ctx) {
   }
 
   /**
-   * The card. `coverage`: `{ hidden, expanded, title, pills: [{ icon, value,
+   * The card. `coverage`: `{ expanded, title, pills: [{ icon, value,
    * total, color }], tabs: [{ label, icon }], tab, label, actions: [{ id,
    * icon, tip, size }], body }`. `body` is the memory section (`kind:
    * 'memory'`) or the lorebook one (`'lorebook'`, `'loading'`, `'error'`,
@@ -328,12 +327,12 @@ export function createCards(ctx) {
     if (!c || typeof c !== 'object') return;
     const theme = ctx.theme;
     card = h('div', 'gc-cov gc-live', coverageSlot);
-    css(card, 'background-color', rgba(theme.surface || theme.fillSurface, 0.94));
-    css(card, 'border-color', rgba(theme.accent, 0.22));
+    css(card, 'background-color', rgba(theme.raised || theme.surface || theme.fillSurface));
+    css(card, 'border-color', rgba(theme.hairline || theme.accent));
 
     head = h('div', 'gc-cov-head gc-click', card);
     onTap(head, () => ctx.send('coverageToggle'));
-    css(icon(I.layers_outlined, 18, head), 'color', rgba(theme.accent));
+    css(icon(I.layers_outlined, 18, head), 'color', rgba(theme.onSurfaceVariant));
     const title = h('div', 'gc-cov-title', head);
     text(title, str(c.title));
     h('div', 'gc-cov-spacer', head);
@@ -391,15 +390,6 @@ export function createCards(ctx) {
     css(root, 'top', px(top));
     css(root, 'left', side);
     css(root, 'right', side);
-    css(root, 'visibility', layout.headerHidden ? 'hidden' : null);
-    if (!card) return;
-    // Hides with the header: the same curve, and the same distance in pixels
-    // as the header travels (one and a half times its slot), so the two go
-    // and come back as one.
-    const hidden = !!(coverage && coverage.hidden);
-    css(card, 'transform', hidden ? `translateY(${-1.5 * top}px)` : 'none');
-    css(card, 'opacity', hidden ? '0' : '1');
-    css(card, 'pointer-events', hidden ? 'none' : null);
   }
 
   return {

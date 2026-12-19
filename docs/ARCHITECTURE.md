@@ -1107,11 +1107,18 @@ for this path to run.
 per-candidate reasons include `chunk_rank_trimmed` / `chunk_budget_trimmed`;
 expanded rows show `N of M` chunks and chunk indexes. Labels like `121-135` are
 **chat message ranges** (`messageRange`), not chunk indices. The section is the
-memory half of the requests screen's coverage block. Lorebook coverage has no
-card over the chat any more: the Context row of the header's dropdown shows the
-count and opens the Prompt Inspector on it. The page can still draw a
-`coverage` chrome section (`chrome/cards.js`), but the app no longer sends one,
-and `AppSettings.hideContextCard` is kept only so stored settings still load.
+memory half of the requests screen's coverage block; the bar under the chat
+header (`ContextCoverageCard`, `context_coverage_card.dart`) reads the same
+candidates through `MemoryCandidateView` and also carries lorebook coverage.
+It shows once either layer has something to report. The chat page draws it
+(`chrome/cards.js`, the `coverage` chrome section): the Dart widget resolves
+every string and colour, keeps the picked tab and filter and answers the bar's
+intents, while which rows are opened and where a list is scrolled stay in the
+page. `AppSettings.hideContextCard` switches it off. Only its *collapsed* height
+insets the message list (`_contextCardCollapsedHeight` in `chat_screen.dart`,
+from the page's `coverageHeight` report), so opening it floats the body over the
+messages instead of moving them. The chat header stays put while the chat
+scrolls, and the bar with it.
 
 Raw diagnostic codes (`chunk_rank_trimmed`, `worldInfoAfter`, `keyword`,
 `full_entry`…) are never rendered as such. `context_coverage/coverage_reasons.dart`

@@ -184,7 +184,7 @@ class _PresetListScreenState extends ConsumerState<PresetListScreen> {
     if (widget.startExpanded) {
       closeExpandedToolScreen(context, ref);
     } else {
-      Navigator.of(context).maybePop();
+      Navigator.of(context).pop();
     }
   }
 

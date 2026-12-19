@@ -289,7 +289,6 @@ class ChatBridgeController {
 
   void Function()? onReady;
   void Function()? onLoadMore;
-  void Function(bool hidden)? onHeaderScroll;
   void Function(bool visible)? onScrollToBottomVisibility;
 
   /// Whether the scroll-to-top button should be on screen. JS arms it once the
@@ -619,8 +618,6 @@ class ChatBridgeController {
     if (args.isEmpty) return;
     final v = args[0] == true;
     switch (name) {
-      case 'onHeaderScroll':
-        onHeaderScroll?.call(v);
       case 'onScrollToBottomVisibility':
         onScrollToBottomVisibility?.call(v);
       case 'onScrollToTopVisibility':
@@ -847,7 +844,7 @@ class ChatBridgeController {
       messages.requestScrollToBottomOnAppend();
   Future<void> scrollToMessage(String id, {bool highlight = false}) =>
       messages.scrollToMessage(id, highlight: highlight);
-  Future<void> showHeader() => messages.showHeader();
+  Future<void> resetScrollTracking() => messages.resetScrollTracking();
 
   // Theme
   Future<void> setBackgroundNoise(double opacity, double intensity) =>

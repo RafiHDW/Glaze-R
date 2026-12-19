@@ -74,14 +74,19 @@ function render(text, options = {}) {
     allowExternalMedia = true,
     searchQuery = '',
     keep = false,
+    // Write into the message already on screen, as the next chunk of a reply.
+    continues = false,
   } = options;
-  if (!keep) reset();
-  const section = document.createElement('div');
-  section.className = 'message';
-  section.dataset.messageId = options.messageId || `m${Date.now()}`;
-  const host = createHost();
-  section.appendChild(host);
-  document.getElementById('chat-container').appendChild(section);
+  if (!keep && !continues) reset();
+  let host = continues ? currentRoot()?.getRootNode().host : null;
+  if (!host) {
+    const section = document.createElement('div');
+    section.className = 'message';
+    section.dataset.messageId = options.messageId || `m${Date.now()}`;
+    host = createHost();
+    section.appendChild(host);
+    document.getElementById('chat-container').appendChild(section);
+  }
   writeShadowContent({
     host,
     text,

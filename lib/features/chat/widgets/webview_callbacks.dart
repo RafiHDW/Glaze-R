@@ -35,7 +35,6 @@ typedef ImgOptionsCallback =
       int? blockIndex,
     );
 typedef ImgVoidCallback = void Function();
-typedef HeaderScrollCallback = void Function(bool hidden);
 typedef ScrollToBottomVisibilityCallback = void Function(bool visible);
 typedef ScrollToTopVisibilityCallback = void Function(bool visible);
 typedef SelectionActionCallback = void Function(String action, String text);
@@ -115,12 +114,10 @@ class ImageGenCallbacks {
 }
 
 class ScrollCallbacks {
-  final HeaderScrollCallback? onHeaderScroll;
   final ScrollToBottomVisibilityCallback? onScrollToBottomVisibility;
   final ScrollToTopVisibilityCallback? onScrollToTopVisibility;
 
   const ScrollCallbacks({
-    this.onHeaderScroll,
     this.onScrollToBottomVisibility,
     this.onScrollToTopVisibility,
   });

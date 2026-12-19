@@ -214,7 +214,6 @@ class _ChatWebViewSurfaceState extends ConsumerState<ChatWebViewSurface> {
     bridge.onSwipe = callbacks.onSwipe;
     bridge.onChangeGreeting = callbacks.onChangeGreeting;
     bridge.onOpenVariants = callbacks.onOpenVariants;
-    bridge.onHeaderScroll = callbacks.onHeaderScroll;
     bridge.onScrollToBottomVisibility = callbacks.onScrollToBottomVisibility;
     bridge.onScrollToTopVisibility = callbacks.onScrollToTopVisibility;
     bridge.onRegenerate = callbacks.onRegenerate;
@@ -327,7 +326,8 @@ class _ChatWebViewSurfaceState extends ConsumerState<ChatWebViewSurface> {
                         );
                         if (kind == ProcessFailedKind.BROWSER_PROCESS_EXITED ||
                             kind == ProcessFailedKind.RENDER_PROCESS_EXITED ||
-                            kind == ProcessFailedKind.RENDER_PROCESS_UNRESPONSIVE) {
+                            kind ==
+                                ProcessFailedKind.RENDER_PROCESS_UNRESPONSIVE) {
                           widget.onPageProcessGone();
                         }
                       },

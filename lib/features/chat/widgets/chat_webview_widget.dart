@@ -486,11 +486,10 @@ class ChatWebViewWidgetState extends ConsumerState<ChatWebViewWidget>
         'chat page bridge ready',
         _waitForJsBridgeReady,
       );
-      // The WebView is kept alive across chats, so the JS header tracker still
-      // holds the previous chat's hidden state and scroll baseline. Clear both
-      // before the initial render, or the load's jump to the bottom reads as a
-      // downward scroll and this chat opens with its header already gone.
-      await _showChatHeader(bridge);
+      // The WebView is kept alive across chats, so the JS scroll tracker still
+      // holds the previous chat's baseline. Reset it before the initial render,
+      // or the load's jump to the bottom reads as the reader scrolling.
+      await _resetScrollTracking(bridge);
       // The chrome claims its keys before any message is rendered: a message
       // that runs scripts must never get to ask for them first.
       await _attachChrome(bridge);
@@ -583,8 +582,8 @@ class ChatWebViewWidgetState extends ConsumerState<ChatWebViewWidget>
     await _reconcileActiveGenerationPresentation(bridge);
     // Init can take longer than the rebaseline window opened above, and the
     // list settles for a few more frames after it. Re-arm once everything is in
-    // place so the chat is guaranteed to open with the header showing.
-    await _showChatHeader(bridge);
+    // place.
+    await _resetScrollTracking(bridge);
     // Init captures widget fields before async setup completes. On cold start,
     // the active persona can resolve during that window, so push the latest
     // identity once the bridge is ready instead of leaving rendered user
@@ -707,16 +706,16 @@ class ChatWebViewWidgetState extends ConsumerState<ChatWebViewWidget>
     }
   }
 
-  /// Re-shows the chat header and re-baselines the JS hide-on-scroll tracker.
+  /// Re-baselines the page's scroll tracking for the chat being opened.
   /// Awaited (not fire-and-forget) so the rebaseline window is armed before the
   /// list is filled and jumped to the bottom, but never routed through
   /// [_bridgeOp]: this is cosmetic, and a failure must not surface as a "chat
   /// failed to load" dialog.
-  Future<void> _showChatHeader(ChatBridgeController bridge) async {
+  Future<void> _resetScrollTracking(ChatBridgeController bridge) async {
     try {
-      await bridge.showHeader().timeout(_kBridgeOpTimeout);
+      await bridge.resetScrollTracking().timeout(_kBridgeOpTimeout);
     } catch (e) {
-      debugPrint('[ChatWebView] showHeader failed: $e');
+      debugPrint('[ChatWebView] resetScrollTracking failed: $e');
     }
   }
 
@@ -738,8 +737,8 @@ class ChatWebViewWidgetState extends ConsumerState<ChatWebViewWidget>
     try {
       _setSessionSwitching(true);
       // Same reasoning as on open: the replace below jumps the list, which the
-      // header tracker would otherwise read as the user scrolling down.
-      await _showChatHeader(bridge);
+      // scroll tracker would otherwise read as the user scrolling down.
+      await _resetScrollTracking(bridge);
       await _bridgeOp(bridge.clearAll(), label: 'clearAll');
       _resetAfterDomRework();
       await _bridgeOp(
@@ -802,7 +801,6 @@ class ChatWebViewWidgetState extends ConsumerState<ChatWebViewWidget>
     bridge.onAgentSwipe = callbacks.onAgentSwipe;
     bridge.onChangeGreeting = callbacks.onChangeGreeting;
     bridge.onOpenVariants = callbacks.onOpenVariants;
-    bridge.onHeaderScroll = callbacks.onHeaderScroll;
     bridge.onScrollToBottomVisibility = callbacks.onScrollToBottomVisibility;
     bridge.onScrollToTopVisibility = callbacks.onScrollToTopVisibility;
     bridge.onRegenerate = callbacks.onRegenerate;
@@ -923,8 +921,8 @@ class ChatWebViewWidgetState extends ConsumerState<ChatWebViewWidget>
 
       _setSessionSwitching(true);
       // Same reasoning as on open: the replace below jumps the list, which the
-      // header tracker would otherwise read as the user scrolling down.
-      await _showChatHeader(bridge);
+      // scroll tracker would otherwise read as the user scrolling down.
+      await _resetScrollTracking(bridge);
       if (!ownsSwitch()) return;
       if (widget.charId != old.charId) {
         await _bridgeOp(

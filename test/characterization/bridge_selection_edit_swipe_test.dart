@@ -407,8 +407,8 @@ void main() {
       expect(bridgeJs, isNot(contains('MessageChannel')));
     });
 
-    test('requestAnimationFrame is used for header scroll throttling', () {
-      expect(bridgeJs, contains('requestAnimationFrame(updateHeader)'));
+    test('requestAnimationFrame is used for scroll throttling', () {
+      expect(bridgeJs, contains('requestAnimationFrame(trackScroll)'));
     });
   });
 
@@ -417,7 +417,6 @@ void main() {
     test('all JS→Flutter callback names are sent via _sendToFlutter', () {
       final expectedHandlers = [
         'onLoadMore',
-        'onHeaderScroll',
         'onScrollToTopVisibility',
         'onLinkClick',
         'onImageClick',

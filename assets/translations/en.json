@@ -925,7 +925,7 @@
   "layout_janitor": "Janitor",
   "layout_janitor_desc": "Text beside the avatar",
   "chat_menu": "Chat menu",
-  "chat_menu_model": "Model",
+  "chat_menu_api": "API",
   "chat_menu_preset": "Preset",
   "chat_customize_title": "Customize",
   "chat_customize_desc": "Background, text and layout of chats",

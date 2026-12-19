@@ -46,7 +46,6 @@ void main() {
                 child: ChatPageHeader(
                   key: chrome,
                   desktop: desktop,
-                  hidden: false,
                   blurViaWebView: false,
                   onBack: () => taps++,
                   title: ChatHeaderSearch(

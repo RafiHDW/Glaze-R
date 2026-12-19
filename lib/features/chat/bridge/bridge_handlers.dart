@@ -10,7 +10,7 @@ enum HandlerKind {
   /// Handler takes no arguments (e.g. onStop, onLoadMore, onImgCancel).
   noArgs,
 
-  /// Handler takes a single boolean (e.g. onHeaderScroll).
+  /// Handler takes a single boolean (e.g. onScrollToBottomVisibility).
   boolArg,
 
   /// Handler takes a single string (e.g. onLinkClick, onMemoryClick).
@@ -52,7 +52,6 @@ const Map<String, HandlerSpec> bridgeHandlers = {
   // Lifecycle & scroll
   'onWebViewReady': HandlerSpec(HandlerKind.noArgs),
   'onLoadMore': HandlerSpec(HandlerKind.noArgs),
-  'onHeaderScroll': HandlerSpec(HandlerKind.boolArg),
   'onScrollToBottomVisibility': HandlerSpec(HandlerKind.boolArg),
   'onScrollToTopVisibility': HandlerSpec(HandlerKind.boolArg),
   'onMessageScriptBlocked': HandlerSpec(HandlerKind.noArgs),

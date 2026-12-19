@@ -46,7 +46,6 @@ void main() {
         'onChangeGreeting',
         'onOpenVariants',
         'onRegenerate',
-        'onHeaderScroll',
         'onScrollToTopVisibility',
         'onStop',
         'onSelectionAction',
@@ -79,7 +78,6 @@ void main() {
       final callbackProps = [
         'onReady',
         'onLoadMore',
-        'onHeaderScroll',
         'onScrollToTopVisibility',
         'onLinkClick',
         'onImageClick',
@@ -164,7 +162,6 @@ void main() {
         final expectedHandlers = [
           'onWebViewReady',
           'onLoadMore',
-          'onHeaderScroll',
           'onScrollToTopVisibility',
           'onLinkClick',
           'onImageClick',

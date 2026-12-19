@@ -181,6 +181,19 @@ class MessageBridgeCommands {
     for (int i = 0; i < mapped.length; i++) {
       mapped[i]['text'] = resolved[i];
     }
+    // Formatting is most of what the page spends on a message, and the reader is
+    // scrolling while these arrive. One call each lets it draw frames between
+    // them instead of stopping for the whole page of messages.
+    for (final m in mapped) {
+      await _host.callJs(
+        'warmMessage',
+        jsonEncode({
+          'text': m['text'],
+          'reasoning': m['reasoning'],
+          'isUser': m['isUser'],
+        }),
+      );
+    }
     final json = jsonEncode(mapped);
     return _host.callJs('prependMessages', json);
   }
@@ -367,11 +380,8 @@ class MessageBridgeCommands {
     );
   }
 
-  /// Re-shows the chat header and re-baselines the JS hide-on-scroll tracker.
-  /// Call on every chat open / session switch: the WebView is kept alive across
-  /// chats, so without this the tracker carries the previous chat's hidden
-  /// state and scroll baseline into the new one. JS answers with an
-  /// `onHeaderScroll(false)` callback, which is what actually moves the Flutter
-  /// header — JS stays the single source of truth for that state.
-  Future<void> showHeader() => _host.evalJs('window.bridge?.showHeader()');
+  /// Re-baselines the page's scroll tracking for a newly opened chat, so the
+  /// jump to its bottom is not taken for the reader scrolling.
+  Future<void> resetScrollTracking() =>
+      _host.evalJs('window.bridge?.resetScrollTracking()');
 }

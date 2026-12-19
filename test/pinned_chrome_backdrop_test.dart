@@ -65,7 +65,7 @@ void main() {
       'lib/shared/widgets/sheet_view.dart',
     ).readAsStringSync();
     final routeStart = source.indexOf('if (!_inModalSheet)');
-    final routeEnd = source.indexOf('return PopScope(', routeStart);
+    final routeEnd = source.indexOf('return BackPopScope(', routeStart);
     final routeBranch = source.substring(routeStart, routeEnd);
 
     expect(routeBranch, contains('return TopEdgeBlur('));

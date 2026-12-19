@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:easy_localization/easy_localization.dart';
@@ -6,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:glaze_flutter/core/models/lorebook.dart';
 import 'package:glaze_flutter/core/navigation/router.dart';
 import 'package:glaze_flutter/features/settings/api_list_provider.dart';
 import 'package:glaze_flutter/core/state/active_selection_provider.dart';
@@ -16,7 +18,10 @@ import 'package:glaze_flutter/features/chat/widgets/chat_menu_button.dart';
 import 'package:glaze_flutter/features/chat/widgets/chat_page_header.dart';
 import 'package:glaze_flutter/features/chat/widgets/composer_attachments.dart';
 import 'package:glaze_flutter/features/chat/widgets/prompt_inspector_sheet.dart';
+import 'package:glaze_flutter/features/presets/preset_list_screen.dart';
+import 'package:glaze_flutter/features/regex/regex_sheet.dart';
 import 'package:glaze_flutter/shared/shell/desktop/sidebar_sheet_provider.dart';
+import 'package:glaze_flutter/shared/widgets/glaze_sheet.dart';
 
 import 'helpers/live_chat_fixture.dart';
 import 'helpers/pump_glaze_app.dart';
@@ -228,7 +233,7 @@ void main() {
       await f.library.tap(find.text(action.labelKey.tr()));
     }
 
-    await openFromMenu(ChatMenuAction.model);
+    await openFromMenu(ChatMenuAction.api);
     final next = read(activeApiConfigProvider)!.name == 'Local model'
         ? 'Second model'
         : 'Local model';
@@ -242,6 +247,106 @@ void main() {
     expect(read(activePresetIdProvider), 'Vivid prose');
     expect(find.byType(ChatInputBar), findsOneWidget);
     expect(draft(f), 'Still here');
+    expectNoReset(f);
+    await f.library.finish();
+  });
+
+  testWidgets('the context bar shows what lorebooks add', (t) async {
+    final f = await LiveChatFixture.create(t);
+    await t.runAsync(
+      () => f.library.container
+          .read(lorebookRepoProvider)
+          .put(
+            const Lorebook(
+              id: 'book',
+              name: 'Harbour',
+              entries: [
+                LorebookEntry(id: 'e', constant: true, content: 'Salt air.'),
+              ],
+            ),
+          ),
+    );
+    await f.open();
+    // The scan runs on an isolate of its own.
+    Future<void> scan() async {
+      await t.runAsync(() => Future<void>.delayed(const Duration(seconds: 1)));
+      await f.library.settle();
+    }
+
+    await scan();
+    Map<String, dynamic>? bar() {
+      for (final source in f.page.sources.reversed) {
+        if (!source.contains(r'\"coverage\"')) continue;
+        final literal = RegExp(r'"(?:[^"\\]|\\.)*"')
+            .allMatches(source)
+            .map((m) => jsonDecode(m.group(0)!) as String)
+            .firstWhere((s) => s.startsWith('{'));
+        return (jsonDecode(literal) as Map)['coverage']
+            as Map<String, dynamic>?;
+      }
+      return null;
+    }
+
+    expect(bar()?['expanded'], isFalse);
+    expect((bar()!['pills'] as List).single, containsPair('total', '1'));
+
+    await f.page.intent('layout', {'coverageHeight': 42});
+    await f.page.intent('coverageToggle');
+    await f.library.settle();
+    expect(bar()?['expanded'], isTrue);
+    expect(bar()!['body'], containsPair('kind', 'lorebook'));
+    expectNoReset(f);
+    await f.library.finish();
+  });
+
+  testWidgets('every header menu page opens and closes with back', (t) async {
+    final f = await LiveChatFixture.create(t);
+    await f.open();
+    // A page takes the chat offstage, a sheet covers it.
+    bool chatOnTop() => f.field.hitTestable().evaluate().isNotEmpty;
+
+    Future<void> openFromMenu(ChatMenuAction action) async {
+      await f.library.tap(
+        find.descendant(
+          of: find.byType(ChatPageHeader),
+          matching: find.byIcon(Icons.more_vert_rounded),
+        ),
+      );
+      await f.library.tap(find.text(action.labelKey.tr()));
+      expect(chatOnTop(), isFalse, reason: '${action.name} did not open');
+    }
+
+    void expectChat(String page, String by) {
+      expect(t.takeException(), isNull, reason: '$page, $by');
+      expect(chatOnTop(), isTrue, reason: '$page did not close with the $by');
+    }
+
+    for (final action in ChatMenuAction.values) {
+      await openFromMenu(action);
+      await f.library.back();
+      expectChat(action.name, 'back gesture');
+      // The two switchers are small sheets, with no arrow of their own.
+      if (action == ChatMenuAction.api || action == ChatMenuAction.preset) {
+        continue;
+      }
+      await openFromMenu(action);
+      await f.library.tap(find.byTooltip('Back').hitTestable());
+      expectChat(action.name, 'header arrow');
+    }
+
+    // Reached from the switchers and from the composer's pinned tools.
+    for (final page in const [PresetListScreen(charId: 'c0'), RegexSheet()]) {
+      unawaited(
+        showGlazePage<void>(
+          context: t.element(find.byType(ChatInputBar)),
+          builder: (_) => page,
+        ),
+      );
+      await f.library.settle();
+      expect(chatOnTop(), isFalse, reason: '$page did not open');
+      await f.library.back();
+      expectChat('$page', 'back gesture');
+    }
     expectNoReset(f);
     await f.library.finish();
   });

@@ -12,6 +12,7 @@ import '../shell/nav_height_provider.dart';
 import '../shell/shell_header_provider.dart';
 import '../shell/title_bar_header.dart';
 import '../../features/settings/app_settings_provider.dart';
+import 'back_pop_scope.dart';
 import 'card_backdrop.dart';
 import 'glass_surface.dart';
 import 'glaze_background.dart';
@@ -1020,12 +1021,9 @@ class _SheetViewState extends ConsumerState<SheetView>
               child: routeScaffold,
             )
           : routeScaffold;
-      return PopScope(
+      return BackPopScope(
         canPop: !widget.showBack,
-        onPopInvokedWithResult: (didPop, _) {
-          if (didPop) return;
-          backHandler();
-        },
+        onBack: backHandler,
         // A window or a sidebar panel shows its own glass instead.
         child: widget.showRouteBackground && !_inWindow && panel == null
             ? GlazeBackground(child: page)
@@ -1052,12 +1050,9 @@ class _SheetViewState extends ConsumerState<SheetView>
     // the back event in onBack, and maybePop() would re-enter this callback.
     final sheetBackHandler = widget.onBack ?? () => Navigator.of(context).pop();
 
-    return PopScope(
+    return BackPopScope(
       canPop: widget.canPop,
-      onPopInvokedWithResult: (didPop, _) {
-        if (didPop) return;
-        sheetBackHandler();
-      },
+      onBack: sheetBackHandler,
       child: ConstrainedBox(
         constraints: BoxConstraints(
           maxHeight: widget.fitContent
@@ -1122,12 +1117,9 @@ class _SheetViewState extends ConsumerState<SheetView>
     // pop(), not maybePop(): matches the route branch — a body that blocks the
     // pop handles the back event in [onBack] itself.
     final backHandler = widget.onBack ?? () => Navigator.of(context).pop();
-    return PopScope(
+    return BackPopScope(
       canPop: widget.canPop,
-      onPopInvokedWithResult: (didPop, _) {
-        if (didPop) return;
-        backHandler();
-      },
+      onBack: backHandler,
       child: SizedBox.expand(
         // With a title bar, on the window's glass (see [_inWindow]); a
         // chrome-less window has nothing behind it and keeps its fill.

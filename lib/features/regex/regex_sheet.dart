@@ -173,7 +173,7 @@ class _RegexSheetState extends ConsumerState<RegexSheet> {
     if (widget.startExpanded) {
       closeExpandedToolScreen(context, ref);
     } else {
-      Navigator.of(context).maybePop();
+      Navigator.of(context).pop();
     }
   }
 
@@ -917,7 +917,8 @@ class _RegexSheetState extends ConsumerState<RegexSheet> {
           ? 'regex_editor'.tr()
           : (_searchExpanded ? null : _levelTitle(activePreset)),
       titleWidget: !isEdit && _searchExpanded ? _buildSearchField() : null,
-      showBack: isEdit || widget.startExpanded || _area != null || _searchExpanded,
+      showBack:
+          isEdit || widget.startExpanded || _area != null || _searchExpanded,
       actions: [
         if (!isEdit)
           SheetViewAction(

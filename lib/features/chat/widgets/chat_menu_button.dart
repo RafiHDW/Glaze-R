@@ -6,20 +6,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/state/active_selection_provider.dart';
 import '../../../shared/theme/app_colors.dart';
+import '../../../shared/widgets/glaze_popup_menu.dart';
 import '../../plugins/widgets/plugin_action_cards.dart';
 import '../../settings/api_list_provider.dart';
 import '../../settings/chat_customize_screen.dart';
 import '../services/drawer_item_launcher.dart';
-import '../state/lorebook_coverage_provider.dart';
 import 'chat_quick_switchers.dart';
-import 'prompt_inspector_sheet.dart';
 
 enum ChatMenuAction {
   inspector(Icons.travel_explore_rounded, 'prompt_inspector_title'),
-  coverage(Icons.layers_outlined, 'coverage_card_title'),
   memory(Icons.subject_rounded, 'memory_sheet_title'),
-  authorsNote(Icons.edit_note_rounded, 'magic_authors_notes'),
-  model(Icons.cloud_outlined, 'chat_menu_model'),
+  api(Icons.cloud_outlined, 'chat_menu_api'),
   preset(Icons.description_outlined, 'chat_menu_preset'),
   lorebooks(Icons.library_books_outlined, 'label_lorebooks'),
   personas(Icons.manage_accounts_outlined, 'menu_personas'),
@@ -33,14 +30,9 @@ enum ChatMenuAction {
 
 /// What belongs to this chat, what drives it, and how it looks.
 const _groups = [
+  [ChatMenuAction.inspector, ChatMenuAction.memory],
   [
-    ChatMenuAction.inspector,
-    ChatMenuAction.coverage,
-    ChatMenuAction.memory,
-    ChatMenuAction.authorsNote,
-  ],
-  [
-    ChatMenuAction.model,
+    ChatMenuAction.api,
     ChatMenuAction.preset,
     ChatMenuAction.lorebooks,
     ChatMenuAction.personas,
@@ -90,26 +82,9 @@ class ChatMenuButton extends ConsumerWidget {
     List<_PluginItem> plugins,
   ) async {
     final button = context.findRenderObject()! as RenderBox;
-    final overlay =
-        Navigator.of(
-              context,
-              rootNavigator: true,
-            ).overlay!.context.findRenderObject()!
-            as RenderBox;
-    final corner = button.localToGlobal(
-      button.size.bottomRight(Offset.zero),
-      ancestor: overlay,
-    );
-    final picked = await showMenu<Object>(
+    final picked = await showGlazePopupMenu<Object>(
       context: context,
-      useRootNavigator: true,
-      position: RelativeRect.fromLTRB(
-        corner.dx,
-        corner.dy + 4,
-        overlay.size.width - corner.dx,
-        0,
-      ),
-      constraints: const BoxConstraints(minWidth: 240, maxWidth: 304),
+      anchor: button.localToGlobal(Offset.zero) & button.size,
       items: [
         for (final (index, group) in _groups.indexed) ...[
           if (index > 0) const PopupMenuDivider(height: 9),
@@ -161,14 +136,8 @@ class ChatMenuButton extends ConsumerWidget {
         DrawerItemLauncher(ref: ref, charId: charId).open(context, id);
     return switch (action) {
       ChatMenuAction.inspector => tool('inspector'),
-      ChatMenuAction.coverage => showPromptInspectorSheet(
-        context,
-        charId,
-        initialTabId: PromptInspectorSheet.coverageTabId,
-      ),
       ChatMenuAction.memory => tool('memory'),
-      ChatMenuAction.authorsNote => tool('authors-note'),
-      ChatMenuAction.model => showChatApiSwitcher(context, ref, charId: charId),
+      ChatMenuAction.api => showChatApiSwitcher(context, ref, charId: charId),
       ChatMenuAction.preset => showChatPresetSwitcher(
         context,
         ref,
@@ -197,7 +166,7 @@ class _MenuRow extends ConsumerWidget {
   String? _value(WidgetRef ref) {
     final chat = (charId: charId, sessionId: sessionId);
     switch (action) {
-      case ChatMenuAction.model:
+      case ChatMenuAction.api:
         final api = ref.watch(activeApiConfigProvider);
         if (api == null) return null;
         return api.name.isNotEmpty ? api.name : api.model;
@@ -205,11 +174,6 @@ class _MenuRow extends ConsumerWidget {
         return ref.watch(effectivePresetForChatProvider(chat))?.name;
       case ChatMenuAction.personas:
         return ref.watch(effectivePersonaForChatProvider(chat))?.name;
-      // Counted only while the menu is open: it scans every lorebook entry.
-      case ChatMenuAction.coverage:
-        final coverage = ref.watch(lorebookCoverageProvider(charId)).value;
-        if (coverage == null || coverage.totalCandidates == 0) return null;
-        return '${coverage.injectedCount}/${coverage.totalCandidates}';
       case _:
         return null;
     }

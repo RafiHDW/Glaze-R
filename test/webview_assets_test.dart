@@ -9,8 +9,9 @@
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
-String _asset(String name) =>
-    File('assets/chat_webview/$name').readAsStringSync().replaceAll('\r\n', '\n');
+String _asset(String name) => File(
+  'assets/chat_webview/$name',
+).readAsStringSync().replaceAll('\r\n', '\n');
 
 String _bridgeAsset(String name) => _asset('bridge/$name');
 
@@ -340,18 +341,23 @@ void main() {
       );
     });
 
-    test('every render sanitizes active HTML before innerHTML insertion', () {
+    test('every render sanitizes active HTML before insertion', () {
       expect(
         rendererJs,
         contains(
-          "import { sanitizeMessageHtml } from '../bridge/html_sanitizer.js'",
+          "import { sanitizeMessageTree } from '../bridge/html_sanitizer.js'",
         ),
       );
       final writeBlock = _extractWriteShadowContent(rendererJs);
-      final sanitize = writeBlock.indexOf('sanitizeMessageHtml(formatted, {');
-      final insertion = writeBlock.indexOf('root.innerHTML =');
+      final sanitize = writeBlock.indexOf('sanitizeMessageTree(formatted, {');
       expect(sanitize, isNonNegative);
-      expect(insertion, isNonNegative);
+      // A streamed chunk and a whole write both insert the sanitized tree.
+      for (final insertion in const [
+        'writeStreamed(root, tree)',
+        'root.replaceChildren(document.importNode(tree, true))',
+      ]) {
+        expect(writeBlock.indexOf(insertion), greaterThan(sanitize));
+      }
       expect(writeBlock, contains('allowScripts: allowMessageScripts'));
       // No raw-insertion branch: enabling message scripts must not hand the
       // message a different HTML/CSS policy, only script execution.
@@ -457,7 +463,7 @@ void main() {
     test('blocked scripts are detected before the sanitizer strips them', () {
       final writeBlock = _extractWriteShadowContent(rendererJs);
       final detect = writeBlock.indexOf('SCRIPT_TAG.test(formatted)');
-      final sanitize = writeBlock.indexOf('sanitizeMessageHtml(formatted, {');
+      final sanitize = writeBlock.indexOf('sanitizeMessageTree(formatted, {');
       expect(detect, isNonNegative);
       expect(detect, lessThan(sanitize));
       expect(writeBlock, contains('!allowMessageScripts'));
@@ -1408,7 +1414,7 @@ void main() {
       // is never coming — nor allocate a data-img-index Dart does not count.
       expect(
         formatterFormatterJs,
-        contains('_render(text, isUser, inReasoning)'),
+        contains('_render(text, isUser, inReasoning,'),
       );
       // The reasoning body is the one recursive pass that sets the flag.
       expect(
@@ -2512,7 +2518,10 @@ void main() {
       // It ends as the event reaches the shadow host, so the app's own
       // listeners after it see the app's document; the microtask and the
       // browser's own timeout are the backstops.
-      expect(messageDocumentJs, contains('host.addEventListener(type, finish)'));
+      expect(
+        messageDocumentJs,
+        contains('host.addEventListener(type, finish)'),
+      );
       expect(messageDocumentJs, contains('queueMicrotask(finish)'));
       expect(messageDocumentJs, contains('REAL_SET_TIMEOUT(finish, 0)'));
       // …and only for a message whose own code has actually run, so the app's
@@ -2614,30 +2623,8 @@ void main() {
       expect(body, contains('this._syncGenerationTimer()'));
     });
 
-    test('hide-on-scroll is not frozen for the whole streaming window', () {
-      final idx = bridgeControllerJs.indexOf('const updateHeader = () => {');
-      expect(idx, isNot(-1));
-      final body = _extractBlockBody(bridgeControllerJs, idx);
-      // Gating the tracker on the generation flag suspended hide-on-scroll for
-      // as long as a reply streamed — the header stopped responding to
-      // scrolling entirely. Only our own scrolls may be suppressed.
-      expect(body, isNot(contains('this.isGenerating')));
-      expect(body, contains('this._isProgrammaticScroll()'));
-    });
-
-    test('upward scroll restores a hidden header during auto-follow', () {
-      final marker = 'if (this._isProgrammaticScroll()) {';
-      final updateHeaderIdx = bridgeControllerJs.indexOf(
-        'const updateHeader = () => {',
-      );
-      expect(updateHeaderIdx, isNot(-1));
-      final idx = bridgeControllerJs.indexOf(marker, updateHeaderIdx);
-      expect(idx, isNot(-1));
-      final body = _extractBlockBody(bridgeControllerJs, idx);
-      expect(body, contains('st < this._headerLastTop - 3'));
-      expect(body, contains('this._headerHidden = false'));
-      expect(body, contains("this._sendToFlutter('onHeaderScroll', [false])"));
-      expect(body, isNot(contains('[true]')));
+    test('the chat header never hides on scroll', () {
+      expect(bridgeControllerJs, isNot(contains('onHeaderScroll')));
     });
 
     test('programmatic-scroll probe reads the virtual list flag', () {
@@ -2653,70 +2640,19 @@ void main() {
       expect(virtualScrollJs, contains('this.isProgrammaticScrolling = true'));
     });
 
-    test('ending a generation re-shows the header only if it is stranded', () {
-      final marker = 'setGenerating(value) {';
-      final idx = bridgeControllerJs.indexOf(marker);
+    test('opening a chat re-baselines the scroll tracker', () {
+      final resetIdx = bridgeControllerJs.indexOf('resetScrollTracking() {');
+      expect(resetIdx, isNot(-1));
+      final reset = _extractBlockBody(bridgeControllerJs, resetIdx);
+      // The WebView is kept alive across chats, and so is the baseline.
+      expect(reset, contains('this._scrollLastTop'));
+      expect(reset, contains('this._scrollRebaselineUntil'));
+
+      final idx = bridgeControllerJs.indexOf('const trackScroll = () => {');
       expect(idx, isNot(-1));
       final body = _extractBlockBody(bridgeControllerJs, idx);
-      // A hide the user asked for by scrolling down mid-stream must survive the
-      // end of the generation, so the falling edge no longer force-shows.
-      expect(body, contains('this._ensureHeaderReachable()'));
-      expect(body, isNot(contains("this._sendToFlutter('onHeaderScroll'")));
-
-      final helperIdx = bridgeControllerJs.indexOf(
-        '_ensureHeaderReachable() {',
-      );
-      expect(helperIdx, isNot(-1));
-      final helper = _extractBlockBody(bridgeControllerJs, helperIdx);
-      // Only when the list no longer has the scroll range that an upward
-      // scroll would need to bring the header back.
-      expect(helper, contains('if (!this._headerHidden) return'));
-      expect(
-        helper,
-        contains('container.scrollHeight - container.clientHeight > 50'),
-      );
-      expect(helper, contains('this._headerHidden = false'));
-      expect(
-        helper,
-        contains("this._sendToFlutter('onHeaderScroll', [false])"),
-      );
-    });
-
-    test('a trimmed message re-checks that the header is reachable', () {
-      final idx = bridgeControllerJs.indexOf('removeMessage(messageId) {');
-      expect(idx, isNot(-1));
-      final body = _extractBlockBody(bridgeControllerJs, idx);
-      // The cancelled-generation placeholder is dropped ~340ms later, behind
-      // its exit animation — long after setGenerating() ran its own check.
-      expect(
-        '_ensureHeaderReachable()'.allMatches(body).length,
-        greaterThanOrEqualTo(2),
-      );
-    });
-
-    test('showHeader re-shows the header and re-baselines the tracker', () {
-      final marker = 'showHeader() {';
-      final idx = bridgeControllerJs.indexOf(marker);
-      expect(idx, isNot(-1));
-      final body = _extractBlockBody(bridgeControllerJs, idx);
-      // The WebView is kept alive across chats, so opening one has to clear
-      // both halves of the carried-over state: the hidden flag and the scroll
-      // baseline the next scroll event is compared against.
-      expect(body, contains('this._headerHidden = false'));
-      expect(body, contains('this._headerLastTop'));
-      expect(body, contains('this._headerRebaselineUntil'));
-      // Emitted unconditionally so Flutter's own header state is realigned.
-      expect(body, contains("this._sendToFlutter('onHeaderScroll', [false])"));
-    });
-
-    test('header tracker only re-baselines inside the rebaseline window', () {
-      final marker = 'const updateHeader = () => {';
-      final idx = bridgeControllerJs.indexOf(marker);
-      expect(idx, isNot(-1));
-      final body = _extractBlockBody(bridgeControllerJs, idx);
-      // The programmatic jump to the bottom right after a chat opens must not
-      // be read as the user scrolling down.
-      expect(body, contains('Date.now() < this._headerRebaselineUntil'));
+      // The jump to the bottom right after a chat opens is not the reader's.
+      expect(body, contains('Date.now() < this._scrollRebaselineUntil'));
     });
 
     test('post-gen activity does not keep the generation timer running', () {
@@ -2811,8 +2747,8 @@ void main() {
       );
     });
 
-    test('showHeader and scrollToTop retire the button', () {
-      final headerIdx = bridgeControllerJs.indexOf('showHeader() {');
+    test('a chat open and scrollToTop retire the button', () {
+      final headerIdx = bridgeControllerJs.indexOf('resetScrollTracking() {');
       expect(headerIdx, isNot(-1));
       final header = _extractBlockBody(bridgeControllerJs, headerIdx);
       expect(header, contains('this._scrolledUpFromTop = false'));
@@ -2928,18 +2864,21 @@ void main() {
       );
     });
 
-    test('inline copy, edit, delete actions are always built without hide or translate chrome', () {
-      expect(rendererMessageJs, contains("action: 'copy-message'"));
-      expect(rendererMessageJs, contains("action: 'edit-message'"));
-      expect(rendererMessageJs, contains("action: 'delete-message'"));
-      expect(rendererMessageJs, isNot(contains('msg-hidden-badge')));
-      expect(rendererMessageJs, isNot(contains('msg-translate-btn')));
-      expect(rendererMessageJs, isNot(contains('msg-rerun-cleaner')));
-      expect(interactionDispatchJs, contains("'copy-message':"));
-      expect(interactionDispatchJs, contains("'edit-message':"));
-      expect(interactionDispatchJs, contains("'delete-message':"));
-      expect(_asset('chrome/composer.js'), isNot(contains('selHide')));
-    });
+    test(
+      'inline copy, edit, delete actions are always built without hide or translate chrome',
+      () {
+        expect(rendererMessageJs, contains("action: 'copy-message'"));
+        expect(rendererMessageJs, contains("action: 'edit-message'"));
+        expect(rendererMessageJs, contains("action: 'delete-message'"));
+        expect(rendererMessageJs, isNot(contains('msg-hidden-badge')));
+        expect(rendererMessageJs, isNot(contains('msg-translate-btn')));
+        expect(rendererMessageJs, isNot(contains('msg-rerun-cleaner')));
+        expect(interactionDispatchJs, contains("'copy-message':"));
+        expect(interactionDispatchJs, contains("'edit-message':"));
+        expect(interactionDispatchJs, contains("'delete-message':"));
+        expect(_asset('chrome/composer.js'), isNot(contains('selHide')));
+      },
+    );
   });
 
   // ─── Streaming fast path (Phase 4.1) ───────────────────────────────────────

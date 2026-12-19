@@ -2,7 +2,7 @@ import { syncCodeBlockMetadata } from './code_highlight.js';
 import { formatMessageBody } from './macros_in_message.js';
 import { inspectBlockedAtRules, reportCssErrors } from './css_diagnostics.js';
 import { isolateImgGenPlaceholders } from './imggen_placeholder.js';
-import { sanitizeMessageHtml } from '../bridge/html_sanitizer.js';
+import { sanitizeMessageTree } from '../bridge/html_sanitizer.js';
 import {
   hoistStyleFontFaces,
   hoistStyleImports,
@@ -57,6 +57,65 @@ function cssPolicyNotes(sources, refusedImports, refusedFontFaces) {
   return notes;
 }
 
+/**
+ * The tree each streaming message was last written from, as it was before the
+ * passes that run on the live nodes (`:target`, placeholders, retries) touched
+ * it. Only a reply still arriving has an entry.
+ */
+const streamedFrom = new WeakMap();
+
+/** Elements written whole: their content is not a list of nodes to extend. */
+const WRITE_WHOLE = new Set(['style', 'script', 'template', 'textarea', 'select', 'svg', 'math']);
+
+/** Whether [live], written from [before], can become [after] by growing. */
+function canGrow(live, before, after) {
+  if (before.nodeType === 3 && after.nodeType === 3) return live.nodeType === 3;
+  return before.nodeType === 1 && after.nodeType === 1 &&
+    live.localName === after.localName && !live.shadowRoot &&
+    !WRITE_WHOLE.has(after.localName) &&
+    before.cloneNode(false).isEqualNode(after.cloneNode(false));
+}
+
+/** Turns [live], written from [before], into [after], keeping what is equal. */
+function growNode(live, before, after) {
+  if (after.nodeType === 3) {
+    live.data = after.data;
+    return;
+  }
+  const old = before.childNodes;
+  const next = after.childNodes;
+  let kept = 0;
+  // A count that moved means somebody else changed these children.
+  if (live.childNodes.length === old.length) {
+    while (kept < old.length && kept < next.length &&
+        old[kept].isEqualNode(next[kept])) kept++;
+    if (kept < old.length && kept < next.length &&
+        canGrow(live.childNodes[kept], old[kept], next[kept])) {
+      growNode(live.childNodes[kept], old[kept], next[kept]);
+      kept++;
+    }
+  }
+  while (live.childNodes.length > kept) live.lastChild.remove();
+  for (const node of Array.from(next).slice(kept)) {
+    live.appendChild(document.importNode(node, true));
+  }
+}
+
+/**
+ * Writes the next prefix of a streaming reply.
+ *
+ * A reply grows at its end, yet every chunk used to replace the whole body: a
+ * card's stylesheet was parsed again, every paragraph laid out again, and the
+ * cost grew with the reply. Everything before the growing end stays, along
+ * with what the reader opened or selected in it.
+ */
+function writeStreamed(root, tree) {
+  const before = streamedFrom.get(root);
+  if (before) growNode(root, before, tree);
+  else root.replaceChildren(document.importNode(tree, true));
+  streamedFrom.set(root, tree);
+}
+
 export function writeShadowContent({
   host,
   text,
@@ -93,10 +152,20 @@ export function writeShadowContent({
     // load/error handlers before a later cleanup gets a chance to remove them.
     // Markup and CSS are never touched — with execution off the message is
     // still rendered exactly as written, it just cannot run anything.
-    root.innerHTML = sanitizeMessageHtml(formatted, {
+    const tree = sanitizeMessageTree(formatted, {
       allowScripts: allowMessageScripts,
       allowExternalMedia,
     });
+    // A script runs again on every write and expects the markup it has not
+    // touched yet; a search marks matches inside the live nodes.
+    const rewrites = searchQuery ||
+      (allowMessageScripts && SCRIPT_TAG.test(formatted));
+    if (isTyping && !rewrites) {
+      writeStreamed(root, tree);
+    } else {
+      streamedFrom.delete(root);
+      root.replaceChildren(document.importNode(tree, true));
+    }
     // Before anything else touches the tree: the placeholder's content moves
     // behind a shadow boundary, out of reach of the message's own CSS.
     isolateImgGenPlaceholders(root, messageId);
@@ -120,6 +189,7 @@ export function writeShadowContent({
     installMessageDocument(root, { allowMessageScripts });
     retryFailedLocalImages(root);
   } catch (e) {
+    streamedFrom.delete(root);
     root.textContent = text || '';
     console.error('Formatter error:', e);
   }

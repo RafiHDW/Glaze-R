@@ -161,15 +161,23 @@ function stripMessageCode(container) {
 // the message HTML is inserted verbatim; with it off the code is removed and
 // the markup and CSS are still inserted verbatim. [allowExternalMedia] off
 // additionally drops every load from a third-party host (external_media.js).
-export function sanitizeMessageHtml(
+export function sanitizeMessageTree(
   html,
   { allowScripts = false, allowExternalMedia = true } = {},
 ) {
-  if (allowScripts && allowExternalMedia) return String(html == null ? '' : html);
   const template = document.createElement('template');
   template.innerHTML = String(html == null ? '' : html);
   if (!allowScripts) stripMessageCode(template.content);
   if (!allowExternalMedia) stripExternalMedia(template.content);
+  return template.content;
+}
+
+/** [sanitizeMessageTree] as an HTML string. */
+export function sanitizeMessageHtml(html, options = {}) {
+  const { allowScripts = false, allowExternalMedia = true } = options;
+  if (allowScripts && allowExternalMedia) return String(html == null ? '' : html);
+  const template = document.createElement('template');
+  template.content.appendChild(sanitizeMessageTree(html, options));
   return template.innerHTML;
 }
 

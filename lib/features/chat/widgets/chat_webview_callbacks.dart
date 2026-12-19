@@ -64,10 +64,6 @@ class ChatWebViewCallbacks {
     messageActions.onOpenVariants?.call(id, kind);
   }
 
-  void onHeaderScroll(bool hidden) {
-    scrollActions.onHeaderScroll?.call(hidden);
-  }
-
   void onScrollToBottomVisibility(bool visible) {
     scrollActions.onScrollToBottomVisibility?.call(visible);
   }

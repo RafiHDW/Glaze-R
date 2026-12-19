@@ -26,6 +26,7 @@ import {
   protectRegions,
 } from './protect.js';
 import {
+  FormattedElements,
   convertFontElements,
   formatContainer,
   parseHtml,
@@ -56,6 +57,8 @@ export class Formatter {
   constructor() {
     this.cache = new Map();
     this.cacheMaxSize = 500;
+    // Only while a reply streams: its body and its reasoning, apart.
+    this._streamed = new Map();
   }
 
   // [inReasoning] formats a body that *is* a reasoning block — the split-out
@@ -69,7 +72,7 @@ export class Formatter {
 
     let result;
     try {
-      result = this._render(text, isUser, inReasoning);
+      result = this._render(text, isUser, inReasoning, this._streamedElements(useCache, inReasoning));
     } catch (e) {
       console.error('Formatter error:', e);
       result = escapeHtml(text || '').replace(/\n/g, '<br>');
@@ -91,7 +94,19 @@ export class Formatter {
     return result;
   }
 
-  _render(text, isUser, inReasoning) {
+  /** What the previous prefix formatted; null for a message that has settled. */
+  _streamedElements(settled, inReasoning) {
+    if (settled) {
+      this._streamed.delete(inReasoning);
+      return null;
+    }
+    let elements = this._streamed.get(inReasoning);
+    if (!elements) this._streamed.set(inReasoning, elements = new FormattedElements());
+    elements.advance();
+    return elements;
+  }
+
+  _render(text, isUser, inReasoning, formatted = null) {
     if (!text) return '';
     const source = expandMacros(text)
       .replace(/\r\n/g, '\n')
@@ -117,7 +132,7 @@ export class Formatter {
     // of one container's text with its elements already masked out.
     const tree = parseHtml(code.unmask(escapeProseTags(code.masked, styled)), document);
 
-    formatContainer(tree, { isRoot: true, allowBlocks: true });
+    formatContainer(tree, { isRoot: true, allowBlocks: true, formatted });
 
     let imageIndex = 0;
     replacePlaceholders(tree, 'P', (index) => {

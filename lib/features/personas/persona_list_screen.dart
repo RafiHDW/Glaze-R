@@ -142,7 +142,7 @@ class _PersonaListScreenState extends ConsumerState<PersonaListScreen> {
     if (widget.startExpanded) {
       closeExpandedToolScreen(context, ref);
     } else {
-      Navigator.of(context).maybePop();
+      Navigator.of(context).pop();
     }
   }
 
