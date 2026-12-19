@@ -159,7 +159,7 @@ class _LorebookListScreenState extends ConsumerState<LorebookListScreen> {
     if (widget.startExpanded) {
       closeExpandedToolScreen(context, ref);
     } else {
-      Navigator.of(context).maybePop();
+      Navigator.of(context).pop();
     }
   }
 

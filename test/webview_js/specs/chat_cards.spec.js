@@ -31,7 +31,7 @@ const row = (i, extra) => ({
 });
 
 const COVERAGE = {
-  hidden: false, expanded: false, title: 'In the prompt',
+  expanded: false, title: 'In the prompt',
   pills: [{ icon: { cp: 61890 }, value: '3', total: '9', color: [202, 196, 208, 1] }],
 };
 
@@ -89,9 +89,6 @@ test('retained page controls clear the native header and composer', async ({ pag
   expect(await sent('scrollDown')).toHaveLength(1);
 
   const card = center(report.coverage);
-  await page.mouse.click(card.x, card.y);
-  expect(await sent('coverageToggle')).toHaveLength(1);
-  await apply({ layout: { ...nativeLayout, headerHidden: true } });
   await page.mouse.click(card.x, card.y);
   expect(await sent('coverageToggle')).toHaveLength(1);
 });
@@ -176,16 +173,6 @@ test('a coverage row opens in the page, and stays open across updates', async ({
   await apply({ coverage: { ...EXPANDED, pills: [{ ...EXPANDED.pills[0], value: '4' }] } });
   await page.waitForTimeout(150);
   expect((await layout()).coverage[3]).toBe(opened[3]);
-});
-
-test('the card hides with the header', async ({ page }) => {
-  const { apply, layout } = await open(page);
-  await apply({ coverage: COVERAGE });
-  await page.waitForTimeout(150);
-  await apply({ coverage: { ...COVERAGE, hidden: true }, header: { hidden: true } });
-  await page.waitForTimeout(500);
-  const r = (await layout()).coverage;
-  expect(r[1] + r[3]).toBeLessThanOrEqual(0);
 });
 
 test('a status card draws under the coverage card and sends its action', async ({ page }) => {

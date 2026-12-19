@@ -9,6 +9,7 @@ import '../shell/shell_header_provider.dart';
 import '../shell/title_bar_header.dart';
 import '../theme/app_colors.dart';
 import '../theme/surface_colors.dart';
+import 'back_pop_scope.dart';
 import 'glass_surface.dart';
 import 'glaze_action_button.dart';
 import 'glaze_background.dart';
@@ -249,13 +250,10 @@ class _GlazeScaffoldState extends State<GlazeScaffold> {
         ? const SizedBox.shrink()
         : animatedHeader;
 
-    final scaffold = PopScope(
+    final scaffold = BackPopScope(
       key: _contentKey,
       canPop: isIosLikeTargetPlatform ? navigatorCanPop : !widget.showBack,
-      onPopInvokedWithResult: (didPop, _) {
-        if (didPop) return;
-        backHandler();
-      },
+      onBack: backHandler,
       child: Scaffold(
         backgroundColor: Colors.transparent,
         resizeToAvoidBottomInset: widget.resizeToAvoidBottomInset,

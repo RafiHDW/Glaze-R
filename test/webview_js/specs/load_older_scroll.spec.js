@@ -151,14 +151,5 @@ for (const engine of ENGINES) for (const prependAt of PREPEND_AT) {
     }
     expect(step, 'the wheel never scrolled the list').not.toBeNull();
     expect(problems).toEqual([]);
-    // Every move was upward, so nothing on the way may have hidden the header:
-    // rows growing above the reader move scrollTop, not the reader.
-    const hides = await page.evaluate(
-      (from) => window.__flutterCalls
-        .slice(from)
-        .filter((c) => c.name === 'onHeaderScroll' && c.args.flat().includes(true)).length,
-      callsBefore,
-    );
-    expect(hides, 'the header hid while the reader only scrolled up').toBe(0);
   });
 }

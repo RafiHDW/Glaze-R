@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/debug/perf_debug.dart';
 import '../../../shared/theme/app_colors.dart';
+import '../../../shared/theme/surface_colors.dart';
 import '../../../shared/theme/theme_preset.dart';
 import '../../../shared/theme/ui_scale.dart';
 import '../../../shared/utils/color_utils.dart';
@@ -114,6 +115,9 @@ Map<String, Object?> chromeTheme(
     // The cards under the header and the scroll buttons paint the plain
     // surface, nearly opaque, as the Flutter widgets they replaced did.
     'surface': chromeColor(cs.surface),
+    // The context card: the app's raised surface with its hairline edge.
+    'raised': chromeColor(context.surfaces.elevatedSurface),
+    'hairline': chromeColor(context.surfaces.hairlineBorder),
     'error': chromeColor(cs.error),
     'text': chromeColor(preset.uiTextParsed ?? cs.onSurface),
     'text2': chromeColor(preset.uiTextGrayParsed ?? cs.onSurfaceVariant),

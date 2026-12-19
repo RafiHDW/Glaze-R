@@ -11,6 +11,7 @@ import { SwipeGestureHandler } from './swipe_gesture_handler.js';
 import { ScrollRelay } from './scroll_relay.js';
 import { InteractionDispatch } from './interaction_dispatch.js';
 import { PanelHost } from './panel_host.js';
+import { formatMessageBody } from '../renderer/macros_in_message.js';
 import { sanitizeExtBlockHtml } from './html_sanitizer.js';
 import { stripExternalMedia } from './external_media.js';
 import { dropExternalHoists } from '../renderer/message_document.js';
@@ -20,6 +21,9 @@ import { parseImageResultElement, parseImagePendingPayload, parseImageResultPayl
  * Landing the caret exactly on the input bar's edge reads as though it is
  * still half under it. */
 const CARET_REVEAL_GUTTER_PX = 12;
+/* How close to the oldest loaded message the next page of older ones is asked
+ * for: far enough ahead that it is ready before the reader gets there. */
+const LOAD_MORE_DISTANCE_PX = 1500;
 /* How far the list must be from the first message before the scroll-to-top
  * button is worth showing. Mirrors the 100px the scroll-to-bottom button uses
  * (see emitScrollToBottomVisibility). */
@@ -82,20 +86,15 @@ export class Bridge {
     // it, and the re-create branch in _executeUpdateMessage would then put the
     // finished reply back on screen as a second copy of itself.
     this._placeholderActive = false;
-    // Scroll-hide header state. Lifted out of the _setupScrollListener closure
-    // so the rest of the controller can reach it: _ensureHeaderReachable()
-    // un-hides the header when the list shrinks out of scroll range, and
-    // showHeader() clears it when a chat opens.
-    this._headerHidden = false;
-    // Last scroll offset the header tracker decided on, and the deadline until
+    // Last scroll offset the scroll tracker decided on, and the deadline until
     // which it only re-baselines instead of deciding. Both are instance fields
-    // so showHeader() can reset them — see showHeader() for why that matters.
-    this._headerLastTop = 0;
-    this._headerRebaselineUntil = 0;
+    // so resetScrollTracking() can reset them — see there for why that matters.
+    this._scrollLastTop = 0;
+    this._scrollRebaselineUntil = 0;
     // Scroll-to-top button. `_scrolledUpFromTop` latches once the reader
-    // scrolls up away from the first message; a downward scroll does not take
-    // the button away, only returning to the top does. `_lastScrollToTopShown`
-    // caches the emitted state so a chat open can realign it (see showHeader()).
+    // scrolls up away from the first message; a downward scroll and returning
+    // to the top take it away. `_lastScrollToTopShown` caches the emitted
+    // state so a chat open can realign it (see resetScrollTracking()).
     this._scrolledUpFromTop = false;
     this._lastScrollToTopShown = null;
     // Last wheel / touch / key event on the list, used to tell a reader's
@@ -244,13 +243,8 @@ export class Bridge {
   }
 
   setGenerating(value) {
-    const wasGenerating = this.isGenerating;
     this.isGenerating = !!value;
     this._syncGenerationTimer();
-    // A cancelled generation trims its empty placeholder, so the list can
-    // shrink right here — possibly below the scroll range a hidden header
-    // needs to be scrolled back into view. See _ensureHeaderReachable().
-    if (wasGenerating && !this.isGenerating) this._ensureHeaderReachable();
   }
 
   /* The send window that precedes a generation: the user's message is painted
@@ -408,51 +402,19 @@ export class Bridge {
     return !!(this._repinAnimating || this.virtualList?.isProgrammaticScrolling);
   }
 
-  // Re-shows the header when scrolling can no longer bring it back.
-  //
-  // The tracker only un-hides on an upward scroll, so a hidden header stays
-  // recoverable only while the list has scroll range left. Losing it strands
-  // the header off screen with no gesture that could restore it — which is
-  // what a cancelled generation does when it trims its empty placeholder and
-  // the remaining chat is shorter than the viewport.
-  //
-  // Deliberately conditional: while the list still scrolls, the header belongs
-  // to the user, so this must not undo a hide they asked for by scrolling down
-  // mid-stream. Emitting keeps JS the single source of truth for the Flutter
-  // header state.
-  _ensureHeaderReachable() {
-    if (!this._headerHidden) return;
-    const container = this.virtualList?.container;
-    if (!container) return;
-    // Mirrors the `st > 50` hide threshold: with less range than that left
-    // there is no upward scroll available to bring the header back.
-    if (container.scrollHeight - container.clientHeight > 50) return;
-    this._headerHidden = false;
-    this._sendToFlutter('onHeaderScroll', [false]);
-  }
-
-  // Re-shows the header and re-baselines the hide-on-scroll tracker. Flutter
-  // calls this whenever a chat is opened or a session is switched.
+  // Re-baselines the scroll tracker. Flutter calls this whenever a chat is
+  // opened or a session is switched.
   //
   // The WebView — and therefore this controller — is kept alive across chats
-  // (see chat_webview_keep_alive.dart), so both `_headerHidden` and the scroll
-  // baseline carry over from the chat that was open before. That broke a chat
-  // open two ways: the load's jump to the bottom of the new chat read as one
-  // large downward scroll and hid the header the instant the chat appeared,
-  // and a stale `_headerHidden === true` left JS disagreeing with Flutter's
-  // fresh state — since this tracker only emits on transitions, the desync
-  // then persisted and the header stopped responding to scrolling at all.
-  //
-  // Emitted unconditionally so Flutter's state is realigned even when JS
-  // already believed the header was visible.
-  showHeader() {
-    this._headerHidden = false;
-    this._headerLastTop = this.virtualList?.container?.scrollTop || 0;
+  // (see chat_webview_keep_alive.dart), so the scroll baseline carries over
+  // from the chat that was open before, and the load's jump to the bottom of
+  // the new chat would read as the reader scrolling.
+  resetScrollTracking() {
+    this._scrollLastTop = this.virtualList?.container?.scrollTop || 0;
     // The messages land and the list jumps to the bottom over the frames right
     // after this call; those scrolls are programmatic, not user intent. Matches
     // the window setMessages() already uses to suppress load-more.
-    this._headerRebaselineUntil = Date.now() + 1000;
-    this._sendToFlutter('onHeaderScroll', [false]);
+    this._scrollRebaselineUntil = Date.now() + 1000;
     // Same carried-over-state problem for the scroll-to-top button: the latch
     // belongs to the chat being left, so clear it for the fresh one. The
     // reconciler below is flushed too, so Flutter does not keep a button the
@@ -464,7 +426,7 @@ export class Bridge {
   }
 
   // Emits the scroll-to-top button state, deduped. An instance method (not a
-  // closure in _setupScrollListener) so showHeader() and scrollToTop() can
+  // closure in _setupScrollListener) so resetScrollTracking() and scrollToTop() can
   // realign the cached value instead of racing a stale one.
   _emitScrollToTopVisibility(show) {
     if (this._lastScrollToTopShown === show) return;
@@ -476,16 +438,14 @@ export class Bridge {
     let loadMoreCooldown = false;
     let lastLoadTop = 0;
     let lastShowScrollToBottom = null;
-    // Header hide-on-scroll (ported from Glaze/src/core/services/ui.js initHeaderScroll).
-    // `_headerHidden` / `_headerLastTop` are instance fields (see constructor)
-    // so _ensureHeaderReachable() can re-show the header when the list shrinks
-    // and showHeader() can re-baseline the tracker when a chat opens.
+    // `_scrollLastTop` is an instance field (see constructor) so
+    // resetScrollTracking() can re-baseline the tracker when a chat opens.
     let ticking = false;
     const container = this.virtualList.container;
 
     // Reconcile the scroll-to-top button from the current offset. The latch
     // (`_scrolledUpFromTop`) only turns on from an upward move; this clears it
-    // again at the top and emits, so every path out of updateHeader — including
+    // again at the top and emits, so every path out of trackScroll — including
     // the early returns — leaves the button consistent with where the list is.
     const syncScrollToTop = () => {
       if (container.scrollTop <= SCROLL_TO_TOP_THRESHOLD_PX) {
@@ -498,11 +458,11 @@ export class Bridge {
     };
 
     // An upward move only arms the button when the reader made it: one of
-    // these input events has to be behind it. `_headerLastTop` is the offset
+    // these input events has to be behind it. `_scrollLastTop` is the offset
     // the move is compared against, so read it before it is advanced.
     const isUserScrollUp = (st) =>
       st > SCROLL_TO_TOP_THRESHOLD_PX &&
-      st < this._headerLastTop - 3 &&
+      st < this._scrollLastTop - 3 &&
       Date.now() - this._lastUserScrollInputAt < USER_SCROLL_INPUT_WINDOW_MS;
 
     const emitScrollToBottomVisibility = () => {
@@ -526,95 +486,59 @@ export class Bridge {
     // Content that grows or shrinks *above* the reader moves `scrollTop` with
     // it — a page of older messages prepended, rows mounting above the viewport
     // at their real heights, the browser's own scroll anchoring — while the
-    // text on screen does not move at all. Read as scrolling, each of those hid
-    // the header and the next upward flick brought it back: the header bouncing
-    // on every load-more. So the baseline is carried along with the row at the
-    // top of the screen, and only what moves that row on screen counts.
-    let headerRef = null;
-    let headerRefTop = 0;
-    const followHeaderRef = (st) => {
-      if (headerRef && headerRef.isConnected) {
-        this._headerLastTop += headerRef.offsetTop - headerRefTop;
+    // text on screen does not move at all. So the baseline is carried along
+    // with the row at the top of the screen, and only what moves that row on
+    // screen counts.
+    let topRow = null;
+    let topRowTop = 0;
+    const followTopRow = (st) => {
+      if (topRow && topRow.isConnected) {
+        this._scrollLastTop += topRow.offsetTop - topRowTop;
       }
-      headerRef = null;
+      topRow = null;
       const vl = this.virtualList;
       // offsetTop is measured from the body, scrollTop from the container.
       const base = container.offsetTop;
       for (let i = vl.renderStart; i < vl.renderEnd; i++) {
         const el = vl.items[i]?.el;
         if (el && el.isConnected && el.offsetTop - base + el.offsetHeight > st) {
-          headerRef = el;
-          headerRefTop = el.offsetTop;
+          topRow = el;
+          topRowTop = el.offsetTop;
           break;
         }
       }
     };
 
-    const updateHeader = () => {
+    const trackScroll = () => {
       ticking = false;
       const st = container.scrollTop;
-      followHeaderRef(st);
-      // Right after showHeader() the list is still being filled and scrolled to
-      // the bottom programmatically. Follow the offset without deciding, so the
-      // jump is never mistaken for the user scrolling down.
-      if (Date.now() < this._headerRebaselineUntil) {
-        this._headerLastTop = st <= 0 ? 0 : st;
+      followTopRow(st);
+      // Right after resetScrollTracking() the list is still being filled and
+      // scrolled to the bottom programmatically. Follow the offset without
+      // deciding, so the jump is never mistaken for the user scrolling down.
+      if (Date.now() < this._scrollRebaselineUntil) {
+        this._scrollLastTop = st <= 0 ? 0 : st;
         syncScrollToTop();
         return;
       }
-      // Scrolls we caused ourselves are not user intent: the streaming
-      // auto-follow, the keyboard / input-bar re-pin glide, scroll-to-message
-      // and the anchor restore all move scrollTop on their own. Follow the
-      // offset without deciding, so none of them hides the header.
-      //
-      // This replaced a blanket freeze on the generation flag, which suspended
-      // hide-on-scroll for the whole streaming window: during a long reply the
-      // header simply stopped responding to scrolling. Only the auto-follow
-      // needs suppressing, and it already announces itself through the virtual
-      // list's own programmatic-scroll flag.
-      //
-      // An upward move still restores an already-hidden header. The auto-follow
-      // only ever pins downward, so an upward one inside this window is the
-      // user's — and it is how they detach from the follow in the first place
-      // (the flag stays set for ~80ms after the last pin, see smartScroll()).
-      if (this._isProgrammaticScroll()) {
-        if (st < this._headerLastTop - 3) {
-          if (this._headerHidden) {
-            this._headerHidden = false;
-            this._sendToFlutter('onHeaderScroll', [false]);
-          }
-          // The auto-follow only ever pins downward, so an upward move inside
-          // its window is the reader's — and it is how they detach from the
-          // follow in the first place.
-          if (isUserScrollUp(st)) this._scrolledUpFromTop = true;
-        }
-        this._headerLastTop = st <= 0 ? 0 : st;
-        syncScrollToTop();
-        return;
-      }
-      // A shrink can clamp scrollTop without leaving room to scroll back up.
-      this._ensureHeaderReachable();
+      // The bounce past either end is not a move.
       if (st < 0 || st + container.clientHeight > container.scrollHeight) {
-        this._headerLastTop = st <= 0 ? 0 : st;
+        this._scrollLastTop = st <= 0 ? 0 : st;
         syncScrollToTop();
         return;
       }
-      if (st > this._headerLastTop + 3 && st > 50) {
-        if (!this._headerHidden) {
-          this._headerHidden = true;
-          this._sendToFlutter('onHeaderScroll', [true]);
-        }
-      } else if (st < this._headerLastTop - 3) {
-        if (this._headerHidden) {
-          this._headerHidden = false;
-          this._sendToFlutter('onHeaderScroll', [false]);
-        }
-        // An upward move away from the top is what arms the scroll-to-top
-        // button; a downward one never takes it away, only reaching the top.
-        if (isUserScrollUp(st)) this._scrolledUpFromTop = true;
+      // An upward move away from the top arms the scroll-to-top button and a
+      // downward one takes it away. Only the reader's own: the streaming
+      // auto-follow, the keyboard re-pin glide and scroll-to-message move
+      // scrollTop too. The auto-follow only ever pins downward, so an upward
+      // move inside its window is the reader detaching from it.
+      if (isUserScrollUp(st)) {
+        this._scrolledUpFromTop = true;
+      } else if (st > this._scrollLastTop + 3 && !this._isProgrammaticScroll()) {
+        this._scrolledUpFromTop = false;
       }
       syncScrollToTop();
-      this._headerLastTop = st <= 0 ? 0 : st;
+      this._scrollLastTop = st <= 0 ? 0 : st;
     };
 
     container.addEventListener('scroll', () => {
@@ -623,16 +547,16 @@ export class Bridge {
         const st = container.scrollTop;
         const scrollingUp = st < lastLoadTop;
         lastLoadTop = st;
-        if (scrollingUp && this.virtualList.isNearTop(500)) {
+        if (scrollingUp && this.virtualList.isNearTop(LOAD_MORE_DISTANCE_PX)) {
           loadMoreCooldown = true;
           this._sendToFlutter('onLoadMore', []);
           setTimeout(() => { loadMoreCooldown = false; }, 500);
         }
       }
-      // Header hide via rAF throttling.
+      // Scroll tracking via rAF throttling.
       if (!ticking) {
         ticking = true;
-        requestAnimationFrame(updateHeader);
+        requestAnimationFrame(trackScroll);
       }
       emitScrollToBottomVisibility();
     }, { passive: true });
@@ -873,7 +797,6 @@ export class Bridge {
     this._parkedPlaceholder = null;
     this.virtualList.remove(STREAMING_ID);
     this._pruneOrphanSeparators();
-    this._ensureHeaderReachable();
   }
 
   /* Runs [fn] with the placeholder lifted out, then puts it back at the tail.
@@ -1105,6 +1028,15 @@ export class Bridge {
       messages.forEach(msg => this._renderAndAppend(msg));
     });
     this._imgGenTimer.ensureRunning();
+  }
+
+  // Formats one message into the formatter's cache, so that the render which
+  // needs it has only the DOM left to build. Changes nothing on screen.
+  warmMessage(messageJson) {
+    const { text, reasoning, isUser } = JSON.parse(messageJson);
+    const { formatter } = this.renderer;
+    if (text) formatMessageBody(formatter, text, !!isUser);
+    if (reasoning) formatMessageBody(formatter, reasoning, !!isUser, true);
   }
 
   prependMessages(messagesJson) {
@@ -1409,16 +1341,10 @@ export class Bridge {
           this.virtualList.remove(messageId);
         }
         this._pruneOrphanSeparators();
-        // The list just got shorter; a hidden header may have lost the scroll
-        // range that lets the user bring it back. This lands ~340ms after the
-        // exit animation started, which is why setGenerating()'s own check
-        // (the placeholder is still on screen there) is not enough.
-        this._ensureHeaderReachable();
       });
     } else {
       this.virtualList.remove(messageId);
       this._pruneOrphanSeparators();
-      this._ensureHeaderReachable();
     }
   }
 
@@ -1481,8 +1407,7 @@ export class Bridge {
   }
 
   // Jump back to the first message. The button's latch is cleared before the
-  // jump so the (programmatic) scroll does not re-arm it; the header tracker
-  // re-shows a hidden header on the upward move the jump produces.
+  // jump so the (programmatic) scroll does not re-arm it.
   scrollToTop() {
     this._scrolledUpFromTop = false;
     this._emitScrollToTopVisibility(false);

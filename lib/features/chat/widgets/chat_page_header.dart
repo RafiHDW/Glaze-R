@@ -3,10 +3,11 @@ import 'package:flutter/material.dart';
 import '../../../shared/theme/app_colors.dart';
 import '../../../shared/theme/surface_colors.dart';
 import '../../../shared/widgets/glass_surface.dart';
-import '../../../shared/widgets/glaze_scaffold.dart';
 import 'chat_blur_region_tracker.dart';
 
 /// The live chat's header: back, the character, and the chat's actions.
+///
+/// It stays put while the chat scrolls.
 ///
 /// A flat bar with the built-in themes and on desktop. On a phone with an
 /// imported theme ([flat] false) it floats over the messages as glass pills,
@@ -15,7 +16,6 @@ class ChatPageHeader extends StatelessWidget {
   const ChatPageHeader({
     super.key,
     required this.desktop,
-    required this.hidden,
     required this.blurViaWebView,
     required this.onBack,
     required this.title,
@@ -25,7 +25,6 @@ class ChatPageHeader extends StatelessWidget {
   });
 
   final bool desktop;
-  final bool hidden;
   final bool blurViaWebView;
   final VoidCallback onBack;
   final Widget title;
@@ -53,7 +52,7 @@ class ChatPageHeader extends StatelessWidget {
       onTap: onTap,
       child: child,
     );
-    return blurViaWebView && !hidden
+    return blurViaWebView
         ? BlurRegionTracker(id: id, radius: radius, child: surface)
         : surface;
   }
@@ -130,7 +129,7 @@ class ChatPageHeader extends StatelessWidget {
                   child: Row(
                     children: [
                       Expanded(child: title),
-                    if (desktop) const SizedBox(width: 8),
+                      if (desktop) const SizedBox(width: 8),
                       ...actions,
                     ],
                   ),
@@ -144,30 +143,6 @@ class ChatPageHeader extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final duration = MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : kGlazeHeaderHideDuration;
-
-    return IgnorePointer(
-      ignoring: hidden,
-      child: ExcludeSemantics(
-        excluding: hidden,
-        child: ExcludeFocus(
-          excluding: hidden,
-          child: AnimatedSlide(
-            offset: hidden ? const Offset(0, -1.5) : Offset.zero,
-            duration: duration,
-            curve: kGlazeHeaderHideCurve,
-            child: AnimatedOpacity(
-              opacity: hidden ? 0 : 1,
-              duration: duration,
-              curve: kGlazeHeaderHideCurve,
-              child: desktop || flat ? _bar(context) : _pills(context),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      desktop || flat ? _bar(context) : _pills(context);
 }

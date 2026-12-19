@@ -117,12 +117,11 @@ export const CHROME_CSS = `
   width: 28px; height: 28px; margin: -6px -4px -6px 0; flex: none; border-radius: 50%; pointer-events: auto; }
 .gc-status-btn:hover, .gc-status-btn:active { background: var(--gc-on-06); }
 
-.gc-cov { border-radius: 16px; border: 1px solid transparent; overflow: hidden;
-  box-shadow: 0 8px 18px rgba(0,0,0,0.24); color: var(--gc-on);
-  transition: transform 300ms cubic-bezier(0.215, 0.61, 0.355, 1), opacity 300ms cubic-bezier(0.215, 0.61, 0.355, 1); }
+.gc-cov { border-radius: 14px; border: 1px solid transparent; overflow: hidden;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.12); color: var(--gc-on); }
 .gc-cov-head { display: flex; align-items: center; padding: 10px 10px 10px 12px; }
 .gc-cov-head:hover, .gc-cov-head:active { background: var(--gc-on-06); }
-.gc-cov-title { margin-left: 8px; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.gc-cov-title { margin-left: 8px; font-size: 14px; font-weight: 600; white-space: nowrap; }
 .gc-cov-spacer { flex: 1 1 0; min-width: 6px; }
 .gc-cov-pill { display: flex; align-items: center; padding: 3px 7px; margin-right: 6px; border-radius: 999px; flex: none; }
 .gc-cov-pill + .gc-icon { margin-left: -4px; }
@@ -174,7 +173,7 @@ export const CHROME_CSS = `
   scrollbar-width: none; overscroll-behavior-x: contain; }
 .gc-cov-filters::-webkit-scrollbar { display: none; }
 .gc-cov-filter { flex: none; height: 32px; padding: 0 12px; border-radius: 8px; font-size: 12px; white-space: nowrap;
-  color: var(--gc-onvar); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.12); pointer-events: auto; }
+  color: var(--gc-onvar); box-shadow: inset 0 0 0 1px var(--gc-outline-var); pointer-events: auto; }
 .gc-cov-filter.gc-on { color: var(--gc-accent); background: var(--gc-accent-15); box-shadow: inset 0 0 0 1px var(--gc-accent); }
 .gc-lb-row { display: flex; margin: 1px 0; border-radius: 8px; overflow: hidden; }
 .gc-lb-row:hover { filter: brightness(1.08); }

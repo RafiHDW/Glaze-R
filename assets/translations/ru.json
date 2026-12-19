@@ -929,7 +929,7 @@
   "layout_janitor": "Janitor",
   "layout_janitor_desc": "Текст рядом с аватаром",
   "chat_menu": "Меню чата",
-  "chat_menu_model": "Модель",
+  "chat_menu_api": "API",
   "chat_menu_preset": "Пресет",
   "chat_customize_title": "Оформление",
   "chat_customize_desc": "Фон, текст и вид сообщений",

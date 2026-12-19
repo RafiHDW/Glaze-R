@@ -111,7 +111,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
             return;
           }
           if (!popDesktopWindow(context)) {
-            Navigator.of(context).maybePop();
+            Navigator.of(context).pop();
           }
         },
         body: Builder(

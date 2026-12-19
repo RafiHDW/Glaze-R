@@ -137,7 +137,6 @@ void main() {
           right: 0,
           child: ChatPageHeader(
             desktop: false,
-            hidden: false,
             blurViaWebView: false,
             onBack: () {},
             title: searching

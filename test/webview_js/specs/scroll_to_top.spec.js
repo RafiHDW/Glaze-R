@@ -1,8 +1,8 @@
-// The scroll-to-top button rides the same scroll tracker as the header. It has
-// to arm only when the reader scrolls up away from the first message: opening a
-// chat jumps to the bottom, and that programmatic jump must not put the button
-// on screen before the reader has moved. These drive the real bridge, because
-// the behaviour is entirely about which scrolls count as the reader's.
+// The scroll-to-top button has to arm only when the reader scrolls up away
+// from the first message: opening a chat jumps to the bottom, and that
+// programmatic jump must not put the button on screen before the reader has
+// moved. These drive the real bridge, because the behaviour is entirely about
+// which scrolls count as the reader's.
 import { test, expect } from '@playwright/test';
 
 const PAGE = '/assets/chat_webview/index.html';
@@ -93,6 +93,14 @@ test('scrolling up arms the button, returning to the top hides it', async ({
     window.bridge.virtualList.container.scrollTop = 0;
   });
   await page.waitForTimeout(150);
+  expect(await lastTopVisibility(page)).toBe(false);
+});
+
+test('scrolling down again takes the button away', async ({ page }) => {
+  await boot(page);
+  await userScrollTo(page, 500);
+  expect(await lastTopVisibility(page)).toBe(true);
+  await userScrollTo(page, 700);
   expect(await lastTopVisibility(page)).toBe(false);
 });
 

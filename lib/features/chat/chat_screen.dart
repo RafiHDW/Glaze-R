@@ -7,7 +7,6 @@ import 'package:dio/dio.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -20,6 +19,7 @@ import '../../shared/widgets/glaze_spinner.dart';
 import 'controllers/chat_message_ops_controller.dart';
 import 'editing_message_provider.dart';
 
+import '../../core/state/memory_settings_provider.dart';
 import '../../core/state/character_provider.dart';
 import '../../core/state/active_selection_provider.dart';
 import '../../core/state/shared_prefs_provider.dart';
@@ -63,6 +63,8 @@ import 'controllers/chat_message_selection_controller.dart';
 import 'chat_search_delegate.dart';
 import 'chat_state.dart';
 import 'state/chat_body_selectors.dart';
+import 'state/lorebook_coverage_provider.dart';
+import 'state/memory_activity_provider.dart';
 import 'chrome/chat_chrome_channel.dart';
 import 'chrome/chrome_json.dart';
 import 'bridge/chat_overlay_blur_region.dart';
@@ -75,6 +77,7 @@ import 'widgets/chat_menu_button.dart';
 import 'widgets/chat_page_header.dart';
 import 'widgets/chat_quick_switchers.dart';
 import 'widgets/chat_webview_widget.dart';
+import 'widgets/context_coverage_card.dart';
 import 'widgets/triggered_items_sheet.dart';
 import 'widgets/webview_callbacks.dart';
 import '../../core/models/chat_message.dart';
@@ -226,7 +229,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   // least once. After that, an in-chat session switch overlays a spinner
   // instead of destroying the body, so the WebView is never recreated.
   bool _everBuiltBody = false;
-  bool _isHeaderHidden = false;
   late final ChatKeyboardController _keyboard;
   late final ChatSearchDelegate _search;
 
@@ -380,17 +382,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     }
   }
 
-  void _onScrollDirection(ScrollDirection direction) {
-    // Driven by a JS callback (see `onHeaderScroll`), which can land after the
-    // chat was left — including the visibility push the bridge sends on open.
-    if (!mounted) return;
-    if (direction == ScrollDirection.reverse && !_isHeaderHidden) {
-      setState(() => _isHeaderHidden = true);
-    } else if (direction == ScrollDirection.forward && _isHeaderHidden) {
-      setState(() => _isHeaderHidden = false);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     PerfDebug.chatScreenBuilt();
@@ -453,8 +444,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final inTitleBar = TitleBarHeaderScope.of(context);
     final desktop = isDesktopLayout(context);
     final externalHeader = inTitleBar || DetachedShellHost.drawsChrome(context);
-    final headerHidden =
-        _isHeaderHidden && !_search.showSearch && !_search.inlineOpen;
     final preset = batteryAware(
       ref,
       batterySaver,
@@ -555,7 +544,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         ? null
         : ChatPageHeader(
             desktop: desktop,
-            hidden: headerHidden,
             blurViaWebView: blurChrome && !desktop,
             onBack: _handleBack,
             title: headerTitle,
@@ -619,11 +607,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             keyboard: _keyboard,
             search: _search,
             keyboardHeight: keyboardHeight,
-            onScrollDirection: _onScrollDirection,
             virtualKeyboardSend: virtualKeyboardSend,
             enterToSend: enterToSend,
             targetMessageId: widget.targetMessageId,
-            isHeaderHidden: headerHidden,
             header: nativeHeader,
             externalHeaderInset: inTitleBar ? kTitleBarHiddenHeaderHeight : 0,
             blurChrome: blurChrome,
@@ -770,14 +756,9 @@ class _ChatBody extends ConsumerStatefulWidget {
   final ChatKeyboardController keyboard;
   final ChatSearchDelegate search;
   final double keyboardHeight;
-  final ValueChanged<ScrollDirection>? onScrollDirection;
   final bool virtualKeyboardSend;
   final bool enterToSend;
   final String? targetMessageId;
-
-  /// Mirrors the scaffold's hide-on-scroll header state so the header's
-  /// WebView blur region is dropped while the header is slid away.
-  final bool isHeaderHidden;
 
   final Widget? header;
   final double externalHeaderInset;
@@ -792,11 +773,9 @@ class _ChatBody extends ConsumerStatefulWidget {
     required this.keyboard,
     required this.search,
     required this.keyboardHeight,
-    this.onScrollDirection,
     this.virtualKeyboardSend = false,
     this.enterToSend = false,
     this.targetMessageId,
-    this.isHeaderHidden = false,
     required this.chrome,
     required this.header,
     required this.externalHeaderInset,
@@ -836,6 +815,19 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
   /// re-assert.
   double _lastNonScrollingInset = 0;
 
+  /// The [ContextCoverageCard]'s *collapsed* height, as the page that draws
+  /// it reports it (0 when it is not shown), so the message list reserves room
+  /// at the *top* for it — otherwise the card floats under the header and
+  /// covers the first visible messages.
+  ///
+  /// Only the collapsed height insets the message list. Reserving the
+  /// expanded height too would rewrite the WebView's `padding-top` on every
+  /// open/close, and the page keeps its `scrollTop` across that rewrite — so
+  /// the chat visibly jumped each time the panel was toggled. The expanded
+  /// body is an overlay instead: it floats over the first messages for as long
+  /// as it is open and the list underneath never moves.
+  double _contextCardCollapsedHeight = 0.0;
+
   /// Takes the scroll buttons' intents off the chrome again.
   VoidCallback? _removeScrollIntents;
 
@@ -845,6 +837,7 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
   final _selectionCtrl = ChatMessageSelectionController();
   bool _showScrollToBottom = false;
   bool _showScrollToTop = false;
+  bool _contextCardExpanded = false;
   final GlobalKey<ChatWebViewWidgetState> _webViewStateKey = GlobalKey();
 
   /// Keyboard-inset settle tracking for the WebView-bound bottom inset.
@@ -888,6 +881,7 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
       ref.read(pluginHolesProvider(widget.charId)).page = () =>
           _webViewStateKey.currentContext;
     }
+    widget.chrome.coverageHeight.addListener(_onChromeLayout);
     _removeScrollIntents = widget.chrome.onAll({
       'scrollDown': (_) => unawaited(_scrollToBottom()),
       'scrollUp': (_) => unawaited(_scrollToTop()),
@@ -898,6 +892,16 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
       WidgetsBinding.instance.addPostFrameCallback(
         (_) => unawaited(_scrollToTargetMessage(targetId)),
       );
+    }
+  }
+
+  void _onChromeLayout() {
+    if (!mounted) return;
+    // The page reports the coverage card's collapsed height whatever state
+    // the card is in, so opening it never moves the message list.
+    final coverage = widget.chrome.coverageHeight.value;
+    if ((coverage - _contextCardCollapsedHeight).abs() >= 0.5) {
+      setState(() => _contextCardCollapsedHeight = coverage);
     }
   }
 
@@ -1349,6 +1353,7 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
     WidgetsBinding.instance.removeObserver(this);
     _blurRegistry.dispose();
     _keyboardSettleTimer?.cancel();
+    widget.chrome.coverageHeight.removeListener(_onChromeLayout);
     _removeScrollIntents?.call();
     super.dispose();
   }
@@ -1384,6 +1389,10 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
   Widget build(BuildContext context) {
     final isEditingMessage =
         ref.watch(editingMessageIdProvider(widget.charId)) != null;
+    final memoryActivity = ref.watch(lastMemoryActivityProvider(widget.charId));
+    final memoryEnabled = ref.watch(
+      memoryGlobalSettingsProvider.select((s) => s.enabled),
+    );
     ref.listen<String?>(editingMessageIdProvider(widget.charId), (prev, next) {
       if (next != null) {
         if (widget.keyboard.inputFocus.hasFocus) {
@@ -1449,6 +1458,23 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
       themeProvider.select((p) => p.activePreset),
     );
     final batterySaver = appSettings?.batterySaver ?? false;
+    // The context card under the header only earns its space when a layer has
+    // something to report.
+    final contextCardEnabled = !(appSettings?.hideContextCard ?? false);
+    final hasMemoryActivity =
+        memoryEnabled &&
+        memoryActivity != null &&
+        memoryActivity.hasDiagnostics;
+    // Subscribed to only while the card can actually show it — the coverage
+    // provider runs a full keyword scan (and, with embeddings configured, a
+    // vector query) per turn.
+    final lorebookCandidates = contextCardEnabled
+        ? ref.watch(
+            lorebookCoverageProvider(
+              widget.charId,
+            ).select((v) => v.value?.totalCandidates ?? 0),
+          )
+        : 0;
     final safeBottom = MediaQuery.viewPaddingOf(context).bottom;
     final safeTop = MediaQuery.paddingOf(context).top;
     final sidePadding = MediaQuery.paddingOf(context);
@@ -1529,6 +1555,24 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
       builder: (context, constraints) => AnimatedBuilder(
         animation: widget.keyboard,
         builder: (context, _) {
+          final showContextCard =
+              contextCardEnabled &&
+              (hasMemoryActivity || lorebookCandidates > 0);
+          // Reserve room at the top so the card sits in a gap under the header
+          // instead of covering the first visible messages. The gap above the
+          // card is part of the reserve — the card is a separate surface from the
+          // header, not a strip welded to its bottom edge.
+          //
+          // Only the collapsed height is reserved: the reserve is pushed to the
+          // WebView as its top padding, and re-pushing it while the panel opens
+          // would shift the messages under a stationary scroll offset. See
+          // [_contextCardCollapsedHeight].
+          final contextTopReserve =
+              showContextCard && _contextCardCollapsedHeight > 0
+              ? kContextCardHeaderGap + _contextCardCollapsedHeight + 8
+              : 0.0;
+          final effectiveTopInset = messageListTop + contextTopReserve;
+
           final keyboardTarget = _keyboardSettled
               ? widget.keyboardHeight
               : (_keyboardRising
@@ -1566,12 +1610,10 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
               !widget.search.showSearch &&
               !_selectionCtrl.isSelectionMode &&
               !isEditingMessage;
-          // JS arms this once the reader scrolls up away from the first message;
-          // the header gate takes it away again on a downward scroll, matching
-          // the header's own hide-on-scroll.
+          // JS arms this once the reader scrolls up away from the first message,
+          // and takes it away again on a downward scroll.
           final showScrollTopBtn =
               _showScrollToTop &&
-              !widget.isHeaderHidden &&
               !widget.search.showSearch &&
               !_selectionCtrl.isSelectionMode &&
               !isEditingMessage;
@@ -1595,7 +1637,6 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
             'viewportH': _webViewBoxHeight,
             'gutter': gutter,
             'headerInset': messageListTop,
-            'headerHidden': widget.header != null && widget.isHeaderHidden,
             'composerInset': math.max(0.0, _inputBarHeight - dockedHeight),
           });
           _scheduleBlurMeasure();
@@ -1632,7 +1673,7 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
                         blurRegions: widget.blurChrome
                             ? _blurRegions
                             : const [],
-                        topInset: messageListTop,
+                        topInset: effectiveTopInset,
                         chromeChannel: widget.chrome,
                         charName: character?.name,
                         charColor: character?.color,
@@ -1985,14 +2026,6 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
                           onImgOptions: _showImageOptionsSheet,
                         ),
                         scrollActions: ScrollCallbacks(
-                          onHeaderScroll: (hidden) {
-                            if (widget.onScrollDirection == null) return;
-                            widget.onScrollDirection!(
-                              hidden
-                                  ? ScrollDirection.reverse
-                                  : ScrollDirection.forward,
-                            );
-                          },
                           onScrollToBottomVisibility: (visible) {
                             if (!mounted || _showScrollToBottom == visible) {
                               return;
@@ -2040,7 +2073,28 @@ class _ChatBodyState extends ConsumerState<_ChatBody>
                     ),
                   ),
                 ),
-                // The scroll buttons are drawn by the page (chrome/scroll.js).
+                // The scroll buttons and context card are drawn by the page too
+                // (chrome/scroll.js, chrome/cards.js), in its own stacking order:
+                // under the header and the composer. This widget keeps the card's
+                // logic and lays out nothing; positioned at a point so its empty
+                // box never sizes the Stack.
+                if (showContextCard)
+                  Positioned(
+                    left: 0,
+                    top: 0,
+                    child: ContextCoverageCard(
+                      channel: widget.chrome,
+                      charId: widget.charId,
+                      memory: hasMemoryActivity ? memoryActivity : null,
+                      expanded: _contextCardExpanded,
+                      sessionId: widget.state.session?.id,
+                      onToggle: () {
+                        setState(() {
+                          _contextCardExpanded = !_contextCardExpanded;
+                        });
+                      },
+                    ),
+                  ),
                 // The strip under the composer bar: the gesture inset, and what
                 // the keyboard has yet to cover as it moves.
                 if (flatChrome && insets.overlayBottom > 0)

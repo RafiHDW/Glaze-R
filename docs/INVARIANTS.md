@@ -1717,9 +1717,9 @@ creating an `InfoBlock` row. The `debugLifecycleState` test seam in
 
 ### INV-JS7: The message-scripts toggle stops JS and nothing else ✅ ENFORCED
 
-Every message body goes through `sanitizeMessageHtml` before insertion —
-`writeShadowContent` (`renderer/markdown.js`) and the search re-render
-(`message_renderer.js`) both call it with
+Every message body goes through `sanitizeMessageTree` before insertion —
+`writeShadowContent` (`renderer/markdown.js`) calls it directly and the search
+re-render (`message_renderer.js`) through `sanitizeMessageHtml`, both with
 `{ allowScripts: allowMessageScripts }`, and neither keeps a second path.
 
 With execution **on** the formatted HTML is inserted verbatim. With execution

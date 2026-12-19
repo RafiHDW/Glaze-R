@@ -175,17 +175,51 @@ function formatRun(run, container, context) {
 }
 
 /**
+ * The elements the last prefix of a streaming message formatted, by the HTML
+ * they were formatted from. An element's formatting depends on nothing outside
+ * it, so the next prefix takes the ones that have not changed from here and
+ * only works on the one still growing.
+ */
+export class FormattedElements {
+  constructor() {
+    this._last = new Map();
+    this._now = new Map();
+  }
+
+  /** Starts the next prefix: what neither of the last two used is dropped. */
+  advance() {
+    this._last = this._now;
+    this._now = new Map();
+  }
+
+  /** Formats [element] in place with [format], or swaps in the kept result. */
+  apply(element, format) {
+    const source = element.outerHTML;
+    const known = this._now.get(source) || this._last.get(source);
+    if (known) {
+      element.replaceWith(known.cloneNode(true));
+    } else {
+      format();
+    }
+    this._now.set(source, known || element.cloneNode(true));
+  }
+}
+
+/**
  * Formats the text inside one container: first its element children (each in
  * its own context), then the runs of text between them.
  */
-export function formatContainer(container, { isRoot, allowBlocks }) {
+export function formatContainer(container, { isRoot, allowBlocks, formatted = null }) {
   for (const child of Array.from(container.children)) {
     const name = child.localName;
     if (OPAQUE.has(name)) continue;
-    formatContainer(child, {
+    const format = () => formatContainer(child, {
       isRoot: false,
       allowBlocks: canHoldBlocks(name),
+      formatted,
     });
+    if (formatted) formatted.apply(child, format);
+    else format();
   }
 
   const runs = [];

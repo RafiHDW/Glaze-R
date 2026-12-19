@@ -148,6 +148,23 @@ scrolled away from: hiding a long selection hid only the messages on screen.
 
 ---
 
+## A streaming reply only rewrites what is still growing
+
+Every chunk carries the whole reply so far. While `isTyping` is set,
+`writeStreamed` (`renderer/markdown.js`) compares the new tree with the one the
+previous chunk was written from and touches only the nodes from the first
+difference on, at any depth; the formatter likewise reuses the elements it has
+already formatted (`FormattedElements`). Three rules keep that sound:
+
+* compare with the tree as it was **before** the passes that run on the live
+  nodes, never with the live nodes: those passes rewrite them;
+* a message whose scripts run, or that is being searched, is written whole;
+* the settled reply is written whole, through the same path as any other
+  message. `specs/streaming_patch.spec.js` holds that a streamed reply and a
+  settled one come out the same.
+
+---
+
 ## The render window is never allowed to leave the viewport
 
 The list is virtualised (`useVirtualScroll.js`): only a window of rows is
